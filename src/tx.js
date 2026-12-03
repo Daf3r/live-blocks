@@ -54,7 +54,7 @@ function coinbaseText(hex) {
   return txt ? txt.join(' ').trim().slice(0, 120) : '';
 }
 
-export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen }) {
+export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen, shareUrl }) {
   const $ = id => document.getElementById(id);
   const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -562,6 +562,18 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
       copyBtn.t = setTimeout(() => { copyBtn.classList.remove('ok', 'ko'); copyBtn.title = 'Copiar el txid'; copyBtn.setAttribute('aria-label', copyBtn.title); }, 1600);
     };
     if (navigator.clipboard && cur) navigator.clipboard.writeText(cur.txid).then(() => done(true), () => done(false)); else done(false);
+  };
+  // Compartir: el enlace a esta tx (hoja de compartir del sistema si la hay; si no, al portapapeles).
+  // El enlace lo arma main.js y nunca lleva un servidor privado (?api= de un nodo propio o local).
+  const shareBtn = $('txv-share');
+  shareBtn.onclick = async () => {
+    if (!cur) return;
+    const link = shareUrl(cur.txid), say = (t, cls) => {
+      shareBtn.textContent = t; shareBtn.className = cls;
+      clearTimeout(shareBtn.t); shareBtn.t = setTimeout(() => { shareBtn.textContent = 'Compartir'; shareBtn.className = ''; }, 1800);
+    };
+    if (navigator.share && narrow.matches) { try { await navigator.share({ title: 'Transacción de Bitcoin · live-blocks', url: link }); } catch { /* cancelado */ } return; }
+    try { await navigator.clipboard.writeText(link); say('Enlace copiado ✓', 'ok'); } catch { say('No se pudo copiar', 'ko'); }
   };
   idEl.onclick = () => {                            // el txid, abreviado o entero
     const full = idEl.getAttribute('aria-expanded') !== 'true';

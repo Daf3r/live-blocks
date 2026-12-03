@@ -372,12 +372,36 @@ function mergeHistory(list) {
   chain.length = Math.min(chain.length, 15);
 }
 
+let askedBlock = /^(\d{1,8}|[0-9a-f]{64})$/.test(params.get('block') || '') ? params.get('block') : null;
 src.on('blocks', list => {
   mergeHistory(list);
   renderHistory();
-  if (!viewing && chain.length) showBlock(chain[0], { first: true });
+  if (!viewing && chain.length) {
+    showBlock(chain[0], { first: true });
+    // enlace con estado (?block=altura|hash): se abre ese bloque; si no existe, se queda el último
+    if (askedBlock) { const q = askedBlock; askedBlock = null; openBlock(q).then(ok => { if (!ok) blockUrl(chain[0]); }); }
+  }
   updateHeight(false);
 });
+
+// Abre un bloque por altura o por hash (buscador y ?block=). Devuelve si lo ha encontrado.
+async function openBlock(q) {
+  const byH = /^\d{1,8}$/.test(q), has = chain.find(b => (byH ? b.height === +q : b.id === q));
+  if (has) { if (has.id !== viewing?.id) showBlock(has); return true; }
+  if (demo || (byH && chain[0] && +q > chain[0].height)) return false;
+  const hash = byH ? await src.fetchBlockHash(+q) : q;
+  const meta = hash && await src.fetchBlockMeta(hash);
+  if (!meta) return false;
+  showBlock(meta);
+  return true;
+}
+// La URL refleja el bloque que se mira (?block=altura) solo si no es el último; siempre limpia.
+function blockUrl(meta) {
+  const q = new URLSearchParams(location.search);
+  if (!meta || meta.id === chain[0]?.id) q.delete('block'); else q.set('block', meta.height);
+  const to = pageUrl(q);
+  if (to !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', to);
+}
 
 const bootUntil = performance.now() + 9000;
 src.on('block', b => {
@@ -415,6 +439,7 @@ function release() { holding = false; clearTimeout(holdTimer); const q = held; h
 async function showBlock(meta, { animate = false, first = false } = {}) {
   const my = ++token;
   viewing = meta;
+  if (!askedBlock) blockUrl(meta);
   unpin();
   blockLabel(meta, { loading: true });
   renderHistory();
@@ -780,6 +805,8 @@ function poolLabel() {
 const txv = createTxView({
   src, scene, demo,
   onOpen: () => { if (!guide.hidden) showGuide(false); },      // la guía y una tx nunca a la vez
+  // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
+  shareUrl: txid => `${location.origin}${location.pathname}?${base === PUBLIC_API ? 'api=' + encodeURIComponent(base) + '&' : ''}tx=${txid}`,
   usd: () => usd, proj: () => proj, tip: () => chain[0]?.height, viewing: () => viewing,
   findBlock: hash => chain.find(b => b.id === hash),
   showBlock: meta => { if (meta.id !== viewing?.id) showBlock(meta); },
@@ -872,19 +899,36 @@ cv.addEventListener('keydown', ev => {
 
 // ---------- buscador de txid ----------
 const narrow = matchMedia('(max-width:760px)');
-const placeholder = () => { $('q').placeholder = narrow.matches ? 'txid…' : 'Buscar txid'; };
+const placeholder = () => { $('q').placeholder = narrow.matches ? 'tx o bloque…' : 'Buscar tx o bloque'; };
 narrow.addEventListener('change', placeholder); placeholder();
 $('search').addEventListener('submit', ev => {
   ev.preventDefault();
-  const input = $('q'), q = input.value.trim().toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(q)) {
+  find($('q').value);
+});
+// Un solo buscador: txid, altura o hash de bloque. Solo consulta al enviar (nunca mientras escribes).
+let finding = 0, toldPriv = false;
+async function find(raw) {
+  const input = $('q'), q = raw.trim().toLowerCase().replace(/^#/, '').replace(/(\d)[.\s](?=\d{3}\b)/g, '$1');
+  const isId = /^[0-9a-f]{64}$/.test(q), isH = /^\d{1,8}$/.test(q);
+  if (!isId && !isH) {
     input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad');
-    note('Eso no es un txid (64 hex).');
+    note('Busca un txid, una altura o un hash de bloque.');
     return;
+  }
+  // primera búsqueda: una línea, una vez. Lo que buscas lo ve el servidor al que preguntas.
+  if (!demo && !toldPriv && !store.get('lb.priv')) { store.set('lb.priv', '1'); note(`${host} ve lo que buscas.`); }
+  toldPriv = true;
+  if (isH || /^0{8}/.test(q)) {                     // altura, o hash con pinta de bloque
+    const my = ++finding, form = $('search');
+    form.classList.add('busy');
+    const ok = await openBlock(q);
+    if (my === finding) form.classList.remove('busy');
+    if (ok) { input.value = ''; input.blur(); if (txv.isOpen) txv.close(); return; }
+    if (isH) { note(demo ? 'Ese bloque no está en la simulación.' : 'No encuentro ese bloque.'); return; }
   }
   if (txv.open(q)) input.value = '';                // la vista dice dónde está (y la señala si está en pantalla)
   else note('No está en la simulación.');          // modo demo: solo existen las txs dibujadas
-});
+}
 
 // ---------- cabecera que se adapta ----------
 // Las cifras nunca se cortan: si no caben, se pliegan primero las menos importantes

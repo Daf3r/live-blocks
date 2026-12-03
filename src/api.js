@@ -146,17 +146,17 @@ export class MempoolSource extends Emitter {
   }
 
   // fetch (JSON, o texto con as = 'text') con timeout, tamaño máximo y errores legibles
-  async json(path, ms = 15000, as = 'json', max = MAX_BODY) {
+  async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
-    const late = () => Object.assign(new Error(`sin respuesta en ${ms / 1000} s (${path})`), { kind: 'network' });
+    const late = () => Object.assign(new Error(`sin respuesta en ${ms / 1000} s (${path})`), { kind: 'network', late: true });
     try {
       let r;
-      try { r = await fetch(this.http + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' }); }
+      try { r = await fetch(base + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' }); }
       catch {
         if (ctl.signal.aborted) throw late();
         // una página https no puede hablar con un servidor http (salvo localhost): lo bloquea el navegador
-        const mixed = location.protocol === 'https:' && /^http:\/\/(?!localhost[:/]|127\.)/i.test(this.http + '/');
+        const mixed = location.protocol === 'https:' && /^http:\/\/(?!localhost[:/]|127\.)/i.test(base + '/');
         throw Object.assign(new Error(mixed
           ? 'el navegador bloquea un servidor http:// desde una página https:// (usa https)'
           : 'no se pudo conectar (servidor caído, URL incorrecta o CORS bloqueado)'), { kind: 'network' });
@@ -550,21 +550,35 @@ export class MempoolSource extends Emitter {
       return Array.isArray(l) ? cap(l, MAX_IO).map(o => ({ spent: o?.spent === true, txid: TXID.test(o?.txid) ? o.txid : null })) : null;
     } catch { return null; }
   }
+  // Hash del bloque de una altura (buscador y ?block=); null si no existe o el servidor no lo da.
+  async fetchBlockHash(height) {
+    try { const t = (await this.json(`/api/block-height/${height}`, 10000, 'text', 256)).trim(); return TXID.test(t) ? t : null; } catch { return null; }
+  }
   async fetchBlockMeta(hash) {
     try { return normBlock(await this.json(`/api/v1/block/${hash}`, 10000)); } catch { return null; }
   }
 
   // Todas las txs de un bloque: [{txid, fee, vsize, value, rate}]; la primera es la coinbase.
-  async fetchBlockSummary(hash) {
+  async fetchBlockSummary(hash, meta) {
+    const path = `/api/v1/block/${hash}/summary`, alt = this.auto && !this.onBackup ? this.backup : null;
+    const get = async (base, ms) => {
+      const txs = normTxs(await this.json(path, ms, 'json', MAX_BIG, base));
+      if (!txs.length) throw badFormat(`/api/v1/block/${hash.slice(0, 8)}…/summary`);
+      return txs;
+    };
     let err;
+    // si ya se vio que al principal le cuestan los bloques antiguos, esos van directos al respaldo
+    const old = alt && this.slowOld && meta && this.tip && meta.height < this.tip.height - 20;
+    if (old) { try { return await get(alt, 30000); } catch { /* se intenta con el principal */ } }
     for (let i = 0; i < 3; i++) {
       if (i) await sleep(1500 * i * i);
-      try {
-        const txs = normTxs(await this.json(`/api/v1/block/${hash}/summary`, 30000, 'json', MAX_BIG));
-        if (!txs.length) throw badFormat(`/api/v1/block/${hash.slice(0, 8)}…/summary`);
-        return txs;
-      } catch (e) { err = e; if (e.kind === 'format' || (e.status >= 400 && e.status < 500)) break; }
+      try { return await get(this.http, alt ? 12000 : 30000); }
+      catch (e) { err = e; if (e.late) this.slowOld = true; if (e.kind === 'format' || e.late || (e.status >= 400 && e.status < 500)) break; }
     }
+    // El principal no lo tiene a mano (típico de un bloque antiguo que su nodo tendría que
+    // reconstruir): el contenido de un bloque es el mismo en cualquier servidor, así que, con
+    // el respaldo activado, se le pide a él.
+    if (alt && !old) { try { return await get(alt, 30000); } catch { /* sigue el último recurso */ } }
     try {
       // Fallback para instancias antiguas: solo txids (tamaños desconocidos).
       const ids = await this.json(`/api/block/${hash}/txids`, 30000);

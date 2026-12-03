@@ -101,6 +101,9 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 #search kbd{position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none}
 #search input:focus+kbd{display:none}
 #search input.bad{border-color:var(--err);animation:shakeX .3s}
+/* buscando: una línea que recorre el borde inferior del campo (sin spinner) */
+#search.busy::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--or),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:seek 1s linear infinite}
+@keyframes seek{from{background-position:-100% 0}to{background-position:200% 0}}
 @keyframes shakeX{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 #settings,#help{background:var(--panel);border:1px solid var(--line2);color:var(--dim);border-radius:7px;padding:6px 10px;font:12px var(--mono);
   transition:color .15s,border-color .15s;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -394,7 +397,8 @@ main.txl :is(#lbl-pool,#feed,#deep,#pool-empty),main.txr :is(#lbl-block,#blk-msg
 .txv-b:not(.still)>:nth-child(2){animation-delay:.08s}.txv-b:not(.still)>:nth-child(3){animation-delay:.16s}.txv-b:not(.still)>:nth-child(n+4){animation-delay:.24s}
 @keyframes secIn{from{opacity:0;transform:translateY(10px)}}
 .txv-f{display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid var(--line);font:11px var(--sans);color:var(--mute);background:linear-gradient(0deg,#0a0a0b,#060606);position:relative;z-index:1}
-.txv-f a{margin-left:auto;color:var(--mute);text-decoration:none;transition:color .15s}
+.txv-f a,.txv-f button{color:var(--mute);text-decoration:none;transition:color .15s;background:none;border:0;padding:4px 0;font:inherit}
+.txv-f button{margin-left:auto}.txv-f button:hover{color:var(--or)}.txv-f button.ok{color:var(--ok)}.txv-f button.ko{color:#ff9a8c}
 .txv-f a:hover{color:var(--or)}
 .txv-live{display:inline-flex;align-items:center;gap:6px}
 .txv-live i{width:6px;height:6px;border-radius:50%;background:var(--ok);animation:beat 2.4s infinite}

@@ -8,18 +8,21 @@
 <meta name="theme-color" content="#050505">
 <meta name="color-scheme" content="dark">
 <meta name="referrer" content="no-referrer">
-<!-- Compartir. og:image es relativa porque el sitio no fija dominio: si lo tienes, ponla absoluta
-     (https://tu-dominio/og.png) y añade og:url; algunos servicios solo aceptan URLs absolutas. -->
+<!-- Compartir. og:url y og:image van absolutas (muchos servicios no aceptan relativas): si despliegas
+     en otro dominio, cambia estas dos líneas y la de twitter:image. -->
+<link rel="canonical" href="https://live-blocks.polarzero.dev/">
+<meta property="og:url" content="https://live-blocks.polarzero.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="live-blocks">
 <meta property="og:locale" content="es_ES">
 <meta property="og:title" content="live-blocks · del mempool al bloque, en vivo">
 <meta property="og:description" content="Bitcoin en vivo: mira cómo las transacciones esperan en el mempool y saltan al bloque cuando se mina. Tick tock, next block.">
-<meta property="og:image" content="og.png">
+<meta property="og:image" content="https://live-blocks.polarzero.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A la izquierda, el mempool como un mosaico de transacciones coloreadas por comisión; a la derecha, el último bloque minado.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://live-blocks.polarzero.dev/og.png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="modulepreload" href="src/main.js">
@@ -56,7 +59,7 @@
 
   <div class="tools">
     <form id="search" role="search" autocomplete="off">
-      <input id="q" type="search" placeholder="Buscar txid" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Buscar transacción por txid (atajo: /)">
+      <input id="q" type="search" placeholder="Buscar tx o bloque" spellcheck="false" autocapitalize="off" autocorrect="off" title="txid, altura o hash de bloque" aria-label="Buscar: txid, altura o hash de bloque (atajo: /)">
       <kbd aria-hidden="true">/</kbd>
     </form>
     <button id="help" type="button" title="Cómo leer esto (atajo: ?)" aria-label="Ayuda: cómo leer esto" aria-controls="guide" aria-expanded="false">?</button>
@@ -107,6 +110,7 @@
     <div id="txv-body" class="txv-b"></div>
     <footer class="txv-f">
       <span id="txv-live" class="txv-live" title="Se actualiza sola: al cambiar la cola y al confirmarse" hidden><i></i>en vivo</span>
+      <button id="txv-share" type="button" title="Copia el enlace a esta transacción">Compartir</button>
       <a id="txv-ext" target="_blank" rel="noopener noreferrer">Explorador ↗</a>
     </footer>
   </section>
