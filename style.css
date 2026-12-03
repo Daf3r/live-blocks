@@ -647,6 +647,11 @@ button.fam-q{cursor:pointer}button.fam-q:hover{transform:scale(1.2)}
 .prob.error .prob-i b,.prob.gone .prob-i b{color:var(--err);text-shadow:0 0 18px rgba(255,90,79,.5)}
 .prob h3{font:800 14px var(--sans);color:var(--fg)}
 .prob p{margin:6px auto 16px;max-width:34ch;font-size:12px;line-height:1.5;color:var(--dim);overflow-wrap:anywhere}
+.prob-a{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.txv .btn.ghost{color:var(--or);background:none;box-shadow:inset 0 0 0 1px rgba(247,147,26,.45)}
+.txv .btn.ghost:hover{background:rgba(247,147,26,.12)}
+.prob.mini{margin:0;padding:16px 14px;border:1px dashed var(--line2);border-radius:12px}
+.txv-b>.late{animation:secIn .4s ease both}
 
 /* escritorio: lo que no cabe se pliega por prioridad (main.js, fitHeader) */
 .stats .fold,.tagline.fold,#api-label.fold:not(.keep){display:none}
@@ -705,6 +710,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .adv-in input{font-size:16px;width:84px;min-height:40px}.adv-u button{min-height:40px}
   .tl-i{min-height:44px;font-size:14px}.sgc button{min-height:36px;padding:6px 12px}.tl-del{flex-basis:44px;height:44px}
   .tl-h{padding-top:14px}#tools-q{font-size:16px}
+  .prob-a .btn{min-height:44px;padding:0 16px;font-size:13px}
   .txv-grab{display:block;position:relative;z-index:1;flex:0 0 auto;width:100%;height:22px;margin-bottom:-12px;padding:0;border:0;background:none}
   .txv-grab::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line2);margin:0 auto}
   .txv-h{padding:10px 8px 10px 14px}.txv-b{padding:14px 14px 26px;gap:16px}

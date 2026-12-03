@@ -178,36 +178,65 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
   // ---------- datos ----------
   // Primero la tx; si existe, sus consultas opcionales (familia CPFP solo si está sin confirmar,
   // y qué salidas se han gastado). Se pinta dándoles un instante para entrar en el primer dibujo.
+  // Si el nodo no contesta (red, plazo o 5xx) se reintenta una vez sola antes de dar el error.
   async function load() {
-    const c = cur;
+    const c = cur, via = c.via, run = c.run = (c.run || 0) + 1, mine = () => c === cur && c.run === run;
     if (demo) { c.phase = 'ok'; head(); render(); return; }
-    try { c.tx = await src.fetchTx(c.txid); }
-    catch (e) {
-      if (c !== cur) return;
-      c.phase = e.status === 404 || e.status === 400 ? 'missing' : 'error';
-      c.error = e.message;
-      head(); render();
+    // Si la tx está en la escena (existe seguro), lo opcional no espera: sale a la vez que ella
+    // (la familia, solo si está en el mempool). Si viene de un enlace o del buscador, después.
+    let shown = 0, later;
+    const asked = {};
+    const extra = (key, get) => {
+      const p = asked[key] = get(c.txid, { via }).then(r => {
+        if (!mine()) return;
+        if (!r) { if (asked[key] === p) asked[key] = null; return; }
+        c[key] = r;
+        if (!shown) return;                                  // aún no se ha pintado: entra en el primer dibujo
+        clearTimeout(later);                                 // si no, se repinta (sin animación) al acabar la de entrada
+        later = setTimeout(() => { if (mine() && c.phase === 'ok') render(false); }, Math.max(80, 1400 - (performance.now() - shown)));
+      });
+    };
+    const extras = confirmed => {
+      if (!asked.spends && !c.spends) extra('spends', (id, o) => src.fetchOutspends(id, o));
+      if (!confirmed && !asked.cpfp && !c.cpfp) extra('cpfp', (id, o) => src.fetchCpfp(id, o));
+    };
+    const seen = scene.find(c.txid, false)?.e;
+    if (seen) extras(seen.where !== 'pool');
+    let tx = null, err = null;
+    for (let n = 0; n < 2 && !tx; n++) {
+      if (n) await new Promise(r => setTimeout(r, err.late ? 0 : 900));
+      if (!mine()) return;
+      try { tx = await src.fetchTx(c.txid, { via }); }
+      catch (e) { err = e; if (!(e.kind === 'network' || e.status >= 500)) break; }
+      if (!mine()) return;
+    }
+    if (!tx) {
+      c.phase = err.status === 404 || err.status === 400 ? 'missing' : 'error';
+      c.err = err;
+      head(); render(!c.pre);
       return;
     }
-    if (c !== cur) return;
-    let shown = 0, later;
-    const extra = (key, promise) => promise.then(r => {
-      if (c !== cur || !r) return;
-      c[key] = r;
-      if (!shown) return;                                    // aún no se ha pintado: entra en el primer dibujo
-      clearTimeout(later);                                   // si no, se repinta (sin animación) al acabar la de entrada
-      later = setTimeout(() => { if (c === cur && c.phase === 'ok') render(false); }, Math.max(0, 1400 - (performance.now() - shown)));
-    });
-    const opt = Promise.all([c.tx.status.confirmed ? null : extra('cpfp', src.fetchCpfp(c.txid)), extra('spends', src.fetchOutspends(c.txid))]);
-    await Promise.race([opt, new Promise(r => setTimeout(r, 400))]);
-    if (c !== cur) return;
+    c.tx = tx;
+    extras(tx.status.confirmed);                             // lo que no se pidió antes o falló a la primera
+    await Promise.race([Promise.all(Object.values(asked)), new Promise(r => setTimeout(r, 400))]);
+    if (!mine()) return;
     c.phase = 'ok';
-    head(); render();
+    head(); render(!c.pre);                                  // con el avance ya en pantalla, el detalle se suma sin repetir la entrada
     shown = performance.now();
     if (!c.tx.status.confirmed) schedule();
   }
 
   function schedule(ms = POLL_MS) { clearTimeout(cur.timer); cur.timer = setTimeout(check, ms); }
+
+  // Otra vez, sin cerrar ni volver a animar la vista. via = 'backup': se la pide al respaldo público.
+  function retry(c, via = null) {
+    if (c !== cur) return;
+    stopPoll();
+    c.phase = 'loading'; c.err = null; c.via = via;
+    head(); render(false);
+    if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    load();
+  }
 
   // ¿Sigue sin confirmar? Se consulta el estado; si confirma, se celebra (con sobriedad).
   async function check() {
@@ -215,7 +244,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     if (!c || c.phase !== 'ok' || demo || c.tx.status.confirmed) return;
     if (document.hidden) return schedule();
     try {
-      const st = await src.fetchTxStatus(c.txid);
+      const st = await src.fetchTxStatus(c.txid, { via: c.via });
       if (c !== cur) return;
       if (st.confirmed) {
         c.tx.status = st; c.boom = true;          // el cuadrado recorre el último tramo de la línea de vida
@@ -231,10 +260,12 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
 
   // ---------- cabecera ----------
   function head(v) {
-    const c = cur, st = v?.status || c.tx?.status || (demo && c.phase === 'ok' ? demoTx(c)?.status : null) || {};
+    const c = cur, pre = !v && !c.tx && !demo && (c.phase === 'loading' || c.phase === 'error') ? sceneTx(c) : null;
+    const st = v?.status || c.tx?.status || (demo && c.phase === 'ok' ? demoTx(c)?.status : null) || pre?.status || {};
     if (idEl.dataset.id !== c.txid) { idEl.dataset.id = c.txid; idEl.setAttribute('aria-expanded', 'false'); idEl.textContent = short(c.txid, 12, 12); }
     idEl.setAttribute('aria-label', `txid ${c.txid}. Pulsa para verlo entero`);
-    const [cls, txt] = c.phase === 'loading' ? ['wait', 'BUSCANDO…']
+    const [cls, txt] = pre ? (st.confirmed ? ['ok', '✓ CONFIRMADA'] : ['pend', 'SIN CONFIRMAR'])
+      : c.phase === 'loading' ? ['wait', 'BUSCANDO…']
       : c.phase === 'missing' ? ['bad', 'NO ENCONTRADA'] : c.phase === 'gone' ? ['bad', 'FUERA DEL MEMPOOL'] : c.phase === 'error' ? ['bad', 'SIN RESPUESTA']
       : st.confirmed ? ['ok', '✓ CONFIRMADA'] : ['pend', 'SIN CONFIRMAR'];
     badge.className = 'txv-badge ' + cls + (c.boom ? ' stamp' : '');
@@ -255,23 +286,37 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
   function render(anim = true) {
     const c = cur;
     body.classList.toggle('still', !anim);
+    // Mientras llega el detalle (o si no llega) se enseña lo que la escena ya sabe de ella:
+    // lo que paga, lo que ocupa, lo que mueve y por dónde va. El resto se suma después.
+    const pre = !demo && !c.tx && (c.phase === 'loading' || c.phase === 'error') ? sceneTx(c) : null;
+    if (pre) {
+      c.pre = true;
+      const tail = c.phase === 'loading' ? skeleton(true) : problem(c, true);
+      body.replaceChildren(hero(pre), life(c, pre, anim), tail);
+      // el error no puede quedarse fuera de la vista (hoja baja en un móvil pequeño)
+      if (c.phase === 'error') body.scrollTop = body.scrollHeight;
+      return;
+    }
     if (c.phase === 'loading') return body.replaceChildren(skeleton());
     if (c.phase !== 'ok') return body.replaceChildren(problem(c));
     const keep = body.scrollTop, v = demo ? demoTx(c) : view(c);
     if (!v) return body.replaceChildren(problem({ ...c, phase: 'simgone' }));
-    body.replaceChildren(...[hero(v), life(c, v, anim), !demo && inside(c), !demo && family(c), !demo && more(c, v),
-      demo && h('p', { class: 'sim-note', text: 'Simulada: con un servidor real (⚙) se ve por dentro.' })].filter(Boolean));
+    const rest = [!demo && inside(c), !demo && family(c), !demo && more(c, v),
+      demo && h('p', { class: 'sim-note', text: 'Simulada: con un servidor real (⚙) se ve por dentro.' })].filter(Boolean);
+    if (c.pre) { c.pre = false; if (!anim) rest.forEach(n => n.classList.add('late')); }       // lo recién llegado entra con un fundido
+    body.replaceChildren(hero(v), life(c, v, anim), ...rest);
     body.scrollTop = keep;
   }
 
   // Mientras llega: si la tx está en la escena ya se sabe su color y su tamaño (su cuadrado).
-  function skeleton() {
-    const e = cur.from;
+  // rest = true: solo lo que falta (el interior), debajo del avance.
+  function skeleton(rest) {
+    const e = cur.from, slow = h('p', { class: 'sk-t slow', text: 'Es de las gordas o el nodo va con calma. Tick tock.' });
+    if (rest) return h('div', { class: 'sk', 'aria-label': 'Buscando el detalle…', role: 'status' }, h('i', { class: 'sk-b sk-flow' }), slow);
     return h('div', { class: 'sk', 'aria-label': 'Buscando la transacción…', role: 'status' },
       h('div', { class: 'sk-hero' }, e ? h('div', { class: 'tx-sqw' }, square(e.col, e.vsize, 'pend')) : h('i', { class: 'sk-b sk-sq' }),
         h('div', {}, h('i', { class: 'sk-b sk-l1' }), h('i', { class: 'sk-b sk-l2' }))),
-      h('i', { class: 'sk-b sk-life' }), h('i', { class: 'sk-b sk-flow' }),
-            h('p', { class: 'sk-t slow', text: 'Es de las gordas o el nodo va con calma. Tick tock.' }));
+      h('i', { class: 'sk-b sk-life' }), h('i', { class: 'sk-b sk-flow' }), slow);
   }
 
   // El cuadrado de la tx: color = lo que paga, lado según sus vbytes (de 38 a 84 px).
@@ -283,19 +328,31 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     return sq;
   }
 
-  function problem(c) {
-    const host = (src.explorer || '').replace(/^https?:\/\//, '');
+  // Corto y útil: qué pasa y qué se puede hacer. Sin rutas, sin el hash y sin el nombre del nodo
+  // (puede ser uno privado). mini = debajo del avance: sin el dibujo, que ya hay bastante.
+  function problem(c, mini) {
+    const e = c.err, alt = src.backup && !src.onBackup ? src.backup.replace(/^https?:\/\//, '') : null;
+    const why = navigator.onLine === false ? 'Parece que no hay conexión.'
+      : e?.status === 429 ? 'Demasiadas consultas seguidas: dale un momento.'
+      : e?.both ? 'Y el respaldo tampoco.'
+      : e?.late ? 'Tarda demasiado en contestar.'
+      : e?.status ? `Contesta con un error (HTTP ${e.status}).`
+      : e?.kind === 'format' ? 'No se entiende su respuesta.' : 'No se pudo conectar.';
     const [icon, title, text] = c.phase === 'missing'
       ? ['∅', 'Este nodo no la conoce', 'Reemplazada (RBF), descartada o aún sin propagar. Revisa el txid.']
       : c.phase === 'gone'
       ? ['✕', 'Salió del mempool', 'Sin confirmar: reemplazada (RBF) o descartada.']
       : c.phase === 'simgone'
       ? ['∅', 'Ya no está en la simulación', 'Se minó y salió de pantalla.']
-      : ['⚠', 'El nodo no responde', `${host}: ${c.error || 'error de red'}.`];
-    return h('div', { class: 'prob ' + c.phase, role: 'alert' },
-      h('div', { class: 'prob-i', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}), h('i', {}), h('b', { text: icon })),
+      : ['⚠', c.via && alt ? `${alt} no responde` : 'El nodo no responde', why];
+    // con el respaldo apagado no se consulta a nadie más… salvo que lo pida quien mira, con este botón
+    const other = c.phase === 'error' && alt && !src.auto;
+    return h('div', { class: 'prob ' + c.phase + (mini ? ' mini' : ''), role: 'alert' },
+      !mini && h('div', { class: 'prob-i', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}), h('i', {}), h('b', { text: icon })),
       h('h3', { text: title }), h('p', { text }),
-      c.phase !== 'simgone' && h('button', { type: 'button', class: 'btn', text: 'Reintentar', onclick: () => { const id = c.txid; cur = null; open(id, { push: false }); } }));
+      c.phase !== 'simgone' && h('div', { class: 'prob-a' },
+        h('button', { type: 'button', class: 'btn', text: 'Reintentar', onclick: () => retry(cur) }),
+        other && h('button', { type: 'button', class: 'btn ghost', text: `Probar con ${alt}`, title: `Pedirle esta transacción a ${alt}`, onclick: () => retry(cur, 'backup') })));
   }
 
   const feeRate = tx => (tx.weight ? tx.fee / (tx.weight / 4) : 0);
@@ -317,6 +374,14 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     return { sim: true, cb: !!e.coinbase, rate: e.rate, eff: e.rate, fee: Math.round(e.fee || 0), vsize: Math.round(e.vsize), value: e.value,
       status: { confirmed: inBlock, height: inBlock ? m?.height : undefined, hash: inBlock ? m?.id : null, time: inBlock ? m?.timestamp : undefined } };
   }
+  // El avance: lo que la escena ya sabe de una tx real (su cuadrado), con la misma forma.
+  // De la coinbase no hay avance (su reparto no está en la escena), ni de lo que llegó sin tamaño.
+  function sceneTx(c) {
+    const e = scene.find(c.txid, false)?.e;
+    if (!e || e.ghost || e.coinbase || !(e.vsize > 0) || !(e.rate >= 0)) return null;
+    return { ...demoTx(c), sim: false, pre: true };
+  }
+  const model = c => (demo ? demoTx(c) : c.tx ? view(c) : sceneTx(c));
 
   // repinta solo el cuadrado y las cifras (p. ej. al confirmarse), sin tocar lo demás
   function hero_(c) { body.querySelector('.tx-hero')?.replaceWith(hero(view(c))); }
@@ -326,7 +391,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     const u = usd(), sq = square(v.cb ? '#ffffff' : feeCss(v.eff), v.vsize, v.status.confirmed ? 'ok' : 'pend');
     const kv = (k, val, sub) => h('div', {}, h('dt', { text: k }), h('dd', {}, h('b', { class: 'num', text: val }), sub ? h('small', { text: sub }) : null));
     const sub = v.cb && v.status.height != null ? subsidy(v.status.height) : 0;
-    const tags = v.sim ? [['Simulada', 'sim']] : [
+    const tags = v.sim ? [['Simulada', 'sim']] : v.pre ? [] : [
       [v.cb ? 'Coinbase' : v.taproot ? 'Taproot' : v.segwit ? 'SegWit' : 'Legacy', 'hi', 'Tipo de transacción'],
       !v.cb && !v.status.confirmed && v.rbf ? ['RBF', '', 'Señaliza RBF: puede reemplazarse por otra con más comisión'] : null,
     ].filter(Boolean);
@@ -341,7 +406,9 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
           v.cb ? [kv('Subsidio', fmtBTC(sub)), kv('Comisiones', fmtBTC(Math.max(0, v.sumOut - sub)))]
             : kv('Comisión', `${nf.format(v.fee)} sats`, u ? `≈ ${fmtUSD(v.fee / 1e8 * u)}` : ''),
           kv('Tamaño', `${nf.format(v.vsize)} vB`),
-          !v.cb && (v.sim ? v.value != null && kv('Mueve', fmtBTC(v.value)) : kv('Mueve', fmtBTC(v.sumOut), u ? `≈ ${fmtUSD(v.sumOut / 1e8 * u)}` : '')))));
+          !v.cb && (v.sim ? v.value != null && kv('Mueve', fmtBTC(v.value))
+            : v.pre ? v.value > 0 && kv('Mueve', fmtBTC(v.value), u ? `≈ ${fmtUSD(v.value / 1e8 * u)}` : '')
+            : kv('Mueve', fmtBTC(v.sumOut), u ? `≈ ${fmtUSD(v.sumOut / 1e8 * u)}` : '')))));
   }
 
   // Lo secundario, plegado: quien lo quiera lo abre.
@@ -389,7 +456,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
           ['MEMPOOL', 'PRÓXIMO BLOQUE', 'CADENA'].map((t, i) => h('i', { class: 'll-s s' + i }, h('span', { text: t }))), run),
         h('div', { class: 'll-cap' }));
       c.life.style.setProperty('--p', '0%');
-      if (anim && !reduce.matches) requestAnimationFrame(() => requestAnimationFrame(() => { if (c === cur) life(c, demo ? demoTx(c) || v : view(c), false); }));
+      if (anim && !reduce.matches) requestAnimationFrame(() => requestAnimationFrame(() => { if (c === cur) life(c, model(c) || v, false); }));
       else c.lifeReady = true;
     } else c.lifeReady = true;
     const el = c.life, st = v.status, P = proj(), cut = P[0]?.feeRange[0];
@@ -432,7 +499,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
           ratio != null && h('span', { class: 'num ' + (ratio >= 1 ? 'up' : 'down'), text: `${ratio >= 10 ? nf.format(Math.round(ratio)) : fix(ratio, ratio < 0.1 ? 2 : 1)}×` })),
         gap > 0 && h('p', { class: 'll-tip' },
           h('span', {}, 'Próximo bloque: ', h('b', { class: 'num', text: `≥ ${fmtRate(cut)} sat/vB` }), ' · le faltan ', h('b', { class: 'num', text: `${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : ''),
-          h('span', { class: 'how', title: v.rbf ? 'Señaliza RBF: quien la envió puede reemplazarla por otra con más comisión' : 'No señaliza RBF: lo seguro es CPFP, gastar una de sus salidas con una hija que pague por las dos',
+          !v.pre && h('span', { class: 'how', title: v.rbf ? 'Señaliza RBF: quien la envió puede reemplazarla por otra con más comisión' : 'No señaliza RBF: lo seguro es CPFP, gastar una de sus salidas con una hija que pague por las dos',
             text: v.rbf ? 'Salida: subir la fee (RBF)' : 'Salida: que una hija pague (CPFP)… o paciencia' })),
       ];
     }

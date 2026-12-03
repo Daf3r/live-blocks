@@ -37,6 +37,11 @@ const MAX_BODY = 8e6;               // bytes de una respuesta REST normal (un /s
 const MAX_BIG = 24e6;               // …de un bloque o una tx completos (una tx de 4 MWU en JSON)
 const MAX_WS = 16e6;                // caracteres de un mensaje del WebSocket
 const MAX_TXS = 30000;              // txs de un bloque / de la plantilla (un bloque real no pasa de ~16 000)
+const HEDGE_MS = 3000;              // si el principal tarda más en dar una tx, la misma petición sale también al respaldo
+const HEDGE_HOT = 60000;            // …y tras ganar el respaldo, durante este rato sale casi a la vez (el principal va lento)
+const TX_MS = 9000;                 // plazo total de una consulta de la vista de tx (la vista reintenta una vez)
+const TX_TTL = 20000, TX_TTL_OK = 600000;   // caché en memoria de txs: breve si esperan, larga si ya están en un bloque
+const TX_KEEP = 48;                 // …y acotada
 const MAX_IO = 20000;               // entradas o salidas de una tx
 const cap = (list, max) => (Array.isArray(list) ? (list.length > max ? list.slice(0, max) : list) : []);
 const badFormat = path => Object.assign(new Error(`respuesta no válida en ${path} (¿es una API de mempool?)`), { kind: 'format' });
@@ -138,6 +143,8 @@ export class MempoolSource extends Emitter {
     this.seq = 0;                   // secuencia de deltas del bloque proyectado
     this.lastResync = 0;
     this.alive = 0;                 // último mensaje recibido por el WebSocket
+    this.memo = new Map();          // caché en memoria de las txs consultadas (ver #memo)
+    this.slowAt = 0;                // última vez que el respaldo contestó una tx antes que el principal
   }
   #point(http) {
     this.http = http;
@@ -146,10 +153,13 @@ export class MempoolSource extends Emitter {
   }
 
   // fetch (JSON, o texto con as = 'text') con timeout, tamaño máximo y errores legibles
-  async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http) {
+  // `stop` (AbortSignal, opcional) la cancela desde fuera: el error lleva `stopped`.
+  async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http, stop = null) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
-    const late = () => Object.assign(new Error(`sin respuesta en ${ms / 1000} s (${path})`), { kind: 'network', late: true });
+    const late = () => Object.assign(new Error(`sin respuesta en ${ms / 1000} s (${path})`), stop?.aborted ? { kind: 'network', stopped: true } : { kind: 'network', late: true });
+    const halt = () => ctl.abort();
+    if (stop?.aborted) halt(); else stop?.addEventListener('abort', halt, { once: true });
     try {
       let r;
       try { r = await fetch(base + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' }); }
@@ -169,7 +179,39 @@ export class MempoolSource extends Emitter {
         if (text == null) throw big();
         return as === 'text' ? text : JSON.parse(text);
       } catch (e) { throw e.kind ? e : ctl.signal.aborted ? late() : badFormat(path); }
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); stop?.removeEventListener('abort', halt); }
+  }
+
+  // Petición «con cobertura» para lo que alguien está esperando a ver (la vista de una tx). Sale
+  // hacia el servidor activo; si a los HEDGE_MS no ha contestado (o falla antes por red, 5xx o 429),
+  // la misma petición sale además hacia el respaldo: gana la primera respuesta válida y la otra se
+  // cancela. Solo con el respaldo automático activado: sin él, nunca se consulta a un tercero.
+  // Una respuesta 4xx del principal (p. ej. 404) es una respuesta: no se le pregunta a nadie más.
+  // `via: 'backup'` la pide solo al respaldo (lo decide quien mira, con un botón).
+  hedged(path, { ms = TX_MS, as = 'json', max = MAX_BODY, via = null } = {}) {
+    if (via === 'backup' && this.backup && !this.onBackup) return this.json(path, ms, as, max, this.backup);
+    const alt = this.auto && !this.onBackup ? this.backup : null;
+    if (!alt) return this.json(path, ms, as, max);
+    return new Promise((resolve, reject) => {
+      const t0 = performance.now(), ctl = [new AbortController(), new AbortController()];
+      let done = false, second = false, e0 = null, e1 = null, timer = 0;
+      const end = (fn, v) => { done = true; clearTimeout(timer); ctl[0].abort(); ctl[1].abort(); fn(v); };
+      const fail = (i, e) => {
+        if (done) return;
+        if (i) { e1 = e; if (e0) end(reject, Object.assign(e0, { both: true })); return; }   // el respaldo falla antes: se espera al principal
+        e0 = e;
+        if (e.status >= 400 && e.status < 500 && e.status !== 429) return end(reject, e);    // respuesta definitiva del principal
+        if (!second) hedge(); else if (e1) end(reject, Object.assign(e0, { both: true }));   // los dos han fallado: cuenta el error del principal
+      };
+      const run = (i, base, left) => this.json(path, left, as, max, base, ctl[i].signal).then(v => {
+        if (done) return;
+        this.slowAt = i ? Date.now() : 0;          // ha ganado el respaldo: durante un rato la cobertura sale casi a la vez
+        end(resolve, v);
+      }, e => fail(i, e));
+      const hedge = () => { if (done || second) return; second = true; clearTimeout(timer); run(1, alt, Math.max(4000, ms - (performance.now() - t0))); };
+      timer = setTimeout(hedge, Date.now() - this.slowAt < HEDGE_HOT ? 250 : Math.min(HEDGE_MS, ms));
+      run(0, this.http, ms);
+    });
   }
 
   start() {
@@ -472,6 +514,7 @@ export class MempoolSource extends Emitter {
 
   #setTip(b, reorg) {
     this.tip = b;
+    if (reorg) this.memo.clear();                // lo confirmado puede haber dejado de estarlo
     this.emit('block', reorg ? { ...b, reorg: true } : b);
   }
 
@@ -533,26 +576,61 @@ export class MempoolSource extends Emitter {
 
   // ---------- una transacción (vista de detalle) ----------
   // Lanza un error con status 404 si el servidor no la conoce.
-  async fetchTx(txid) {
-    const t = normFullTx(await this.json(`/api/tx/${txid}`, 20000, 'json', MAX_BIG));
-    if (!t) throw badFormat('/api/tx/…');
-    return t;
+  // Las consultas de la vista van «con cobertura» (ver hedged) y pasan por una caché en memoria:
+  // reabrir una tx, o abrirla mientras la lista de seguidas la consulta, no repite la petición.
+  // `via: 'backup'` las pide al respaldo (botón «Probar con …» de la vista); `fresh` salta la caché.
+  async fetchTx(txid, { via = null, fresh = false } = {}) {
+    return this.#memo('tx:' + txid, fresh || !!via, async () => {
+      const t = normFullTx(await this.hedged(`/api/tx/${txid}`, { max: MAX_BIG, via }));
+      if (!t) throw badFormat('/api/tx/…');
+      return t;
+    }, t => (t.status.confirmed ? TX_TTL_OK : TX_TTL), t => t.nIn + t.nOut <= 4000);
   }
-  async fetchTxStatus(txid) { return normStatus(await this.json(`/api/tx/${txid}/status`, 10000)); }
+  async fetchTxStatus(txid, { via = null } = {}) {
+    const st = normStatus(await this.hedged(`/api/tx/${txid}/status`, { via }));
+    const hit = this.memo.get('tx:' + txid);
+    if (st.confirmed && hit?.v && !hit.v.status.confirmed) this.#forget(txid);      // ha cambiado: lo guardado ya no vale
+    return st;
+  }
   // Opcionales (no todas las instancias los tienen): devuelven null si faltan o fallan.
-  async fetchCpfp(txid) {
+  async fetchCpfp(txid, { via = null } = {}) {
     try {
-      const c = await this.json(`/api/v1/cpfp/${txid}`, 10000);
-      const best = TXID.test(c?.bestDescendant?.txid) ? [c.bestDescendant] : [];
-      return { rate: opt(c?.effectiveFeePerVsize), ancestors: normRel(c?.ancestors), descendants: normRel(c?.descendants?.length ? c.descendants : best) };
+      return await this.#memo('cpfp:' + txid, !!via, async () => {
+        const c = await this.hedged(`/api/v1/cpfp/${txid}`, { via });
+        const best = TXID.test(c?.bestDescendant?.txid) ? [c.bestDescendant] : [];
+        return { rate: opt(c?.effectiveFeePerVsize), ancestors: normRel(c?.ancestors), descendants: normRel(c?.descendants?.length ? c.descendants : best) };
+      }, () => TX_TTL);
     } catch { return null; }
   }
-  async fetchOutspends(txid) {
+  async fetchOutspends(txid, { via = null } = {}) {
     try {
-      const l = await this.json(`/api/tx/${txid}/outspends`, 10000);
-      return Array.isArray(l) ? cap(l, MAX_IO).map(o => ({ spent: o?.spent === true, txid: TXID.test(o?.txid) ? o.txid : null })) : null;
+      return await this.#memo('spends:' + txid, !!via, async () => {
+        const l = await this.hedged(`/api/tx/${txid}/outspends`, { via });
+        if (!Array.isArray(l)) throw badFormat('/api/tx/…/outspends');
+        return cap(l, MAX_IO).map(o => ({ spent: o?.spent === true, txid: TXID.test(o?.txid) ? o.txid : null }));
+      }, () => TX_TTL * 3, l => l.length <= 4000);
     } catch { return null; }
   }
+  // Caché en memoria (nunca en disco): clave → { v, until } o { p } mientras la petición vuela, de
+  // modo que dos interesados a la vez comparten una sola. Los errores no se guardan.
+  #memo(key, fresh, load, ttl, keep = () => true) {
+    const M = this.memo, hit = M.get(key);
+    const tip = this.tip?.height ?? 0;
+    if (hit?.p && !fresh) return hit.p;
+    if (hit && !hit.p && !fresh && Date.now() < hit.until && (hit.tip === undefined || hit.tip === tip)) return Promise.resolve(hit.v);
+    const p = load().then(v => {
+      if (M.get(key)?.p === p) M.delete(key);
+      if (keep(v)) {
+        // una tx sin confirmar deja de valer con cada bloque nuevo (puede haber entrado en él)
+        M.set(key, { v, until: Date.now() + ttl(v), tip: key.startsWith('tx:') && v.status?.confirmed ? undefined : tip });
+        if (M.size > TX_KEEP) M.delete(M.keys().next().value);
+      }
+      return v;
+    }, e => { if (M.get(key)?.p === p) M.delete(key); throw e; });
+    M.set(key, { p });
+    return p;
+  }
+  #forget(txid) { for (const k of ['tx:', 'cpfp:', 'spends:']) this.memo.delete(k + txid); }
   // Hash del bloque de una altura (buscador y ?block=); null si no existe o el servidor no lo da.
   async fetchBlockHash(height) {
     try { const t = (await this.json(`/api/block-height/${height}`, 10000, 'text', 256)).trim(); return TXID.test(t) ? t : null; } catch { return null; }
