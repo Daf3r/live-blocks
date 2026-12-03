@@ -1,4 +1,4 @@
-import { MempoolSource, parseApi } from './api.js';
+import { MempoolSource, parseApi, probeServer } from './api.js';
 import { DemoSource } from './demo.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
@@ -25,11 +25,16 @@ const store = {
 const askedApi = params.get('api');
 const base = parseApi(askedApi) || parseApi(store.get('lb.api')) || DEFAULT_API;
 const badApi = !demo && !!askedApi && !parseApi(askedApi);
-const host = demo ? 'demo' : base.replace(/^https?:\/\//, '');
+// Respaldo: mempool.space toma el relevo si el principal cae. Con el servidor por defecto va
+// activado (salvo que lo apagues); con tu propio mempool, apagado salvo que lo actives.
+const hostOf = u => u.replace(/^https?:\/\//, '');
+const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
+const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
+let host = demo ? 'demo' : hostOf(base);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- estado ----------
-const src = demo ? new DemoSource() : new MempoolSource({ base });
+const src = demo ? new DemoSource() : new MempoolSource({ base, backup: PUBLIC_API, auto: autoBackup });
 const scene = new Scene($('scene'));
 window.__scene = scene; window.__src = src;                // depuración
 const chain = [];                                         // metadatos de bloques, el más nuevo primero
@@ -38,8 +43,16 @@ let holding = false, held = [], holdToken = 0, holdTimer;
 let fitBlockSub = null;                                     // reajusta el subtítulo del bloque a su hueco
 
 document.body.classList.toggle('is-demo', demo);
-$('api-label').textContent = host;
-$('settings').setAttribute('aria-label', demo ? 'Modo demo. Cambiar el servidor de la API' : `Servidor de la API: ${host}. Cambiar`);
+// Indicador de servidor de la cabecera: host + (en ámbar) «respaldo» mientras se usa el secundario.
+function serverLabel() {
+  const bk = !demo && src.onBackup, b = $('settings');
+  $('api-label').textContent = bk ? `respaldo · ${host}` : host;
+  b.classList.toggle('bk', bk);
+  b.title = bk ? `${hostOf(base)} no responde: usando el respaldo y reintentando` : 'Servidores (tu nodo, tus reglas)';
+  b.setAttribute('aria-label', demo ? 'Modo demo. Servidores' : bk ? `Usando el respaldo ${host}: ${hostOf(base)} no responde. Servidores` : `Servidor: ${host}. Cambiar`);
+  $('dot').classList.toggle('bk', bk);
+}
+serverLabel();
 $('demo-badge').hidden = !demo;
 
 // ---------- leyenda ----------
@@ -67,17 +80,47 @@ function legendCut(rate) {
   lastCut = rate;
 }
 
-// ---------- ajustes ----------
-const cfg = $('cfg'), cfgForm = cfg.querySelector('form'), cfgUrl = $('cfg-url');
+// ---------- diálogo ⚙: principal, respaldo y tu propio mempool ----------
+const cfg = $('cfg'), cfgForm = cfg.querySelector('form'), cfgUrl = $('cfg-url'), cfgBk = $('cfg-backup');
+let bkTouched = false, testing = 0;
 const cfgBad = bad => { $('cfg-err').hidden = !bad; cfgUrl.setAttribute('aria-invalid', String(bad)); };
-$('settings').onclick = () => { cfgUrl.value = demo ? '' : base; cfgBad(false); cfg.showModal(); cfgUrl.select(); };
-cfgUrl.addEventListener('input', () => cfgBad(false));
+function cfgSync() {
+  const v = parseApi(cfgUrl.value), own = !!cfgUrl.value.trim() && v !== DEFAULT_API;
+  $('cfg-main').textContent = own ? (v ? hostOf(v) : '…') : hostOf(DEFAULT_API);
+  $('cfg-def').hidden = own;
+  // con tu propio servidor el respaldo no se activa solo: lo decides tú
+  if (!bkTouched) cfgBk.checked = own ? custom && autoBackup : (custom || backupPref !== '0');
+  const same = v === PUBLIC_API;                      // mempool.space no puede respaldarse a sí mismo
+  cfgBk.disabled = same; if (same) cfgBk.checked = false;
+  $('cfg-res').replaceChildren(); testing++;
+}
+$('settings').onclick = () => { cfgUrl.value = demo || !custom ? '' : base; bkTouched = false; cfgBad(false); cfgSync(); cfg.showModal(); cfgUrl.select(); };
+cfgUrl.addEventListener('input', () => { cfgBad(false); cfgSync(); });
+cfgBk.addEventListener('change', () => { bkTouched = true; });
+// Borrar mis datos locales: todo lo que esta página guarda en este navegador (claves lb.*)
+$('cfg-wipe').onclick = () => {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('lb.')) localStorage.removeItem(k); } catch { /* sin almacenamiento */ }
+  const q = new URLSearchParams(location.search); q.delete('api');
+  location.assign(pageUrl(q));
+};
+// Probar conexión: altura por REST (latencia) y WebSocket; nada interno del nodo
+$('cfg-test').onclick = async () => {
+  const res = $('cfg-res'), raw = cfgUrl.value.trim(), url = raw ? parseApi(raw) : DEFAULT_API, my = ++testing;
+  if (!url) { cfgBad(true); cfgUrl.focus(); return; }
+  res.className = ''; res.textContent = 'Probando…';
+  const r = await probeServer(url);
+  if (my !== testing) return;                          // cambió la URL o se cerró el diálogo mientras tanto
+  res.className = r.ok && r.ws ? 'ok' : r.ok ? 'warn' : 'ko';
+  res.replaceChildren(...(r.ok
+    ? [el('b', '', r.ws ? '✓' : '!'), ` ${nf.format(r.ms)} ms · bloque ${nf.format(r.height)} · WebSocket ${r.ws ? '✓' : '✗'}`]
+    : [el('b', '', '✗'), ' ' + r.error]));
+};
 // clic fuera del diálogo (en el fondo): cancelar
 cfg.addEventListener('click', ev => {
   const r = cfg.getBoundingClientRect();
   if (ev.target === cfg && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)) cfg.close('cancel');
 });
-// Enter en el campo = Guardar (sin esto, el botón por defecto del formulario sería «Cancelar»)
+// Enter en el campo = Guardar (sin esto, el botón por defecto del formulario sería otro)
 cfgUrl.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); cfgForm.requestSubmit(cfgForm.querySelector('[value="save"]')); } });
 // Guardar una URL que no vale no cierra el diálogo: se explica qué se espera
 cfgForm.addEventListener('submit', ev => {
@@ -85,15 +128,18 @@ cfgForm.addEventListener('submit', ev => {
 });
 cfg.addEventListener('close', () => {
   const act = cfg.returnValue, v = parseApi(cfgUrl.value);
-  cfg.returnValue = '';                            // un Esc posterior no repite la última acción
+  cfg.returnValue = ''; testing++;                 // un Esc posterior no repite la última acción
   if (!act || act === 'cancel') return;
   const params = new URLSearchParams(location.search);       // la URL de ahora (puede llevar ?tx=)
   params.delete('api'); params.delete('demo'); params.delete('every');
   if (act === 'demo') params.set('demo', '1');
-  else if (act === 'default' || (act === 'save' && !v)) store.del('lb.api');
+  else if (act === 'default') { store.del('lb.api'); store.del('lb.backup'); }
   else {
-    const url = act === 'public' ? PUBLIC_API : v;
-    if (!store.set('lb.api', url)) params.set('api', url);     // sin almacenamiento: al menos va en la URL
+    const own = v && v !== DEFAULT_API ? v : null;
+    if (!own) store.del('lb.api');
+    else if (!store.set('lb.api', own)) params.set('api', own);    // sin almacenamiento: al menos va en la URL
+    // el respaldo solo se guarda si se aparta de lo normal (propio: apagado; por defecto: encendido)
+    if (cfgBk.checked === !own || own === PUBLIC_API) store.del('lb.backup'); else store.set('lb.backup', cfgBk.checked ? '1' : '0');
   }
   const to = pageUrl(params);
   // misma URL (p. ej. solo cambió lo guardado): recargar; asignarla no navegaría si lleva #ancla
@@ -102,7 +148,9 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
+let closeTx = null;                                 // se enlaza al crear la vista de tx
 function showGuide(open, remember = !open) {
+  if (open) closeTx?.();                            // la guía y una tx, nunca a la vez
   guide.hidden = !open;
   $('help').setAttribute('aria-expanded', String(open));
   if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
@@ -147,8 +195,8 @@ scene.historyTarget = id => {
 let errTimer;
 src.on('status', s => {
   const dot = $('dot');
-  dot.className = 'dot ' + ({ ok: 'on', degraded: 'warn', error: 'err' }[s.state] || '');
-  const txt = { ok: 'Conectado en vivo', degraded: 'Conexión parcial: reintentando', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
+  dot.className = 'dot ' + ({ ok: 'on', degraded: 'warn', error: 'err' }[s.state] || '') + (src.onBackup ? ' bk' : '');
+  const txt = { ok: src.onBackup ? `En vivo por el respaldo (${host})` : 'Conectado en vivo', degraded: 'Conexión parcial: reintentando', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
   dot.title = s.error ? `${txt} · ${s.error}` : txt;
   dot.setAttribute('aria-label', dot.title);
   clearTimeout(errTimer);
@@ -159,7 +207,7 @@ src.on('status', s => {
     const b = $('banner'), acts = el('div', 'acts');
     const btn = (t, a) => { const x = el('button', '', t); x.type = 'button'; x.dataset.a = a; return x; };
     const demoLink = el('a', '', 'Ver la demo'); demoLink.href = '?demo=1';
-    acts.append(btn('Reintentar', 'retry'), btn('Cambiar servidor', 'cfg'), demoLink);
+    acts.append(btn('Reintentar', 'retry'), src.backup && !src.onBackup ? btn(`Usar ${hostOf(src.backup)}`, 'backup') : '', btn('Cambiar servidor', 'cfg'), demoLink);
     b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
     b.hidden = false;
   }, 5000);
@@ -168,7 +216,20 @@ $('banner').addEventListener('click', ev => {
   const a = ev.target.closest('[data-a]')?.dataset.a;
   if (a === 'retry') location.reload();
   if (a === 'cfg') $('settings').click();
+  if (a === 'backup') { $('banner').hidden = true; src.useBackup(); }
 });
+
+// Cambio de servidor en caliente (principal ↔ respaldo): la escena sigue con lo que tiene; la
+// plantilla del servidor nuevo llega entera y la sustituye. Lo retenido del anterior se descarta.
+src.on('server', s => {
+  host = hostOf(s.base);
+  held = [];
+  serverLabel();
+  $('banner').hidden = true; clearTimeout(errTimer);
+  note(s.backup ? `Respaldo: ${host}` : `De vuelta en ${host}`);
+});
+// La vuelta al principal espera a un momento tranquilo: nunca a mitad de la animación de un bloque.
+setInterval(() => { if (src.returnReady && !holding && !scene.flight && !document.hidden) src.restore(); }, 1000);
 
 // ---------- datos en vivo ----------
 src.on('tx', txs => txs.forEach(t => scene.addTx(t)));
@@ -723,6 +784,7 @@ const txv = createTxView({
   findBlock: hash => chain.find(b => b.id === hash),
   showBlock: meta => { if (meta.id !== viewing?.id) showBlock(meta); },
 });
+closeTx = () => { if (txv.isOpen) txv.close(); };
 addEventListener('popstate', () => {               // atrás/adelante del navegador: la URL manda
   const t = new URLSearchParams(location.search).get('tx');
   if (t && txv.open(t, { push: false })) return;

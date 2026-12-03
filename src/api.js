@@ -21,7 +21,11 @@ export class Emitter {
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const STALE_MS = 90000;             // sin un solo mensaje (ni pong) en este tiempo, el WebSocket se da por colgado
+const STALE_MS = 60000;             // sin un solo mensaje (ni pong) en este tiempo, el WebSocket se da por colgado
+// Respaldo automático (ver #strike y #probe): el principal se da por caído al sumar FAIL_POINTS
+// en FAIL_WINDOW; estando en el respaldo, se le sondea con calma hasta que responde bien
+const FAIL_WINDOW = 120000, FAIL_POINTS = 3;
+const PROBE_MS = 60000, PROBE_MAX = 600000, PROBE_GOOD = 2;
 
 // Nada de lo que manda el servidor se da por bueno: los números se convierten (o se
 // descartan) aquí, así la interfaz nunca pinta «NaN» ni recibe texto donde espera cifras.
@@ -108,12 +112,24 @@ async function limited(r, max, ctl) {
   }
 }
 
+// Retry-After en segundos (0 si no viene o no se puede leer por CORS), con tope de 15 min
+const retryAfter = r => { const v = +r.headers.get('retry-after'); return Number.isFinite(v) && v > 0 ? Math.min(v, 900) : 0; };
+const flaky = e => e?.kind === 'network' || e?.status >= 500 || e?.status === 429;   // fallos que cuentan como «caído»
+
 export class MempoolSource extends Emitter {
-  constructor({ base, pollMs = 2000 }) {
+  // base: servidor principal. backup: servidor de respaldo (opcional). auto: si se conmuta solo
+  // al respaldo cuando el principal cae (si no, solo a mano con useBackup()).
+  constructor({ base, backup = null, auto = false, pollMs = 2000 }) {
     super();
-    this.http = base.replace(/\/+$/, '');             // ya validada y sin /api (parseApi)
-    this.wsUrl = this.http.replace(/^http/, 'ws') + '/api/v1/ws';
-    this.explorer = this.http;
+    this.primary = base.replace(/\/+$/, '');          // ya validada y sin /api (parseApi)
+    this.backup = backup && backup.replace(/\/+$/, '') !== this.primary ? backup.replace(/\/+$/, '') : null;
+    this.auto = !!auto && !!this.backup;
+    this.onBackup = false;
+    this.gen = 0;                   // cambia con cada conmutación: las respuestas del servidor anterior se descartan
+    this.strikes = [];              // fallos recientes del principal [{t, n}]
+    this.flaps = 0;                 // conmutaciones seguidas (alargan el sondeo de vuelta)
+    this.probeOk = 0; this.probeFails = 0; this.returnReady = false;
+    this.#point(this.primary);
     this.pollMs = pollMs;
     this.seen = new Set();          // txids ya emitidos como 'tx' (acotado)
     this.hashes = new Map();        // altura → hash de los últimos bloques (reorgs)
@@ -122,6 +138,11 @@ export class MempoolSource extends Emitter {
     this.seq = 0;                   // secuencia de deltas del bloque proyectado
     this.lastResync = 0;
     this.alive = 0;                 // último mensaje recibido por el WebSocket
+  }
+  #point(http) {
+    this.http = http;
+    this.wsUrl = http.replace(/^http/, 'ws') + '/api/v1/ws';
+    this.explorer = http;
   }
 
   // fetch (JSON, o texto con as = 'text') con timeout, tamaño máximo y errores legibles
@@ -140,7 +161,7 @@ export class MempoolSource extends Emitter {
           ? 'el navegador bloquea un servidor http:// desde una página https:// (usa https)'
           : 'no se pudo conectar (servidor caído, URL incorrecta o CORS bloqueado)'), { kind: 'network' });
       }
-      if (!r.ok) throw Object.assign(new Error(`el servidor respondió HTTP ${r.status} en ${path}`), { status: r.status });
+      if (!r.ok) throw Object.assign(new Error(`el servidor respondió HTTP ${r.status} en ${path}`), { status: r.status, retryAfter: retryAfter(r) });
       const big = () => Object.assign(new Error(`respuesta demasiado grande en ${path}`), { kind: 'format' });
       if (+r.headers.get('content-length') > max) { ctl.abort(); throw big(); }
       try {
@@ -172,7 +193,7 @@ export class MempoolSource extends Emitter {
   stop() {
     this.stopped = true;
     clearInterval(this.slow);
-    clearTimeout(this.pollTimer); clearTimeout(this.bootTimer); clearTimeout(this.wsTimer);
+    clearTimeout(this.pollTimer); clearTimeout(this.bootTimer); clearTimeout(this.wsTimer); clearTimeout(this.probeTimer);
     document.removeEventListener('visibilitychange', this.onVis);
     removeEventListener('online', this.onVis);
     this.#lost(this.sock);
@@ -194,14 +215,20 @@ export class MempoolSource extends Emitter {
   // ---------- carga inicial (con reintentos) ----------
   async #bootstrap() {
     clearTimeout(this.bootTimer);
+    const g = this.gen, first = !this.tip && this.auto && !this.onBackup;   // con respaldo, la primera carga no espera 15 s
     try {
-      if (!this.#ingest(await this.json('/api/v1/blocks'))) throw badFormat('/api/v1/blocks');
+      const list = await this.json('/api/v1/blocks', first ? 8000 : 15000);
+      if (g !== this.gen) return;
+      if (!this.#ingest(list)) throw badFormat('/api/v1/blocks');
       this.#rest(true);
       this.boots = 0;
       this.#refreshStats();
     } catch (e) {
+      if (g !== this.gen) return;
       console.warn('live-blocks:', e.message);
       this.#rest(false, e);
+      this.#strike(this.tip ? 1 : FAIL_POINTS, 'no carga');             // sin nada que enseñar: al respaldo ya
+      if (g !== this.gen) return;
       this.bootTimer = setTimeout(() => this.#bootstrap(), Math.min(30000, 2000 * 2 ** (this.boots = (this.boots || 0) + 1)));
     }
   }
@@ -212,15 +239,16 @@ export class MempoolSource extends Emitter {
   #mempool(count, vsize) { if (Number.isFinite(+count) && Number.isFinite(+vsize)) this.emit('mempool', { count: +count, vsize: +vsize }); }
 
   #refreshStats() {
-    this.json('/api/v1/fees/recommended').then(f => this.#fees(f)).catch(() => {});
-    this.json('/api/v1/fees/mempool-blocks').then(p => this.#projected(p)).catch(() => {});
-    this.json('/api/mempool').then(m => this.#mempool(m?.count, m?.vsize)).catch(() => {});
+    const g = this.gen, same = f => v => { if (g === this.gen) f(v); };
+    this.json('/api/v1/fees/recommended').then(same(f => this.#fees(f))).catch(() => {});
+    this.json('/api/v1/fees/mempool-blocks').then(same(p => this.#projected(p))).catch(() => {});
+    this.json('/api/mempool').then(same(m => this.#mempool(m?.count, m?.vsize))).catch(() => {});
   }
 
   #slowTick() {
     if (document.hidden) return;
     if (!this.wsOk) { this.#checkTip(); this.#refreshStats(); }   // sin WebSocket: sondeo de respaldo
-    else this.json('/api/v1/fees/mempool-blocks').then(p => this.#projected(p)).catch(() => {});
+    else { const g = this.gen; this.json('/api/v1/fees/mempool-blocks').then(p => { if (g === this.gen) this.#projected(p); }).catch(() => {}); }
   }
 
   // ---------- WebSocket ----------
@@ -230,25 +258,36 @@ export class MempoolSource extends Emitter {
     const old = this.sock;                            // el anterior se suelta sin esperar a su cierre
     this.sock = null;
     try { old?.close(); } catch { /* nada */ }
-    let ws, ping;
+    let ws, ping, mute, got = false;
     try { ws = new WebSocket(this.wsUrl); } catch (e) { return this.#reconnect(e); }
     this.sock = ws;
+    // un servidor que ni acepta ni rechaza dejaría el socket «conectando» minutos
+    const opening = setTimeout(() => { if (ws.readyState === 0) this.#lost(ws); }, 8000);
     ws.onopen = () => {
+      clearTimeout(opening);
       if (this.sock !== ws) return;
-      this.alive = Date.now();
+      const t0 = this.alive = Date.now();
+      // un mempool contesta al init al momento: si abre y calla, no sirve (proxy que no retransmite…)
+      mute = setTimeout(() => { if (this.sock === ws && !got) this.#lost(ws); }, 10000);
+      let beat = t0;
       this.seq = 0;
       ws.send(JSON.stringify({ action: 'init' }));
       ws.send(JSON.stringify({ action: 'want', data: ['blocks', 'stats', 'mempool-blocks'] }));
       ws.send(JSON.stringify({ 'track-mempool-block': 0 }));
       ping = setInterval(() => {                      // un latido por socket (se apaga con su cierre)
-        if (Date.now() - this.alive > STALE_MS) return this.#lost(ws);   // conexión colgada
+        const now = Date.now(), slept = now - beat > 45000;       // el propio temporizador se paró: equipo suspendido
+        beat = now;
+        if (now - this.alive > STALE_MS) {                         // conexión colgada: abierta pero sin datos
+          if (!slept) this.#strike(FAIL_POINTS - 1, 'sin datos');   // casi definitivo: un fallo más y al respaldo
+          return this.#lost(ws);
+        }
         if (ws.readyState === 1) ws.send(JSON.stringify({ action: 'ping' }));
-      }, 30000);
+      }, 20000);
       this.#ws(true);
     };
     ws.onmessage = ev => {
       if (this.sock !== ws) return;
-      this.alive = Date.now();
+      this.alive = Date.now(); got = true;
       this.retry = 0;                                 // solo una conexión que habla reinicia el backoff
       try {
         if (typeof ev.data !== 'string' || ev.data.length > MAX_WS) throw new Error('mensaje no válido o demasiado grande');
@@ -257,11 +296,13 @@ export class MempoolSource extends Emitter {
       catch (e) { if (!this.warned) { this.warned = true; console.warn('live-blocks: mensaje del WebSocket ignorado:', e.message); } }
     };
     ws.onclose = () => {
-      clearInterval(ping);
+      clearInterval(ping); clearTimeout(opening); clearTimeout(mute);
       if (this.sock !== ws) return;
       this.sock = null;
       this.#ws(false);
-      this.#reconnect();
+      const g = this.gen;
+      this.#strike(1, 'WebSocket');
+      if (g === this.gen) this.#reconnect();
     };
     ws.onerror = () => { try { ws.close(); } catch { /* nada */ } };
   }
@@ -273,7 +314,76 @@ export class MempoolSource extends Emitter {
     this.sock = null;
     try { ws.close(); } catch { /* nada */ }          // su onclose apaga el latido
     this.#ws(false);
-    this.#reconnect();
+    if (this.stopped) return;
+    const g = this.gen;
+    this.#strike(1, 'WebSocket');
+    if (g === this.gen) this.#reconnect();
+  }
+
+  // ---------- respaldo automático ----------
+  // Cada fallo del principal suma puntos; al llegar a FAIL_POINTS dentro de FAIL_WINDOW se pasa
+  // al respaldo. Un tropiezo suelto caduca solo (histéresis); con la pestaña oculta o sin red en
+  // el equipo no se cuenta nada: ahí el problema no es el servidor.
+  #strike(n, why) {
+    if (!this.auto || this.onBackup || this.stopped || document.hidden || navigator.onLine === false) return;
+    const now = Date.now();
+    this.strikes = this.strikes.filter(s => now - s.t < FAIL_WINDOW);
+    this.strikes.push({ t: now, n });
+    if (this.strikes.reduce((a, s) => a + s.n, 0) >= FAIL_POINTS) this.#switch(true, why);
+  }
+
+  // Cambio de servidor sin recargar: se sueltan el socket y los temporizadores del anterior y se
+  // arranca con el nuevo. Lo que es de la cadena (tip, hashes) y los txids ya emitidos se
+  // conservan: el mismo bloque o la misma tx no se anuncian dos veces. La plantilla del próximo
+  // bloque llega entera por el WebSocket nuevo y sustituye a la anterior.
+  #switch(toBackup, why) {
+    if (this.stopped || this.onBackup === toBackup || (toBackup && !this.backup)) return;
+    const now = Date.now();
+    if (toBackup) { this.flaps = now - (this.backAt || 0) < 600000 ? this.flaps + 1 : 1; this.since = now; }
+    else this.backAt = now;
+    this.onBackup = toBackup;
+    this.gen++;
+    this.#point(toBackup ? this.backup : this.primary);
+    clearTimeout(this.pollTimer); clearTimeout(this.bootTimer); clearTimeout(this.wsTimer); clearTimeout(this.probeTimer);
+    const old = this.sock; this.sock = null;
+    try { old?.close(); } catch { /* nada */ }
+    this.wsOk = false; this.restOk = undefined; this.lastErr = null; this.polling = false;
+    this.retry = 0; this.seq = 0; this.pollFails = 0; this.boots = 0; this.strikes = [];
+    this.probeOk = 0; this.probeFails = 0; this.returnReady = false;
+    this.emit('server', { base: this.http, backup: toBackup, why });
+    this.#status();
+    this.#bootstrap(); this.#connect(); this.#poll();
+    if (toBackup) this.#probeLater();
+  }
+  // A mano (p. ej. desde el aviso de error cuando el respaldo automático está apagado).
+  useBackup() { this.#switch(true, 'a mano'); }
+  // Vuelta al principal: la decide la interfaz en un momento tranquilo, cuando returnReady.
+  restore() { if (this.onBackup && this.returnReady) this.#switch(false, 'recuperado'); }
+
+  // Sondeo ligero del principal mientras se usa el respaldo: la altura de la cadena, cada ~60 s
+  // con jitter (más espaciado si falla o si ya ha habido idas y venidas; respeta Retry-After).
+  #probeLater(extra = 0) {
+    clearTimeout(this.probeTimer);
+    if (this.stopped || !this.onBackup) return;
+    const ms = Math.min(PROBE_MAX, PROBE_MS * 2 ** (this.probeFails + Math.min(3, this.flaps - 1)));
+    this.probeTimer = setTimeout(() => this.#probe(), Math.max(extra * 1000, ms * (0.8 + Math.random() * 0.4)));
+  }
+  async #probe() {
+    if (this.stopped || !this.onBackup) return;
+    if (document.hidden || navigator.onLine === false) return this.#probeLater();     // en pausa
+    const g = this.gen, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+    let wait = 0;
+    try {
+      const r = await fetch(this.primary + '/api/blocks/tip/height', { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+      if (!r.ok) { wait = retryAfter(r); throw new Error('HTTP ' + r.status); }
+      const h = +(await limited(r, 32, ctl));
+      // responde, y además va al día (un nodo atascado varios bloques atrás no cuenta como bueno)
+      if (!Number.isInteger(h) || (this.tip && h < this.tip.height - 2)) throw new Error('altura');
+      this.probeFails = 0;
+      if (g === this.gen && ++this.probeOk >= PROBE_GOOD && !this.returnReady) { this.returnReady = true; this.emit('primary-ready'); }
+    } catch { this.probeOk = 0; this.probeFails = Math.min(3, this.probeFails + 1); }
+    finally { clearTimeout(timer); }
+    if (g === this.gen && !this.returnReady) this.#probeLater(wait);
   }
 
   #message(m) {
@@ -353,7 +463,8 @@ export class MempoolSource extends Emitter {
     this.#prune();
     this.#setTip(b, reorg);
     // nos saltamos bloques (p. ej. pestaña dormida o reconexión): rellenar el historial
-    if (gap) this.json('/api/v1/blocks/' + b.height).then(l => { l = normBlocks(l); if (l.length) this.emit('blocks', l); }).catch(() => {});
+    const g = this.gen;
+    if (gap) this.json('/api/v1/blocks/' + b.height).then(l => { l = normBlocks(l); if (l.length && g === this.gen) this.emit('blocks', l); }).catch(() => {});
   }
 
   #setTip(b, reorg) {
@@ -368,12 +479,14 @@ export class MempoolSource extends Emitter {
   }
 
   async #checkTip() {
+    const g = this.gen;
     try {
       const h = +(await this.json('/api/blocks/tip/height', 10000, 'text'));
+      if (g !== this.gen) return;
       if (!Number.isInteger(h)) throw badFormat('/api/blocks/tip/height');
-      if (this.tip && h > this.tip.height) this.#ingest(await this.json('/api/v1/blocks/' + h));
+      if (this.tip && h > this.tip.height) { const l = await this.json('/api/v1/blocks/' + h); if (g !== this.gen) return; this.#ingest(l); }
       this.#rest(true);
-    } catch (e) { this.#rest(false, e); }
+    } catch (e) { if (g !== this.gen) return; this.#rest(false, e); if (flaky(e)) this.#strike(1, 'HTTP'); }
   }
 
   // ---------- txs nuevas (muestra) ----------
@@ -381,18 +494,24 @@ export class MempoolSource extends Emitter {
     if (this.stopped || this.polling) return;                 // nunca dos sondeos a la vez
     clearTimeout(this.pollTimer);
     let wait = this.pollMs;
+    const g = this.gen;
     if (!document.hidden) {                                   // en segundo plano no gastamos red
       this.polling = true;
       try {
         const list = await this.json('/api/mempool/recent', 10000);
+        if (g !== this.gen) return;                           // respuesta del servidor anterior: fuera
         if (!Array.isArray(list)) throw badFormat('/api/mempool/recent');
         this.#fresh(list);
         this.pollFails = 0;
         this.#rest(true);
       } catch (e) {
+        if (g !== this.gen) return;
         // si el servidor falla (o limita peticiones) no se le insiste cada 2 s: 4, 8, 16, 32 s
-        wait = this.pollMs * 2 ** (this.pollFails = Math.min(4, (this.pollFails || 0) + 1));
+        // (y si dice cuánto esperar con Retry-After, se le hace caso)
+        wait = Math.max(this.pollMs * 2 ** (this.pollFails = Math.min(4, (this.pollFails || 0) + 1)), (e.retryAfter || 0) * 1000);
         this.#rest(false, e);
+        if (flaky(e)) this.#strike(1, 'HTTP');
+        if (g !== this.gen) return;                           // acaba de conmutar: el sondeo nuevo ya está en marcha
       }
       this.polling = false;
     }
@@ -473,4 +592,36 @@ export function parseApi(raw) {
   const plain = u.protocol === 'http:' && (LOCAL.test(u.hostname) || globalThis.location?.protocol === 'http:');
   if (u.protocol !== 'https:' && !plain) return null;
   return (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/api(\/v1)?$/i, '').replace(/\/+$/, '');
+}
+
+// «Probar conexión» del diálogo ⚙: altura por REST (con su latencia medida desde el navegador) y
+// si el WebSocket abre. Solo lo que ya es público en la API estándar: nada de versión, peers ni
+// otros datos internos del nodo. Nunca lanza.
+export async function probeServer(base) {
+  const out = { ok: false, ms: null, height: null, ws: false, error: null };
+  const get = async (path, max) => {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(base + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await limited(r, max, ctl);
+    } finally { clearTimeout(timer); }
+  };
+  try {
+    const t0 = performance.now();
+    const h = +(await get('/api/blocks/tip/height', 32));
+    out.ms = Math.round(performance.now() - t0);
+    if (!Number.isInteger(h) || h < 0) throw new Error('no parece una API de mempool');
+    out.height = h; out.ok = true;
+  } catch (e) {
+    out.error = e.name === 'AbortError' ? 'sin respuesta en 8 s' : /^HTTP|^no parece/.test(e.message) ? e.message : 'no se pudo conectar (caído, URL incorrecta o CORS)';
+    return out;
+  }
+  const ws = new Promise(res => {
+    let s; const end = v => { clearTimeout(t); try { s?.close(); } catch { /* nada */ } res(v); };
+    const t = setTimeout(() => end(false), 6000);
+    try { s = new WebSocket(base.replace(/^http/, 'ws') + '/api/v1/ws'); s.onopen = () => end(true); s.onerror = () => end(false); } catch { end(false); }
+  });
+  out.ws = await ws;
+  return out;
 }

@@ -60,7 +60,7 @@
       <kbd aria-hidden="true">/</kbd>
     </form>
     <button id="help" type="button" title="Cómo leer esto (atajo: ?)" aria-label="Ayuda: cómo leer esto" aria-controls="guide" aria-expanded="false">?</button>
-    <button id="settings" type="button" title="Cambiar de servidor (tu nodo, tus reglas)"><span aria-hidden="true">⚙</span><span id="api-label">mempool.polarzero.dev</span></button>
+    <button id="settings" type="button" title="Servidores (tu nodo, tus reglas)"><span aria-hidden="true">⚙</span><span id="api-label">mempool.polarzero.dev</span></button>
   </div>
 </header>
 
@@ -138,17 +138,20 @@
 
 <dialog id="cfg" aria-labelledby="cfg-t">
   <form method="dialog">
-    <h2 id="cfg-t">Tu nodo, tus reglas</h2>
-    <p>La URL de tu mempool (API de mempool.space, con CORS).</p>
-    <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://mempool.polarzero.dev" aria-label="URL del servidor" aria-describedby="cfg-err">
-    <p id="cfg-err" class="err" role="alert" hidden>URL no válida. Ejemplo: <code>https://mi-mempool.ejemplo.com</code> (solo https).</p>
+    <h2 id="cfg-t">Servidores</h2>
+    <p class="srv"><span>Principal</span><b id="cfg-main">mempool.polarzero.dev</b><i id="cfg-def">por defecto</i></p>
+    <label class="fld" for="cfg-url">Tu propio mempool</label>
+    <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://… (vacío = por defecto)" aria-describedby="cfg-err cfg-hint">
+    <p id="cfg-err" class="err" role="alert" hidden>URL no válida: solo <code>https://</code> (o <code>http://localhost</code>).</p>
+    <label class="sw" title="Si el principal no responde, se usa mempool.space hasta que vuelva"><input id="cfg-backup" type="checkbox" role="switch"><i aria-hidden="true"></i><span>Respaldo <b>mempool.space</b></span><small id="cfg-hint">si el principal falla</small></label>
+    <p class="test"><button id="cfg-test" type="button">Probar conexión</button><output id="cfg-res" for="cfg-url" aria-live="polite"></output></p>
     <div class="acts">
-      <button value="cancel" formnovalidate>Cancelar</button>
       <button value="demo" formnovalidate>Demo</button>
-      <button value="default" formnovalidate title="Volver al servidor por defecto">Por defecto</button>
-      <button value="public" formnovalidate>mempool.space</button>
+      <button value="default" formnovalidate title="Principal por defecto y respaldo activado">Restaurar</button>
+      <button value="cancel" formnovalidate>Cancelar</button>
       <button value="save" class="primary">Guardar</button>
     </div>
+    <p class="priv">El servidor elegido ve lo que consultas. Sin cookies ni analítica: tus ajustes viven en este navegador. <button id="cfg-wipe" type="button">Borrar mis datos locales</button></p>
   </form>
 </dialog>
 

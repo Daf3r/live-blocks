@@ -1,7 +1,7 @@
 /* live-blocks · negro profundo, naranja Bitcoin y cifras en monoespaciada */
 :root{
   --bg:#050505;--bg2:#0a0a0b;--panel:#0f0f11;--panel2:#151518;--line:#1d1d21;--line2:#2b2b31;
-  --fg:#f5f1e8;--dim:#a29c91;--mute:#837e75;--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;--ok:#46d483;--err:#ff5a4f;
+  --fg:#f5f1e8;--dim:#a29c91;--mute:#837e75;--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;--ok:#46d483;--err:#ff5a4f;--amb:#ffc43d;
   --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,"Liberation Mono",monospace;
   --glow:0 0 18px rgba(247,147,26,.45);--pad:18px;
@@ -68,6 +68,7 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .dot.on{background:var(--ok);animation:beat 2.4s infinite}
 .dot.warn{background:var(--or)}
 .dot.err{background:var(--err);box-shadow:0 0 0 3px rgba(255,90,79,.22)}
+.dot.bk.on,.dot.bk.warn{background:var(--amb)}
 @keyframes beat{0%{box-shadow:0 0 0 0 rgba(70,212,131,.5)}70%,100%{box-shadow:0 0 0 8px rgba(70,212,131,0)}}
 .badge{font:800 10px var(--sans);letter-spacing:.08em;color:#120800;background:var(--or);padding:3px 7px;border-radius:4px;white-space:nowrap}
 
@@ -106,6 +107,7 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 #help{width:31px;padding:6px 0;font-weight:700}
 #api-label{margin-left:6px}
 #settings:hover,#help:hover{color:var(--or);border-color:var(--or)}
+#settings.bk{color:var(--amb);border-color:rgba(255,196,61,.45)}
 
 /* ---------- escena ---------- */
 main{position:relative;min-height:0;overflow:hidden;
@@ -309,19 +311,42 @@ button.blk:hover{border-color:var(--or);transform:translateY(-2px);color:var(--f
 @keyframes cpulse{0%{border-color:var(--or);box-shadow:0 0 0 0 rgba(247,147,26,.45),0 0 16px rgba(247,147,26,.3)}100%{box-shadow:0 0 0 9px rgba(247,147,26,0)}}
 @keyframes pop{from{transform:translateX(-40px) scale(.8);opacity:0}}
 
-dialog{background:#0c0c0d;color:var(--fg);border:1px solid var(--line2);border-top:3px solid var(--or);border-radius:12px;padding:20px;width:min(460px,calc(100% - 32px));box-shadow:0 30px 80px #000}
+dialog{margin:auto;max-height:calc(100dvh - 24px);overflow:auto;background:#0c0c0d;color:var(--fg);border:1px solid var(--line2);border-top:3px solid var(--or);border-radius:12px;padding:20px;width:min(460px,calc(100% - 32px));box-shadow:0 30px 80px #000}
 dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(3px)}
 dialog h2{font:900 14px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--or)}
 dialog p{color:var(--dim);font-size:13px;margin:6px 0 12px}
-dialog input{width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:7px;padding:9px 11px;font:13px var(--mono);outline:none}
-dialog input:focus{border-color:var(--or)}
+dialog .srv{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;margin:14px 0 12px;min-width:0}
+dialog .srv span,dialog .fld{font:700 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+dialog .srv b{font:600 13px var(--mono);color:var(--fg);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog .srv i{font:normal 600 10px var(--sans);color:var(--or);border:1px solid rgba(247,147,26,.4);border-radius:99px;padding:1px 7px;white-space:nowrap}
+dialog .fld{display:block;margin-bottom:6px}
+dialog input[type=text]{width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:7px;padding:9px 11px;font:13px var(--mono);outline:none}
+dialog input[type=text]:focus{border-color:var(--or)}
 dialog input[aria-invalid="true"]{border-color:var(--err)}
 dialog .err{color:#ff9a8c;font-size:12px;margin:8px 0 0}
 dialog code{font:12px var(--mono);color:var(--fg)}
-dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+/* interruptor del respaldo: una casilla real (teclado, lectores) con aspecto de palanca */
+dialog .sw{display:flex;align-items:center;gap:9px;margin-top:14px;font:13px var(--sans);color:var(--fg);cursor:pointer}
+dialog .sw input{position:absolute;opacity:0;width:34px;height:20px;margin:0;cursor:pointer}
+dialog .sw i{flex:0 0 34px;height:20px;border-radius:99px;background:var(--panel2);border:1px solid var(--line2);position:relative;transition:background .15s,border-color .15s}
+dialog .sw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--mute);transition:transform .15s,background .15s}
+dialog .sw input:checked+i{background:rgba(247,147,26,.22);border-color:var(--or)}
+dialog .sw input:checked+i::after{transform:translateX(14px);background:var(--or)}
+dialog .sw input:focus-visible+i{outline:2px solid var(--or);outline-offset:2px}
+dialog .sw input:disabled+i{opacity:.4}
+dialog .sw b{font-weight:600}
+dialog .sw small{color:var(--mute);font-size:11.5px;margin-left:auto}
+dialog .test{display:flex;align-items:center;gap:10px;margin:14px 0 0;min-height:30px}
+dialog output{font:11.5px var(--mono);color:var(--dim);min-width:0;overflow-wrap:anywhere}
+dialog output.ok b{color:var(--ok)}dialog output.warn b{color:var(--amb)}dialog output.ko,dialog output.ko b{color:#ff9a8c}
+dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+dialog .acts>:first-child{margin-right:auto}
 dialog button{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:7px 12px;font:600 12px var(--sans)}
 dialog button:hover{border-color:var(--or)}
 dialog .primary{background:var(--or);border-color:var(--or);color:#120800}
+dialog .priv{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--mute);line-height:1.5}
+dialog .priv button{background:none;border:0;padding:0;font:inherit;color:var(--dim);text-decoration:underline;text-underline-offset:2px}
+dialog .priv button:hover{color:var(--or)}
 
 /* ---------- vista de transacción (tx.js) ---------- */
 /* Panel propio: la tx como su cuadrado, su línea de vida y sus sats por dentro.
@@ -564,6 +589,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .tools{gap:6px;flex:1 1 0;min-width:0;justify-content:flex-end}
   #search{flex:0 1 150px;min-width:0}
   #search input,#search input:focus{width:100%;padding-right:8px}
+  dialog{padding:18px 16px}dialog .acts{gap:6px}dialog button{padding:7px 10px}
   #search kbd{display:none}
   #settings{width:31px;padding:6px 0}
   .tpl{gap:4px}.tpl b{padding:2px 5px}
