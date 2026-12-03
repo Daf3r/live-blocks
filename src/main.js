@@ -1,4 +1,4 @@
-import { createSource } from './api.js';
+import { MempoolSource, parseApi } from './api.js';
 import { DemoSource } from './demo.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
@@ -9,9 +9,17 @@ const params = new URLSearchParams(location.search);
 const DEFAULT_API = 'https://mempool.polarzero.dev';   // instancia propia por defecto
 const PUBLIC_API = 'https://mempool.space';
 const demo = params.has('demo');
-// la URL del servidor se guarda sin barras finales ni sufijo /api (o /api/v1): vale cualquiera de las dos formas
-const normApi = u => u.trim().replace(/\/+$/, '').replace(/\/api(\/v1)?$/i, '').replace(/\/+$/, '');
-const base = normApi(params.get('api') || localStorage.getItem('lb.api') || DEFAULT_API);
+// localStorage puede faltar o estar bloqueado (cookies desactivadas, iframe aislado): nunca debe tumbar la página
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* sin almacenamiento */ } },
+};
+// El servidor: ?api= manda sobre lo guardado con ⚙; ambos se validan (solo http/https) y se
+// normalizan sin barras finales ni sufijo /api. Si ?api= no vale, se ignora y se avisa.
+const askedApi = params.get('api');
+const base = parseApi(askedApi) || parseApi(store.get('lb.api')) || DEFAULT_API;
+const badApi = !demo && !!askedApi && !parseApi(askedApi);
 const host = demo ? 'demo' : base.replace(/^https?:\/\//, '');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -38,7 +46,7 @@ const HALVING = 210_000;
 const subsidy = h => Math.floor(5_000_000_000 / 2 ** Math.floor(h / HALVING));   // sats
 
 // ---------- estado ----------
-const src = demo ? new DemoSource() : createSource({ base });
+const src = demo ? new DemoSource() : new MempoolSource({ base });
 const scene = new Scene($('scene'));
 window.__scene = scene; window.__src = src;                // depuración
 const history = [];                                         // metadatos de bloques, el más nuevo primero
@@ -48,12 +56,18 @@ let fitBlockSub = null;                                     // reajusta el subt�
 
 document.body.classList.toggle('is-demo', demo);
 $('api-label').textContent = host;
+$('settings').setAttribute('aria-label', demo ? 'Modo demo. Cambiar el servidor de la API' : `Servidor de la API: ${host}. Cambiar`);
 $('demo-badge').hidden = !demo;
 
 // ---------- leyenda ----------
 $('legend-bar').style.background = legendGradient;
-$('legend-ticks').innerHTML = LEGEND_TICKS.map(([v, label, major]) =>
-  `<i class="${major ? 'maj' : ''}" style="left:${(feePos(v) * 100).toFixed(1)}%">${label ? `<span>${label}</span>` : ''}</i>`).join('');
+$('legend-ticks').replaceChildren(...LEGEND_TICKS.map(([v, label, major]) => {
+  const i = document.createElement('i');         // sin estilos en línea en el HTML: la CSP no los permite
+  if (major) i.className = 'maj';
+  i.style.left = (feePos(v) * 100).toFixed(1) + '%';
+  if (label) { const s = document.createElement('span'); s.textContent = label; i.append(s); }
+  return i;
+}));
 function legendMark(rate) {
   const m = $('legend-mark');
   if (rate == null) { m.hidden = true; return; }
@@ -83,24 +97,40 @@ function nextMotto(first) {
 nextMotto(true); setInterval(nextMotto, 9000);
 
 // ---------- ajustes ----------
-const cfg = $('cfg');
-$('settings').onclick = () => { $('cfg-url').value = demo ? '' : base; cfg.showModal(); };
+const cfg = $('cfg'), cfgForm = cfg.querySelector('form'), cfgUrl = $('cfg-url');
+const cfgBad = bad => { $('cfg-err').hidden = !bad; cfgUrl.setAttribute('aria-invalid', String(bad)); };
+$('settings').onclick = () => { cfgUrl.value = demo ? '' : base; cfgBad(false); cfg.showModal(); cfgUrl.select(); };
+cfgUrl.addEventListener('input', () => cfgBad(false));
+// Enter en el campo = Guardar (sin esto, el botón por defecto del formulario sería «Cancelar»)
+cfgUrl.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); cfgForm.requestSubmit(cfgForm.querySelector('[value="save"]')); } });
+// Guardar una URL que no vale no cierra el diálogo: se explica qué se espera
+cfgForm.addEventListener('submit', ev => {
+  if (ev.submitter?.value === 'save' && cfgUrl.value.trim() && !parseApi(cfgUrl.value)) { ev.preventDefault(); cfgBad(true); cfgUrl.focus(); }
+});
 cfg.addEventListener('close', () => {
-  const act = cfg.returnValue, v = normApi($('cfg-url').value);
+  const act = cfg.returnValue, v = parseApi(cfgUrl.value);
+  cfg.returnValue = '';                            // un Esc posterior no repite la última acción
   if (!act || act === 'cancel') return;
   params.delete('api'); params.delete('demo'); params.delete('every');
   if (act === 'demo') params.set('demo', '1');
-  else if (act === 'default' || !v) localStorage.removeItem('lb.api');
-  else if (act === 'public') localStorage.setItem('lb.api', PUBLIC_API);
-  else localStorage.setItem('lb.api', /^https?:\/\//.test(v) ? v : 'https://' + v);
+  else if (act === 'default' || (act === 'save' && !v)) store.del('lb.api');
+  else {
+    const url = act === 'public' ? PUBLIC_API : v;
+    if (!store.set('lb.api', url)) params.set('api', url);     // sin almacenamiento: al menos va en la URL
+  }
   location.search = params.toString();
 });
 
 // ---------- guía ----------
 const guide = $('guide');
-guide.hidden = !!localStorage.getItem('lb.guide') || innerWidth < 760;
-$('guide-x').onclick = () => { guide.hidden = true; localStorage.setItem('lb.guide', '1'); };
-$('help').onclick = () => { guide.hidden = !guide.hidden; if (guide.hidden) localStorage.setItem('lb.guide', '1'); };
+function showGuide(open, remember = !open) {
+  guide.hidden = !open;
+  $('help').setAttribute('aria-expanded', String(open));
+  if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
+}
+showGuide(!store.get('lb.guide') && innerWidth >= 760, false);
+$('guide-x').onclick = () => { showGuide(false); $('help').focus(); };
+$('help').onclick = () => showGuide(guide.hidden);
 
 // ---------- etiquetas sobre el canvas ----------
 scene.onLayout = L => {
@@ -125,8 +155,8 @@ scene.onLayout = L => {
 };
 scene.computeRects();
 // el bloque saliente se encoge hacia la primera tarjeta del historial (la cadena)
-scene.historyTarget = () => {
-  const c = document.querySelector('#history .blk canvas');
+scene.historyTarget = id => {
+  const c = cards.get(id)?.cv || document.querySelector('#history .blk canvas');
   if (!c) return null;
   const a = c.getBoundingClientRect(), b = $('scene').getBoundingClientRect();
   if (!a.width) return null;
@@ -165,7 +195,7 @@ src.on('tx', txs => txs.forEach(t => scene.addTx(t)));
 src.on('projection', p => (holding ? held.push(p) : scene.applyProjection(p)));
 let mem = null;
 src.on('mempool', m => { mem = m; $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); });
-src.on('inflow', v => { inflow = v; $('s-inflow').textContent = nf.format(Math.round(v)); });
+src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').textContent = nf.format(Math.round(v)); });
 src.on('fees', f => {
   lastFees = f;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
@@ -181,7 +211,7 @@ src.on('price', p => {
   $('st-moscow').title = `Moscow time: 1 $ = ${nf.format(sats)} sats (precio de ${host})`;
   if (first && viewing?.thumb && !scene.flight) blockLabel(viewing);   // añade el ≈ USD a la cabecera
 });
-src.on('projected', list => { proj = list || []; renderProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); });
+src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); });
 
 function setFee(id, rate) {
   const el = $(id);
@@ -252,10 +282,10 @@ function feedRate() {
   const el = $('feed-rate');
   const avg = recentVs.length >= 5 ? recentVs.reduce((a, b) => a + b, 0) / recentVs.length : 0;
   if (inflow != null && avg) {
-    el.innerHTML = `≈ <em>${fix(inflow / avg, 1)}</em> tx/s · <em>${nf.format(Math.round(inflow))}</em> vB/s`;
+    setHTML(el, `≈ <em>${fix(inflow / avg, 1)}</em> tx/s · <em>${nf.format(Math.round(inflow))}</em> vB/s`);
     el.title = `${nf.format(Math.round(inflow))} vB/s según ${host}; tx/s estimado con el tamaño medio (${nf.format(Math.round(avg))} vB) de las txs que ves llegar. La lista es una muestra.`;
   } else {
-    el.innerHTML = `<em>+${nf.format(scene.arrivalsPerMin())}</em>/min vistas`;
+    setHTML(el, `<em>+${nf.format(scene.arrivalsPerMin())}</em>/min vistas`);
     el.title = 'Txs que has visto llegar en el último minuto (una muestra).';
   }
 }
@@ -320,11 +350,21 @@ src.on('block', b => {
   mergeHistory([b]);
   b = history.find(h => h.id === b.id) || b;
   renderHistory();
-  holding = true; holdToken = token + 1;
+  // Con la pestaña oculta solo se prepara el primer bloque que llega (su animación espera a que
+  // vuelvas); los siguientes no se descargan (~1 MB cada uno): al volver se muestra el último.
+  if (document.hidden) {
+    if (awayBlock) { lateBlock = b; updateHeight(false); return; }
+    awayBlock = true;
+  }
+  arrive(b);
+});
+let awayBlock = false, lateBlock = null;
+function arrive(b) {
+  holding = true; holdToken = token + 1;           // la plantilla espera a que el bloque esté dibujado
   clearTimeout(holdTimer); holdTimer = setTimeout(release, 25000);
   celebrate(b);
   showBlock(b, { animate: true });
-});
+}
 
 function release() { holding = false; clearTimeout(holdTimer); const q = held; held = []; q.forEach(p => scene.applyProjection(p)); }
 
@@ -340,14 +380,15 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
     blkMsg(`Descargando ${meta.tx_count ? nf.format(meta.tx_count) + ' txs' : 'el bloque'}… <small>tick tock</small>`);
   }, animate ? 0 : 400);
   try {
-    const txs = await src.fetchBlockSummary(meta.id, meta);
+    // un bloque ya descargado (está en la cadena con su miniatura) no se vuelve a pedir: ~1 MB menos
+    const txs = meta.thumb?.ordered || await src.fetchBlockSummary(meta.id, meta);
     if (my !== token) return;                               // llegó otro bloque mientras cargaba
     if (!txs?.length) throw new Error('respuesta vacía');
     if (txs[0].unknown) {                                   // instancia sin /summary: solo sabemos txids
       txs.forEach(t => {
         const e = scene.pool.get(t.txid);
         if (e) Object.assign(t, { fee: e.fee, vsize: e.vsize, value: e.value, rate: e.rate, unknown: false });
-        else Object.assign(t, { vsize: 200, rate: meta.extras?.medianFee ?? 1 });
+        else Object.assign(t, { vsize: 200, rate: meta.extras?.medianFee ?? 1, unknown: false });
       });
     }
     const r = scene.setBlock(meta, txs, { animate: animate && meta === viewing, first });
@@ -400,7 +441,7 @@ function blockLabel(meta, o = {}) {
     if (n) bits.push(`<span class="num">${nf.format(Math.round(n * k))}</span> txs`);
     if (fees != null) bits.push(`fees <span class="num">${fmtBTC(fees * k)}</span>${usd && drop < 2 ? ` <span class="usd">≈ ${fmtUSD(fees * k / 1e8 * usd)}</span>` : ''}`);
     if (meta.extras?.medianFee != null && drop < 1) bits.push(`~${fmtRate(meta.extras.medianFee)} sat/vB`);
-    if (meta.timestamp) bits.push(`<span class="ago" data-ts="${meta.timestamp}">${ago(meta.timestamp)}</span>`);
+    if (meta.timestamp) bits.push(`<span class="ago" data-ts="${+meta.timestamp || 0}">${ago(meta.timestamp)}</span>`);
     if (o.loading) bits.push('<span class="loading">descargando…</span>');
     sub.innerHTML = bits.map(b => `<span class="bit">${b}</span>`).join('<i class="sep">·</i>');
   };
@@ -431,7 +472,7 @@ scene.onSettle = kind => {
 // ---------- el momento del bloque ----------
 let toastTimer, pendingCelebrate = null;
 function celebrate(b) {
-  if (document.hidden) { pendingCelebrate = b; return; }
+  if (document.hidden) { pendingCelebrate = b; updateHeight(false); return; }   // la altura sí se actualiza (título de la pestaña)
   pendingCelebrate = null;
   const t = $('toast');
   $('toast-kicker').textContent = b.reorg ? '⚠ REORG · DON\'T TRUST, VERIFY' : demo ? '⛏ BLOQUE MINADO · SIMULADO' : '⛏ ¡EL BLOQUE LLEGÓ!';
@@ -447,7 +488,14 @@ function celebrate(b) {
   }
   updateHeight(true);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && pendingCelebrate) celebrate(pendingCelebrate); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  awayBlock = false;
+  const late = lateBlock && (history.find(h => h.id === lateBlock.id) || history[0]);
+  lateBlock = null;
+  if (late) arrive(late);                          // llegaron más bloques mientras no mirabas: el último, ahora
+  else if (pendingCelebrate) celebrate(pendingCelebrate);
+});
 
 // "number go up": la altura de la cabecera sube con estilo
 let nguTimer;
@@ -502,37 +550,69 @@ function feeProfile(c, W, H, range, fill, alpha) {
   for (let y = H / 10; y < h; y += H / 10) c.fillRect(0, Math.round(y), W, 1);
 }
 
-function card(tag, cls, head, lines, draw) {
-  const d = document.createElement(tag);
-  d.className = 'blk ' + cls;
-  if (tag === 'button') d.type = 'button';
-  const cv = document.createElement('canvas'); cv.width = cv.height = 96; draw(cv);
-  const t = document.createElement('span'); t.className = 'txt';
-  t.innerHTML = `<b>${head}</b>` + lines.map(l => `<span>${l}</span>`).join('');
-  d.append(cv, t);
-  return d;
+// Tarjeta de bloque (miniatura + 3 líneas). Las tarjetas se crean una vez y se actualizan en
+// su sitio: conservan el foco del teclado, el hover y las animaciones en curso.
+function card(tag, cls) {
+  const el = document.createElement(tag);
+  el.className = 'blk ' + cls;
+  if (tag === 'button') el.type = 'button';
+  const cv = document.createElement('canvas'); cv.width = cv.height = 96;
+  const txt = document.createElement('span'), head = document.createElement('b'), l1 = document.createElement('span'), l2 = document.createElement('span');
+  txt.className = 'txt'; txt.append(head, l1, l2);
+  el.append(cv, txt);
+  return { el, cv, head, l1, l2, drawn: null };
 }
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+const flipEase = 'cubic-bezier(.2,.9,.25,1)';
 
+const cards = new Map();                                   // id del bloque → tarjeta
+let lastTop = null, lastActive = null;
 function renderHistory() {
   const box = $('history');
-  box.replaceChildren(...history.map((m, i) => {
-    const mf = m.extras?.medianFee;
-    const d = card('button', `${m.id === viewing?.id ? 'active' : ''} ${i === 0 ? 'tip' : ''}`, '#' + nf.format(m.height),
-      [(m.tx_count ? nf.format(m.tx_count) + ' txs' : '') + (mf != null ? ` · ~${fmtRate(mf)}` : ''),
-       m.timestamp ? `<span class="ago" data-ts="${m.timestamp}">${ago(m.timestamp)}</span>` : ''], cv => drawThumb(cv, m));
-    d.setAttribute('aria-label', `Bloque ${m.height}${m.extras?.pool?.name ? ', ' + m.extras.pool.name : ''}`);
-    d.title = `Ver el bloque ${nf.format(m.height)}${m.extras?.pool?.name ? ' · ' + m.extras.pool.name : ''}`;
-    d.onclick = () => { if (m.id !== viewing?.id) showBlock(m); };
-    return d;
-  }));
+  const was = !reduce.matches && box.children.length ? [...box.children].map(el => [el, el.getBoundingClientRect().left]) : null;
+  const els = history.map((m, i) => {
+    let c = cards.get(m.id);
+    if (!c) {
+      c = card('button', '');
+      c.el.dataset.id = m.id;
+      c.el.onclick = () => { const cur = history.find(h => h.id === m.id); if (cur && cur.id !== viewing?.id) showBlock(cur); };
+      c.el.addEventListener('animationend', () => c.el.classList.remove('new'));
+      c.l2.className = 'ago';
+      cards.set(m.id, c);
+    }
+    const active = m.id === viewing?.id, mf = m.extras?.medianFee, pool = m.extras?.pool?.name;
+    c.el.classList.toggle('active', active);
+    c.el.classList.toggle('tip', i === 0);
+    if (active) c.el.setAttribute('aria-current', 'true'); else c.el.removeAttribute('aria-current');
+    setText(c.head, '#' + nf.format(m.height));
+    setText(c.l1, (m.tx_count ? nf.format(m.tx_count) + ' txs' : '') + (mf != null ? ` · ~${fmtRate(mf)}` : ''));
+    if (m.timestamp) c.l2.dataset.ts = m.timestamp; else delete c.l2.dataset.ts;
+    setText(c.l2, m.timestamp ? ago(m.timestamp) : '');
+    c.el.setAttribute('aria-label', `Bloque ${nf.format(m.height)}${pool ? ', ' + pool : ''}${active ? ' (en pantalla)' : ''}`);
+    c.el.title = active ? `Bloque ${nf.format(m.height)}${pool ? ' · ' + pool : ''} (en pantalla)` : `Ver el bloque ${nf.format(m.height)}${pool ? ' · ' + pool : ''}`;
+    const key = m.thumb || 'perfil';                       // la miniatura solo se repinta si cambia
+    if (c.drawn !== key) { c.drawn = key; drawThumb(c.cv, m); }
+    return c.el;
+  });
+  els.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });
+  while (box.children.length > els.length) box.lastChild.remove();
+  for (const [id, c] of cards) if (!c.el.isConnected) cards.delete(id);
+  const top = history[0]?.id, fresh = top && top !== lastTop;
+  if (fresh) { if (lastTop) cards.get(top).el.classList.add('new'); lastTop = top; }
+  // la cadena avanza: las tarjetas que ya estaban se deslizan a su nuevo sitio
+  if (was) for (const [el, x] of was) {
+    if (!el.isConnected) continue;
+    const dx = x - el.getBoundingClientRect().left;
+    if (Math.abs(dx) > 1) el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 560, easing: flipEase });
+  }
   // que el bloque que se está viendo (o el recién llegado) quede a la vista en la cadena
-  box.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduce.matches ? 'auto' : 'smooth' });
-  if (history[0] && history[0].id !== renderHistory.lastTop) {
-    if (renderHistory.lastTop) box.firstChild?.classList.add('new');
-    renderHistory.lastTop = history[0].id;
+  if (fresh || viewing?.id !== lastActive) {
+    lastActive = viewing?.id;
+    box.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduce.matches ? 'auto' : 'smooth' });
   }
 }
 
+const projCards = [];
 let projSig = null, projPulse = 0;
 function renderProjected() {
   const box = $('projected');
@@ -540,19 +620,27 @@ function renderProjected() {
   const changed = projSig != null && sig !== projSig && performance.now() - projPulse > 4500;   // pulso, como mucho cada ~5 s
   if (changed) projPulse = performance.now();
   projSig = sig;
-  box.replaceChildren(...proj.slice(0, 3).map((p, i) => {
-    const min = p.feeRange?.[0];
-    const d = card('div', 'next', `+${i + 1}`, [`≥ ${fmtRate(min ?? p.medianFee)} sat/vB`, `${nf.format(p.nTx)} txs · ≈ ${(i + 1) * 10} min`],
-      cv => {
-        const c = cv.getContext('2d'), fill = Math.min(1, p.blockVSize / 1e6), h = cv.height;
-        c.save(); c.translate(0, h - h * fill);
-        feeProfile(c, cv.width, h, p.feeRange?.length ? p.feeRange : [p.medianFee], 1, 0.75);
-        c.restore();
-      });
-    d.title = `Bloque estimado +${i + 1}: ${nf.format(p.nTx)} txs, ${fmtVsize(p.blockVSize)}, mediana ~${fmtRate(p.medianFee)} sat/vB`;
-    if (i === 0 && changed && !reduce.matches) d.classList.add('pulse');
-    return d;
-  }).reverse());                                          // +1 pegado a "ahora", como el mempool al bloque
+  const list = proj.slice(0, 3);
+  while (projCards.length < list.length) { const c = card('div', 'next'); projCards.push(c); box.prepend(c.el); }   // +1 pegado a "ahora", como el mempool al bloque
+  while (projCards.length > list.length) projCards.pop().el.remove();
+  list.forEach((p, i) => {
+    const c = projCards[i], min = p.feeRange?.[0], range = p.feeRange?.length ? p.feeRange : [p.medianFee];
+    setText(c.head, `+${i + 1}`);
+    setText(c.l1, `≥ ${fmtRate(min ?? p.medianFee)} sat/vB`);
+    setText(c.l2, `${nf.format(p.nTx)} txs · ≈ ${(i + 1) * 10} min`);
+    c.el.title = `Bloque estimado +${i + 1}: ${nf.format(p.nTx)} txs, ${fmtVsize(p.blockVSize)}, mediana ~${fmtRate(p.medianFee)} sat/vB`;
+    const fill = Math.min(1, p.blockVSize / 1e6);
+    const key = `${Math.round(fill * 48)}|${range.map(feeCss).join()}`;       // solo se repinta si cambia lo que se ve
+    if (c.drawn !== key) {
+      c.drawn = key;
+      const x = c.cv.getContext('2d'), h = c.cv.height;
+      x.clearRect(0, 0, c.cv.width, h);
+      x.save(); x.translate(0, h - h * fill);
+      feeProfile(x, c.cv.width, h, range, 1, 0.75);
+      x.restore();
+    }
+    if (i === 0 && changed && !reduce.matches) { c.el.classList.remove('pulse'); void c.el.offsetWidth; c.el.classList.add('pulse'); }
+  });
 }
 
 // relojes: "hace X" en etiquetas y tarjetas, y el tic-tac desde el último bloque
@@ -560,8 +648,13 @@ setInterval(() => {
   document.querySelectorAll('.ago[data-ts]').forEach(el => { el.textContent = ago(+el.dataset.ts); });
   const top = history[0];
   if (top?.timestamp) $('s-ago').textContent = '⏱ ' + clock(top.timestamp);
+  if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
   poolLabel();
 }, 1000);
+
+// los textos que se recalculan cada segundo solo tocan el DOM si cambian
+const lastHTML = new WeakMap();
+const setHTML = (el, html) => { if (lastHTML.get(el) !== html) { lastHTML.set(el, html); el.innerHTML = html; } };
 
 function poolLabel() {
   const st = scene.stats;
@@ -570,7 +663,7 @@ function poolLabel() {
   else if (st.total) bits.push(`<span class="num">${nf.format(st.total)}</span> txs vistas desde que llegaste`);
   if (scene.projMode && st.out) bits.push(`<span class="num">${nf.format(st.out)}</span> a la cola`);
   if (scene.projMode && st.bandVsize) bits.push(`<span class="num">${fmtVsize(st.bandVsize)}</span>`);
-  $('pool-sub').innerHTML = bits.join('<i class="sep">·</i>');
+  setHTML($('pool-sub'), bits.join('<i class="sep">·</i>'));
   feedRate();
   // lo que no cabe en pantalla: datos reales del mempool completo (no inventamos cuadrados)
   const F = scene.free, deep = $('deep');
@@ -586,32 +679,32 @@ function poolLabel() {
     const arrow = scene.vertical ? '↑' : '←';
     const nb = Math.round(restVs / 1e6);
     const blocks = nb < 1 ? 'menos de <span class="num">1</span> bloque' : `≈ <span class="num">${nf.format(nb)}</span> ${nb === 1 ? 'bloque' : 'bloques'}`;
-    deep.querySelector('div').innerHTML = !scene.projMode
+    setHTML(deep.querySelector('div'), !scene.projMode
       ? `<b>${arrow} EL MEMPOOL ENTERO</b><span><span class="num">${nf.format(mem.count)}</span> txs · ${fmtVsize(mem.vsize)}</span><small>aquí ves las que llegan desde que abriste</small>`
       : rest < 50 || restVs < 50_000        // casi vacío: todo lo que espera cabe en el próximo bloque
       ? `<b>✓ MEMPOOL LIMPIO</b><span>${row ? 'todo cabe en el próximo bloque' : 'todo lo que espera cabe en el próximo bloque'}</span><small>fees al mínimo: buen momento para consolidar</small>`
       : row
       ? `<b>${arrow} LA COLA SIGUE</b><span>+<span class="num">${nf.format(rest)}</span> txs · ${blocks}</span>`
-      : `<b>${arrow} LA COLA SIGUE</b><span><span class="num">${nf.format(rest)}</span> txs más esperando</span><span>${blocks} de cola</span><small>paciencia de hodler</small>`;
+      : `<b>${arrow} LA COLA SIGUE</b><span><span class="num">${nf.format(rest)}</span> txs más esperando</span><span>${blocks} de cola</span><small>paciencia de hodler</small>`);
   }
   const empty = !scene.pool.size;
   $('pool-empty').hidden = !empty;
-  if (empty) $('pool-empty').querySelector('div').innerHTML = scene.block.ents.length
-    ? 'Esperando transacciones…<small>stay humble, stack sats</small>' : 'Conectando con el mempool…<small>tu nodo, tus reglas</small>';
+  if (empty) setHTML($('pool-empty').querySelector('div'), scene.block.ents.length
+    ? 'Esperando transacciones…<small>stay humble, stack sats</small>' : 'Conectando con el mempool…<small>tu nodo, tus reglas</small>');
 }
 
 // ---------- tooltip (ratón: al pasar; táctil/clic: fijado con acciones) ----------
 const tip = $('tip'), cv = $('scene');
 let pinned = null;
-function statusText(e) {
+function status(e) {                                // [clase, texto]: en qué punto del camino está la tx
   const h = scene.block.meta?.height;
   switch (scene.where(e)) {
-    case 'coinbase': return `<span class="st ok">⛏ Coinbase: sats recién emitidos (${fmtBTC(subsidy(h || 0))} de subsidio)</span>`;
-    case 'block': return `<span class="st ok">✓ Confirmada en el bloque #${nf.format(h)}. Inmutable.</span>`;
-    case 'next': return '<span class="st next">▸ Entra en el próximo bloque (estimado)</span>';
-    case 'likely': return '<span class="st next">▸ Paga como para entrar en el próximo bloque</span>';
-    case 'wait': return '<span class="st wait">◂ A la cola: paga menos que el corte actual</span>';
-    default: return '<span class="st wait">Sin confirmar</span>';
+    case 'coinbase': return ['ok', `⛏ Coinbase: sats recién emitidos (${fmtBTC(subsidy(h || 0))} de subsidio)`];
+    case 'block': return ['ok', `✓ Confirmada en el bloque #${nf.format(h)}. Inmutable.`];
+    case 'next': return ['next', '▸ Entra en el próximo bloque (estimado)'];
+    case 'likely': return ['next', '▸ Paga como para entrar en el próximo bloque'];
+    case 'wait': return ['wait', '◂ A la cola: paga menos que el corte actual'];
+    default: return ['wait', 'Sin confirmar'];
   }
 }
 function tipHTML(e, full) {
@@ -622,12 +715,12 @@ function tipHTML(e, full) {
     ['Valor', e.value != null ? fmtBTC(e.value) : '—'],
     e.time && e.where === 'pool' ? ['Vista', ago(e.time)] : null,
   ].filter(Boolean);
-  const real = !demo && /^[0-9a-f]{64}$/.test(e.id);
-  return `<div class="t-rate"><i style="background:${e.col}"></i><b>${e.coinbase ? 'coinbase' : fmtRate(r) + ' <small>sat/vB</small>'}</b>${tag}</div>
+  const real = !demo && /^[0-9a-f]{64}$/.test(e.id), [cls, txt] = status(e);
+  return `<div class="t-rate"><i></i><b>${e.coinbase ? 'coinbase' : fmtRate(r) + ' <small>sat/vB</small>'}</b>${tag}</div>
     <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-    ${statusText(e)}
+    <span class="st ${cls}">${txt}</span>
     <code>${esc(e.id.slice(0, 16))}…${esc(e.id.slice(-8))}</code>
-    ${full ? `<div class="t-act">${real ? `<a href="${esc(src.explorer)}/tx/${e.id}" target="_blank" rel="noopener">Ver en el explorador ↗</a>` : '<span class="mute">tx simulada</span>'}<button type="button" data-copy="${esc(e.id)}">Copiar txid</button></div>` : ''}`;
+    ${full ? `<div class="t-act">${real ? `<a href="${esc(src.explorer)}/tx/${e.id}" target="_blank" rel="noopener noreferrer">Ver en el explorador ↗</a>` : '<span class="mute">tx simulada</span>'}<button type="button" data-copy="${esc(e.id)}">Copiar txid</button></div>` : ''}`;
 }
 function placeTip(x, y) {
   const w = tip.offsetWidth, h = tip.offsetHeight;
@@ -638,6 +731,7 @@ function showTip(e, x, y, full = false) {
   tip.hidden = false;
   tip.classList.toggle('pinned', full);
   tip.innerHTML = tipHTML(e, full);
+  tip.querySelector('.t-rate i').style.background = e.col;
   placeTip(x, y);
   legendMark(e.coinbase ? null : e.rate);
 }
@@ -645,8 +739,10 @@ function hideTip() { tip.hidden = true; legendMark(null); }
 function entScreen(e) { const r = cv.getBoundingClientRect(); return [r.left + e.x + e.s / 2, r.top + e.y + e.s / 2]; }
 function pin(e, x, y) {
   pinned = e; scene.select(e);
-  if (x == null) [x, y] = entScreen(e);
+  const keys = x == null;                          // fijada con el teclado: se anuncia a los lectores de pantalla
+  if (keys) [x, y] = entScreen(e);
   showTip(e, x, y, true);
+  if (keys) $('sr').textContent = `${e.coinbase ? 'Coinbase' : fmtRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}`;
 }
 function unpin() { pinned = null; scene.select(null); hideTip(); }
 function entAt(ev, tol) { const r = cv.getBoundingClientRect(); return scene.hit(ev.clientX - r.left, ev.clientY - r.top, tol); }
@@ -667,13 +763,18 @@ cv.addEventListener('click', ev => {
 tip.addEventListener('click', ev => {
   const b = ev.target.closest('[data-copy]');
   if (!b) return;
-  navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = '✓ Copiado'; }, () => { b.textContent = 'No se pudo copiar'; });
+  const done = ok => { b.textContent = ok ? '✓ Copiado' : 'No se pudo copiar'; };
+  if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(() => done(true), () => done(false));
+  else done(false);                                // sin API de portapapeles (página servida por http)
 });
 document.addEventListener('pointerdown', ev => { if (pinned && !tip.contains(ev.target) && ev.target !== cv) unpin(); });
 
 // teclado sobre el canvas: flechas para recorrer txs, Enter para abrir
-cv.addEventListener('focus', () => { if (!pinned) { const e = scene.block.ents[1] || scene.poolArr[0]; if (e) pin(e); } });
-cv.addEventListener('blur', () => { if (!tip.matches(':hover')) unpin(); });
+// (solo si el foco llega con el teclado: un clic ya fija la tx que toca; y con Tab se pasa del
+// canvas a los botones del detalle sin que este se cierre)
+cv.addEventListener('focus', () => { if (!pinned && cv.matches(':focus-visible')) { const e = scene.block.ents[1] || scene.poolArr[0]; if (e) pin(e); } });
+cv.addEventListener('blur', ev => { if (!tip.contains(ev.relatedTarget) && !tip.matches(':hover')) unpin(); });
+tip.addEventListener('focusout', ev => { if (pinned && !tip.contains(ev.relatedTarget) && ev.relatedTarget !== cv && !tip.matches(':hover')) unpin(); });
 cv.addEventListener('keydown', ev => {
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
   if (dir) {
@@ -682,7 +783,7 @@ cv.addEventListener('keydown', ev => {
     const n = cur && scene.neighbor(cur, ...dir);
     if (n) pin(n);
   } else if (ev.key === 'Enter' && pinned && !demo && /^[0-9a-f]{64}$/.test(pinned.id)) {
-    window.open(`${src.explorer}/tx/${pinned.id}`, '_blank', 'noopener');
+    window.open(`${src.explorer}/tx/${pinned.id}`, '_blank', 'noopener,noreferrer');
   }
 });
 
@@ -702,7 +803,7 @@ $('search').addEventListener('submit', ev => {
   if (r && !r.hidden) { pin(r.e); note(r.e.where === 'block' ? '✓ Encontrada: confirmada en el bloque.' : '◎ Encontrada en el mempool.'); }
   else if (r?.hidden) note('Está en el mempool, pero fuera de la parte visible (paga poco). Paciencia de hodler.');
   else if (demo) note('No está en la simulación.');
-  else { note('No está a la vista: abriéndola en el explorador ↗'); window.open(`${src.explorer}/tx/${q}`, '_blank', 'noopener'); }
+  else { note('No está a la vista: abriéndola en el explorador ↗'); window.open(`${src.explorer}/tx/${q}`, '_blank', 'noopener,noreferrer'); }
 });
 
 // ---------- cabecera que se adapta ----------
@@ -755,10 +856,10 @@ function note(msg) {
 let lastKey = '';
 document.addEventListener('keydown', ev => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.isContentEditable;
-  if (ev.key === 'Escape') { if (pinned) unpin(); if (!guide.hidden) guide.hidden = true; if (typing) ev.target.blur(); return; }
+  if (ev.key === 'Escape') { if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); return; }
   if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.key === '/') { ev.preventDefault(); $('q').focus(); }
-  else if (ev.key === '?') guide.hidden = !guide.hidden;
+  else if (ev.key === '?') showGuide(guide.hidden);
   else if (lastKey === '2' && ev.key === '1') {           // 21
     scene.burst(210); scene.pulse = 1;
     note('21 000 000. Ni uno más. 🔒');
@@ -766,4 +867,5 @@ document.addEventListener('keydown', ev => {
   lastKey = ev.key;
 });
 
+if (badApi) note(`La URL de ?api= no es válida (solo http o https): usando ${host}.`);
 src.start();

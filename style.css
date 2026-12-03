@@ -17,6 +17,8 @@ button{cursor:pointer}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 kbd{font:600 10px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim);background:var(--panel)}
 :focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* solo para lectores de pantalla */
+.nojs{position:fixed;inset:auto 16px 16px;z-index:20;padding:14px 18px;border:1px solid var(--or);border-radius:10px;background:var(--panel);color:var(--fg);text-align:center}
 #scene:focus-visible{outline-offset:-3px}
 
 /* ---------- llegadas en vivo (feed) ---------- */
@@ -58,8 +60,8 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px
 .logo i{width:9px;height:9px;border-radius:1.5px;background:var(--or)}
 .logo i:nth-child(2){background:var(--or3)}.logo i:nth-child(3){background:#a93fbd}.logo i:nth-child(4){background:var(--or2)}
 .name{display:flex;flex-direction:column;line-height:1.1}
-.name b{font-weight:900;font-size:16px;letter-spacing:.14em}
-.name b span{color:var(--or);text-shadow:var(--glow)}
+.name h1{font:900 16px/1.1 var(--sans);letter-spacing:.14em}
+.name h1 span{color:var(--or);text-shadow:var(--glow)}
 .tagline{font:500 10.5px var(--mono);color:#c2793a;white-space:nowrap;min-height:13px;width:23ch;overflow:hidden;  /* ancho fijo (≈ el del nombre): el lema rota sin mover la cabecera */
   transition:opacity .3s ease}       /* transición y no animación: plegar/desplegar la cabecera no la reinicia */
 .tagline.out{opacity:0}
@@ -298,6 +300,9 @@ dialog h2{font:900 14px var(--sans);letter-spacing:.14em;text-transform:uppercas
 dialog p{color:var(--dim);font-size:13px;margin:6px 0 12px}
 dialog input{width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:7px;padding:9px 11px;font:13px var(--mono);outline:none}
 dialog input:focus{border-color:var(--or)}
+dialog input[aria-invalid="true"]{border-color:var(--err)}
+dialog .err{color:#ff9a8c;font-size:12px;margin:8px 0 0}
+dialog code{font:12px var(--mono);color:var(--fg)}
 dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 dialog button{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:7px 12px;font:600 12px var(--sans)}
 dialog button:hover{border-color:var(--or)}
@@ -319,7 +324,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .st dd{font-size:14px;line-height:1.2;margin:1px 0 0}.st.hero dd{font-size:16px}
   .st small{font-size:10px;line-height:1.25}
   .st dt,.st small{overflow:hidden;text-overflow:ellipsis}
-  .brand{gap:8px;flex:0 0 auto}.name b{font-size:13px;letter-spacing:.08em}
+  .brand{gap:8px;flex:0 0 auto}.name h1{font-size:13px;letter-spacing:.08em}
   .tagline,.badge .long,#api-label{display:none}
   .badge{padding:2px 5px;font-size:9px}
   .tools{gap:6px;flex:1 1 0;min-width:0;justify-content:flex-end}
@@ -347,5 +352,5 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .tpl{gap:3px}.tpl b{padding:1px 4px;font-size:9px}.plabel h2{gap:7px}
 }
 @media (max-width:340px){.st dd{font-size:12px;gap:3px}.st.hero dd{font-size:14px}.st dd u{font-size:9px}.st dt{letter-spacing:.04em}}
-@media (max-width:360px){.name b{font-size:12px;letter-spacing:.05em}}
+@media (max-width:360px){.name h1{font-size:12px;letter-spacing:.05em}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

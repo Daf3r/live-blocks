@@ -21,19 +21,49 @@ export class Emitter {
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const STALE_MS = 90000;             // sin un solo mensaje (ni pong) en este tiempo, el WebSocket se da por colgado
+
+// Nada de lo que manda el servidor se da por bueno: los números se convierten (o se
+// descartan) aquí, así la interfaz nunca pinta «NaN» ni recibe texto donde espera cifras.
+const num = v => { v = +v; return Number.isFinite(v) ? v : 0; };
+const opt = v => (v != null && Number.isFinite(+v) ? +v : undefined);
+const badFormat = path => Object.assign(new Error(`respuesta no válida en ${path} (¿es una API de mempool?)`), { kind: 'format' });
 
 // Las txs llegan como objetos o (instancias recientes) como arrays comprimidos:
-// [txid, fee, vsize, value, rate, flags, time, …]
-export const normTx = t => Array.isArray(t)
-  ? { txid: t[0], fee: t[1], vsize: t[2], value: t[3], rate: t[4], time: t[6] }
-  : { txid: t.txid, fee: t.fee, vsize: t.vsize, value: t.value, rate: t.rate ?? (t.vsize ? t.fee / t.vsize : 0), time: t.time };
-const normChange = c => Array.isArray(c) ? { txid: c[0], rate: c[1] } : { txid: c.txid, rate: c.rate };
+// [txid, fee, vsize, value, rate, flags, time, …]. Devuelve null si no hay txid.
+export function normTx(t) {
+  const a = Array.isArray(t);
+  const txid = a ? t[0] : t?.txid;
+  if (typeof txid !== 'string' || !txid) return null;
+  const fee = num(a ? t[1] : t.fee), vsize = num(a ? t[2] : t.vsize), value = a ? t[3] : t.value;
+  return { txid, fee, vsize, value: value == null ? null : num(value),
+           rate: opt(a ? t[4] : t.rate) ?? (vsize ? fee / vsize : 0), time: opt(a ? t[6] : t.time) };
+}
+const normTxs = list => (Array.isArray(list) ? list.map(normTx).filter(Boolean) : []);
+const normChange = c => (Array.isArray(c) ? { txid: c[0], rate: opt(c[1]) } : { txid: c?.txid, rate: opt(c?.rate) });
+
+// Metadatos de un bloque: hash y altura obligatorios; el resto, saneado.
+export function normBlock(b) {
+  const height = +b?.height;
+  if (!b || typeof b.id !== 'string' || !b.id || !Number.isInteger(height) || height < 0) return null;
+  const x = b.extras && typeof b.extras === 'object' ? b.extras : null;
+  return { ...b, height, timestamp: num(b.timestamp), tx_count: num(b.tx_count), weight: opt(b.weight),
+    extras: x ? { ...x, medianFee: opt(x.medianFee), totalFees: opt(x.totalFees),
+      feeRange: Array.isArray(x.feeRange) ? x.feeRange.map(Number).filter(Number.isFinite) : undefined,
+      pool: x.pool?.name != null ? { ...x.pool, name: String(x.pool.name) } : undefined } : undefined };
+}
+const normBlocks = list => (Array.isArray(list) ? list.map(normBlock).filter(Boolean) : []);
+
+// Próximos bloques estimados (mempool-blocks).
+const normProjected = list => (Array.isArray(list) ? list.filter(p => p && typeof p === 'object').map(p => ({
+  blockVSize: num(p.blockVSize), nTx: num(p.nTx), medianFee: num(p.medianFee),
+  feeRange: Array.isArray(p.feeRange) ? p.feeRange.map(Number).filter(Number.isFinite) : [],
+})) : null);
 
 export class MempoolSource extends Emitter {
   constructor({ base, pollMs = 2000 }) {
     super();
-    // Acepta la URL con o sin el sufijo /api (p. ej. https://mi-mempool.dev/api).
-    this.http = base.replace(/\/+$/, '').replace(/\/api(\/v1)?$/i, '');
+    this.http = base.replace(/\/+$/, '');             // ya validada y sin /api (parseApi)
     this.wsUrl = this.http.replace(/^http/, 'ws') + '/api/v1/ws';
     this.explorer = this.http;
     this.pollMs = pollMs;
@@ -43,23 +73,28 @@ export class MempoolSource extends Emitter {
     this.retry = 0;
     this.seq = 0;                   // secuencia de deltas del bloque proyectado
     this.lastResync = 0;
+    this.alive = 0;                 // último mensaje recibido por el WebSocket
   }
 
-  // fetch JSON con timeout y errores legibles
-  async json(path, ms = 15000) {
+  // fetch (JSON, o texto con as = 'text') con timeout y errores legibles
+  async json(path, ms = 15000, as = 'json') {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
+    const late = () => Object.assign(new Error(`sin respuesta en ${ms / 1000} s (${path})`), { kind: 'network' });
     try {
       let r;
       try { r = await fetch(this.http + path, { signal: ctl.signal }); }
       catch {
-        throw Object.assign(new Error(ctl.signal.aborted
-          ? `sin respuesta en ${ms / 1000} s (${path})`
+        if (ctl.signal.aborted) throw late();
+        // una página https no puede hablar con un servidor http (salvo localhost): lo bloquea el navegador
+        const mixed = location.protocol === 'https:' && /^http:\/\/(?!localhost[:/]|127\.)/i.test(this.http + '/');
+        throw Object.assign(new Error(mixed
+          ? 'el navegador bloquea un servidor http:// desde una página https:// (usa https)'
           : 'no se pudo conectar (servidor caído, URL incorrecta o CORS bloqueado)'), { kind: 'network' });
       }
       if (!r.ok) throw Object.assign(new Error(`el servidor respondió HTTP ${r.status} en ${path}`), { status: r.status });
-      try { return await r.json(); }
-      catch { throw Object.assign(new Error(`respuesta no válida en ${path} (¿es una API de mempool?)`), { kind: 'format' }); }
+      try { return await r[as](); }
+      catch { throw ctl.signal.aborted ? late() : badFormat(path); }
     } finally { clearTimeout(timer); }
   }
 
@@ -70,20 +105,24 @@ export class MempoolSource extends Emitter {
     this.#connect();
     this.#poll();
     this.slow = setInterval(() => this.#slowTick(), 30000);
+    // al volver a la pestaña (o al recuperar la red): datos frescos ya y WebSocket vivo
     this.onVis = () => {
       if (document.hidden) return;
-      this.#poll();                                   // al volver: datos frescos ya
-      if (!this.wsOk && this.sock?.readyState !== 0) { this.retry = 0; this.#connect(); }
+      this.#poll();
+      if (this.wsOk && Date.now() - this.alive > STALE_MS) { this.retry = 0; this.#lost(this.sock); }   // p. ej. tras suspender el equipo
+      else if (!this.wsOk && this.sock?.readyState !== 0) { this.retry = 0; this.#connect(); }
     };
     document.addEventListener('visibilitychange', this.onVis);
+    addEventListener('online', this.onVis);
   }
 
   stop() {
     this.stopped = true;
-    clearInterval(this.slow); clearInterval(this.ping);
+    clearInterval(this.slow);
     clearTimeout(this.pollTimer); clearTimeout(this.bootTimer); clearTimeout(this.wsTimer);
     document.removeEventListener('visibilitychange', this.onVis);
-    this.sock?.close();
+    removeEventListener('online', this.onVis);
+    this.#lost(this.sock);
   }
 
   // ---------- estado de conexión ----------
@@ -103,7 +142,7 @@ export class MempoolSource extends Emitter {
   async #bootstrap() {
     clearTimeout(this.bootTimer);
     try {
-      this.#ingest(await this.json('/api/v1/blocks'));
+      if (!this.#ingest(await this.json('/api/v1/blocks'))) throw badFormat('/api/v1/blocks');
       this.#rest(true);
       this.boots = 0;
       this.#refreshStats();
@@ -114,62 +153,86 @@ export class MempoolSource extends Emitter {
     }
   }
 
+  // Emisiones saneadas: si el dato no tiene la forma esperada, no se emite.
+  #fees(f) { if (f && typeof f === 'object') this.emit('fees', f); }
+  #projected(list) { const p = normProjected(list); if (p) this.emit('projected', p); }
+  #mempool(count, vsize) { if (Number.isFinite(+count) && Number.isFinite(+vsize)) this.emit('mempool', { count: +count, vsize: +vsize }); }
+
   #refreshStats() {
-    this.json('/api/v1/fees/recommended').then(f => this.emit('fees', f)).catch(() => {});
-    this.json('/api/v1/fees/mempool-blocks').then(p => this.emit('projected', p)).catch(() => {});
-    this.json('/api/mempool').then(m => this.emit('mempool', { count: m.count, vsize: m.vsize })).catch(() => {});
+    this.json('/api/v1/fees/recommended').then(f => this.#fees(f)).catch(() => {});
+    this.json('/api/v1/fees/mempool-blocks').then(p => this.#projected(p)).catch(() => {});
+    this.json('/api/mempool').then(m => this.#mempool(m?.count, m?.vsize)).catch(() => {});
   }
 
   #slowTick() {
     if (document.hidden) return;
     if (!this.wsOk) { this.#checkTip(); this.#refreshStats(); }   // sin WebSocket: sondeo de respaldo
-    else this.json('/api/v1/fees/mempool-blocks').then(p => this.emit('projected', p)).catch(() => {});
+    else this.json('/api/v1/fees/mempool-blocks').then(p => this.#projected(p)).catch(() => {});
   }
 
   // ---------- WebSocket ----------
   #connect() {
     if (this.stopped) return;
     clearTimeout(this.wsTimer);
-    try { this.sock?.close(); } catch { /* nada */ }
-    let ws;
+    const old = this.sock;                            // el anterior se suelta sin esperar a su cierre
+    this.sock = null;
+    try { old?.close(); } catch { /* nada */ }
+    let ws, ping;
     try { ws = new WebSocket(this.wsUrl); } catch (e) { return this.#reconnect(e); }
     this.sock = ws;
     ws.onopen = () => {
-      this.retry = 0;
+      if (this.sock !== ws) return;
       this.alive = Date.now();
       this.seq = 0;
       ws.send(JSON.stringify({ action: 'init' }));
       ws.send(JSON.stringify({ action: 'want', data: ['blocks', 'stats', 'mempool-blocks'] }));
       ws.send(JSON.stringify({ 'track-mempool-block': 0 }));
-      clearInterval(this.ping);
-      this.ping = setInterval(() => {
-        if (Date.now() - this.alive > 90000) { ws.close(); return; }   // conexión colgada
+      ping = setInterval(() => {                      // un latido por socket (se apaga con su cierre)
+        if (Date.now() - this.alive > STALE_MS) return this.#lost(ws);   // conexión colgada
         if (ws.readyState === 1) ws.send(JSON.stringify({ action: 'ping' }));
       }, 30000);
       this.#ws(true);
     };
     ws.onmessage = ev => {
+      if (this.sock !== ws) return;
       this.alive = Date.now();
-      let m; try { m = JSON.parse(ev.data); } catch { return; }
-      // el orden importa: primero el bloque y luego el delta del bloque proyectado
-      if (Array.isArray(m.blocks)) this.#ingest(m.blocks);
-      if (m.block) this.#newBlock(m.block);
-      const p = m['projected-block-transactions'];
-      if (p && (p.index ?? 0) === 0) this.#projection(p);
-      if (m.mempoolInfo) this.emit('mempool', { count: m.mempoolInfo.size, vsize: m.mempoolInfo.bytes });
-      if (m.vBytesPerSecond != null) this.emit('inflow', +m.vBytesPerSecond);
-      if (m.fees) this.emit('fees', m.fees);
-      if (m['mempool-blocks']) this.emit('projected', m['mempool-blocks']);
-      if (Array.isArray(m.transactions)) this.#fresh(m.transactions);
-      if (m.conversions) this.emit('price', m.conversions);
+      this.retry = 0;                                 // solo una conexión que habla reinicia el backoff
+      try { this.#message(JSON.parse(ev.data)); }
+      catch (e) { if (!this.warned) { this.warned = true; console.warn('live-blocks: mensaje del WebSocket ignorado:', e.message); } }
     };
     ws.onclose = () => {
-      clearInterval(this.ping);
+      clearInterval(ping);
       if (this.sock !== ws) return;
+      this.sock = null;
       this.#ws(false);
       this.#reconnect();
     };
-    ws.onerror = () => ws.close();
+    ws.onerror = () => { try { ws.close(); } catch { /* nada */ } };
+  }
+
+  // Da por perdida la conexión sin esperar al evento de cierre (que en una conexión colgada
+  // puede tardar minutos) y programa la reconexión.
+  #lost(ws) {
+    if (!ws || this.sock !== ws) return;
+    this.sock = null;
+    try { ws.close(); } catch { /* nada */ }          // su onclose apaga el latido
+    this.#ws(false);
+    this.#reconnect();
+  }
+
+  #message(m) {
+    if (!m || typeof m !== 'object') return;
+    // el orden importa: primero el bloque y luego el delta del bloque proyectado
+    if (Array.isArray(m.blocks)) this.#ingest(m.blocks);
+    if (m.block) this.#newBlock(m.block);
+    const p = m['projected-block-transactions'];
+    if (p && (p.index ?? 0) === 0) this.#projection(p);
+    if (m.mempoolInfo) this.#mempool(m.mempoolInfo.size, m.mempoolInfo.bytes);
+    if (m.vBytesPerSecond != null && Number.isFinite(+m.vBytesPerSecond)) this.emit('inflow', +m.vBytesPerSecond);
+    if (m.fees) this.#fees(m.fees);
+    if (m['mempool-blocks']) this.#projected(m['mempool-blocks']);
+    if (Array.isArray(m.transactions)) this.#fresh(m.transactions);
+    if (m.conversions) this.emit('price', m.conversions);
   }
 
   #reconnect(err) {
@@ -181,9 +244,9 @@ export class MempoolSource extends Emitter {
   }
 
   #projection(p) {
-    if (p.blockTransactions) {
+    if (Array.isArray(p.blockTransactions)) {
       this.seq = p.sequence ?? 0;
-      this.emit('projection', { full: p.blockTransactions.map(normTx) });
+      this.emit('projection', { full: normTxs(p.blockTransactions) });
       return;
     }
     if (!p.delta) return;
@@ -199,17 +262,18 @@ export class MempoolSource extends Emitter {
     if (p.sequence != null) this.seq = p.sequence;
     const d = p.delta;
     this.emit('projection', {
-      added: (d.added || []).map(normTx),
-      removed: (d.removed || []).map(r => (typeof r === 'string' ? r : r.txid)),
-      changed: (d.changed || []).map(normChange),
+      added: normTxs(d.added),
+      removed: (Array.isArray(d.removed) ? d.removed : []).map(r => (typeof r === 'string' ? r : r?.txid)).filter(Boolean),
+      changed: (Array.isArray(d.changed) ? d.changed : []).map(normChange).filter(c => typeof c.txid === 'string'),
     });
   }
 
   // ---------- bloques: nuevos, perdidos y reorgs ----------
   // Lista de bloques recientes (REST inicial, init del WebSocket o relleno de huecos).
+  // Devuelve false si la lista no contiene ningún bloque válido.
   #ingest(list) {
-    if (!Array.isArray(list) || !list.length) return;
-    list = [...list].sort((a, b) => b.height - a.height);
+    list = normBlocks(list).sort((a, b) => b.height - a.height);
+    if (!list.length) return false;
     const top = list[0];
     const reorg = list.some(b => this.hashes.has(b.height) && this.hashes.get(b.height) !== b.id);
     const newer = !this.tip || top.height > this.tip.height;
@@ -218,9 +282,11 @@ export class MempoolSource extends Emitter {
     this.emit('blocks', list);
     if (this.tip && (newer || reorg) && top.id !== this.tip.id) this.#setTip(top, reorg);
     else if (!this.tip) this.tip = top;
+    return true;
   }
 
   #newBlock(b) {
+    if (!(b = normBlock(b))) return;
     const known = this.hashes.get(b.height);
     if (known === b.id) return;                                   // repetido
     if (this.tip && b.height < this.tip.height - 6) return;       // muy antiguo
@@ -231,7 +297,7 @@ export class MempoolSource extends Emitter {
     this.#prune();
     this.#setTip(b, reorg);
     // nos saltamos bloques (p. ej. pestaña dormida o reconexión): rellenar el historial
-    if (gap) this.json('/api/v1/blocks/' + b.height).then(l => this.emit('blocks', l)).catch(() => {});
+    if (gap) this.json('/api/v1/blocks/' + b.height).then(l => { l = normBlocks(l); if (l.length) this.emit('blocks', l); }).catch(() => {});
   }
 
   #setTip(b, reorg) {
@@ -247,8 +313,8 @@ export class MempoolSource extends Emitter {
 
   async #checkTip() {
     try {
-      const r = await fetch(this.http + '/api/blocks/tip/height');
-      const h = +(await r.text());
+      const h = +(await this.json('/api/blocks/tip/height', 10000, 'text'));
+      if (!Number.isInteger(h)) throw badFormat('/api/blocks/tip/height');
       if (this.tip && h > this.tip.height) this.#ingest(await this.json('/api/v1/blocks/' + h));
       this.#rest(true);
     } catch (e) { this.#rest(false, e); }
@@ -256,23 +322,35 @@ export class MempoolSource extends Emitter {
 
   // ---------- txs nuevas (muestra) ----------
   async #poll() {
+    if (this.stopped || this.polling) return;                 // nunca dos sondeos a la vez
     clearTimeout(this.pollTimer);
-    if (this.stopped) return;
+    let wait = this.pollMs;
     if (!document.hidden) {                                   // en segundo plano no gastamos red
-      try { this.#fresh(await this.json('/api/mempool/recent', 10000)); this.#rest(true); }
-      catch (e) { this.#rest(false, e); }
+      this.polling = true;
+      try {
+        const list = await this.json('/api/mempool/recent', 10000);
+        if (!Array.isArray(list)) throw badFormat('/api/mempool/recent');
+        this.#fresh(list);
+        this.pollFails = 0;
+        this.#rest(true);
+      } catch (e) {
+        // si el servidor falla (o limita peticiones) no se le insiste cada 2 s: 4, 8, 16, 32 s
+        wait = this.pollMs * 2 ** (this.pollFails = Math.min(4, (this.pollFails || 0) + 1));
+        this.#rest(false, e);
+      }
+      this.polling = false;
     }
-    this.pollTimer = setTimeout(() => this.#poll(), this.pollMs);
+    if (!this.stopped) this.pollTimer = setTimeout(() => this.#poll(), wait);
   }
 
   #fresh(list) {
-    const fresh = list.filter(t => t?.txid && !this.seen.has(t.txid));
+    const fresh = normTxs(list).filter(t => !this.seen.has(t.txid));
     for (const t of fresh) this.seen.add(t.txid);
     if (this.seen.size > 20000) {                             // acotar memoria en sesiones largas
       const it = this.seen.values();
       for (let i = 0; i < 10000; i++) this.seen.delete(it.next().value);
     }
-    if (fresh.length) this.emit('tx', fresh.map(normTx));
+    if (fresh.length) this.emit('tx', fresh);
   }
 
   // Todas las txs de un bloque: [{txid, fee, vsize, value, rate}]; la primera es la coinbase.
@@ -280,15 +358,31 @@ export class MempoolSource extends Emitter {
     let err;
     for (let i = 0; i < 3; i++) {
       if (i) await sleep(1500 * i * i);
-      try { return await this.json(`/api/v1/block/${hash}/summary`, 30000); }
-      catch (e) { err = e; if (e.status >= 400 && e.status < 500) break; }
+      try {
+        const txs = normTxs(await this.json(`/api/v1/block/${hash}/summary`, 30000));
+        if (!txs.length) throw badFormat(`/api/v1/block/${hash.slice(0, 8)}…/summary`);
+        return txs;
+      } catch (e) { err = e; if (e.kind === 'format' || (e.status >= 400 && e.status < 500)) break; }
     }
     try {
       // Fallback para instancias antiguas: solo txids (tamaños desconocidos).
       const ids = await this.json(`/api/block/${hash}/txids`, 30000);
-      return ids.map(txid => ({ txid, fee: 0, vsize: 0, value: 0, rate: 0, unknown: true }));
+      if (!Array.isArray(ids) || !ids.length) throw err;
+      return ids.filter(id => typeof id === 'string').map(txid => ({ txid, fee: 0, vsize: 0, value: 0, rate: 0, unknown: true }));
     } catch { throw err; }
   }
 }
 
-export function createSource(opts) { return new MempoolSource(opts); }
+// Valida y normaliza la URL del servidor (venga de ?api=, del diálogo ⚙ o de localStorage):
+// solo http(s), sin credenciales, y sin barras finales ni sufijo /api o /api/v1. Sin esquema se
+// asume https (http para localhost). Devuelve null si no vale: así un `javascript:` o un `data:`
+// nunca llegan a un enlace ni a window.open.
+export function parseApi(raw) {
+  let s = String(raw ?? '').trim();
+  if (!s) return null;
+  if (!/^[a-z][a-z\d+.-]*:\/\//i.test(s)) s = (/^(localhost|127\.\d+\.\d+\.\d+)(:\d+)?(\/|$)/i.test(s) ? 'http://' : 'https://') + s;
+  let u;
+  try { u = new URL(s); } catch { return null; }
+  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.hostname || u.username || u.password) return null;
+  return (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/api(\/v1)?$/i, '').replace(/\/+$/, '');
+}

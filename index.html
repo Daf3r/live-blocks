@@ -7,7 +7,27 @@
 <meta name="description" content="Bitcoin en vivo: mira cómo las transacciones esperan en el mempool y saltan al bloque cuando se mina. Tick tock, next block.">
 <meta name="theme-color" content="#050505">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23050505'/%3E%3Crect x='2' y='2' width='5' height='5' fill='%23f7931a'/%3E%3Crect x='9' y='2' width='5' height='5' fill='%23ffd27a'/%3E%3Crect x='2' y='9' width='5' height='5' fill='%23a93fbd'/%3E%3Crect x='9' y='9' width='5' height='5' fill='%23f7931a'/%3E%3C/svg%3E">
+<meta name="referrer" content="no-referrer">
+<!-- Compartir. og:image es relativa porque el sitio no fija dominio: si lo tienes, ponla absoluta
+     (https://tu-dominio/og.png) y añade og:url; algunos servicios solo aceptan URLs absolutas. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="live-blocks">
+<meta property="og:locale" content="es_ES">
+<meta property="og:title" content="live-blocks · del mempool al bloque, en vivo">
+<meta property="og:description" content="Bitcoin en vivo: mira cómo las transacciones esperan en el mempool y saltan al bloque cuando se mina. Tick tock, next block.">
+<meta property="og:image" content="og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A la izquierda, el mempool como un mosaico de transacciones coloreadas por comisión; a la derecha, el último bloque minado.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/api.js">
+<link rel="modulepreload" href="src/demo.js">
+<link rel="modulepreload" href="src/scene.js">
+<link rel="modulepreload" href="src/pack.js">
+<link rel="modulepreload" href="src/color.js">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,10 +35,10 @@
   <div class="brand">
     <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
     <div class="name">
-      <b>LIVE<span>·</span>BLOCKS</b>
+      <h1>LIVE<span>·</span>BLOCKS</h1>
       <span id="tagline" class="tagline" aria-live="off"></span>
     </div>
-    <span id="dot" class="dot" role="status" aria-label="Conectando…" title="Conectando…"></span>
+    <span id="dot" class="dot" role="img" aria-label="Conectando…" title="Conectando…"></span>
     <span id="demo-badge" class="badge" hidden title="Modo demo: nada de lo que ves es real">DEMO<span class="long"> · DATOS SIMULADOS</span></span>
   </div>
 
@@ -37,16 +57,17 @@
       <input id="q" type="search" placeholder="Buscar txid" spellcheck="false" aria-label="Buscar transacción por txid (atajo: /)">
       <kbd aria-hidden="true">/</kbd>
     </form>
-    <button id="help" type="button" title="Cómo leer esto (atajo: ?)" aria-label="Ayuda">?</button>
+    <button id="help" type="button" title="Cómo leer esto (atajo: ?)" aria-label="Ayuda: cómo leer esto" aria-controls="guide" aria-expanded="false">?</button>
     <button id="settings" type="button" title="Cambiar el servidor de la API (tu nodo, tus reglas)"><span aria-hidden="true">⚙</span><span id="api-label"></span></button>
   </div>
 </header>
 
 <main>
-  <canvas id="scene" tabindex="0" aria-label="Visualización: a la izquierda el mempool, a la derecha el último bloque. Usa las flechas para recorrer transacciones y Enter para abrirlas."></canvas>
+  <canvas id="scene" tabindex="0" role="application" aria-label="Visualización: el mempool y, junto a él, el último bloque. Usa las flechas para recorrer transacciones y Enter para abrirlas en el explorador."></canvas>
+  <p id="sr" class="sr" aria-live="polite"></p>
 
   <div id="lbl-pool" class="plabel">
-    <h2>MEMPOOL <span class="kick">la cola de los que no pidieron permiso</span><span id="tpl" class="tpl" role="status" aria-live="polite"></span></h2>
+    <h2>MEMPOOL <span class="kick">la cola de los que no pidieron permiso</span><span id="tpl" class="tpl"></span></h2>
     <p id="pool-sub" aria-live="off"></p>
   </div>
   <div id="lbl-block" class="plabel blockl">
@@ -100,11 +121,12 @@
   </nav>
 </footer>
 
-<dialog id="cfg">
+<dialog id="cfg" aria-labelledby="cfg-t">
   <form method="dialog">
-    <h2>Tu nodo, tus reglas</h2>
+    <h2 id="cfg-t">Tu nodo, tus reglas</h2>
     <p>URL de tu instancia mempool, con o sin <code>/api</code> (cualquier servidor con la API de mempool.space). Debe permitir CORS desde esta página.</p>
-    <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://mempool.polarzero.dev" aria-label="URL del servidor">
+    <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://mempool.polarzero.dev" aria-label="URL del servidor" aria-describedby="cfg-err">
+    <p id="cfg-err" class="err" role="alert" hidden>Eso no es una URL válida. Ejemplo: <code>https://mi-mempool.ejemplo.com</code> (solo http o https).</p>
     <div class="acts">
       <button value="cancel" formnovalidate>Cancelar</button>
       <button value="demo" formnovalidate>Modo demo</button>
@@ -115,6 +137,7 @@
   </form>
 </dialog>
 
+<noscript><p class="nojs">live-blocks necesita JavaScript para dibujar el mempool. Actívalo y recarga. Don't trust, verify: el código es abierto.</p></noscript>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

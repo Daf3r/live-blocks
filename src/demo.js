@@ -15,7 +15,8 @@ export class DemoSource extends Emitter {
   height = 900_000;
   pending = new Map();
   template = new Set();
-  blockEvery = Math.max(4, +(new URLSearchParams(location.search).get('every') || 20)) * 1000;
+  // segundos entre bloques: ?every=N (4 a 3600; cualquier otra cosa, 20)
+  blockEvery = (n => (n >= 4 ? Math.min(n, 3600) : n > 0 ? 4 : 20))(+new URLSearchParams(location.search).get('every')) * 1000;
   mined = new Map();     // hash → txs del bloque (para fetchBlockSummary)
   changed = []; cut = 1;
 

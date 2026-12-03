@@ -4,6 +4,7 @@ import { pack, cellsFor, BLOCK_COLS } from './pack.js';
 // Disposición (px CSS). Las etiquetas de cada panel son HTML (main.js) y van en LABEL.
 const PAD = 18, LABEL = 50, GAP = 50, GAP_V = 20, TICK_V = 24;   // TICK_V: franja del feed de llegadas (móvil)
 const POOL_MAX = 9000;          // txs sin confirmar que guardamos como máximo
+const MAX_PIXELS = 16e6;        // tope del lienzo (px físicos): pantallas enormes en HiDPI bajan de densidad antes que de fps
 const COINBASE = '#ffffff';
 const OUT_ALPHA = 0.36;         // txs fuera del próximo bloque estimado: atenuadas
 const TRAIL = [[0.045, 0.30, 0.86], [0.10, 0.16, 0.72], [0.17, 0.07, 0.58]];  // [retraso, alfa, escala]
@@ -70,7 +71,7 @@ export class Scene {
   resize() {
     const r = this.cv.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1, Math.max(1, Math.sqrt(MAX_PIXELS / (r.width * r.height))));
     if (r.width === this.W && r.height === this.H && dpr === this.dpr) return;
     this.dpr = dpr; this.W = r.width; this.H = r.height;
     this.cv.width = Math.round(r.width * dpr);
@@ -159,6 +160,10 @@ export class Scene {
   }
 
   ghost(e) { return { x: e.x, y: e.y, s: e.s, a: e.a, col: e.col, vis: true, where: 'pool', flash: 0 }; }
+  // Efectos efímeros (ondas, fantasmas que se apagan). Con la pestaña oculta no hay fotogramas
+  // que los consuman, así que no se crean: una pestaña olvidada no acumula memoria.
+  addFx(f) { if (!document.hidden && this.fx.length < 600) this.fx.push(f); }
+  fade(e) { if (!document.hidden && this.fading.length < 4000) this.fading.push(this.ghost(e)); }
   split() { return this.projMode || this.feeHint != null; }
   has(id) { return this.pool.has(id) || this.pend.has(id) || this.blockIds.has(id); }
 
@@ -187,7 +192,12 @@ export class Scene {
     e.spawn = kind; e.quiet = quiet;
     this.pool.set(e.id, e);
     this.poolArr.push(e);
-    if (fresh) { this.arrivals.push(performance.now()); this.onArrive?.(e, this.heat(e.rate), quiet || kind !== 'fresh'); }
+    if (fresh) {
+      const now = performance.now(), A = this.arrivals;
+      A.push(now);
+      while (A.length && A[0] < now - 60000) A.shift();          // solo el último minuto
+      this.onArrive?.(e, this.heat(e.rate), quiet || kind !== 'fresh');
+    }
     if (this.gridOk()) this.place(e); else this.poolDirty = true;
     return e;
   }
@@ -206,7 +216,7 @@ export class Scene {
     this.release(e);
     this.tomb(e, 650);
     e.dead = true;
-    if (e.vis && e.a > 0.05) { if (reduceMotion.matches || this.calm) this.fading.push(this.ghost(e)); else this.dissolve(e); }
+    if (e.vis && e.a > 0.05) { if (reduceMotion.matches || this.calm || document.hidden) this.fade(e); else this.dissolve(e); }
     if (this.hoverEnt === e) this.hoverEnt = null;
     if (this.selEnt === e) this.selEnt = null;
     this.layers.pool.valid = false;
@@ -218,7 +228,7 @@ export class Scene {
   // Txs nuevas vistas por /api/mempool/recent (una muestra). Si tenemos la proyección
   // esperamos un poco: si la tx entra en el próximo bloque, llegará por ahí con su sitio.
   addTx(t) {
-    if (this.has(t.txid)) return;
+    if (document.hidden || this.has(t.txid)) return;          // es una muestra: sin nadie mirando, no se guarda
     const now = performance.now();
     this.queue.push({ t, at: this.projMode ? now + 2500 : Math.max(now, this.t0 + 3500) });
   }
@@ -313,13 +323,16 @@ export class Scene {
     const drop = (id, min) => {
       const q = this.pend.get(id);
       if (q) {
-        if (q.t.rate > min * 1.25 + 0.01) { this.pend.delete(id); if (q.band) d.gone++; }
+        // (con la pestaña oculta, lo que sale de la plantilla sin haberse dibujado no se guarda)
+        if (q.t.rate > min * 1.25 + 0.01 || document.hidden) { this.pend.delete(id); if (q.band) d.gone++; }
         else if (q.band) { q.band = false; d.out++; }
         return;
       }
       const e = this.pool.get(id);
       if (!e || !e.band) return;
-      if (e.rate > min * 1.25 + 0.01) { this.kill(e); d.gone++; } else { this.demote(e, now); d.out++; }
+      // (con la pestaña oculta los bloques no se dibujan uno a uno: lo que sale de la plantilla
+      // suele haberse minado, así que se retira en vez de dejarlo en la cola para siempre)
+      if (e.rate > min * 1.25 + 0.01 || document.hidden) { this.kill(e); d.gone++; } else { this.demote(e, now); d.out++; }
     };
     if (p.full) {
       const intro = !this.projMode;
@@ -374,13 +387,13 @@ export class Scene {
     e.z = 0.75;
     this.aim(e, now);
     this.glow(e, this.calm ? 0.5 : 0.9);
-    if (e.vis && !reduceMotion.matches && !this.calm) this.fx.push({ x: e.tx, y: e.ty, s: e.ts, t: now + 380, col: e.col, k: 0.55, kind: 'in' });
+    if (e.vis && !reduceMotion.matches && !this.calm) this.addFx({ x: e.tx, y: e.ty, s: e.ts, t: now + 380, col: e.col, k: 0.55, kind: 'in' });
   }
 
   demote(e, now) {           // sale de la plantilla: se apaga y retrocede a la cola
     e.band = false;
     if (!this.gridOk()) { this.poolDirty = true; return; }
-    if (e.vis && e.a > 0.05 && !reduceMotion.matches && !this.calm) this.fx.push({ x: e.x, y: e.y, s: e.s, t: now, col: '#8a93ad', k: 0.5, kind: 'out' });
+    if (e.vis && e.a > 0.05 && !reduceMotion.matches && !this.calm) this.addFx({ x: e.x, y: e.y, s: e.s, t: now, col: '#8a93ad', k: 0.5, kind: 'out' });
     this.release(e);
     this.tomb(e, 450);
     this.occupyAt(e, this.findOut(e.gs, e.gl));
@@ -412,7 +425,7 @@ export class Scene {
     for (let i = 0; i < Math.min(extra, out.length); i++) {
       const e = out[i];
       this.pool.delete(e.id); this.active.delete(e); this.release(e); e.dead = true;
-      if (e.vis && e.a > 0.05) this.fading.push(this.ghost(e));
+      if (e.vis && e.a > 0.05) this.fade(e);
     }
   }
 
@@ -448,7 +461,7 @@ export class Scene {
   // Reserva el hueco que deja una tx unos instantes (para que se vea que se ha ido) y
   // después lo libera para que avancen las de detrás.
   tomb(e, ms) {
-    if (!e.vis || reduceMotion.matches || !this.own) return;
+    if (!e.vis || reduceMotion.matches || !this.own || document.hidden) return;
     const t = { tomb: true, band: true, rate: Infinity, gs: e.gs, until: performance.now() + ms };
     if (!this.fits(e.gl, e.gd, e.gs)) return;
     this.occupy(t, e.gl, e.gd);
@@ -771,7 +784,7 @@ export class Scene {
     const y = (v ? R.y + R.h - (e.gd + s) * c : R.y + e.gl * c) + size / 2;
     const vis = e.gd + s <= this.depthMax + 0.01;
     if (!e.spawn) {
-      if (!vis && e.vis && e.a > 0.05) this.fading.push(this.ghost(e));          // se va al fondo: se apaga
+      if (!vis && e.vis && e.a > 0.05) this.fade(e);          // se va al fondo: se apaga
       if (vis && !e.vis) { e.x = x; e.y = y; e.s = size; e.a = 0; e.vx = e.vy = 0; e.vis = true; this.wake(e); }   // asoma: aparece en su sitio
     }
     e.vis = vis;
@@ -869,7 +882,7 @@ export class Scene {
         e.y = e.ty - (5 + 13 * k); e.vy = 30 + 110 * k;
         e.s = Math.max(e.ts * (1.7 + 0.8 * k), e.ts + 7); e.a = gr ? 1 : 0.35; e.z = k > 0.7 ? 0.45 : 0.75;
         e.flash = 0.55 + 0.45 * k; e.fd = 1.5 - 0.5 * k;
-        this.fx.push({ x: e.tx, y: e.ty, s: e.ts, t: now + 140 + 60 * (1 - k), col: e.col, glow: feeGlow(e.rate), k: gr ? Math.min(k, 0.3) : k, kind: 'in' });
+        this.addFx({ x: e.tx, y: e.ty, s: e.ts, t: now + 140 + 60 * (1 - k), col: e.col, glow: feeGlow(e.rate), k: gr ? Math.min(k, 0.3) : k, kind: 'in' });
       }
       e.fcol = feeGlow(e.rate);
     } else if (kind === 'promo') {
@@ -878,13 +891,13 @@ export class Scene {
       if (this.vertical) e.y = Math.max(P.y + e.ts / 2, e.ty - P.h * (q ? 0.25 : 0.5)); else e.x = Math.max(P.x + e.ts / 2, e.tx - P.w * (q ? 0.25 : 0.5));
       e.s = e.ts; e.a = 0; e.z = 0.8;
       e.flash = q ? 0.45 : 0.8; e.fcol = feeGlow(e.rate);
-      if (!q && this.fx.length < 400) this.fx.push({ x: e.tx, y: e.ty, s: e.ts, t: now + 420, col: e.col, k: 0.5, kind: 'in' });
+      if (!q && this.fx.length < 400) this.addFx({ x: e.tx, y: e.ty, s: e.ts, t: now + 420, col: e.col, k: 0.5, kind: 'in' });
     } else { e.s = e.ts; e.a = 0; }   // 'fade'
   }
 
   // se deshace en fragmentos de su color que se dispersan y apagan
   dissolve(e) {
-    if (this.dust.length > 2500) { this.fading.push(this.ghost(e)); return; }
+    if (this.dust.length > 2500) { this.fade(e); return; }
     const g = e.s > 9 ? 3 : 2, q = e.s / g;
     for (let i = 0; i < g; i++) for (let j = 0; j < g; j++) {
       const ox = (i + 0.5) * q - e.s / 2, oy = (j + 0.5) * q - e.s / 2;
@@ -898,7 +911,7 @@ export class Scene {
   setBlock(meta, txs, { animate = false, first = false } = {}) {
     const motion = !reduceMotion.matches;
     this.endFlight();
-    this.old = this.block.ents.length ? { img: this.snapshot(), r: { ...this.blockRect }, t0: null, kind: animate && motion ? 'drop' : 'fade' } : null;
+    this.old = this.block.ents.length ? { img: this.snapshot(), r: { ...this.blockRect }, t0: null, kind: animate && motion ? 'drop' : 'fade', id: this.block.meta?.id } : null;
     for (const e of this.block.ents) this.active.delete(e);
 
     const list = txs.map(t => ({ ...t, rate: t.rate ?? (t.vsize ? t.fee / t.vsize : 0) }));
@@ -913,7 +926,13 @@ export class Scene {
         if (e.mov) { e.mov = false; this.layers.pool.valid = false; }
         e.fee = t.fee; e.vsize = t.vsize; e.value = t.value; e.rate = t.rate; e.col = feeCss(t.rate);
         e.fromPool = true; fromPool++;
-      } else { e = this.makeEnt(t); e.fromPool = false; }
+      } else {
+        // bloque que no se anima (arranque, historial, reintento): si alguna de sus txs seguía
+        // dibujada en el mempool, ya está confirmada y se va de él
+        const stale = animate ? null : this.pool.get(t.txid);
+        if (stale) this.kill(stale);
+        e = this.makeEnt(t); e.fromPool = false;
+      }
       e.where = 'block'; e.band = true; e.vis = true; e.hold = 0; e.ta = 1; e.spawn = null; e.vx = e.vy = 0; e.z = 1; e.fcol = '#fff'; e.fd = 1.6; e.quiet = false;
       e.cells = pos[i][2]; e.gx = pos[i][0]; e.gy = pos[i][1];
       if (i === 0) { e.col = COINBASE; e.coinbase = true; }
@@ -1258,7 +1277,7 @@ export class Scene {
     if (p >= 1) { this.old = null; return; }
     let r = o.r, a = 1 - p;
     if (o.kind === 'drop') {
-      const T = this.historyTarget?.() || { x: o.r.x + o.r.w * 0.35, y: this.H + 30, w: o.r.w * 0.2, h: o.r.h * 0.2 };
+      const T = this.historyTarget?.(o.id) || { x: o.r.x + o.r.w * 0.35, y: this.H + 30, w: o.r.w * 0.2, h: o.r.h * 0.2 };
       const q = easeInOut(p);
       r = { x: o.r.x + (T.x - o.r.x) * q, y: o.r.y + (T.y - o.r.y) * q, w: o.r.w + (T.w - o.r.w) * q, h: o.r.h + (T.h - o.r.h) * q };
       a = 1 - p * p * 0.9;

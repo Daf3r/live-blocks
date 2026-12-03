@@ -1,0 +1,34 @@
+# Cabeceras para Cloudflare Pages (https://developers.cloudflare.com/pages/configuration/headers/).
+# Otros servidores ignoran este archivo: si lo sirves con nginx o similar, copia estas cabeceras.
+#
+# Content-Security-Policy, directiva a directiva:
+#   default-src 'none'   nada que no se permita aquí abajo.
+#   script-src           solo los módulos del sitio, sin scripts en línea ni eval. Se admite además el
+#                        beacon de Cloudflare Web Analytics (Cloudflare lo inyecta si se activa en Pages).
+#   style-src 'self'     solo style.css; el JS cambia estilos por CSSOM (permitido), nunca con atributos style.
+#   img-src 'self'       favicon e iconos del sitio.
+#   connect-src          live-blocks habla con el servidor mempool que elija cada visitante (?api= o ⚙),
+#                        así que no puede limitarse a un host: se permite cualquier https:/wss: y, para
+#                        nodos locales, http/ws en localhost. Un servidor http:// remoto lo bloquea igualmente
+#                        el navegador (contenido mixto) cuando la página se sirve por https.
+#   frame-ancestors      'none': la página no se puede incrustar en un iframe. Si quieres incrustarla en
+#                        otro sitio tuyo, cambia 'none' por su origen y quita X-Frame-Options.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src 'self' https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=15552000
+
+# Caché. El HTML, el CSS y los módulos JS no llevan huella en el nombre (no hay build), así que
+# se dejan con el valor por defecto de Pages (max-age=0, must-revalidate + ETag): cada visita
+# revalida con un 304 barato y un despliegue nunca mezcla módulos nuevos con viejos.
+# Los iconos y la imagen para compartir cambian rara vez: un día de caché.
+/favicon.svg
+  Cache-Control: public, max-age=86400
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400
+/og.png
+  Cache-Control: public, max-age=86400
