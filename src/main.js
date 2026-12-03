@@ -83,6 +83,19 @@ function legendMark(rate) {
   if (rate == null) { m.hidden = true; return; }
   m.hidden = false; m.style.left = (feePos(rate) * 100).toFixed(1) + '%';
   m.dataset.v = fmtRate(rate);
+  markLabel();
+}
+// La cifra de la marca va sobre la barra, a la altura del rótulo: se corre lo justo para no
+// pisar «FEE · sat/vB» ni «corte» (si entre los dos no cabe, se queda sobre su marca).
+function markLabel() {
+  const m = $('legend-mark'), bar = $('lbar').getBoundingClientRect();
+  if (m.hidden || markRate == null || !bar.width) return;
+  const w = m.dataset.v.length * 6.2 + 8, x = feePos(markRate) * bar.width;
+  let lo = w / 2, hi = bar.width - w / 2;
+  const t = $('lg-t').getBoundingClientRect();
+  if (t.width) lo = Math.max(lo, t.right - bar.left + 5 + w / 2);
+  for (const n of [$('lg-x'), $('lg-cut')]) { const b = n.getBoundingClientRect(); if (b.width) hi = Math.min(hi, b.left - bar.left - 5 - w / 2); }
+  m.style.setProperty('--dx', (lo <= hi ? Math.max(lo, Math.min(hi, x)) - x : 0).toFixed(1) + 'px');
 }
 let lastCut = null;
 function legendCut(rate) {
@@ -183,7 +196,7 @@ function applyColors() {
   if (band) setBand(band.lo === 0 ? 0 : feePos(band.lo), band.hi === Infinity ? 1 : feePos(band.hi), bandPinned);
 }
 function legendPos() {
-  if (markRate != null) $('legend-mark').style.left = (feePos(markRate) * 100).toFixed(1) + '%';
+  if (markRate != null) { $('legend-mark').style.left = (feePos(markRate) * 100).toFixed(1) + '%'; markLabel(); }
   if (lastCut != null && !$('legend-cut').hidden) $('legend-cut').style.left = (feePos(lastCut) * 100).toFixed(1) + '%';
 }
 function scaleTo(lo, hi, instant = false) {
@@ -313,7 +326,8 @@ scene.onLayout = L => {
   box($('blk-msg'), L.block);
   const t = $('toast');
   t.style.left = (L.vertical ? innerWidth / 2 : L.pool.x + L.pool.w / 2) + 'px';
-  t.style.top = (L.vertical ? 8 : L.pool.y + 10) + 'px';
+  t.style.top = L.pool.y + (L.vertical ? 6 : 10) + 'px';      // sobre el mosaico: no tapa el rótulo ni las cifras del mempool
+  t.classList.toggle('mini', L.vertical && L.pool.h < 160);   // mosaico muy bajo (móvil pequeño): solo la altura
   const fd = $('feed'), FL = L.labels.feed;
   fd.classList.toggle('v', L.vertical);
   Object.assign(fd.style, { left: FL.x + 'px', top: FL.y + 'px', width: FL.w + 'px' });
@@ -931,6 +945,7 @@ setInterval(() => {
   if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
   txv.tick();
   poolLabel();
+  markLabel();
   if (band) renderBand();
   colorTick();
 }, 1000);
@@ -971,13 +986,16 @@ function poolLabel() {
   feedRate();
   // lo que no cabe en pantalla: datos reales del mempool completo (no inventamos cuadrados)
   const F = scene.free, deep = $('deep');
-  const fh = scene.vertical ? 0 : $('feed').offsetHeight;       // en escritorio el feed ocupa la esquina inferior
-  const show = mem && F && st.total && (scene.vertical ? F.h > 24 && F.w > 200 : F.w > 170 && F.h - fh > 110);
+  // lo que no es hueco: en escritorio el feed ocupa la esquina inferior; en móvil la etiqueta
+  // «EN ESPERA» asoma por encima de una cola fina
+  const fh = !F ? 0 : !scene.vertical ? $('feed').offsetHeight
+    : scene.frontier && st.out ? Math.max(0, F.y + F.h - (scene.frontier.edge - 18)) : 0;
+  const show = mem && F && st.total && (scene.vertical ? F.h - fh >= 32 && F.w > 200 : F.w > 170 && F.h - fh > 110);
   deep.hidden = !show;
   if (show) {
     Object.assign(deep.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h - fh + 'px' });
     deep.classList.toggle('vert', scene.vertical);
-    deep.classList.toggle('row', scene.vertical && F.h < 96);       // poco alto: una sola línea
+    deep.classList.toggle('one', scene.vertical && F.h - fh < 96);       // poco alto: una sola línea
     const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
     const arrow = scene.vertical ? '↑' : '←', nb = Math.round(restVs / 1e6);
     setKids(deep.querySelector('div'), !scene.projMode
