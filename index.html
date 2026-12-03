@@ -46,7 +46,7 @@
   <canvas id="scene" tabindex="0" aria-label="Visualización: a la izquierda el mempool, a la derecha el último bloque. Usa las flechas para recorrer transacciones y Enter para abrirlas."></canvas>
 
   <div id="lbl-pool" class="plabel">
-    <h2>MEMPOOL <span class="kick">la cola de los que no pidieron permiso</span></h2>
+    <h2>MEMPOOL <span class="kick">la cola de los que no pidieron permiso</span><span id="tpl" class="tpl" role="status" aria-live="polite"></span></h2>
     <p id="pool-sub" aria-live="off"></p>
   </div>
   <div id="lbl-block" class="plabel blockl">
@@ -54,6 +54,10 @@
     <p id="blk-sub"></p>
   </div>
 
+  <div id="feed" class="feed" aria-label="Transacciones entrando al mempool">
+    <div class="fh"><i id="feed-dot" class="fdot"></i><b>ENTRANDO</b><span id="feed-rate" class="num"></span></div>
+    <ol id="feed-list" aria-live="off"></ol>
+  </div>
   <div id="flow" class="flow" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="pool-empty" class="overlay" hidden><div></div></div>
   <div id="deep" hidden aria-live="off"><div></div></div>

@@ -17,6 +17,7 @@ export class DemoSource extends Emitter {
   template = new Set();
   blockEvery = Math.max(4, +(new URLSearchParams(location.search).get('every') || 20)) * 1000;
   mined = new Map();     // hash → txs del bloque (para fetchBlockSummary)
+  changed = []; cut = 1;
 
   tx(ageSec = 0) {
     const r = Math.random();
@@ -50,9 +51,13 @@ export class DemoSource extends Emitter {
     else {
       const added = [...next].filter(id => !this.template.has(id)).map(id => this.pending.get(id));
       const removed = [...this.template].filter(id => !next.has(id));
-      if (added.length || removed.length) this.emit('projection', { added, removed, changed: [] });
+      const changed = this.changed.filter(c => next.has(c.txid) && this.template.has(c.txid));
+      if (added.length || removed.length || changed.length) this.emit('projection', { added, removed, changed });
     }
+    this.changed = [];
     this.template = next;
+    let cut = Infinity; for (const id of next) cut = Math.min(cut, this.pending.get(id).rate);
+    this.cut = isFinite(cut) ? cut : 1;
     // próximos bloques (+1, +2, +3) calculados sobre el mempool simulado
     const blocks = []; let cur = [], used = 0;
     for (const t of sorted) {
@@ -101,6 +106,36 @@ export class DemoSource extends Emitter {
       this.emit('inflow', Math.round(600 + Math.random() * 700));
       this.emitTemplate();
     }, 900);
+
+    // cambios de plantilla simulados, para ver cómo se dibujan:
+    setInterval(() => {                                     // RBF: alguien sube el fee de una tx que ya esperaba
+      const band = [...this.template].map(id => this.pending.get(id)).filter(t => t && t.rate > this.cut * 1.6);
+      const n = 1 + Math.floor(Math.random() * 3), fresh = [];
+      for (let i = 0; i < n && band.length; i++) {
+        const old = band.splice(Math.floor(Math.random() * band.length), 1)[0];
+        this.pending.delete(old.txid);
+        const rate = old.rate * (1.4 + Math.random() * 1.5);
+        const t = { ...old, txid: randId(), rate, fee: Math.round(old.vsize * rate), time: Math.floor(Date.now() / 1000) };
+        this.pending.set(t.txid, t); fresh.push(t);
+      }
+      // CPFP: una hija paga por su madre y sube el fee efectivo de alguna que ya estaba dentro
+      const ids = [...this.template];
+      for (let i = 0; i < 2 && ids.length; i++) {
+        const t = this.pending.get(ids[Math.floor(Math.random() * ids.length)]);
+        if (t) { t.rate *= 1.5 + Math.random(); t.fee = Math.round(t.vsize * t.rate); this.changed.push({ txid: t.txid, rate: t.rate }); }
+      }
+      if (fresh.length) this.emit('tx', fresh);
+      this.emitTemplate();
+    }, 5300);
+    setInterval(() => {                                     // pico de comisiones: una tanda que paga mucho más
+      const n = 14 + Math.floor(Math.random() * 26), txs = [];
+      for (let i = 0; i < n; i++) {
+        const t = this.tx(); t.rate = this.cut * (2 + Math.random() * 10); t.fee = Math.round(t.vsize * t.rate);
+        this.pending.set(t.txid, t); txs.push(t);
+      }
+      this.emit('tx', txs);
+      this.emitTemplate();
+    }, 12700);
 
     setInterval(() => {                                     // un bloque cada `every` segundos
       this.height++;

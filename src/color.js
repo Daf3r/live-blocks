@@ -30,8 +30,12 @@ const BINS = 120;
 const TABLE = Array.from({ length: BINS + 1 }, (_, i) => lerpColor(i / BINS));
 const CSS = TABLE.map(c => `rgb(${c[0]},${c[1]},${c[2]})`);
 
+// versión clara del mismo color, para destellos (llegadas, promociones)
+const GLOW = TABLE.map(c => `rgb(${c.map(v => Math.round(v + (255 - v) * 0.55)).join(',')})`);
+
 export const feeColor = rate => TABLE[Math.round(feePos(rate) * BINS)];
 export const feeCss = rate => CSS[Math.round(feePos(rate) * BINS)];
+export const feeGlow = rate => GLOW[Math.round(feePos(rate) * BINS)];
 export const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 
 export const legendGradient = `linear-gradient(90deg, ${STOPS.map(([, h], i) => `${h} ${(POS[i] * 100).toFixed(1)}%`).join(', ')})`;

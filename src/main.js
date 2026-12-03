@@ -17,6 +17,7 @@ const nf = new Intl.NumberFormat('es');
 const fix = (v, d) => new Intl.NumberFormat('es', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
 const fmtRate = r => (r == null || !isFinite(r) ? '—' : r < 1 ? fix(r, 2) : r < 10 ? fix(r, 1) : nf.format(Math.round(r)));
 const fmtBTC = sats => (sats >= 1e8 ? fix(sats / 1e8, 3) : sats >= 1e6 ? fix(sats / 1e8, 4) : fix(sats / 1e8, 6)) + ' ₿';
+const fmtSize = v => (v >= 1000 ? fix(v / 1000, 1) + ' kvB' : nf.format(Math.round(v || 0)) + ' vB');
 const fmtVsize = v => (v >= 1e6 ? fix(v / 1e6, 1) + ' MvB' : nf.format(Math.round(v / 1e3)) + ' kvB');
 const fmtUSD = v => '$' + (v >= 100 ? nf.format(Math.round(v)) : fix(v, 2));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,15 +56,18 @@ function legendMark(rate) {
   m.hidden = false; m.style.left = (feePos(rate) * 100).toFixed(1) + '%';
   m.dataset.v = fmtRate(rate);
 }
+let lastCut = null;
 function legendCut(rate) {
   const m = $('legend-cut');
   if (rate == null) { m.hidden = true; return; }
   m.hidden = false; m.style.left = (feePos(rate) * 100).toFixed(1) + '%';
   m.title = `Corte estimado del próximo bloque: ${fmtRate(rate)} sat/vB`;
+  if (lastCut != null && Math.abs(rate - lastCut) > lastCut * 0.01 && !reduce.matches) { m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
+  lastCut = rate;
 }
 
 // ---------- lema rotatorio ----------
-const MOTTOS = ['fix the money, fix the world', 'stay humble, stack sats', 'tick tock, next block', 'no pidas permiso',
+const MOTTOS = ['fix the money', 'stay humble, stack sats', 'tick tock, next block', 'no pidas permiso',
   'number go up', 'hodl', "don't trust, verify", '1 ₿ = 1 ₿', '21 000 000. Ni uno más.', 'tu nodo, tus reglas'];
 let motto = Math.floor(Math.random() * MOTTOS.length);
 function nextMotto() {
@@ -104,6 +108,9 @@ scene.onLayout = L => {
   const t = $('toast');
   t.style.left = (L.vertical ? innerWidth / 2 : L.pool.x + L.pool.w / 2) + 'px';
   t.style.top = (L.vertical ? 8 : L.pool.y + 10) + 'px';
+  const fd = $('feed'), FL = L.labels.feed;
+  fd.classList.toggle('v', L.vertical);
+  Object.assign(fd.style, { left: FL.x + 'px', top: FL.y + 'px', width: FL.w + 'px' });
   const f = $('flow');
   f.classList.toggle('v', L.vertical);
   if (L.vertical) Object.assign(f.style, { left: L.pool.x + L.pool.w / 2 + 'px', top: L.pool.y + L.pool.h + 11 + 'px' });
@@ -178,6 +185,51 @@ function updateTitle() {
   const h = history[0]?.height;
   document.title = `${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
 }
+
+// ---------- llegadas en vivo: ritmo y últimas txs ----------
+// Las txs se dibujan al caer en el mempool (escalonadas, ver Scene.drip) y a la vez entran
+// aquí. tx/s es una estimación: vB/s del servidor ÷ tamaño medio de las txs que vemos llegar.
+const recentVs = [];
+let feedN = 0;
+scene.onArrive = (e, k) => {
+  recentVs.push(e.vsize || 0); if (recentVs.length > 80) recentVs.shift();
+  const li = document.createElement('li');
+  li.className = 'in' + (k > 0.8 ? ' hot' : '');
+  li.style.setProperty('--c', e.col);
+  li.innerHTML = `<i></i><span><b>${fmtRate(e.rate)}</b> sat/vB</span><span>${fmtSize(e.vsize)}</span><span class="v">${e.value != null ? fmtBTC(e.value) : ''}</span>`;
+  li.title = (k > 0.8 ? 'Con prisa: paga muy por encima del corte. ' : '') + e.id;
+  const list = $('feed-list');
+  list.prepend(li);
+  while (list.children.length > 5) list.lastChild.remove();
+  const dot = $('feed-dot');
+  dot.style.setProperty('--c', e.col);
+  if (!reduce.matches) { dot.classList.remove('hit'); void dot.offsetWidth; dot.classList.add('hit'); }
+  feedN++;
+};
+function feedRate() {
+  const el = $('feed-rate');
+  const avg = recentVs.length >= 5 ? recentVs.reduce((a, b) => a + b, 0) / recentVs.length : 0;
+  if (inflow != null && avg) {
+    el.innerHTML = `≈ <em>${fix(inflow / avg, 1)}</em> tx/s · <em>${nf.format(Math.round(inflow))}</em> vB/s`;
+    el.title = `${nf.format(Math.round(inflow))} vB/s según ${host}; tx/s estimado con el tamaño medio (${nf.format(Math.round(avg))} vB) de las txs que ves llegar. La lista es una muestra.`;
+  } else {
+    el.innerHTML = `<em>+${nf.format(scene.arrivalsPerMin())}</em>/min vistas`;
+    el.title = 'Txs que has visto llegar en el último minuto (una muestra).';
+  }
+}
+
+// Resumen de cada actualización de la plantilla del próximo bloque.
+let tplTimer;
+scene.onTemplate = d => {
+  const el = $('tpl');
+  const chips = [d.in ? `<b class="in" title="Entran en el próximo bloque estimado">+${nf.format(d.in)} entran</b>` : '',
+    d.out ? `<b class="out" title="Vuelven a la cola: otras pagan más">−${nf.format(d.out)} salen</b>` : '',
+    d.gone ? `<b class="gone" title="Ya no están en el mempool: minadas, sustituidas (RBF) o en conflicto">✕${nf.format(d.gone)} fuera</b>` : ''].join('');
+  el.innerHTML = `<span class="k">↻ PLANTILLA</span>${chips}${demo ? '<span class="sim">simulado</span>' : ''}`;
+  el.classList.add('show');
+  if (!reduce.matches) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  clearTimeout(tplTimer); tplTimer = setTimeout(() => el.classList.remove('show'), 2600);
+};
 
 // ---------- bloques ----------
 function mergeHistory(list) {
@@ -414,8 +466,12 @@ function renderHistory() {
   }
 }
 
+let projSig = null;
 function renderProjected() {
   const box = $('projected');
+  const p0 = proj[0], sig = p0 ? `${p0.nTx}|${Math.round(p0.blockVSize / 1e3)}|${p0.feeRange?.[0]}` : null;
+  const changed = projSig != null && sig !== projSig;
+  projSig = sig;
   box.replaceChildren(...proj.slice(0, 3).map((p, i) => {
     const min = p.feeRange?.[0];
     const d = card('div', 'next', `+${i + 1}`, [`≥ ${fmtRate(min ?? p.medianFee)} sat/vB`, `${nf.format(p.nTx)} txs · ≈ ${(i + 1) * 10} min`],
@@ -426,6 +482,7 @@ function renderProjected() {
         c.restore();
       });
     d.title = `Bloque estimado +${i + 1}: ${nf.format(p.nTx)} txs, ${fmtVsize(p.blockVSize)}, mediana ~${fmtRate(p.medianFee)} sat/vB`;
+    if (i === 0 && changed && !reduce.matches) d.classList.add('pulse');
     return d;
   }).reverse());                                          // +1 pegado a "ahora", como el mempool al bloque
 }
@@ -439,20 +496,21 @@ setInterval(() => {
 }, 1000);
 
 function poolLabel() {
-  const st = scene.stats, perMin = scene.arrivalsPerMin();
+  const st = scene.stats;
   const bits = [];
   if (scene.projMode) bits.push(`<span class="num">${nf.format(st.band)}</span> txs al próximo bloque`);
   else if (st.total) bits.push(`<span class="num">${nf.format(st.total)}</span> txs vistas desde que llegaste`);
   if (scene.projMode && st.out) bits.push(`<span class="num">${nf.format(st.out)}</span> a la cola`);
-  bits.push(`<span class="num">+${nf.format(perMin)}</span>/min`);
-  if (inflow != null) bits.push(`<span class="num">${nf.format(Math.round(inflow))}</span> vB/s entrando`);
+  if (scene.projMode && st.bandVsize) bits.push(`<span class="num">${fmtVsize(st.bandVsize)}</span>`);
   $('pool-sub').innerHTML = bits.join('<i class="sep">·</i>');
+  feedRate();
   // lo que no cabe en pantalla: datos reales del mempool completo (no inventamos cuadrados)
   const F = scene.free, deep = $('deep');
-  const show = mem && F && st.total && (scene.vertical ? F.h > 70 && F.w > 200 : F.w > 170 && F.h > 120);
+  const fh = scene.vertical ? 0 : $('feed').offsetHeight;       // en escritorio el feed ocupa la esquina inferior
+  const show = mem && F && st.total && (scene.vertical ? F.h > 70 && F.w > 200 : F.w > 170 && F.h - fh > 110);
   deep.hidden = !show;
   if (show) {
-    Object.assign(deep.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h + 'px' });
+    Object.assign(deep.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h - fh + 'px' });
     const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
     deep.querySelector('div').innerHTML = scene.projMode
       ? `<b>← LA COLA SIGUE</b><span><span class="num">${nf.format(rest)}</span> txs más esperando</span><span>≈ <span class="num">${nf.format(Math.max(1, Math.round(restVs / 1e6)))}</span> bloques de cola</span><small>paciencia de hodler</small>`
@@ -568,6 +626,35 @@ $('search').addEventListener('submit', ev => {
   else if (demo) note('No está en la simulación.');
   else { note('No está a la vista: abriéndola en el explorador ↗'); window.open(`${src.explorer}/tx/${q}`, '_blank', 'noopener'); }
 });
+
+// ---------- cabecera que se adapta ----------
+// Las cifras nunca se cortan: si no caben, se pliegan primero las menos importantes
+// (ritmo de entrada, que ya sale junto al mempool; lema; fee a 1 h; Moscow time) y se
+// aprietan los márgenes. Si aun así no caben (tableta), pasan a su propia fila.
+const headerEl = document.querySelector('header'), statsEl = document.querySelector('.stats');
+const FOLD = [statsEl.querySelector('.p3'), $('tagline'), statsEl.querySelector('.p2'), $('st-moscow'), headerEl];
+let fitQueued = false;
+function fitHeader() {
+  fitQueued = false;
+  headerEl.classList.remove('wrap');
+  for (const el of FOLD) el.classList.remove('fold');
+  if (narrow.matches) return;                      // en móvil las cifras se desplazan en horizontal
+  const fold = () => {
+    for (const el of FOLD) { if (statsEl.scrollWidth <= statsEl.clientWidth + 1) return true; el.classList.add('fold'); }
+    return statsEl.scrollWidth <= statsEl.clientWidth + 1;
+  };
+  if (fold()) return;
+  for (const el of FOLD) el.classList.remove('fold');
+  headerEl.classList.add('wrap');
+  fold();
+}
+const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitHeader); } };
+const fitObs = new ResizeObserver(queueFit);
+fitObs.observe(headerEl);
+for (const st of statsEl.children) fitObs.observe(st);
+new MutationObserver(queueFit).observe(statsEl, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+narrow.addEventListener('change', queueFit);
+queueFit();
 
 let noteTimer;
 function note(msg) {
