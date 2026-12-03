@@ -595,6 +595,8 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     open, close,
     get isOpen() { return !!cur; },
     get txid() { return cur?.txid || null; },
+    // la escala de color ha cambiado: se repinta lo que lleve color de fee
+    recolor() { if (cur?.phase === 'ok') render(false); },
     // cada segundo: la tx puede haber aparecido en pantalla, haberse movido o (demo) minado
     tick() {
       if (!cur) return;

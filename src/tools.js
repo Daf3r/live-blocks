@@ -17,12 +17,14 @@ export function createTools({ btn, groups, onOpen }) {
       const row = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
       row.setAttribute('role', 'group'); row.setAttribute('aria-label', it.label);
       row.append(el('span', 'tl-l', it.label), seg);
-      for (const o of it.options) {
+      it.options.forEach((o, k) => {
         const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on));
         if (o.title) b.title = o.title;
-        b.onclick = () => { o.run(); render(); };        // se queda abierto: se ve el cambio
+        b.dataset.opt = `${it.label}/${k}`;
+        // se queda abierto (se ve el cambio) y el foco sigue en la misma opción tras repintar
+        b.onclick = () => { o.run(); render(); (body.querySelector(`[data-opt="${CSS.escape(b.dataset.opt)}"]`) || root).focus(); };
         seg.append(b);
-      }
+      });
       return row;
     }
     const b = el('button', 'tl-i'); b.type = 'button';
@@ -88,6 +90,8 @@ export function createTools({ btn, groups, onOpen }) {
   }
 
   btn.onclick = () => (root.hidden ? open() : close());
+  // el foco nunca debería salir del panel, pero si sale, Esc lo cierra igual
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !root.hidden && !root.contains(ev.target)) { ev.preventDefault(); ev.stopPropagation(); if (sub) home(); else close(); } }, true);
   $('tools-x').onclick = () => close();
   back.onclick = () => home();
   filter.addEventListener('input', render);

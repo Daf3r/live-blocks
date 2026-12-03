@@ -412,6 +412,14 @@ export class Scene {
     this.layers.pool.valid = false; this.dirty = true;
   }
 
+  // La escala de color ha cambiado (color.js, setScale): todo lo pintado toma su color nuevo.
+  recolor() {
+    for (const e of this.pool.values()) e.col = feeCss(e.rate);
+    for (const e of this.block.ents) if (!e.coinbase) e.col = feeCss(e.rate);
+    if (this.faceRates) this.faces = this.faceRates.map(feeCss);
+    this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true;
+  }
+
   setFeeHint(rate) {
     if (rate === this.feeHint) return;
     this.feeHint = rate;
@@ -940,7 +948,7 @@ export class Scene {
     });
     this.block = { ents, rows, meta };
     const rs = ordered.slice(1).map(t => t.rate);
-    this.faces = rs.length ? [feeCss(rs[Math.floor(rs.length * 0.05)]), feeCss(rs[Math.floor(rs.length * 0.5)])] : this.faces;
+    if (rs.length) { this.faceRates = [rs[Math.floor(rs.length * 0.05)], rs[Math.floor(rs.length * 0.5)]]; this.faces = this.faceRates.map(feeCss); }
     this.blockIds = new Set(ordered.map(t => t.txid));
     for (const id of this.blockIds) this.pend.delete(id);
     if (animate) { this.needCompact = true; this.quietUntil = performance.now() + 6000; }

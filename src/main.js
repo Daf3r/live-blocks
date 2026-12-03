@@ -2,7 +2,7 @@ import { MempoolSource, parseApi, probeServer } from './api.js';
 import { DemoSource } from './demo.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
-import { feeColor, feeCss, rgb, feePos, posFee, legendGradient, LEGEND_TICKS } from './color.js';
+import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks } from './color.js';
 import { createTxView } from './tx.js';
 import { createTools } from './tools.js';
 import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
@@ -32,6 +32,10 @@ const hostOf = u => u.replace(/^https?:\/\//, '');
 const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
 const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
 let host = demo ? 'demo' : hostOf(base);
+// Color: ?color=auto|abs manda sobre lo guardado; cualquier otro valor se ignora (y sale de la URL).
+const askedColor = params.get('color'), badColor = askedColor != null && askedColor !== 'auto' && askedColor !== 'abs';
+if (badColor) params.delete('color');
+let colorMode = !badColor && askedColor ? askedColor : store.get('lb.color') === 'auto' ? 'auto' : 'abs';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- estado ----------
@@ -60,15 +64,20 @@ $('demo-badge').hidden = !demo;
 
 // ---------- leyenda ----------
 $('legend-bar').style.background = legendGradient;
-$('legend-ticks').replaceChildren(...LEGEND_TICKS.map(([v, label, major]) => {
-  const i = document.createElement('i');         // sin estilos en línea en el HTML: la CSP no los permite
-  if (major) i.className = 'maj';
-  i.style.left = (feePos(v) * 100).toFixed(1) + '%';
-  if (label) { const s = document.createElement('span'); s.textContent = label; i.append(s); }
-  return i;
-}));
+function legendScale() {
+  $('legend-ticks').replaceChildren(...legendTicks().map(([v, label, major]) => {
+    const i = document.createElement('i');         // sin estilos en línea en el HTML: la CSP no los permite
+    if (major) i.className = 'maj';
+    i.style.left = (feePos(v) * 100).toFixed(1) + '%';
+    if (label) { const s = document.createElement('span'); s.textContent = label; i.append(s); }
+    return i;
+  }));
+}
+legendScale();
+let markRate = null;
 function legendMark(rate) {
   const m = $('legend-mark');
+  markRate = rate;
   if (rate == null) { m.hidden = true; return; }
   m.hidden = false; m.style.left = (feePos(rate) * 100).toFixed(1) + '%';
   m.dataset.v = fmtRate(rate);
@@ -104,7 +113,11 @@ function renderBand() {
   const t = $('lg-t');
   $('lg-x').hidden = !bandPinned;
   lbar.parentNode.classList.toggle('hl', !!band);
-  if (!band) { t.textContent = 'FEE · sat/vB'; lbar.setAttribute('aria-valuetext', 'sin filtro'); return; }
+  if (!band) {
+    delete t.dataset.k; t.removeAttribute('title');
+    if (colorMode === 'auto') t.replaceChildren('FEE · sat/vB · ', el('b', 'auto', 'adaptativo')); else t.textContent = 'FEE · sat/vB';
+    lbar.setAttribute('aria-valuetext', 'sin filtro'); return;
+  }
   const s = scene.bandStats(band.lo, band.hi);
   const range = band.lo === 0 ? `< ${fmtRate(band.hi)}` : band.hi === Infinity ? `≥ ${fmtRate(band.lo)}` : `${fmtRate(band.lo)}–${fmtRate(band.hi)}`;
   const txt = `${nf.format(s.n)} txs`;
@@ -128,6 +141,86 @@ lbar.addEventListener('keydown', ev => {
   else if ((ev.key === 'Escape' || ev.key === 'Delete' || ev.key === 'Backspace') && band) { ev.stopPropagation(); setBand(null); }
 });
 $('lg-x').onclick = () => { setBand(null); lbar.focus(); };
+if (colorMode === 'auto') renderBand();
+
+// ---------- color: escala absoluta o adaptativa ----------
+// Absoluta (por defecto): 0,1–100 sat/vB, siempre igual; un color significa lo mismo hoy que en
+// un pico de fees. Adaptativa: el degradé entero se reparte entre lo que hay ahora en el mempool
+// que ves (percentiles 3 y 97, redondeados a cifras limpias) para distinguir matices cuando el
+// mercado está plano. Se recalcula cada pocos segundos, con histéresis para que no baile.
+const NICE = [0.1, 0.15, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500, 700, 1000];
+let scaleRaf = 0, scaleAt = 0, scaleTarget = null;
+function marketScale() {
+  const rs = [];
+  for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) rs.push(e.rate);
+  let lo, hi;
+  const r = proj[0]?.feeRange;
+  if (rs.length >= (r?.length > 1 ? 300 : 40)) { rs.sort((a, b) => a - b); lo = rs[Math.floor(rs.length * 0.03)]; hi = rs[Math.floor(rs.length * 0.97)]; }
+  else { if (!(r?.length > 1)) return null; lo = r[0]; hi = r[r.length - 2]; }   // aún con pocas txs a la vista: el próximo bloque estimado
+  lo = Math.max(NICE[0], Math.min(lo, 250)); hi = Math.min(NICE[NICE.length - 1], Math.max(hi, lo));
+  if (hi / lo < 4) { const mid = Math.sqrt(lo * hi); lo = Math.max(NICE[0], mid / 2); hi = lo * 4; }   // nunca menos de ×4 de extremo a extremo
+  let a = NICE[0], b = NICE[NICE.length - 1];
+  for (const n of NICE) if (n <= lo * 1.0001) a = n;
+  for (let i = NICE.length - 1; i >= 0; i--) if (NICE[i] >= hi * 0.9999) b = NICE[i];
+  if (scaleTarget) {                                // histéresis: un extremo solo se mueve si el mercado se aparta de verdad
+    const [ca, cb] = scaleTarget, up = NICE[NICE.indexOf(ca) + 1], down = NICE[NICE.indexOf(cb) - 1];
+    if (lo >= ca * 0.92 && lo < up * 1.12) a = ca;
+    if (hi <= cb * 1.08 && hi > down * 0.88) b = cb;
+  }
+  return [a, b];
+}
+// Todo lo que lleva color de fee en el DOM se repinta con la escala nueva (la escena va aparte).
+function applyColors() {
+  legendScale(); $('legend-ticks').classList.remove('sw');
+  legendPos();
+  if (lastFees) { setFee('s-fast', lastFees.fastestFee); setFee('s-hour', lastFees.hourFee); }
+  for (const c of cards.values()) c.drawn = null;
+  renderHistory(); renderProjected(); queueSig = ''; renderQueue();
+  for (const li of $('feed-list').children) if (li.dataset.r) li.style.setProperty('--c', feeCss(+li.dataset.r));
+  txv.recolor();
+  if (band) setBand(band.lo === 0 ? 0 : feePos(band.lo), band.hi === Infinity ? 1 : feePos(band.hi), bandPinned);
+}
+function legendPos() {
+  if (markRate != null) $('legend-mark').style.left = (feePos(markRate) * 100).toFixed(1) + '%';
+  if (lastCut != null && !$('legend-cut').hidden) $('legend-cut').style.left = (feePos(lastCut) * 100).toFixed(1) + '%';
+}
+function scaleTo(lo, hi, instant = false) {
+  scaleTarget = colorMode === 'auto' ? [lo, hi] : null;
+  const [a0, b0] = scale();
+  if (!scaleRaf && Math.abs(a0 - lo) < 1e-9 && Math.abs(b0 - hi) < 1e-9) return;
+  cancelAnimationFrame(scaleRaf); scaleRaf = 0;
+  if (instant || reduce.matches || document.hidden) { setScale(lo, hi); scene.recolor(); applyColors(); return; }
+  // ~0,6 s: los colores se deslizan a su sitio; las cifras de la leyenda se apagan y vuelven con la escala nueva
+  const t0 = performance.now(), la = Math.log(a0), lb = Math.log(b0), da = Math.log(lo) - la, db = Math.log(hi) - lb;
+  $('legend-ticks').classList.add('sw');
+  const step = now => {
+    const k = Math.min(1, (now - t0) / 600), e = k * k * (3 - 2 * k);
+    if (k < 1) { setScale(Math.exp(la + da * e), Math.exp(lb + db * e)); scene.recolor(); legendPos(); scaleRaf = requestAnimationFrame(step); }
+    else { scaleRaf = 0; setScale(lo, hi); scene.recolor(); applyColors(); }
+  };
+  scaleRaf = requestAnimationFrame(step);
+}
+// La escala adaptativa sigue al mercado: como mucho cada 5 s y nunca en plena animación de bloque.
+function colorTick(force = false) {
+  if (colorMode !== 'auto' || scaleRaf) return;
+  const now = performance.now();
+  if (!force && (now - scaleAt < 5000 || scene.flight || holding || document.hidden)) return;
+  const m = marketScale();
+  if (!m) return;
+  scaleAt = now;
+  scaleTo(m[0], m[1], !scaleTarget && now < 10000);      // al cargar, sin transición: ya nace con su escala
+}
+function setColorMode(mode) {
+  if (mode === colorMode) return;
+  colorMode = mode;
+  if (mode === 'auto') { store.set('lb.color', 'auto'); params.set('color', 'auto'); } else { store.del('lb.color'); params.delete('color'); }
+  const q = new URLSearchParams(location.search);
+  if (mode === 'auto') q.set('color', 'auto'); else q.delete('color');
+  try { history.replaceState(history.state, '', pageUrl(q)); } catch { /* p. ej. file:// */ }
+  if (mode === 'abs') scaleTo(FEE_MIN, FEE_MAX);
+  else { scaleTarget = null; const m = marketScale(); if (m) { scaleAt = performance.now(); scaleTo(m[0], m[1]); } }
+  if (!band) renderBand();                              // el rótulo de la leyenda dice en qué modo está
+}
 
 // ---------- diálogo ⚙: principal, respaldo y tu propio mempool ----------
 const cfg = $('cfg'), cfgForm = cfg.querySelector('form'), cfgUrl = $('cfg-url'), cfgBk = $('cfg-backup');
@@ -280,7 +373,7 @@ setInterval(() => { if (src.returnReady && !holding && !scene.flight && !documen
 
 // ---------- datos en vivo ----------
 src.on('tx', txs => txs.forEach(t => scene.addTx(t)));
-src.on('projection', p => (holding ? held.push(p) : scene.applyProjection(p)));
+src.on('projection', p => { if (holding) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
 let mem = null;
 src.on('mempool', m => { mem = m; $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
 src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').textContent = nf.format(Math.round(v)); });
@@ -299,7 +392,7 @@ src.on('price', p => {
   $('st-moscow').title = `Sats por dólar: 1 $ = ${nf.format(sats)} sats (precio de ${host})`;
   if (first && viewing?.thumb && !scene.flight) blockLabel(viewing);   // añade el ≈ USD a la cabecera
 });
-src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); });
+src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); if (!scaleTarget) colorTick(true); });
 
 function setFee(id, rate) {
   const el = $(id);
@@ -326,7 +419,7 @@ scene.onArrive = (e, k, quiet) => {
 function feedRow(e, k) {
   const li = document.createElement('li');
   li.className = 'in' + (k > 0.8 ? ' hot' : '');
-  li.style.setProperty('--c', e.col);
+  li.style.setProperty('--c', e.col); li.dataset.r = e.rate;
   li.append(el('i'), el('b', '', fmtRate(e.rate)), el('span', 'v', e.value != null ? fmtBTC(e.value) : ''));
   li.title = `${fmtRate(e.rate)} sat/vB · ${fmtSize(e.vsize)}${k > 0.8 ? ' · con prisa' : ''}`;
   return li;
@@ -777,7 +870,7 @@ function renderQueue() {
   const bars = rest.map((p, k) => {
     const i = k + 3, big = k === rest.length - 1 && p.blockVSize > 1.5e6, nb = Math.ceil(p.blockVSize / 1e6);
     const b = el('i', 'qb' + (big ? ' rest' : ''), null, el('span', '', big ? `+${nf.format(nb)}` : `+${i + 1}`));
-    b.style.setProperty('--h', Math.round(7 + feePos(p.medianFee) * 30) + 'px');
+    b.style.setProperty('--h', Math.round(7 + feePosAbs(p.medianFee) * 30) + 'px');   // la altura no baila con la escala adaptativa
     b.style.setProperty('--c', feeCss(p.medianFee));
     const range = p.feeRange.length ? `${fmtRate(p.feeRange[0])}–${fmtRate(p.feeRange[p.feeRange.length - 1])}` : fmtRate(p.medianFee);
     b.title = big ? `El resto de la cola: ${nf.format(p.nTx)} txs · ≈ ${nf.format(nb)} bloques · ${range} sat/vB. Sin hora: paciencia.`
@@ -798,6 +891,7 @@ setInterval(() => {
   txv.tick();
   poolLabel();
   if (band) renderBand();
+  colorTick();
 }, 1000);
 
 // los textos que se recalculan cada segundo solo tocan el DOM si cambian
@@ -1041,6 +1135,7 @@ function viewUrl(tx = txv.txid) {
   if (demo) q.set('demo', '1'); else if (base === PUBLIC_API) q.set('api', base);
   if (viewing && chain[0] && viewing.id !== chain[0].id) q.set('block', viewing.height);
   if (tx && !demo) q.set('tx', tx);
+  if (colorMode === 'auto') q.set('color', 'auto');
   const qs = q.toString();
   return location.origin + location.pathname + (qs ? '?' + qs : '');
 }
@@ -1052,6 +1147,9 @@ tools = createTools({
   onOpen: () => { if (!guide.hidden) showGuide(false); },
   groups: () => [
     { title: 'Ver', items: [
+      { label: 'Color', options: [
+        { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },
+        { label: 'Adaptativo', on: colorMode === 'auto', run: () => setColorMode('auto'), title: 'El degradé se reparte entre las fees que hay ahora en el mempool' }] },
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ] },
@@ -1093,6 +1191,6 @@ src.start();
 if (params.get('tx') && !txv.open(params.get('tx'), { push: false })) {
   params.delete('tx');                              // txid no válido (o ya no está en la demo): fuera de la URL
   window.history.replaceState(null, '', pageUrl(params));
-} else if (location.href.split('#')[0].endsWith('?')) {
+} else if (badColor || location.href.split('#')[0].endsWith('?')) {
   window.history.replaceState(null, '', pageUrl(params));      // un «?» suelto heredado: se limpia
 }
