@@ -101,6 +101,12 @@ const normProjected = list => (Array.isArray(list) ? cap(list, 16).filter(p => p
   feeRange: cap(p.feeRange, 16).map(Number).filter(n => Number.isFinite(n) && n >= 0),
 })).filter(p => p.blockVSize > 0) : null);
 // Fees recomendadas y precio: solo cifras.
+// fee_histogram de /api/mempool: [[fee, vbytes], …] de más a menos fee, acotado y saneado
+const normHist = h => {
+  const out = [];
+  for (const x of cap(h, 600)) if (Array.isArray(x) && Number.isFinite(+x[0]) && +x[0] >= 0 && Number.isFinite(+x[1]) && +x[1] > 0) out.push([+x[0], +x[1]]);
+  return out.length ? out.sort((a, b) => b[0] - a[0]) : undefined;
+};
 const numbers = (o, keys) => Object.fromEntries(keys.map(k => [k, opt(o[k])]).filter(([, v]) => v != null && v >= 0));
 
 // Cuerpo de una respuesta como texto, leyendo como mucho `max` bytes (null si se pasa): un
@@ -278,7 +284,19 @@ export class MempoolSource extends Emitter {
   // Emisiones saneadas: si el dato no tiene la forma esperada, no se emite.
   #fees(f) { if (f && typeof f === 'object') this.emit('fees', numbers(f, ['fastestFee', 'halfHourFee', 'hourFee', 'economyFee', 'minimumFee'])); }
   #projected(list) { const p = normProjected(list); if (p) this.emit('projected', p); }
-  #mempool(count, vsize) { if (Number.isFinite(+count) && Number.isFinite(+vsize)) this.emit('mempool', { count: +count, vsize: +vsize }); }
+  #mempool(count, vsize, hist) { if (Number.isFinite(+count) && Number.isFinite(+vsize)) this.emit('mempool', { count: +count, vsize: +vsize, hist: normHist(hist) }); }
+
+  // La cola por tramos de fee (fee_histogram de /api/mempool; el WebSocket no lo trae). Se pide
+  // solo cuando la interfaz va a dibujarlo. Devuelve si el servidor lo da.
+  async histogram() {
+    const g = this.gen;
+    try {
+      const m = await this.json('/api/mempool');
+      if (g !== this.gen) return false;
+      this.#mempool(m?.count, m?.vsize, m?.fee_histogram);
+      return !!normHist(m?.fee_histogram);
+    } catch { return false; }
+  }
 
   // Pide ya las cifras (fees, bloques estimados, mempool): para un «Reintentar» del usuario.
   refresh() { this.#refreshStats(); }
@@ -287,7 +305,7 @@ export class MempoolSource extends Emitter {
     const g = this.gen, same = f => v => { if (g === this.gen) f(v); };
     this.json('/api/v1/fees/recommended').then(same(f => this.#fees(f))).catch(() => {});
     this.json('/api/v1/fees/mempool-blocks').then(same(p => this.#projected(p))).catch(() => {});
-    this.json('/api/mempool').then(same(m => this.#mempool(m?.count, m?.vsize))).catch(() => {});
+    this.json('/api/mempool').then(same(m => this.#mempool(m?.count, m?.vsize, m?.fee_histogram))).catch(() => {});
   }
 
   #slowTick() {

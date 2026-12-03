@@ -72,7 +72,8 @@ export class DemoSource extends Emitter {
                feeRange: [0, .1, .25, .5, .75, .9, 1].map(p => pct(r, p)) };
     }));
     const vs = sorted.reduce((s, t) => s + t.vsize, 0);
-    this.emit('mempool', { count: 31_000 + this.pending.size, vsize: 21e6 + vs });
+    this.mem = { count: 31_000 + this.pending.size, vsize: 21e6 + vs };
+    this.emit('mempool', this.mem);
     // como mempool.space: la mediana de los bloques +1, +2 y +3, y un suelo para quien no tiene prisa
     const med = (b, p = 0.5) => Math.max(0.1, pct(b?.map(t => t.rate).sort((x, y) => x - y) || [], p) || 0);
     this.emit('fees', { fastestFee: med(blocks[0]), halfHourFee: med(blocks[1]), hourFee: med(blocks[2]), economyFee: med(blocks[2], 0), minimumFee: 0.1 });
@@ -85,6 +86,14 @@ export class DemoSource extends Emitter {
   }
 
   refresh() { /* la demo no pide nada */ }
+  // la cola simulada por tramos de fee: lo que se ve, más 21 MvB «profundos» repartidos bajo el corte
+  histogram() {
+    const hist = [...this.pending.values()].map(t => [t.rate, t.vsize]);
+    const c = Math.max(0.6, this.cut || 1);
+    for (const [k, mvb] of [[0.9, 2], [0.7, 4], [0.5, 6], [0.3, 5], [0.15, 4]]) hist.push([+(c * k).toFixed(2), mvb * 1e6]);
+    if (this.mem) this.emit('mempool', { ...this.mem, hist: hist.sort((a, b) => b[0] - a[0]) });
+    return Promise.resolve(true);
+  }
 
   start() {
     this.emit('status', { state: 'ok', ws: true });

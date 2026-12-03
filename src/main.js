@@ -190,7 +190,7 @@ function applyColors() {
   legendPos();
   if (lastFees) { setFee('s-fast', lastFees.fastestFee); setFee('s-hour', lastFees.hourFee); }
   for (const c of cards.values()) c.drawn = null;
-  renderHistory(); renderProjected(); queueSig = ''; renderQueue();
+  renderHistory(); renderProjected(); queueSig = ''; renderQueue(); qhSig = '';
   for (const li of $('feed-list').children) if (li.dataset.r) li.style.setProperty('--c', feeCss(+li.dataset.r));
   txv.recolor();
   if (band) setBand(band.lo === 0 ? 0 : feePos(band.lo), band.hi === Infinity ? 1 : feePos(band.hi), bandPinned);
@@ -380,7 +380,7 @@ $('banner').addEventListener('click', ev => {
 // plantilla del servidor nuevo llega entera y la sustituye. Lo retenido del anterior se descarta.
 src.on('server', s => {
   host = hostOf(s.base);
-  held = [];
+  held = []; hist = null; histAsk = performance.now() - 22000;   // el servidor nuevo ya manda sus cifras; si no traen la cola, se pide en 3 s
   serverLabel();
   $('banner').hidden = true; clearTimeout(errTimer);
   note(s.backup ? `Respaldo: ${host}` : `De vuelta en ${host}`);
@@ -391,8 +391,8 @@ setInterval(() => { if (src.returnReady && !holding && !scene.flight && !documen
 // ---------- datos en vivo ----------
 src.on('tx', txs => txs.forEach(t => scene.addTx(t)));
 src.on('projection', p => { if (holding) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
-let mem = null;
-src.on('mempool', m => { mem = m; $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
+let mem = null, hist = null, histAt = 0, histAsk = performance.now() - 22000, qhSig = '';   // hist: la cola por tramos de fee (si el servidor la da)
+src.on('mempool', m => { if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
 src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').textContent = nf.format(Math.round(v)); });
 src.on('fees', f => {
   lastFees = f;
@@ -564,6 +564,7 @@ function blockUrl(meta) {
 const bootUntil = performance.now() + 9000;
 src.on('block', b => {
   txv.onBlock(); watch?.onBlock();
+  if (histAsk < performance.now()) histAsk = Math.min(histAsk, performance.now() - 19000);   // la cola cambia con el bloque: se vuelve a pedir en unos segundos
   // al arrancar, la lista REST puede venir un bloque por detrás del WebSocket: no es un
   // bloque "recién minado" para quien acaba de abrir la página, así que sin fanfarria
   if (!viewing || (performance.now() < bootUntil && !scene.projMode)) {
@@ -995,7 +996,10 @@ function poolLabel() {
   if (show) {
     Object.assign(deep.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h - fh + 'px' });
     deep.classList.toggle('vert', scene.vertical);
-    deep.classList.toggle('one', scene.vertical && F.h - fh < 96);       // poco alto: una sola línea
+    const H = F.h - fh, clean = scene.projMode && (Math.max(0, mem.count - st.total) < 50 || Math.max(0, mem.vsize - st.bandVsize) < 50_000);
+    const qh = !clean && (!scene.vertical || H >= 78) && renderQh(F.w, scene.projMode ? st.bandVsize : 0);
+    if (!qh) $('qh').hidden = true;
+    deep.classList.toggle('one', scene.vertical && H < (qh ? 126 : 96));       // poco alto: una sola línea
     const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
     const arrow = scene.vertical ? '↑' : '←', nb = Math.round(restVs / 1e6);
     setKids(deep.querySelector('div'), !scene.projMode
@@ -1005,9 +1009,83 @@ function poolLabel() {
       : [el('b', '', arrow + ' +', num(rest), ' txs'),
         nb < 1 ? el('span', '', 'menos de 1 bloque de cola') : el('span', '', '≈ ', num(nb), ` ${nb === 1 ? 'bloque' : 'bloques'} de cola`)]);
   }
+  if (!show) $('qh').hidden = true;
   const empty = !scene.pool.size;
   $('pool-empty').hidden = !empty;
   if (empty) setKids($('pool-empty').querySelector('div'), [scene.block.ents.length ? 'Esperando transacciones…' : 'Conectando…']);
+}
+
+// La cola por tramos de fee: una barra apilada con los colores de la leyenda y hasta 3 cortes «redondos»
+// elegidos para que los tramos pesen lo más parecido posible. Solo con el dato real del servidor (fee_histogram):
+// se pide cuando hay sitio para dibujarla, cada 25 s como mucho, y si falta o caduca no se pinta nada.
+const QH_CUTS = [1, 1.5, 2, 3, 5, 7];
+const cutLab = c => String(c).replace('.', ',');
+function renderQh(w, skip) {
+  const box = $('qh'), now = performance.now();
+  if (now - histAsk > 25000 && !document.hidden && !scene.flight) {
+    histAsk = now;
+    src.histogram().then(ok => { if (!ok) histAsk = performance.now() + 275000; });   // este servidor no lo da: reintento cada 5 min
+  }
+  const segs = hist && now - histAt < 90000 ? queueSegs(skip, Math.min(4, Math.floor((w - 20) / 48))) : null;
+  box.hidden = !segs;
+  if (!segs) return false;
+  const sig = segs.map(s => `${s.lo}|${fmtVsize(s.vs)}|${feeCss(s.mid)}`).join();
+  if (sig !== qhSig) {
+    qhSig = sig;
+    box.style.setProperty('--w', segs.length * 76 + 'px');
+    const bar = el('div', 'qh-b', null, ...segs.map((s, i) => {
+      const bit = el('i'), col = el('div', '', null, bit, el('b', '', i ? '≥' + cutLab(s.lo) : '<' + cutLab(s.hi)), el('span', '', fmtVsize(s.vs)));
+      col.style.setProperty('--g', Math.max(1, Math.round(s.vs / 1e3)));
+      bit.style.setProperty('--c', feeCss(s.mid));
+      return col;
+    }));
+    box.replaceChildren(el('small', '', 'cola por fee · sat/vB'), bar);
+    box.setAttribute('aria-label', 'Cola por fee: ' + segs.map((s, i) => `${i ? 'desde ' + cutLab(s.lo) : 'menos de ' + cutLab(s.hi)} sat/vB, ${fmtVsize(s.vs)}`).join('; '));
+  }
+  return true;
+}
+// Los tramos, de menos a más fee (como la leyenda), sin los `skip` vB de arriba (el próximo bloque).
+let qhCuts = {};
+function queueRows(skip) {
+  const rows = [];
+  let total = 0;
+  for (const [fee, v] of hist) {                              // viene de más a menos fee
+    const take = Math.min(skip, v); skip -= take;
+    if (v - take > 0) { rows.push([fee, v - take]); total += v - take; }
+  }
+  return [rows.reverse(), total];
+}
+function queueCuts(rows, total, max) {
+  if (max < 2 || total < 50_000 || !rows.length) return null;
+  const below = c => { let s = 0; for (const [fee, v] of rows) { if (fee >= c) break; s += v; } return s; };
+  const lo = rows[0][0], hi = rows[rows.length - 1][0], cand = [];
+  for (let d = Math.floor(Math.log10(Math.max(lo, 0.01))); d <= Math.ceil(Math.log10(Math.max(hi, 0.01))); d++) for (const m of QH_CUTS) {
+    const c = +(m * 10 ** d).toPrecision(2), f = below(c) / total;
+    if (f >= 0.05 && f <= 0.95) cand.push([c, f]);
+  }
+  // de todos los repartos con cortes «redondos» y tramos de al menos un 5 %, el más parejo (máxima entropía)
+  let cuts = [], top = 0;
+  const go = (from, pick, last, h) => {
+    const rest = 1 - last;
+    if (pick.length && rest >= 0.05) { const e = h - rest * Math.log(rest); if (e > top) { top = e; cuts = pick.map(k => cand[k][0]); } }
+    if (pick.length < max - 1) for (let k = from; k < cand.length; k++) {
+      const d = cand[k][1] - last;
+      if (d >= 0.05) go(k + 1, [...pick, k], cand[k][1], h - d * Math.log(d));
+    }
+  };
+  go(0, [], 0, 0);
+  return cuts;
+}
+function queueSegs(skip, max) {
+  // los cortes se eligen una vez por dato recibido (no bailan cada segundo); las cifras sí siguen al próximo bloque
+  if (qhCuts.hist !== hist || qhCuts.max !== max) qhCuts = { hist, max, cuts: queueCuts(...queueRows(skip), max) };
+  const { cuts } = qhCuts;
+  if (!cuts?.length) return null;                             // todo en un mismo tramo: una barra de un color no cuenta nada
+  let segs = [...cuts, Infinity].map((c, i) => ({ lo: i ? cuts[i - 1] : 0, hi: c, vs: 0, w: 0 }));
+  for (const [fee, v] of queueRows(skip)[0]) { const s = segs.find(s => fee < s.hi); s.vs += v; s.w += v * Math.log(Math.max(fee, 0.01)); }
+  segs = segs.filter(s => s.vs >= 1000);
+  for (const s of segs) s.mid = Math.exp(s.w / s.vs);          // color: la fee media (geométrica, por vB) del tramo
+  return segs.length > 1 ? segs : null;
 }
 
 // ---------- vista de transacción (panel propio, ver tx.js) ----------
