@@ -23,7 +23,7 @@
   </div>
 
   <dl class="stats">
-    <div class="st hero"><dt>Altura</dt><dd><span id="s-height" class="num">—</span><span id="ngu" class="ngu" hidden>▲ number go up</span></dd><small id="s-ago" class="num" title="Tiempo desde el último bloque">⏱ —</small></div>
+    <div class="st hero" id="st-height"><dt>Altura</dt><dd><span id="s-height" class="num">—</span></dd><small id="s-ago" class="num" title="Tiempo desde el último bloque">⏱ —</small><span id="ngu" class="ngu" aria-hidden="true">▲ number go up</span></div>
     <div class="st"><dt>Mempool</dt><dd><span id="s-count" class="num">—</span> <u>txs</u></dd><small id="s-vsize" class="num">—</small></div>
     <div class="st p3"><dt>Entrada</dt><dd><span id="s-inflow" class="num">—</span> <u>vB/s</u></dd><small>ritmo de llegada</small></div>
     <div class="st"><dt>Próximo bloque</dt><dd id="s-fast"><i class="chip"></i><span class="v num">—</span> <u>sat/vB</u></dd><small>para entrar ya</small></div>
@@ -103,7 +103,7 @@
 <dialog id="cfg">
   <form method="dialog">
     <h2>Tu nodo, tus reglas</h2>
-    <p>URL de tu instancia mempool (cualquier servidor con la API de mempool.space). Debe permitir CORS desde esta página.</p>
+    <p>URL de tu instancia mempool, con o sin <code>/api</code> (cualquier servidor con la API de mempool.space). Debe permitir CORS desde esta página.</p>
     <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://mempool.space" aria-label="URL del servidor">
     <div class="acts">
       <button value="cancel" formnovalidate>Cancelar</button>

@@ -98,25 +98,33 @@ export class Scene {
       this.slot = { x: W - PAD - D - area, y: top, w: area, h: area };
       this.poolRect = { x: PAD, y: top, w: this.slot.x - GAP - PAD, h: availH };
       this.labels = { pool: { x: PAD, y: 6, w: this.poolRect.w }, block: { x: this.slot.x, y: 6, w: area + D },
-        feed: { x: PAD, y: top + availH, w: Math.min(260, this.poolRect.w) } };
+        feed: { x: PAD, y: top + availH, w: Math.min(272, this.poolRect.w) } };
     } else {
-      // En vertical el alto se reparte para que en el mempool quepa el próximo bloque entero
-      // (~1 MvB) y algo de cola: a·c² + b·c = alto disponible (c = lado de celda).
-      const w = W - 2 * PAD, avail = H - 2 * LABEL - TICK_V - PAD - GAP_V - D;
-      const a = 1.35 * BLOCK_COLS * BLOCK_COLS / w, b = BLOCK_COLS;
-      cell = Math.max(1, Math.min((w - D) / BLOCK_COLS, (-b + Math.sqrt(b * b + 4 * a * avail)) / (2 * a)));
-      const area = cell * BLOCK_COLS;
-      this.slot = { x: (W - area - D) / 2, y: H - PAD - area, w: area, h: area };
-      this.poolRect = { x: PAD, y: LABEL + TICK_V, w, h: Math.max(20, this.slot.y - D - LABEL - GAP_V - LABEL - TICK_V) };
-      this.labels = { pool: { x: PAD, y: 4, w }, block: { x: PAD, y: this.slot.y - D - LABEL + 2, w }, feed: { x: PAD, y: LABEL - 2, w } };
+      // En vertical manda el mempool, que es donde se ve llegar cada tx: el bloque va abajo,
+      // más pequeño y con su etiqueta al lado si cabe; el mempool lleva su propia escala
+      // (más grande), la mayor con la que le cabe el próximo bloque entero y algo de cola.
+      const w = W - 2 * PAD, top = LABEL + TICK_V, avail = H - top - GAP_V - D - PAD;
+      const area = Math.min(w - D, 300, Math.max(Math.min(96, avail * 0.4), avail * 0.31));
+      const side = w - area - D - 12 >= 150;
+      cell = area / BLOCK_COLS;
+      this.slot = { x: side ? W - PAD - D - area : (W - area - D) / 2, y: H - PAD - area, w: area, h: area };
+      this.poolRect = { x: PAD, y: top, w, h: Math.max(20, this.slot.y - D - GAP_V - (side ? 0 : LABEL) - top) };
+      this.labels = { pool: { x: PAD, y: 4, w }, feed: { x: PAD, y: LABEL - 2, w },
+        block: side ? { x: PAD, y: this.slot.y - D, w: this.slot.x - PAD - 12, side } : { x: PAD, y: this.slot.y - D - LABEL + 2, w } };
     }
-    // bloques con más filas que columnas se encogen para caber; el mempool usa la misma
-    // escala que el bloque para que las txs no cambien de tamaño al volar
-    // y se ajusta a medios píxeles físicos: así todas las txs de 2 celdas (las más comunes)
-    // miden lo mismo y no aparecen vetas por redondeo
-    const d2 = 2 * this.dpr;
-    this.bcell = Math.max(0.5, Math.floor(cell * Math.min(1, BLOCK_COLS / rows) * d2)) / d2;
-    const pc = this.cell = this.bcell, P = this.poolRect;
+    // bloques con más filas que columnas se encogen para caber; en horizontal el mempool usa
+    // la misma escala que el bloque para que las txs no cambien de tamaño al volar.
+    // Las celdas se ajustan a medios píxeles físicos: así todas las txs de 2 celdas (las más
+    // comunes) miden lo mismo y no aparecen vetas por redondeo
+    // (por debajo de 2 píxeles físicos por celda el ajuste se comería demasiado bloque: escala exacta)
+    const d2 = 2 * this.dpr, raw = cell * Math.min(1, BLOCK_COLS / rows);
+    this.bcell = raw * this.dpr >= 2 ? Math.floor(raw * d2 + 1e-6) / d2 : Math.max(0.25, raw);
+    const P = this.poolRect;
+    // en vertical el mempool tiene escala propia: ~1 MvB más un 30 % de holgura (cola y texto);
+    // si el ajuste a medio píxel le quitara mucho (pantallas de densidad 1), se ajusta a cuartos
+    const pr = Math.min(3, Math.sqrt(P.w * P.h / (1.3 * BLOCK_COLS * BLOCK_COLS)));
+    const pq = Math.floor(pr * d2) / d2;
+    const pc = this.cell = !v ? this.bcell : Math.max(this.bcell, pq >= pr * 0.85 ? pq : Math.floor(pr * 2 * d2) / (2 * d2));
     this.lanes = Math.max(4, Math.floor((v ? P.w : P.h) / pc));        // carriles a lo largo del borde que da al bloque
     this.laneOff = v ? (P.w - this.lanes * pc) / 2 : 0;
     this.depthMax = (v ? P.h : P.w) / pc;
@@ -284,8 +292,12 @@ export class Scene {
     // Cambio grande (cientos de golpe: pico de fees): cada tx se mueve a su sitio pero sin
     // destellos, ondas ni polvo por tx, que serían un caos. Enorme (miles, p. ej. al
     // reconectar): se reordena todo de una vez, deslizándose.
-    const nChg = (p.added?.length || 0) + (p.removed?.length || 0);
-    this.calm = !p.full && nChg > 160;
+    let nChg = (p.added?.length || 0) + (p.removed?.length || 0);
+    if (p.full && this.projMode) {          // resincronización: cuántas cambian de verdad
+      const ids = new Set(); for (const t of p.full) { ids.add(t.txid); if (!this.pool.get(t.txid)?.band) nChg++; }
+      for (const e of this.pool.values()) if (e.band && !ids.has(e.id)) nChg++;
+    }
+    this.calm = nChg > 160;
     if (!p.full && nChg > 1500 && this.projMode) this.needCompact = true;
     const add = t => {
       if (this.blockIds.has(t.txid)) return;
@@ -1223,7 +1235,7 @@ export class Scene {
     if (!F.v) {           // etiquetas en el margen inferior, a ambos lados de la frontera
       const y = P.y + P.h + 9;
       c.textAlign = 'left'; c.fillStyle = '#f5a84a'; c.fillText('PRÓXIMO BLOQUE ▸', edge + 6, y);
-      if (edge - P.x > 90) { c.textAlign = 'right'; c.fillStyle = '#6b7491'; c.fillText('◂ EN ESPERA', edge - 6, y); }
+      if (edge - P.x > 90 && this.stats.out) { c.textAlign = 'right'; c.fillStyle = '#6b7491'; c.fillText('◂ EN ESPERA', edge - 6, y); }
     } else {
       const x = P.x + P.w - 4;
       c.textAlign = 'right';
@@ -1233,7 +1245,7 @@ export class Scene {
         c.fillStyle = fg; c.fillText(txt, x, y);
       };
       if (edge + 10 < P.y + P.h) pill('PRÓXIMO BLOQUE ▾', edge + 10, '#f5a84a');
-      if (edge - 10 > P.y) pill('▴ EN ESPERA', edge - 10, '#8a93ad');
+      if (edge - 10 > P.y && this.stats.out) pill('▴ EN ESPERA', edge - 10, '#8a93ad');
     }
     c.textAlign = 'start';
   }

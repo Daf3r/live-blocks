@@ -8,7 +8,9 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const DEFAULT_API = 'https://mempool.space';
 const demo = params.has('demo');
-const base = (params.get('api') || localStorage.getItem('lb.api') || DEFAULT_API).trim().replace(/\/+$/, '');
+// la URL del servidor se guarda sin barras finales ni sufijo /api (o /api/v1): vale cualquiera de las dos formas
+const normApi = u => u.trim().replace(/\/+$/, '').replace(/\/api(\/v1)?$/i, '').replace(/\/+$/, '');
+const base = normApi(params.get('api') || localStorage.getItem('lb.api') || DEFAULT_API);
 const host = demo ? 'demo' : base.replace(/^https?:\/\//, '');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -41,6 +43,7 @@ window.__scene = scene; window.__src = src;                // depuración
 const history = [];                                         // metadatos de bloques, el más nuevo primero
 let viewing = null, tipMeta = null, token = 0, usd = null, inflow = null, lastFees = null, proj = [];
 let holding = false, held = [], holdToken = 0, holdTimer;
+let fitBlockSub = null;                                     // reajusta el subtítulo del bloque a su hueco
 
 document.body.classList.toggle('is-demo', demo);
 $('api-label').textContent = host;
@@ -70,19 +73,19 @@ function legendCut(rate) {
 const MOTTOS = ['fix the money', 'stay humble, stack sats', 'tick tock, next block', 'no pidas permiso',
   'number go up', 'hodl', "don't trust, verify", '1 ₿ = 1 ₿', '21 000 000. Ni uno más.', 'tu nodo, tus reglas'];
 let motto = Math.floor(Math.random() * MOTTOS.length);
-function nextMotto() {
-  const el = $('tagline');
-  el.classList.remove('in'); void el.offsetWidth;
-  el.textContent = MOTTOS[motto = (motto + 1) % MOTTOS.length];
-  el.classList.add('in');
+function nextMotto(first) {
+  const el = $('tagline'), swap = () => { el.textContent = MOTTOS[motto = (motto + 1) % MOTTOS.length]; el.classList.remove('out'); };
+  if (first === true || reduce.matches) return swap();
+  el.classList.add('out');                         // se apaga el lema viejo y luego entra el nuevo: nunca los dos a la vez
+  setTimeout(swap, 320);
 }
-nextMotto(); setInterval(nextMotto, 9000);
+nextMotto(true); setInterval(nextMotto, 9000);
 
 // ---------- ajustes ----------
 const cfg = $('cfg');
 $('settings').onclick = () => { $('cfg-url').value = demo ? '' : base; cfg.showModal(); };
 cfg.addEventListener('close', () => {
-  const act = cfg.returnValue, v = $('cfg-url').value.trim().replace(/\/+$/, '');
+  const act = cfg.returnValue, v = normApi($('cfg-url').value);
   if (!act || act === 'cancel') return;
   params.delete('api'); params.delete('demo'); params.delete('every');
   if (act === 'demo') params.set('demo', '1');
@@ -102,6 +105,8 @@ scene.onLayout = L => {
   const place = (el, r) => { el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; };
   place($('lbl-pool'), L.labels.pool);
   place($('lbl-block'), L.labels.block);
+  $('lbl-block').classList.toggle('side', !!L.labels.block.side);     // móvil: etiqueta junto al bloque
+  fitBlockSub?.();
   const box = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   box($('pool-empty'), L.pool);
   box($('blk-msg'), L.block);
@@ -113,7 +118,7 @@ scene.onLayout = L => {
   Object.assign(fd.style, { left: FL.x + 'px', top: FL.y + 'px', width: FL.w + 'px' });
   const f = $('flow');
   f.classList.toggle('v', L.vertical);
-  if (L.vertical) Object.assign(f.style, { left: L.pool.x + L.pool.w / 2 + 'px', top: L.pool.y + L.pool.h + 11 + 'px' });
+  if (L.vertical) Object.assign(f.style, { left: L.block.x + L.block.w / 2 + 'px', top: L.pool.y + L.pool.h + 11 + 'px' });
   else Object.assign(f.style, { left: (L.pool.x + L.pool.w + L.block.x) / 2 + 'px', top: L.block.y + L.block.h / 2 + 'px' });
 };
 scene.computeRects();
@@ -196,7 +201,7 @@ let feedTimer = 0, grp = null;
 scene.onArrive = (e, k, quiet) => {
   recentVs.push(e.vsize || 0); if (recentVs.length > 300) recentVs.shift();
   feedQ.push({ e, k, quiet });
-  if (!feedTimer) feedTimer = setTimeout(flushFeed, 110);
+  if (!feedTimer) feedTimer = setTimeout(flushFeed, 220);
 };
 function feedRow(e, k) {
   const li = document.createElement('li');
@@ -210,24 +215,31 @@ function flushFeed() {
   feedTimer = 0;
   const q = feedQ.splice(0), list = $('feed-list');
   if (!q.length) return;
-  const loud = q.filter(x => !x.quiet).sort((a, b) => b.e.rate - a.e.rate).slice(0, 2);
-  const rest = q.filter(x => !loud.includes(x));
+  const now = performance.now();
+  // a ritmo normal, una fila por tx; si llegan más de 2 por tanda (~4 tandas/s), fila suelta
+  // solo para la que más paga (si entró con fanfarria) y el resto a la fila de grupo
+  let solo = q;
+  if (q.length > 2) { const top = q.filter(x => !x.quiet).sort((a, b) => b.e.rate - a.e.rate)[0]; solo = top ? [top] : []; }
+  const rest = q.filter(x => !solo.includes(x));
+  const live = grp && grp.li.isConnected && now - grp.t < 2500;
   if (rest.length) {
-    const now = performance.now();
-    if (!grp || !grp.li.isConnected || now - grp.t > 2500) {
+    if (!live) {
       grp = { li: document.createElement('li'), n: 0, vs: 0, lo: Infinity, hi: 0, t: now };
-      grp.li.className = 'grp';
+      grp.li.className = 'grp in';
       list.prepend(grp.li);
     }
     for (const { e } of rest) { grp.n++; grp.vs += e.vsize || 0; grp.lo = Math.min(grp.lo, e.rate); grp.hi = Math.max(grp.hi, e.rate); }
     grp.t = now;
     const lo = fmtRate(grp.lo), hi = fmtRate(grp.hi);
     grp.li.style.setProperty('--g', `linear-gradient(90deg,${feeCss(grp.lo)},${feeCss(grp.hi)})`);
+    grp.li.style.setProperty('--c', feeCss(grp.hi));
     grp.li.innerHTML = `<i></i><span><b>+${nf.format(grp.n)}</b> txs</span><span>${fmtSize(grp.vs)}</span><span class="v">${lo === hi ? lo : lo + '–' + hi} sat/vB</span>`;
-    grp.li.title = 'Ráfaga de llegadas, agrupadas';
-    if (!reduce.matches) { grp.li.classList.remove('bump'); void grp.li.offsetWidth; grp.li.classList.add('bump'); }
+    grp.li.title = 'Ráfaga: llegadas agrupadas (las que más pagan salen sueltas debajo)';
+    if (!reduce.matches && live) { grp.li.classList.remove('bump'); void grp.li.offsetWidth; grp.li.classList.add('bump'); }
   }
-  for (const { e, k } of loud.reverse()) list.prepend(feedRow(e, k));
+  // durante una ráfaga la fila de grupo se queda arriba y las sueltas entran debajo
+  const anchor = grp && grp.li.isConnected && now - grp.t < 2500 && list.firstElementChild === grp.li ? grp.li : null;
+  for (const { e, k } of solo.sort((a, b) => a.e.rate - b.e.rate)) { const li = feedRow(e, k); if (anchor) anchor.after(li); else list.prepend(li); }
   while (list.children.length > 5) list.lastChild.remove();
   const top = q.reduce((a, b) => (b.e.rate > a.e.rate ? b : a));
   const dot = $('feed-dot');
@@ -388,10 +400,13 @@ function blockLabel(meta, o = {}) {
     if (meta.extras?.medianFee != null && drop < 1) bits.push(`~${fmtRate(meta.extras.medianFee)} sat/vB`);
     if (meta.timestamp) bits.push(`<span class="ago" data-ts="${meta.timestamp}">${ago(meta.timestamp)}</span>`);
     if (o.loading) bits.push('<span class="loading">descargando…</span>');
-    sub.innerHTML = bits.join('<i class="sep">·</i>');
+    sub.innerHTML = bits.map(b => `<span class="bit">${b}</span>`).join('<i class="sep">·</i>');
   };
-  render(1);
-  while (drop < 3 && sub.scrollWidth > sub.clientWidth + 1) { drop++; render(1); }
+  // en móvil, con la etiqueta al lado del bloque, tampoco debe bajar más que el bloque
+  const lbl = $('lbl-block');
+  const over = () => sub.scrollWidth > sub.clientWidth + 1 || (lbl.classList.contains('side') && lbl.offsetHeight > scene.slot.h + scene.depth + 12);
+  fitBlockSub = () => { drop = 0; render(1); while (drop < 3 && over()) { drop++; render(1); } };
+  fitBlockSub();
   cancelAnimationFrame(countAnim);
   if (o.count) {                                   // contador: las txs "entran" mientras vuelan
     const t0 = performance.now();
@@ -433,6 +448,7 @@ function celebrate(b) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pendingCelebrate) celebrate(pendingCelebrate); });
 
 // "number go up": la altura de la cabecera sube con estilo
+let nguTimer;
 function updateHeight(fx) {
   const top = history[0];
   if (!top) return;
@@ -445,8 +461,10 @@ function updateHeight(fx) {
   updateTitle();
   if (fx && !reduce.matches) {
     el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll');
-    const g = $('ngu'); g.hidden = false; g.classList.remove('go'); void g.offsetWidth; g.classList.add('go');
-    setTimeout(() => { g.hidden = true; }, 3500);
+    el.onanimationend = () => el.classList.remove('roll');
+    const g = $('ngu'), hero = $('st-height');
+    hero.classList.add('up'); g.classList.remove('go'); void g.offsetWidth; g.classList.add('go');
+    clearTimeout(nguTimer); nguTimer = setTimeout(() => { hero.classList.remove('up'); g.classList.remove('go'); }, 3500);
   }
 }
 
@@ -555,17 +573,24 @@ function poolLabel() {
   // lo que no cabe en pantalla: datos reales del mempool completo (no inventamos cuadrados)
   const F = scene.free, deep = $('deep');
   const fh = scene.vertical ? 0 : $('feed').offsetHeight;       // en escritorio el feed ocupa la esquina inferior
-  const show = mem && F && st.total && (scene.vertical ? F.h > 46 && F.w > 200 : F.w > 170 && F.h - fh > 110);
+  const show = mem && F && st.total && (scene.vertical ? F.h > 24 && F.w > 200 : F.w > 170 && F.h - fh > 110);
   deep.hidden = !show;
   if (show) {
     Object.assign(deep.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h - fh + 'px' });
+    const row = scene.vertical && F.h < 96;                          // poco alto: una sola línea, compacta
     deep.classList.toggle('vert', scene.vertical);
-    deep.classList.toggle('row', scene.vertical && F.h < 96);         // poco alto: en una o dos líneas
+    deep.classList.toggle('row', row);
     const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
     const arrow = scene.vertical ? '↑' : '←';
-    deep.querySelector('div').innerHTML = scene.projMode
-      ? `<b>${arrow} LA COLA SIGUE</b><span><span class="num">${nf.format(rest)}</span> txs más esperando</span><span>≈ <span class="num">${nf.format(Math.max(1, Math.round(restVs / 1e6)))}</span> bloques de cola</span><small>paciencia de hodler</small>`
-      : `<b>${arrow} EL MEMPOOL ENTERO</b><span><span class="num">${nf.format(mem.count)}</span> txs · ${fmtVsize(mem.vsize)}</span><small>aquí ves las que llegan desde que abriste</small>`;
+    const nb = Math.round(restVs / 1e6);
+    const blocks = nb < 1 ? 'menos de <span class="num">1</span> bloque' : `≈ <span class="num">${nf.format(nb)}</span> ${nb === 1 ? 'bloque' : 'bloques'}`;
+    deep.querySelector('div').innerHTML = !scene.projMode
+      ? `<b>${arrow} EL MEMPOOL ENTERO</b><span><span class="num">${nf.format(mem.count)}</span> txs · ${fmtVsize(mem.vsize)}</span><small>aquí ves las que llegan desde que abriste</small>`
+      : rest < 50 || restVs < 50_000        // casi vacío: todo lo que espera cabe en el próximo bloque
+      ? `<b>✓ MEMPOOL LIMPIO</b><span>${row ? 'todo cabe en el próximo bloque' : 'todo lo que espera cabe en el próximo bloque'}</span><small>fees al mínimo: buen momento para consolidar</small>`
+      : row
+      ? `<b>${arrow} LA COLA SIGUE</b><span>+<span class="num">${nf.format(rest)}</span> txs · ${blocks}</span>`
+      : `<b>${arrow} LA COLA SIGUE</b><span><span class="num">${nf.format(rest)}</span> txs más esperando</span><span>${blocks} de cola</span><small>paciencia de hodler</small>`;
   }
   const empty = !scene.pool.size;
   $('pool-empty').hidden = !empty;

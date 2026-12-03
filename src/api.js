@@ -32,7 +32,8 @@ const normChange = c => Array.isArray(c) ? { txid: c[0], rate: c[1] } : { txid: 
 export class MempoolSource extends Emitter {
   constructor({ base, pollMs = 2000 }) {
     super();
-    this.http = base.replace(/\/+$/, '');
+    // Acepta la URL con o sin el sufijo /api (p. ej. https://mi-mempool.dev/api).
+    this.http = base.replace(/\/+$/, '').replace(/\/api(\/v1)?$/i, '');
     this.wsUrl = this.http.replace(/^http/, 'ws') + '/api/v1/ws';
     this.explorer = this.http;
     this.pollMs = pollMs;
