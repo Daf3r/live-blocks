@@ -51,7 +51,7 @@ export class Scene {
     this.pulse = 0; this.shine = 0; this.loading = false;
     this.wave = 0; this.sparks = [];       // onda de choque y chispas del bloque minado
     this.faces = ['#3a2306', '#24170a'];   // caras 3D del bloque (tintadas con sus fees)
-    this.hoverEnt = null; this.selEnt = null; this.ring = null;
+    this.hoverEnt = null; this.selEnt = null; this.ring = null; this.mark = null;
     this.frontier = null;
     this.stats = { band: 0, bandVsize: 0, out: 0, hidden: 0 };
     this.layers = { pool: makeLayer(), block: makeLayer() };
@@ -1059,7 +1059,7 @@ export class Scene {
 
     const busy = this.dirty || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
-      || fMoving || this.fGlow > 0;
+      || fMoving || this.fGlow > 0 || this.mark;
     if (busy) { this.draw(now); this.dirty = false; }
   }
 
@@ -1396,7 +1396,25 @@ export class Scene {
       box(e, 7 + 5 * k, '#ffffff', 2);
       c.restore();
     }
-    if (this.selEnt && this.selEnt !== this.hoverEnt) box(this.selEnt, 3, '#ffffff', 1.5);
+    const m = this.mark?.e;
+    if (m && m.vis && !m.dead && m.a > 0.05) {           // esquinas blancas y halo naranja que respira
+      const k = 0.5 + 0.5 * Math.sin((now - this.mark.t) / 380), r = Math.max(m.s, 4) / 2 + 5 + 1.5 * k, L = Math.max(4, Math.min(10, r * 0.55));
+      c.save();
+      c.shadowColor = '#f7931a'; c.shadowBlur = 10 + 12 * k;
+      c.strokeStyle = `rgba(247,147,26,${0.45 + 0.35 * k})`; c.lineWidth = 1.5;
+      c.strokeRect(m.x - r, m.y - r, 2 * r, 2 * r);
+      c.shadowBlur = 0; c.lineCap = 'square';
+      for (const [w, col] of [[4, 'rgba(0,0,0,0.75)'], [2, '#ffffff']]) {
+        c.strokeStyle = col; c.lineWidth = w;
+        c.beginPath();
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          c.moveTo(m.x + sx * r, m.y + sy * (r - L)); c.lineTo(m.x + sx * r, m.y + sy * r); c.lineTo(m.x + sx * (r - L), m.y + sy * r);
+        }
+        c.stroke();
+      }
+      c.restore();
+    }
+    if (this.selEnt && this.selEnt !== this.hoverEnt && this.selEnt !== m) box(this.selEnt, 3, '#ffffff', 1.5);
     if (this.hoverEnt) box(this.hoverEnt, 2.5, '#ffffff', 1.5);
   }
 
@@ -1489,14 +1507,17 @@ export class Scene {
     return best;
   }
 
-  find(id) {
+  // Busca una tx en lo que hay dibujado. attention: la señala con un anillo que late unos segundos.
+  find(id, attention = true) {
     const e = this.pool.get(id) || this.block.ents.find(x => x.id === id);
     if (!e) return null;
     if (e.where === 'pool' && !e.vis) return { hidden: true, e };
-    this.ring = { e, t: performance.now() };
-    e.flash = 1; this.active.add(e);
+    if (attention) { this.ring = { e, t: performance.now() }; e.flash = 1; this.wake(e); }
     return { e };
   }
+
+  // Tx destacada mientras su detalle está abierto: un marcador que la sigue allá donde vaya.
+  focus(e) { this.mark = e ? { e, t: performance.now() } : null; this.dirty = true; }
 
   // ¿Dónde está esta tx? (para el tooltip)
   where(e) {

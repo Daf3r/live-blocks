@@ -27,38 +27,86 @@ const STALE_MS = 90000;             // sin un solo mensaje (ni pong) en este tie
 // descartan) aquí, así la interfaz nunca pinta «NaN» ni recibe texto donde espera cifras.
 const num = v => { v = +v; return Number.isFinite(v) ? v : 0; };
 const opt = v => (v != null && Number.isFinite(+v) ? +v : undefined);
+// El servidor lo elige quien abre la página (?api=), así que puede ser hostil o estar roto: se
+// acota cuánto se descarga y cuántos elementos se procesan para que no pueda colgar la pestaña.
+const MAX_BODY = 8e6;               // bytes de una respuesta REST normal (un /summary real ronda 1 MB)
+const MAX_BIG = 24e6;               // …de un bloque o una tx completos (una tx de 4 MWU en JSON)
+const MAX_WS = 16e6;                // caracteres de un mensaje del WebSocket
+const MAX_TXS = 30000;              // txs de un bloque / de la plantilla (un bloque real no pasa de ~16 000)
+const MAX_IO = 20000;               // entradas o salidas de una tx
+const cap = (list, max) => (Array.isArray(list) ? (list.length > max ? list.slice(0, max) : list) : []);
 const badFormat = path => Object.assign(new Error(`respuesta no válida en ${path} (¿es una API de mempool?)`), { kind: 'format' });
 
 // Las txs llegan como objetos o (instancias recientes) como arrays comprimidos:
 // [txid, fee, vsize, value, rate, flags, time, …]. Devuelve null si no hay txid.
+export const TXID = /^[0-9a-f]{64}$/;
 export function normTx(t) {
   const a = Array.isArray(t);
   const txid = a ? t[0] : t?.txid;
-  if (typeof txid !== 'string' || !txid) return null;
+  if (!TXID.test(txid)) return null;
   const fee = num(a ? t[1] : t.fee), vsize = num(a ? t[2] : t.vsize), value = a ? t[3] : t.value;
   return { txid, fee, vsize, value: value == null ? null : num(value),
            rate: opt(a ? t[4] : t.rate) ?? (vsize ? fee / vsize : 0), time: opt(a ? t[6] : t.time) };
 }
-const normTxs = list => (Array.isArray(list) ? list.map(normTx).filter(Boolean) : []);
+const normTxs = (list, max = MAX_TXS) => cap(list, max).map(normTx).filter(Boolean);
 const normChange = c => (Array.isArray(c) ? { txid: c[0], rate: opt(c[1]) } : { txid: c?.txid, rate: opt(c?.rate) });
 
 // Metadatos de un bloque: hash y altura obligatorios; el resto, saneado.
 export function normBlock(b) {
   const height = +b?.height;
-  if (!b || typeof b.id !== 'string' || !b.id || !Number.isInteger(height) || height < 0) return null;
+  if (!b || !TXID.test(b.id) || !Number.isInteger(height) || height < 0) return null;
   const x = b.extras && typeof b.extras === 'object' ? b.extras : null;
   return { ...b, height, timestamp: num(b.timestamp), tx_count: num(b.tx_count), weight: opt(b.weight),
     extras: x ? { ...x, medianFee: opt(x.medianFee), totalFees: opt(x.totalFees),
-      feeRange: Array.isArray(x.feeRange) ? x.feeRange.map(Number).filter(Number.isFinite) : undefined,
-      pool: x.pool?.name != null ? { ...x.pool, name: String(x.pool.name) } : undefined } : undefined };
+      feeRange: Array.isArray(x.feeRange) ? cap(x.feeRange, 16).map(Number).filter(Number.isFinite) : undefined,
+      pool: x.pool?.name != null ? { name: String(x.pool.name).slice(0, 40) } : undefined } : undefined };
 }
-const normBlocks = list => (Array.isArray(list) ? list.map(normBlock).filter(Boolean) : []);
+const normBlocks = list => cap(list, 60).map(normBlock).filter(Boolean);
+
+// Una transacción completa (GET /api/tx/:txid, formato esplora) reducida a lo que enseña la
+// vista de detalle. Todo se convierte o se recorta: los textos del servidor (direcciones,
+// scripts) llegan a la interfaz como cadenas acotadas y solo se insertan con textContent.
+const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+const normStatus = st => ({ confirmed: st?.confirmed === true, height: opt(st?.block_height),
+  hash: TXID.test(st?.block_hash) ? st.block_hash : null, time: opt(st?.block_time) });
+const normOut = o => ({ value: num(o?.value), address: str(o?.scriptpubkey_address, 120), type: str(o?.scriptpubkey_type, 24),
+  script: str(o?.scriptpubkey, 600), asm: str(o?.scriptpubkey_asm, 1200) });
+export function normFullTx(t) {
+  if (!t || !TXID.test(t.txid)) return null;
+  return {
+    txid: t.txid, version: num(t.version), locktime: num(t.locktime), size: num(t.size), weight: num(t.weight), fee: num(t.fee),
+    status: normStatus(t.status),
+    nIn: Array.isArray(t.vin) ? t.vin.length : 0, nOut: Array.isArray(t.vout) ? t.vout.length : 0,   // reales, aunque la lista se acote
+    vin: cap(t.vin, MAX_IO).map(i => ({ ...normOut(i?.prevout), txid: TXID.test(i?.txid) ? i.txid : null, vout: num(i?.vout),
+      coinbase: i?.is_coinbase === true, sequence: opt(i?.sequence) ?? 0xffffffff, witness: Array.isArray(i?.witness) && i.witness.length > 0,
+      scriptsig: str(i?.scriptsig, 600) })),
+    vout: cap(t.vout, MAX_IO).map(normOut),
+  };
+}
+const normRel = list => (Array.isArray(list) ? list : []).filter(a => TXID.test(a?.txid)).slice(0, 25)
+  .map(a => ({ txid: a.txid, fee: num(a.fee), weight: num(a.weight) }));
 
 // Próximos bloques estimados (mempool-blocks).
-const normProjected = list => (Array.isArray(list) ? list.filter(p => p && typeof p === 'object').map(p => ({
-  blockVSize: num(p.blockVSize), nTx: num(p.nTx), medianFee: num(p.medianFee),
-  feeRange: Array.isArray(p.feeRange) ? p.feeRange.map(Number).filter(Number.isFinite) : [],
+const normProjected = list => (Array.isArray(list) ? cap(list, 16).filter(p => p && typeof p === 'object').map(p => ({
+  blockVSize: num(p.blockVSize), nTx: num(p.nTx), medianFee: num(p.medianFee), totalFees: num(p.totalFees),
+  feeRange: cap(p.feeRange, 16).map(Number).filter(Number.isFinite),
 })) : null);
+// Fees recomendadas y precio: solo cifras.
+const numbers = (o, keys) => Object.fromEntries(keys.map(k => [k, opt(o[k])]).filter(([, v]) => v != null && v >= 0));
+
+// Cuerpo de una respuesta como texto, leyendo como mucho `max` bytes (null si se pasa): un
+// servidor que mande gigas no llega a llenar la memoria de la pestaña.
+async function limited(r, max, ctl) {
+  if (!r.body?.getReader) { const t = await r.text(); return t.length > max ? null : t; }
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let n = 0, text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + dec.decode();
+    if ((n += value.byteLength) > max) { ctl.abort(); return null; }
+    text += dec.decode(value, { stream: true });
+  }
+}
 
 export class MempoolSource extends Emitter {
   constructor({ base, pollMs = 2000 }) {
@@ -76,14 +124,14 @@ export class MempoolSource extends Emitter {
     this.alive = 0;                 // último mensaje recibido por el WebSocket
   }
 
-  // fetch (JSON, o texto con as = 'text') con timeout y errores legibles
-  async json(path, ms = 15000, as = 'json') {
+  // fetch (JSON, o texto con as = 'text') con timeout, tamaño máximo y errores legibles
+  async json(path, ms = 15000, as = 'json', max = MAX_BODY) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
     const late = () => Object.assign(new Error(`sin respuesta en ${ms / 1000} s (${path})`), { kind: 'network' });
     try {
       let r;
-      try { r = await fetch(this.http + path, { signal: ctl.signal }); }
+      try { r = await fetch(this.http + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' }); }
       catch {
         if (ctl.signal.aborted) throw late();
         // una página https no puede hablar con un servidor http (salvo localhost): lo bloquea el navegador
@@ -93,8 +141,13 @@ export class MempoolSource extends Emitter {
           : 'no se pudo conectar (servidor caído, URL incorrecta o CORS bloqueado)'), { kind: 'network' });
       }
       if (!r.ok) throw Object.assign(new Error(`el servidor respondió HTTP ${r.status} en ${path}`), { status: r.status });
-      try { return await r[as](); }
-      catch { throw ctl.signal.aborted ? late() : badFormat(path); }
+      const big = () => Object.assign(new Error(`respuesta demasiado grande en ${path}`), { kind: 'format' });
+      if (+r.headers.get('content-length') > max) { ctl.abort(); throw big(); }
+      try {
+        const text = await limited(r, max, ctl);
+        if (text == null) throw big();
+        return as === 'text' ? text : JSON.parse(text);
+      } catch (e) { throw e.kind ? e : ctl.signal.aborted ? late() : badFormat(path); }
     } finally { clearTimeout(timer); }
   }
 
@@ -154,7 +207,7 @@ export class MempoolSource extends Emitter {
   }
 
   // Emisiones saneadas: si el dato no tiene la forma esperada, no se emite.
-  #fees(f) { if (f && typeof f === 'object') this.emit('fees', f); }
+  #fees(f) { if (f && typeof f === 'object') this.emit('fees', numbers(f, ['fastestFee', 'halfHourFee', 'hourFee', 'economyFee', 'minimumFee'])); }
   #projected(list) { const p = normProjected(list); if (p) this.emit('projected', p); }
   #mempool(count, vsize) { if (Number.isFinite(+count) && Number.isFinite(+vsize)) this.emit('mempool', { count: +count, vsize: +vsize }); }
 
@@ -197,7 +250,10 @@ export class MempoolSource extends Emitter {
       if (this.sock !== ws) return;
       this.alive = Date.now();
       this.retry = 0;                                 // solo una conexión que habla reinicia el backoff
-      try { this.#message(JSON.parse(ev.data)); }
+      try {
+        if (typeof ev.data !== 'string' || ev.data.length > MAX_WS) throw new Error('mensaje no válido o demasiado grande');
+        this.#message(JSON.parse(ev.data));
+      }
       catch (e) { if (!this.warned) { this.warned = true; console.warn('live-blocks: mensaje del WebSocket ignorado:', e.message); } }
     };
     ws.onclose = () => {
@@ -232,7 +288,7 @@ export class MempoolSource extends Emitter {
     if (m.fees) this.#fees(m.fees);
     if (m['mempool-blocks']) this.#projected(m['mempool-blocks']);
     if (Array.isArray(m.transactions)) this.#fresh(m.transactions);
-    if (m.conversions) this.emit('price', m.conversions);
+    if (m.conversions && typeof m.conversions === 'object') this.emit('price', numbers(m.conversions, ['USD']));
   }
 
   #reconnect(err) {
@@ -263,8 +319,8 @@ export class MempoolSource extends Emitter {
     const d = p.delta;
     this.emit('projection', {
       added: normTxs(d.added),
-      removed: (Array.isArray(d.removed) ? d.removed : []).map(r => (typeof r === 'string' ? r : r?.txid)).filter(Boolean),
-      changed: (Array.isArray(d.changed) ? d.changed : []).map(normChange).filter(c => typeof c.txid === 'string'),
+      removed: cap(d.removed, MAX_TXS).map(r => (typeof r === 'string' ? r : r?.txid)).filter(id => TXID.test(id)),
+      changed: cap(d.changed, MAX_TXS).map(normChange).filter(c => TXID.test(c.txid)),
     });
   }
 
@@ -344,7 +400,7 @@ export class MempoolSource extends Emitter {
   }
 
   #fresh(list) {
-    const fresh = normTxs(list).filter(t => !this.seen.has(t.txid));
+    const fresh = normTxs(list, 2000).filter(t => !this.seen.has(t.txid));
     for (const t of fresh) this.seen.add(t.txid);
     if (this.seen.size > 20000) {                             // acotar memoria en sesiones largas
       const it = this.seen.values();
@@ -353,13 +409,39 @@ export class MempoolSource extends Emitter {
     if (fresh.length) this.emit('tx', fresh);
   }
 
+  // ---------- una transacción (vista de detalle) ----------
+  // Lanza un error con status 404 si el servidor no la conoce.
+  async fetchTx(txid) {
+    const t = normFullTx(await this.json(`/api/tx/${txid}`, 20000, 'json', MAX_BIG));
+    if (!t) throw badFormat('/api/tx/…');
+    return t;
+  }
+  async fetchTxStatus(txid) { return normStatus(await this.json(`/api/tx/${txid}/status`, 10000)); }
+  // Opcionales (no todas las instancias los tienen): devuelven null si faltan o fallan.
+  async fetchCpfp(txid) {
+    try {
+      const c = await this.json(`/api/v1/cpfp/${txid}`, 10000);
+      const best = TXID.test(c?.bestDescendant?.txid) ? [c.bestDescendant] : [];
+      return { rate: opt(c?.effectiveFeePerVsize), ancestors: normRel(c?.ancestors), descendants: normRel(c?.descendants?.length ? c.descendants : best) };
+    } catch { return null; }
+  }
+  async fetchOutspends(txid) {
+    try {
+      const l = await this.json(`/api/tx/${txid}/outspends`, 10000);
+      return Array.isArray(l) ? cap(l, MAX_IO).map(o => ({ spent: o?.spent === true, txid: TXID.test(o?.txid) ? o.txid : null })) : null;
+    } catch { return null; }
+  }
+  async fetchBlockMeta(hash) {
+    try { return normBlock(await this.json(`/api/v1/block/${hash}`, 10000)); } catch { return null; }
+  }
+
   // Todas las txs de un bloque: [{txid, fee, vsize, value, rate}]; la primera es la coinbase.
   async fetchBlockSummary(hash) {
     let err;
     for (let i = 0; i < 3; i++) {
       if (i) await sleep(1500 * i * i);
       try {
-        const txs = normTxs(await this.json(`/api/v1/block/${hash}/summary`, 30000));
+        const txs = normTxs(await this.json(`/api/v1/block/${hash}/summary`, 30000, 'json', MAX_BIG));
         if (!txs.length) throw badFormat(`/api/v1/block/${hash.slice(0, 8)}…/summary`);
         return txs;
       } catch (e) { err = e; if (e.kind === 'format' || (e.status >= 400 && e.status < 500)) break; }
@@ -368,21 +450,27 @@ export class MempoolSource extends Emitter {
       // Fallback para instancias antiguas: solo txids (tamaños desconocidos).
       const ids = await this.json(`/api/block/${hash}/txids`, 30000);
       if (!Array.isArray(ids) || !ids.length) throw err;
-      return ids.filter(id => typeof id === 'string').map(txid => ({ txid, fee: 0, vsize: 0, value: 0, rate: 0, unknown: true }));
+      return cap(ids, MAX_TXS).filter(id => TXID.test(id)).map(txid => ({ txid, fee: 0, vsize: 0, value: 0, rate: 0, unknown: true }));
     } catch { throw err; }
   }
 }
 
-// Valida y normaliza la URL del servidor (venga de ?api=, del diálogo ⚙ o de localStorage):
-// solo http(s), sin credenciales, y sin barras finales ni sufijo /api o /api/v1. Sin esquema se
-// asume https (http para localhost). Devuelve null si no vale: así un `javascript:` o un `data:`
-// nunca llegan a un enlace ni a window.open.
+// Valida y normaliza la URL del servidor (venga de ?api=, del diálogo ⚙ o de localStorage).
+// Devuelve null si no vale; así un `javascript:` o un `data:` nunca llegan a un enlace.
+//   · solo https://. http:// se admite para localhost / 127.x / [::1] (tu nodo en desarrollo) y,
+//     si esta misma página se sirve por http (una copia en tu red local), para cualquier host:
+//     ahí no hay TLS que degradar. Desde una página https el navegador lo bloquearía igualmente.
+//   · sin credenciales (usuario:clave@), sin consulta ni ancla; se quitan las barras finales y el
+//     sufijo /api o /api/v1. Sin esquema se asume https (http para localhost).
+const LOCAL = /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/i;
 export function parseApi(raw) {
   let s = String(raw ?? '').trim();
-  if (!s) return null;
-  if (!/^[a-z][a-z\d+.-]*:\/\//i.test(s)) s = (/^(localhost|127\.\d+\.\d+\.\d+)(:\d+)?(\/|$)/i.test(s) ? 'http://' : 'https://') + s;
+  if (!s || s.length > 2048) return null;
+  if (!/^[a-z][a-z\d+.-]*:/i.test(s) || /^[^/]+:\d+(\/|$)/.test(s)) s = (LOCAL.test(s.match(/^(\[[^\]]*\]|[^:/]*)/)[0]) ? 'http://' : 'https://') + s;
   let u;
   try { u = new URL(s); } catch { return null; }
-  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.hostname || u.username || u.password) return null;
+  if (!u.hostname || u.username || u.password) return null;
+  const plain = u.protocol === 'http:' && (LOCAL.test(u.hostname) || globalThis.location?.protocol === 'http:');
+  if (u.protocol !== 'https:' && !plain) return null;
   return (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/api(\/v1)?$/i, '').replace(/\/+$/, '');
 }

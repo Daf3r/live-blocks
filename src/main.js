@@ -3,6 +3,8 @@ import { DemoSource } from './demo.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
 import { feeColor, feeCss, rgb, feePos, legendGradient, LEGEND_TICKS } from './color.js';
+import { createTxView } from './tx.js';
+import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, esc, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -23,34 +25,12 @@ const badApi = !demo && !!askedApi && !parseApi(askedApi);
 const host = demo ? 'demo' : base.replace(/^https?:\/\//, '');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
-// ---------- formato ----------
-const nf = new Intl.NumberFormat('es');
-const fix = (v, d) => new Intl.NumberFormat('es', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
-const fmtRate = r => (r == null || !isFinite(r) ? '—' : r < 1 ? fix(r, 2) : r < 10 ? fix(r, 1) : nf.format(Math.round(r)));
-const fmtBTC = sats => (sats >= 1e8 ? fix(sats / 1e8, 3) : sats >= 1e6 ? fix(sats / 1e8, 4) : fix(sats / 1e8, 6)) + ' ₿';
-const fmtSize = v => (v >= 1000 ? fix(v / 1000, 1) + ' kvB' : nf.format(Math.round(v || 0)) + ' vB');
-const fmtVsize = v => (v >= 1e6 ? fix(v / 1e6, 1) + ' MvB' : nf.format(Math.round(v / 1e3)) + ' kvB');
-const fmtUSD = v => '$' + (v >= 100 ? nf.format(Math.round(v)) : fix(v, 2));
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function ago(ts) {
-  const s = Math.max(0, Date.now() / 1000 - ts);
-  if (s < 60) return `hace ${Math.floor(s)} s`;
-  if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `hace ${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
-  return `hace ${Math.floor(s / 86400)} d`;
-}
-const clock = ts => { const s = Math.max(0, Math.floor(Date.now() / 1000 - ts)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-
-// Halving: puro protocolo (210 000 bloques por era), nada inventado.
-const HALVING = 210_000;
-const subsidy = h => Math.floor(5_000_000_000 / 2 ** Math.floor(h / HALVING));   // sats
-
 // ---------- estado ----------
 const src = demo ? new DemoSource() : new MempoolSource({ base });
 const scene = new Scene($('scene'));
 window.__scene = scene; window.__src = src;                // depuración
-const history = [];                                         // metadatos de bloques, el más nuevo primero
-let viewing = null, tipMeta = null, token = 0, usd = null, inflow = null, lastFees = null, proj = [];
+const chain = [];                                         // metadatos de bloques, el más nuevo primero
+let viewing = null, token = 0, usd = null, inflow = null, lastFees = null, proj = [];
 let holding = false, held = [], holdToken = 0, holdTimer;
 let fitBlockSub = null;                                     // reajusta el subtítulo del bloque a su hueco
 
@@ -111,6 +91,7 @@ cfg.addEventListener('close', () => {
   const act = cfg.returnValue, v = parseApi(cfgUrl.value);
   cfg.returnValue = '';                            // un Esc posterior no repite la última acción
   if (!act || act === 'cancel') return;
+  const params = new URLSearchParams(location.search);       // la URL de ahora (puede llevar ?tx=)
   params.delete('api'); params.delete('demo'); params.delete('every');
   if (act === 'demo') params.set('demo', '1');
   else if (act === 'default' || (act === 'save' && !v)) store.del('lb.api');
@@ -118,7 +99,9 @@ cfg.addEventListener('close', () => {
     const url = act === 'public' ? PUBLIC_API : v;
     if (!store.set('lb.api', url)) params.set('api', url);     // sin almacenamiento: al menos va en la URL
   }
-  location.search = params.toString();
+  const to = pageUrl(params);
+  // misma URL (p. ej. solo cambió lo guardado): recargar; asignarla no navegaría si lleva #ancla
+  if (to === location.pathname + location.search + location.hash) location.reload(); else location.assign(to);
 });
 
 // ---------- guía ----------
@@ -211,7 +194,7 @@ src.on('price', p => {
   $('st-moscow').title = `Moscow time: 1 $ = ${nf.format(sats)} sats (precio de ${host})`;
   if (first && viewing?.thumb && !scene.flight) blockLabel(viewing);   // añade el ≈ USD a la cabecera
 });
-src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); });
+src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); });
 
 function setFee(id, rate) {
   const el = $(id);
@@ -219,7 +202,7 @@ function setFee(id, rate) {
   el.querySelector('.v').textContent = fmtRate(rate);
 }
 function updateTitle() {
-  const h = history[0]?.height;
+  const h = chain[0]?.height;
   document.title = `${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
 }
 
@@ -320,35 +303,36 @@ function showTpl() {
 // ---------- bloques ----------
 function mergeHistory(list) {
   for (const b of list) {
-    const i = history.findIndex(h => h.height === b.height);
-    if (i < 0) history.push(b);
-    else if (history[i].id !== b.id) history[i] = b;
-    else history[i] = { ...history[i], ...b, thumb: history[i].thumb, fromPool: history[i].fromPool };
+    const i = chain.findIndex(h => h.height === b.height);
+    if (i < 0) chain.push(b);
+    else if (chain[i].id !== b.id) chain[i] = b;
+    else chain[i] = { ...chain[i], ...b, thumb: chain[i].thumb, fromPool: chain[i].fromPool };
   }
-  history.sort((a, b) => b.height - a.height);
-  history.length = Math.min(history.length, 15);
+  chain.sort((a, b) => b.height - a.height);
+  chain.length = Math.min(chain.length, 15);
 }
 
 src.on('blocks', list => {
   mergeHistory(list);
   renderHistory();
-  if (!viewing && history.length) showBlock(history[0], { first: true });
+  if (!viewing && chain.length) showBlock(chain[0], { first: true });
   updateHeight(false);
 });
 
 const bootUntil = performance.now() + 9000;
 src.on('block', b => {
+  txv.onBlock();
   // al arrancar, la lista REST puede venir un bloque por detrás del WebSocket: no es un
   // bloque "recién minado" para quien acaba de abrir la página, así que sin fanfarria
   if (!viewing || (performance.now() < bootUntil && !scene.projMode)) {
-    if (b.reorg) for (let i = history.length - 1; i >= 0; i--) if (history[i].height >= b.height) history.splice(i, 1);
+    if (b.reorg) for (let i = chain.length - 1; i >= 0; i--) if (chain[i].height >= b.height) chain.splice(i, 1);
     mergeHistory([b]); renderHistory(); updateHeight(false);
-    showBlock(history.find(h => h.id === b.id) || b, { first: true });
+    showBlock(chain.find(h => h.id === b.id) || b, { first: true });
     return;
   }
-  if (b.reorg) for (let i = history.length - 1; i >= 0; i--) if (history[i].height >= b.height) history.splice(i, 1);
+  if (b.reorg) for (let i = chain.length - 1; i >= 0; i--) if (chain[i].height >= b.height) chain.splice(i, 1);
   mergeHistory([b]);
-  b = history.find(h => h.id === b.id) || b;
+  b = chain.find(h => h.id === b.id) || b;
   renderHistory();
   // Con la pestaña oculta solo se prepara el primer bloque que llega (su animación espera a que
   // vuelvas); los siguientes no se descargan (~1 MB cada uno): al volver se muestra el último.
@@ -422,7 +406,7 @@ function blkMsg(html) {
 // Cabecera del bloque: altura, pool, txs, fees totales (y USD solo si el servidor da precio).
 let countAnim = 0;
 function blockLabel(meta, o = {}) {
-  const latest = meta.id === history[0]?.id;
+  const latest = meta.id === chain[0]?.id;
   $('blk-h').textContent = '#' + nf.format(meta.height);
   $('back').hidden = latest;
   const seal = $('seal');
@@ -457,7 +441,7 @@ function blockLabel(meta, o = {}) {
     tick(t0);
   } else render(1);
 }
-$('back').onclick = () => history[0] && showBlock(history[0]);
+$('back').onclick = () => chain[0] && showBlock(chain[0]);
 
 scene.onSettle = kind => {
   if (kind !== 'fly') return;
@@ -491,7 +475,7 @@ function celebrate(b) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   awayBlock = false;
-  const late = lateBlock && (history.find(h => h.id === lateBlock.id) || history[0]);
+  const late = lateBlock && (chain.find(h => h.id === lateBlock.id) || chain[0]);
   lateBlock = null;
   if (late) arrive(late);                          // llegaron más bloques mientras no mirabas: el último, ahora
   else if (pendingCelebrate) celebrate(pendingCelebrate);
@@ -500,7 +484,7 @@ document.addEventListener('visibilitychange', () => {
 // "number go up": la altura de la cabecera sube con estilo
 let nguTimer;
 function updateHeight(fx) {
-  const top = history[0];
+  const top = chain[0];
   if (!top) return;
   const el = $('s-height');
   el.textContent = nf.format(top.height);
@@ -570,12 +554,12 @@ let lastTop = null, lastActive = null;
 function renderHistory() {
   const box = $('history');
   const was = !reduce.matches && box.children.length ? [...box.children].map(el => [el, el.getBoundingClientRect().left]) : null;
-  const els = history.map((m, i) => {
+  const els = chain.map((m, i) => {
     let c = cards.get(m.id);
     if (!c) {
       c = card('button', '');
       c.el.dataset.id = m.id;
-      c.el.onclick = () => { const cur = history.find(h => h.id === m.id); if (cur && cur.id !== viewing?.id) showBlock(cur); };
+      c.el.onclick = () => { const cur = chain.find(h => h.id === m.id); if (cur && cur.id !== viewing?.id) showBlock(cur); };
       c.el.addEventListener('animationend', () => c.el.classList.remove('new'));
       c.l2.className = 'ago';
       cards.set(m.id, c);
@@ -597,7 +581,7 @@ function renderHistory() {
   els.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });
   while (box.children.length > els.length) box.lastChild.remove();
   for (const [id, c] of cards) if (!c.el.isConnected) cards.delete(id);
-  const top = history[0]?.id, fresh = top && top !== lastTop;
+  const top = chain[0]?.id, fresh = top && top !== lastTop;
   if (fresh) { if (lastTop) cards.get(top).el.classList.add('new'); lastTop = top; }
   // la cadena avanza: las tarjetas que ya estaban se deslizan a su nuevo sitio
   if (was) for (const [el, x] of was) {
@@ -646,9 +630,10 @@ function renderProjected() {
 // relojes: "hace X" en etiquetas y tarjetas, y el tic-tac desde el último bloque
 setInterval(() => {
   document.querySelectorAll('.ago[data-ts]').forEach(el => { el.textContent = ago(+el.dataset.ts); });
-  const top = history[0];
+  const top = chain[0];
   if (top?.timestamp) $('s-ago').textContent = '⏱ ' + clock(top.timestamp);
   if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
+  txv.tick();
   poolLabel();
 }, 1000);
 
@@ -693,7 +678,20 @@ function poolLabel() {
     ? 'Esperando transacciones…<small>stay humble, stack sats</small>' : 'Conectando con el mempool…<small>tu nodo, tus reglas</small>');
 }
 
-// ---------- tooltip (ratón: al pasar; táctil/clic: fijado con acciones) ----------
+// ---------- vista de transacción (panel propio, ver tx.js) ----------
+const txv = createTxView({
+  src, scene, demo,
+  usd: () => usd, proj: () => proj, tip: () => chain[0]?.height, viewing: () => viewing,
+  findBlock: hash => chain.find(b => b.id === hash),
+  showBlock: meta => { if (meta.id !== viewing?.id) showBlock(meta); },
+});
+addEventListener('popstate', () => {               // atrás/adelante del navegador: la URL manda
+  const t = new URLSearchParams(location.search).get('tx');
+  if (t && txv.open(t, { push: false })) return;
+  txv.close({ history: false });
+});
+
+// ---------- tooltip (al pasar el ratón o al recorrer con el teclado) ----------
 const tip = $('tip'), cv = $('scene');
 let pinned = null;
 function status(e) {                                // [clase, texto]: en qué punto del camino está la tx
@@ -707,7 +705,7 @@ function status(e) {                                // [clase, texto]: en qué p
     default: return ['wait', 'Sin confirmar'];
   }
 }
-function tipHTML(e, full) {
+function tipHTML(e, keys) {
   const r = e.rate, tag = e.coinbase ? '' : Math.round(r) === 21 ? '<em>21 · respect</em>' : r >= 50 ? '<em>🔥 con prisa</em>' : r > 0 && r <= 0.2 ? '<em>🐢 paciencia de hodler</em>' : '';
   const rows = [
     ['Tamaño', `${nf.format(Math.round(e.vsize))} vB`],
@@ -715,37 +713,39 @@ function tipHTML(e, full) {
     ['Valor', e.value != null ? fmtBTC(e.value) : '—'],
     e.time && e.where === 'pool' ? ['Vista', ago(e.time)] : null,
   ].filter(Boolean);
-  const real = !demo && /^[0-9a-f]{64}$/.test(e.id), [cls, txt] = status(e);
+  const [cls, txt] = status(e);
   return `<div class="t-rate"><i></i><b>${e.coinbase ? 'coinbase' : fmtRate(r) + ' <small>sat/vB</small>'}</b>${tag}</div>
     <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     <span class="st ${cls}">${txt}</span>
     <code>${esc(e.id.slice(0, 16))}…${esc(e.id.slice(-8))}</code>
-    ${full ? `<div class="t-act">${real ? `<a href="${esc(src.explorer)}/tx/${e.id}" target="_blank" rel="noopener noreferrer">Ver en el explorador ↗</a>` : '<span class="mute">tx simulada</span>'}<button type="button" data-copy="${esc(e.id)}">Copiar txid</button></div>` : ''}`;
+    <span class="t-hint">${keys ? '<kbd>↵</kbd> verla por dentro' : 'clic · verla por dentro'}</span>`;
 }
 function placeTip(x, y) {
   const w = tip.offsetWidth, h = tip.offsetHeight;
   tip.style.left = Math.max(8, Math.min(x + 16, innerWidth - w - 8)) + 'px';
   tip.style.top = (y + 16 + h > innerHeight - 8 ? Math.max(8, y - h - 12) : y + 16) + 'px';
 }
-function showTip(e, x, y, full = false) {
+function showTip(e, x, y, keys = false) {
+  const fresh = tip.hidden;
   tip.hidden = false;
-  tip.classList.toggle('pinned', full);
-  tip.innerHTML = tipHTML(e, full);
+  tip.innerHTML = tipHTML(e, keys);
   tip.querySelector('.t-rate i').style.background = e.col;
+  tip.style.setProperty('--c', e.col);
+  if (fresh && !reduce.matches) { tip.classList.remove('in'); void tip.offsetWidth; tip.classList.add('in'); }
   placeTip(x, y);
   legendMark(e.coinbase ? null : e.rate);
 }
 function hideTip() { tip.hidden = true; legendMark(null); }
 function entScreen(e) { const r = cv.getBoundingClientRect(); return [r.left + e.x + e.s / 2, r.top + e.y + e.s / 2]; }
-function pin(e, x, y) {
+// con el teclado la tx queda «fijada» (se recorre con las flechas) y se anuncia a los lectores de pantalla
+function pin(e) {
   pinned = e; scene.select(e);
-  const keys = x == null;                          // fijada con el teclado: se anuncia a los lectores de pantalla
-  if (keys) [x, y] = entScreen(e);
-  showTip(e, x, y, true);
-  if (keys) $('sr').textContent = `${e.coinbase ? 'Coinbase' : fmtRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}`;
+  showTip(e, ...entScreen(e), true);
+  $('sr').textContent = `${e.coinbase ? 'Coinbase' : fmtRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}`;
 }
 function unpin() { pinned = null; scene.select(null); hideTip(); }
 function entAt(ev, tol) { const r = cv.getBoundingClientRect(); return scene.hit(ev.clientX - r.left, ev.clientY - r.top, tol); }
+function openTx(e) { unpin(); txv.open(e.id); }
 
 cv.addEventListener('pointermove', ev => {
   if (ev.pointerType !== 'mouse') return;
@@ -756,25 +756,17 @@ cv.addEventListener('pointermove', ev => {
   if (e) showTip(e, ev.clientX, ev.clientY); else hideTip();
 });
 cv.addEventListener('pointerleave', () => { scene.setHover(null); if (!pinned) hideTip(); });
+// clic o toque sobre un cuadrado: su vista de transacción
 cv.addEventListener('click', ev => {
   const e = entAt(ev, ev.pointerType === 'mouse' ? 0 : 12);
-  if (e && e !== pinned) pin(e, ev.clientX, ev.clientY); else unpin();
+  if (e) openTx(e); else unpin();
 });
-tip.addEventListener('click', ev => {
-  const b = ev.target.closest('[data-copy]');
-  if (!b) return;
-  const done = ok => { b.textContent = ok ? '✓ Copiado' : 'No se pudo copiar'; };
-  if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(() => done(true), () => done(false));
-  else done(false);                                // sin API de portapapeles (página servida por http)
-});
-document.addEventListener('pointerdown', ev => { if (pinned && !tip.contains(ev.target) && ev.target !== cv) unpin(); });
+document.addEventListener('pointerdown', ev => { if (pinned && ev.target !== cv) unpin(); });
 
-// teclado sobre el canvas: flechas para recorrer txs, Enter para abrir
-// (solo si el foco llega con el teclado: un clic ya fija la tx que toca; y con Tab se pasa del
-// canvas a los botones del detalle sin que este se cierre)
+// teclado sobre el canvas: flechas para recorrer txs, Enter para abrir su vista
+// (solo si el foco llega con el teclado: un clic ya abre la tx que toca)
 cv.addEventListener('focus', () => { if (!pinned && cv.matches(':focus-visible')) { const e = scene.block.ents[1] || scene.poolArr[0]; if (e) pin(e); } });
-cv.addEventListener('blur', ev => { if (!tip.contains(ev.relatedTarget) && !tip.matches(':hover')) unpin(); });
-tip.addEventListener('focusout', ev => { if (pinned && !tip.contains(ev.relatedTarget) && ev.relatedTarget !== cv && !tip.matches(':hover')) unpin(); });
+cv.addEventListener('blur', () => unpin());
 cv.addEventListener('keydown', ev => {
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
   if (dir) {
@@ -782,9 +774,7 @@ cv.addEventListener('keydown', ev => {
     const cur = pinned || scene.block.ents[1];
     const n = cur && scene.neighbor(cur, ...dir);
     if (n) pin(n);
-  } else if (ev.key === 'Enter' && pinned && !demo && /^[0-9a-f]{64}$/.test(pinned.id)) {
-    window.open(`${src.explorer}/tx/${pinned.id}`, '_blank', 'noopener,noreferrer');
-  }
+  } else if (ev.key === 'Enter' && pinned) { ev.preventDefault(); openTx(pinned); }
 });
 
 // ---------- buscador de txid ----------
@@ -799,11 +789,8 @@ $('search').addEventListener('submit', ev => {
     note('Eso no es un txid (64 caracteres hexadecimales).');
     return;
   }
-  const r = scene.find(q);
-  if (r && !r.hidden) { pin(r.e); note(r.e.where === 'block' ? '✓ Encontrada: confirmada en el bloque.' : '◎ Encontrada en el mempool.'); }
-  else if (r?.hidden) note('Está en el mempool, pero fuera de la parte visible (paga poco). Paciencia de hodler.');
-  else if (demo) note('No está en la simulación.');
-  else { note('No está a la vista: abriéndola en el explorador ↗'); window.open(`${src.explorer}/tx/${q}`, '_blank', 'noopener,noreferrer'); }
+  if (txv.open(q)) input.value = '';                // la vista dice dónde está (y la señala si está en pantalla)
+  else note('No está en la simulación.');          // modo demo: solo existen las txs dibujadas
 });
 
 // ---------- cabecera que se adapta ----------
@@ -855,8 +842,13 @@ function note(msg) {
 // ---------- atajos ----------
 let lastKey = '';
 document.addEventListener('keydown', ev => {
+  if (cfg.open) return;                             // el diálogo de ajustes gestiona sus teclas
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.isContentEditable;
-  if (ev.key === 'Escape') { if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); return; }
+  if (ev.key === 'Escape') {
+    if (txv.isOpen) { txv.close(); return; }
+    if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur();
+    return;
+  }
   if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.key === '/') { ev.preventDefault(); $('q').focus(); }
   else if (ev.key === '?') showGuide(guide.hidden);
@@ -869,3 +861,10 @@ document.addEventListener('keydown', ev => {
 
 if (badApi) note(`La URL de ?api= no es válida (solo http o https): usando ${host}.`);
 src.start();
+// enlace directo a una transacción: ?tx=<txid>
+if (params.get('tx') && !txv.open(params.get('tx'), { push: false })) {
+  params.delete('tx');                              // txid no válido (o ya no está en la demo): fuera de la URL
+  window.history.replaceState(null, '', pageUrl(params));
+} else if (location.href.split('#')[0].endsWith('?')) {
+  window.history.replaceState(null, '', pageUrl(params));      // un «?» suelto heredado: se limpia
+}

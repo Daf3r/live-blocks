@@ -1,0 +1,585 @@
+// Vista de transacción propia de live-blocks: un panel lateral (hoja inferior en móvil) que
+// cuenta la tx con el mismo lenguaje que el resto de la página, sin imitar a ningún explorador:
+//   · la tx es su cuadrado (color = lo que paga, tamaño = sus vbytes), como en el mempool;
+//   · una línea de vida mempool → próximo bloque → cadena por la que avanza ese cuadrado;
+//   · «por dentro»: entradas y salidas como dos mosaicos de cuadrados a escala de su valor
+//     (misma escala a ambos lados: lo que entra ocupa lo mismo que lo que sale más la comisión).
+// Los datos salen del servidor configurado (API esplora/mempool: /api/tx/:txid y opcionales).
+// SEGURIDAD: todo lo que viene del servidor (direcciones, scripts, OP_RETURN) se inserta con
+// textContent o atributos de texto; aquí no hay ni un innerHTML.
+import { TXID } from './api.js';
+import { feeCss, feePos, legendGradient } from './color.js';
+import { cellsFor } from './pack.js';
+import { nf, fix, fmtRate, fmtBTC, fmtUSD, ago, fmtDate, subsidy, pageUrl } from './format.js';
+
+const MAX_IO = 17;                    // cuadrados por lado; el resto se agrupa en uno «+N» (18 = 3 filas de 6)
+const SQ = 50;                        // lado en px del cuadrado de mayor valor
+const POLL_MS = 10000;                // una tx sin confirmar se vuelve a consultar cada 10 s
+
+// ---------- utilidades de DOM (sin HTML en cadenas) ----------
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c);
+  return el;
+}
+// ---------- lectura de scripts ----------
+const short = (a, n = 6, m = 4) => (a.length > n + m + 2 ? a.slice(0, n) + '…' + a.slice(-m) : a);
+const fmtAmt = v => (v < 1e5 ? nf.format(v) + ' sats' : fmtBTC(v));
+const fmtFull = v => fix(v / 1e8, 8) + ' ₿';
+const TYPES = { v0_p2wpkh: 'P2WPKH', v0_p2wsh: 'P2WSH', v1_p2tr: 'P2TR', p2pkh: 'P2PKH', p2sh: 'P2SH', p2pk: 'P2PK',
+  op_return: 'OP_RETURN', multisig: 'MULTISIG', anchor: 'P2A', p2a: 'P2A', unknown: 'SCRIPT', nonstandard: 'NO ESTÁNDAR', empty: 'VACÍO' };
+const typeName = t => TYPES[t] || (t ? t.replace(/^v\d_/, '').toUpperCase().slice(0, 12) : 'SCRIPT');
+const hexBytes = hex => new Uint8Array((hex.match(/../g) || []).map(b => parseInt(b, 16)));
+
+// Dato de un OP_RETURN: el texto si es legible; si no, el hexadecimal.
+function opReturn(asm) {
+  const hex = asm.split(' ').filter(t => /^(?:[0-9a-f]{2})+$/.test(t)).join('');
+  if (!hex) return { text: '', hex: '' };
+  let text = '';
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(hexBytes(hex)); } catch { /* no es UTF-8 */ }
+  const legible = text && [...text].filter(c => c >= ' ' && c !== '\x7f' && c !== '�').length >= text.length * 0.9;
+  return { text: legible ? text.replace(/[\x00-\x1f\x7f]/g, ' ').trim() : '', hex };
+}
+// Mensaje del minero en la coinbase: los tramos de texto ASCII de su scriptsig.
+function coinbaseText(hex) {
+  const txt = String.fromCharCode(...hexBytes(hex)).match(/[\x20-\x7e]{4,}/g);
+  return txt ? txt.join(' ').trim().slice(0, 120) : '';
+}
+
+export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock }) {
+  const $ = id => document.getElementById(id);
+  const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live');
+  const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let cur = null, seq = 0, opener = null, sideVotes = 0, hideTimer;
+
+  // ---------- abrir / cerrar ----------
+  // push: añade una entrada al historial del navegador (atrás vuelve a la tx anterior o cierra)
+  function open(txid, { push = true } = {}) {
+    txid = String(txid || '').toLowerCase();
+    if (!(demo ? scene.find(txid, false) : TXID.test(txid))) return false;
+    if (cur?.txid === txid) { root.focus({ preventScroll: true }); return true; }
+    const was = !!cur;
+    if (!was) opener = document.activeElement;
+    stopPoll();
+    cur = { txid, seq: ++seq, phase: 'loading', tx: null, cpfp: null, spends: null, boom: false };
+    if (push) url(txid, 'pushState');
+    cur.from = mark(true);                          // su cuadrado en la escena, si está a la vista
+    side(true);
+    head();
+    render();
+    show(was);
+    load();
+    return true;
+  }
+
+  function close({ history = true, restore = true } = {}) {
+    if (!cur) return;
+    stopPoll();
+    cur = null;
+    scene.focus(null);
+    if (history) url(null, 'replaceState');
+    root.classList.remove('in');
+    const done = () => { root.hidden = true; root.classList.remove('out'); };
+    clearTimeout(hideTimer);
+    if (reduce.matches) done(); else { root.classList.add('out'); hideTimer = setTimeout(done, 240); }
+    if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
+    opener = null;
+  }
+
+  function url(txid, method) {
+    const q = new URLSearchParams(location.search);
+    if (txid) q.set('tx', txid); else q.delete('tx');
+    try { window.history[method](null, '', pageUrl(q)); } catch { /* p. ej. file:// */ }
+  }
+
+  function show(was) {
+    clearTimeout(hideTimer);
+    root.hidden = false;
+    root.classList.remove('out', 'in');
+    body.scrollTop = 0;
+    const to = cur.from && body.querySelector('.tx-sq')?.getBoundingClientRect();   // medido en su sitio final
+    if (!was && !reduce.matches) { void root.offsetWidth; root.classList.add('in'); }
+    if (to && !reduce.matches) fly(cur, to);
+    root.focus({ preventScroll: true });
+  }
+
+  // El cuadrado de la tx salta de la escena al panel: es el mismo cuadrado, visto de cerca.
+  function fly(c, to) {
+    const e = c.from, cv = scene.cv.getBoundingClientRect(), s0 = Math.max(6, e.s);
+    const x0 = cv.left + e.x - s0 / 2, y0 = cv.top + e.y - s0 / 2;
+    const g = h('i', { class: 'tx-ghost', 'aria-hidden': 'true' });
+    g.style.left = x0 + 'px'; g.style.top = y0 + 'px'; g.style.width = g.style.height = s0 + 'px'; g.style.setProperty('--c', e.col);
+    document.body.append(g);
+    const dx = to.left - x0, dy = to.top - y0, lift = Math.min(90, 30 + Math.hypot(dx, dy) * 0.12), mid = (s0 + to.width) / 2;
+    c.flying = true;                                // el del panel espera a que aterrice este
+    body.querySelector('.tx-sq')?.classList.add('held');
+    const land = () => {
+      g.remove(); c.flying = false; c.landed = true;
+      if (c !== cur) return;
+      const sq = body.querySelector('.tx-sq');
+      if (sq) { sq.classList.remove('held'); sq.classList.add('landed', 'thump'); }
+    };
+    if (!g.animate) return land();
+    const px = v => v + 'px';
+    g.animate([
+      { left: px(x0), top: px(y0), width: px(s0), height: px(s0), offset: 0, easing: 'cubic-bezier(.3,0,.7,1)' },
+      { left: px(x0 + dx * 0.5), top: px(y0 + dy * 0.5 - lift), width: px(mid), height: px(mid), offset: 0.5, easing: 'cubic-bezier(.3,0,.3,1)' },
+      { left: px(to.left), top: px(to.top), width: px(to.width), height: px(to.height), offset: 1 },
+    ], { duration: 540, fill: 'forwards' }).finished.then(land, land);
+  }
+
+  function stopPoll() { if (cur) clearTimeout(cur.timer); }
+
+  // ---------- la tx en la escena ----------
+  // Si el cuadrado está a la vista se destaca, y el panel se pone en el lado contrario.
+  function mark(attention = false) {
+    const e = scene.find(cur.txid, attention)?.e;
+    const seen = e && !(e.where === 'pool' && !e.vis) ? e : null;
+    if (scene.mark?.e !== seen) scene.focus(seen);
+    return seen;
+  }
+  function side(now = false) {
+    const e = scene.mark?.e;
+    const want = !!e && !scene.vertical && e.x > scene.W / 2;         // la tx está a la derecha: panel a la izquierda
+    if (want === root.classList.contains('left')) { sideVotes = 0; return; }
+    if (!now && ++sideVotes < 2) return;                             // sin bailes: solo si se mantiene
+    sideVotes = 0;
+    root.classList.toggle('left', want);
+    if (!now && !reduce.matches && !narrow.matches) { root.classList.remove('in'); void root.offsetWidth; root.classList.add('in'); }
+  }
+
+  // ---------- datos ----------
+  // Primero la tx; si existe, sus consultas opcionales (familia CPFP solo si está sin confirmar,
+  // y qué salidas se han gastado). Se pinta dándoles un instante para entrar en el primer dibujo.
+  async function load() {
+    const c = cur;
+    if (demo) { c.phase = 'ok'; head(); render(); return; }
+    try { c.tx = await src.fetchTx(c.txid); }
+    catch (e) {
+      if (c !== cur) return;
+      c.phase = e.status === 404 || e.status === 400 ? 'missing' : 'error';
+      c.error = e.message;
+      head(); render();
+      return;
+    }
+    if (c !== cur) return;
+    let shown = 0, later;
+    const extra = (key, promise) => promise.then(r => {
+      if (c !== cur || !r) return;
+      c[key] = r;
+      if (!shown) return;                                    // aún no se ha pintado: entra en el primer dibujo
+      clearTimeout(later);                                   // si no, se repinta (sin animación) al acabar la de entrada
+      later = setTimeout(() => { if (c === cur && c.phase === 'ok') render(false); }, Math.max(0, 1400 - (performance.now() - shown)));
+    });
+    const opt = Promise.all([c.tx.status.confirmed ? null : extra('cpfp', src.fetchCpfp(c.txid)), extra('spends', src.fetchOutspends(c.txid))]);
+    await Promise.race([opt, new Promise(r => setTimeout(r, 400))]);
+    if (c !== cur) return;
+    c.phase = 'ok';
+    head(); render();
+    shown = performance.now();
+    if (!c.tx.status.confirmed) schedule();
+  }
+
+  function schedule(ms = POLL_MS) { clearTimeout(cur.timer); cur.timer = setTimeout(check, ms); }
+
+  // ¿Sigue sin confirmar? Se consulta el estado; si confirma, se celebra (con sobriedad).
+  async function check() {
+    const c = cur;
+    if (!c || c.phase !== 'ok' || demo || c.tx.status.confirmed) return;
+    if (document.hidden) return schedule();
+    try {
+      const st = await src.fetchTxStatus(c.txid);
+      if (c !== cur) return;
+      if (st.confirmed) {
+        c.tx.status = st; c.boom = true;          // el cuadrado recorre el último tramo de la línea de vida
+        head(); hero_(c); life(c, view(c), false);
+        return;
+      }
+    } catch (e) {
+      if (c !== cur) return;
+      if (e.status === 404) { c.phase = 'gone'; head(); render(); return; }   // ya no está en el mempool
+    }
+    schedule();
+  }
+
+  // ---------- cabecera ----------
+  function head(v) {
+    const c = cur, st = v?.status || c.tx?.status || (demo && c.phase === 'ok' ? demoTx(c)?.status : null) || {};
+    if (idEl.dataset.id !== c.txid) { idEl.dataset.id = c.txid; idEl.setAttribute('aria-expanded', 'false'); idEl.textContent = short(c.txid, 12, 12); }
+    idEl.setAttribute('aria-label', `txid ${c.txid}. Pulsa para verlo entero`);
+    const [cls, txt] = c.phase === 'loading' ? ['wait', 'BUSCANDO…']
+      : c.phase === 'missing' ? ['bad', 'NO ENCONTRADA'] : c.phase === 'gone' ? ['bad', 'FUERA DEL MEMPOOL'] : c.phase === 'error' ? ['bad', 'SIN RESPUESTA']
+      : st.confirmed ? ['ok', '✓ CONFIRMADA'] : ['pend', 'SIN CONFIRMAR'];
+    badge.className = 'txv-badge ' + cls + (c.boom ? ' stamp' : '');
+    badge.textContent = txt;
+    ext.hidden = demo;
+    ext.parentNode.hidden = demo;                   // en la demo el pie se queda vacío
+    if (!demo) ext.href = `${src.explorer}/tx/${c.txid}`;      // servidor ya validado (http/https) + txid hexadecimal
+    live.hidden = !(c.phase === 'ok' && !demo && !st.confirmed);
+  }
+
+  // ---------- cuerpo ----------
+  function render(anim = true) {
+    const c = cur;
+    body.classList.toggle('still', !anim);
+    if (c.phase === 'loading') return body.replaceChildren(skeleton());
+    if (c.phase !== 'ok') return body.replaceChildren(problem(c));
+    const keep = body.scrollTop, v = demo ? demoTx(c) : view(c);
+    if (!v) return body.replaceChildren(problem({ ...c, phase: 'simgone' }));
+    body.replaceChildren(...[hero(v), life(c, v, anim), !demo && inside(c), !demo && family(c), !demo && more(c, v),
+      demo && h('p', { class: 'sim-note', text: 'Simulada: con un servidor real (⚙) se ve por dentro.' })].filter(Boolean));
+    body.scrollTop = keep;
+  }
+
+  // Mientras llega: si la tx está en la escena ya se sabe su color y su tamaño (su cuadrado).
+  function skeleton() {
+    const e = cur.from;
+    return h('div', { class: 'sk', 'aria-label': 'Buscando la transacción…', role: 'status' },
+      h('div', { class: 'sk-hero' }, e ? h('div', { class: 'tx-sqw' }, square(e.col, e.vsize, 'pend')) : h('i', { class: 'sk-b sk-sq' }),
+        h('div', {}, h('i', { class: 'sk-b sk-l1' }), h('i', { class: 'sk-b sk-l2' }))),
+      h('i', { class: 'sk-b sk-life' }), h('i', { class: 'sk-b sk-flow' }),
+            h('p', { class: 'sk-t slow', text: 'Es de las gordas o el nodo va con calma. Tick tock.' }));
+  }
+
+  // El cuadrado de la tx: color = lo que paga, lado según sus vbytes (de 38 a 84 px).
+  function square(col, vsize, state) {
+    const sq = h('button', { type: 'button', class: 'tx-sq ' + state + (cur.flying ? ' held' : cur.landed ? ' landed' : ''), title: 'Localizarla en la escena',
+      'aria-label': 'Localizar la transacción en la escena', onclick: () => { mark(true); } });
+    const side = 34 + Math.min(14, cellsFor(vsize)) * 3.6;
+    sq.style.setProperty('--c', col); sq.style.width = sq.style.height = side + 'px';
+    return sq;
+  }
+
+  function problem(c) {
+    const host = (src.explorer || '').replace(/^https?:\/\//, '');
+    const [icon, title, text] = c.phase === 'missing'
+      ? ['∅', 'Este nodo no la conoce', 'Reemplazada (RBF), descartada o aún sin propagar. Revisa el txid.']
+      : c.phase === 'gone'
+      ? ['✕', 'Salió del mempool', 'Sin confirmar: reemplazada (RBF) o descartada.']
+      : c.phase === 'simgone'
+      ? ['∅', 'Ya no está en la simulación', 'Se minó y salió de pantalla.']
+      : ['⚠', 'El nodo no responde', `${host}: ${c.error || 'error de red'}.`];
+    return h('div', { class: 'prob ' + c.phase, role: 'alert' },
+      h('div', { class: 'prob-i', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}), h('i', {}), h('b', { text: icon })),
+      h('h3', { text: title }), h('p', { text }),
+      c.phase !== 'simgone' && h('button', { type: 'button', class: 'btn', text: 'Reintentar', onclick: () => { const id = c.txid; cur = null; open(id, { push: false }); } }));
+  }
+
+  const feeRate = tx => (tx.weight ? tx.fee / (tx.weight / 4) : 0);
+
+  // Lo que la vista necesita saber de la tx, venga del servidor o (demo) de la simulación.
+  function view(c) {
+    const tx = c.tx, cb = tx.vin[0]?.coinbase === true, rate = feeRate(tx);
+    return { cb, rate, eff: c.cpfp?.rate ?? rate, fee: tx.fee, vsize: Math.ceil(tx.weight / 4), weight: tx.weight, size: tx.size,
+      version: tx.version, locktime: tx.locktime, status: tx.status,
+      taproot: tx.vin.some(i => i.type === 'v1_p2tr'), segwit: tx.vin.some(i => i.witness),
+      rbf: !cb && tx.vin.some(i => i.sequence < 0xfffffffe), sumOut: tx.vout.reduce((a, o) => a + o.value, 0),
+      sumIn: cb ? 0 : tx.vin.reduce((a, i) => a + i.value, 0), nIn: tx.nIn, nOut: tx.nOut };
+  }
+  function demoTx(c) {
+    const e = scene.find(c.txid, false)?.e;
+    if (!e) return null;
+    c.where = scene.where(e);
+    const inBlock = e.where === 'block', m = scene.block.meta;
+    return { sim: true, cb: !!e.coinbase, rate: e.rate, eff: e.rate, fee: Math.round(e.fee || 0), vsize: Math.round(e.vsize), value: e.value,
+      status: { confirmed: inBlock, height: inBlock ? m?.height : undefined, hash: inBlock ? m?.id : null, time: inBlock ? m?.timestamp : undefined } };
+  }
+
+  // repinta solo el cuadrado y las cifras (p. ej. al confirmarse), sin tocar lo demás
+  function hero_(c) { body.querySelector('.tx-hero')?.replaceWith(hero(view(c))); }
+
+  // ---------- la tx: su cuadrado y sus cifras ----------
+  function hero(v) {
+    const u = usd(), sq = square(v.cb ? '#ffffff' : feeCss(v.eff), v.vsize, v.status.confirmed ? 'ok' : 'pend');
+    const kv = (k, val, sub) => h('div', {}, h('dt', { text: k }), h('dd', {}, h('b', { class: 'num', text: val }), sub ? h('small', { text: sub }) : null));
+    const sub = v.cb && v.status.height != null ? subsidy(v.status.height) : 0;
+    const tags = v.sim ? [['Simulada', 'sim']] : [
+      [v.cb ? 'Coinbase' : v.taproot ? 'Taproot' : v.segwit ? 'SegWit' : 'Legacy', 'hi', 'Tipo de transacción'],
+      !v.cb && !v.status.confirmed && v.rbf ? ['RBF', '', 'Señaliza RBF: puede reemplazarse por otra con más comisión'] : null,
+    ].filter(Boolean);
+    return h('section', { class: 'tx-hero' },
+      h('div', { class: 'tx-sqw' }, sq),
+      h('div', { class: 'tx-fig' },
+        h('p', { class: 'tx-rate' },
+          v.cb ? h('b', { text: 'Coinbase' }) : [h('b', { class: 'num', text: fmtRate(v.eff) }), h('u', { text: 'sat/vB' })],
+          !v.cb && Math.abs(v.eff - v.rate) > 0.05 && h('small', { title: `Sola paga ${fmtRate(v.rate)} sat/vB; con su familia (CPFP), ${fmtRate(v.eff)}`, text: 'CPFP' }),
+          h('span', { class: 'tx-tags' }, tags.map(([t, cls, tt]) => h('i', { class: 'tchip ' + (cls || ''), title: tt, text: t })))),
+        h('dl', { class: 'tx-kv' },
+          v.cb ? [kv('Subsidio', fmtBTC(sub)), kv('Comisiones', fmtBTC(Math.max(0, v.sumOut - sub)))]
+            : kv('Comisión', `${nf.format(v.fee)} sats`, u ? `≈ ${fmtUSD(v.fee / 1e8 * u)}` : ''),
+          kv('Tamaño', `${nf.format(v.vsize)} vB`),
+          !v.cb && (v.sim ? v.value != null && kv('Mueve', fmtBTC(v.value)) : kv('Mueve', fmtBTC(v.sumOut), u ? `≈ ${fmtUSD(v.sumOut / 1e8 * u)}` : '')))));
+  }
+
+  // Lo secundario, plegado: quien lo quiera lo abre.
+  function more(c, v) {
+    const e = scene.pool.get(c.txid), st = v.status;
+    const rows = [
+      ['Peso', `${nf.format(v.weight)} WU`], ['Bytes', nf.format(v.size)], ['Versión', String(v.version)],
+      ['Locktime', v.locktime ? nf.format(v.locktime) : 'no'], v.cb ? null : ['Señal RBF', v.rbf ? 'sí' : 'no'],
+      ['Entradas', nf.format(v.nIn)], ['Salidas', nf.format(v.nOut)],
+      v.cb ? null : ['Entra', fmtFull(v.sumIn)], ['Sale', fmtFull(v.sumOut)],
+      st.confirmed && st.time ? ['Minada', fmtDate(st.time)] : null,
+      !st.confirmed && e?.time ? ['Vista', fmtDate(e.time)] : null,
+    ].filter(Boolean);
+    const d = h('details', { class: 'tx-more' }, h('summary', { text: 'Más detalles' }),
+      h('dl', {}, rows.map(([k, val]) => h('div', {}, h('dt', { text: k }), h('dd', { class: 'num', text: val })))));
+    d.open = !!c.more;
+    d.addEventListener('toggle', () => { c.more = d.open; });
+    return d;
+  }
+
+  // Posición estimada de una tx sin confirmar en la cola de próximos bloques que estima el
+  // servidor: { i, n, rest, deep }. i = 0 es el próximo bloque; -1, que no hay estimación.
+  // El último tramo, si pesa más que un bloque, no es un bloque: es «el resto» de la cola
+  // (rest = true, con deep bloques de cola dentro), y ahí no se promete ninguna hora.
+  function position(rate) {
+    const e = scene.pool.get(cur.txid), P = proj(), n = P.length;
+    if (demo) return { i: cur.where === 'next' || cur.where === 'likely' ? 0 : -1, n: 0 };
+    if (!n) return { i: -1, n };
+    let i = scene.projMode && e?.band ? 0 : P.findIndex(p => rate >= (p.feeRange[0] ?? p.medianFee));
+    if (i < 0) i = n - 1;                                         // paga menos que todo lo estimado: al fondo
+    if (i === 0 && scene.projMode && e && !e.band && n > 1) i = 1;   // la plantilla real manda
+    const last = P[n - 1], rest = i === n - 1 && last.blockVSize > 1.5e6;
+    return { i, n, rest, deep: rest ? Math.ceil(last.blockVSize / 1e6) : 0 };
+  }
+  const eta = blocks => { const m = blocks * 10; return m < 60 ? `≈ ${m} min` : `≈ ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
+
+  // ---------- línea de vida: mempool → próximo bloque → cadena ----------
+  // El nodo se crea una vez por tx y después solo se actualiza: así el cuadrado avanza con una
+  // transición cuando cambia de tramo (o cuando se confirma) en vez de saltar.
+  function life(c, v, anim) {
+    if (!c.life) {
+      const run = h('i', { class: 'll-run' });
+      c.life = h('section', { class: 'll', 'aria-live': 'polite' },
+        h('div', { class: 'll-track', 'aria-hidden': 'true' }, h('i', { class: 'll-fill' }),
+          ['MEMPOOL', 'PRÓXIMO BLOQUE', 'CADENA'].map((t, i) => h('i', { class: 'll-s s' + i }, h('span', { text: t }))), run),
+        h('div', { class: 'll-cap' }));
+      c.life.style.setProperty('--p', '0%');
+      if (anim && !reduce.matches) requestAnimationFrame(() => requestAnimationFrame(() => { if (c === cur) life(c, demo ? demoTx(c) || v : view(c), false); }));
+      else c.lifeReady = true;
+    } else c.lifeReady = true;
+    const el = c.life, st = v.status, P = proj(), cut = P[0]?.feeRange[0];
+    let p, cap, queue = [];
+    if (st.confirmed) {
+      const confs = tip() != null && st.height != null ? Math.max(1, tip() - st.height + 1) : null;
+      const here = viewing()?.id === st.hash;
+      p = 100;
+      cap = [
+        h('div', { class: 'll-h' },
+          h('b', { text: `${c.boom ? '¡Confirmada! ' : ''}Bloque #${nf.format(st.height ?? 0)}` }),
+          here ? h('span', { class: 'll-here', text: 'en pantalla' })
+            : !demo && st.hash && h('button', { type: 'button', class: 'btn sm', text: 'Ver el bloque ▸', 'aria-label': `Ver el bloque ${nf.format(st.height)}`, onclick: () => goBlock(st) })),
+        h('p', { class: 'll-confs' },
+          confs != null && h('span', { class: 'cf', role: 'img', title: 'Con 6 confirmaciones se da por enterrada', 'aria-label': `${nf.format(confs)} ${confs === 1 ? 'confirmación' : 'confirmaciones'}` },
+            [0, 1, 2, 3, 4, 5].map(i => h('i', { class: i < confs ? 'on' : '' }))),
+          confs != null && h('span', {}, h('b', { class: 'num', text: confs < 6 ? `${confs}/6` : nf.format(confs) }), ' confirmaciones'),
+          st.time ? h('span', { class: 'ago', 'data-ts': String(st.time), title: fmtDate(st.time), text: ago(st.time) }) : null),
+      ];
+    } else {
+      const { i, n, rest, deep } = position(v.eff), e = scene.pool.get(c.txid), ratio = cut > 0 ? v.eff / cut : null;
+      p = i === 0 ? 50 : i < 0 ? 8 : rest ? 4 : 50 - (i / n) * 40;
+      queue = n > 1 ? P.slice(1).map((b, k) => ({ at: 50 - ((k + 1) / n) * 40, col: feeCss(b.medianFee), rest: k + 1 === n - 1 && b.blockVSize > 1.5e6, me: k + 1 === i })) : [];
+      const bar = h('div', { class: 'feebar', role: 'img', 'aria-label': `Paga ${fmtRate(v.eff)} sat/vB${cut != null ? `; el corte del próximo bloque está en ${fmtRate(cut)} sat/vB` : ''}` });
+      const scale = h('i', { class: 'feebar-g' }); scale.style.background = legendGradient;
+      const me = h('i', { class: 'me' }); me.style.left = (feePos(v.eff) * 100).toFixed(1) + '%';
+      bar.append(scale, me);
+      if (cut != null) { const k = h('i', { class: 'cut' }); k.style.left = (feePos(cut) * 100).toFixed(1) + '%'; bar.append(k); }
+      // lo que le falta para el próximo bloque (solo informativo)
+      const gap = i > 0 && cut > v.eff ? cut - v.eff : 0, more = Math.ceil(gap * v.vsize), u = usd();
+      const title = i < 0 ? (demo ? '◂ A la cola' : 'En el mempool') : i === 0 ? '▸ Próximo bloque' : rest ? '◂ Al fondo de la cola' : `◂ En cola: bloque +${i + 1}`;
+      cap = [
+        h('div', { class: 'll-h' }, h('b', { text: title }),
+          i >= 0 && h('span', { class: 'll-eta num', title: rest ? `Más allá de los ${n - 1} bloques estimados: ≈ ${nf.format(deep)} bloques más de cola a fee mínima. Nadie puede prometer una hora` : 'A un bloque cada ~10 minutos, si nada se le cuela por delante',
+            text: rest ? `+${nf.format(n - 1 + deep)} bloques · sin hora` : eta(i + 1) })),
+        !v.cb && bar,
+        h('p', { class: 'll-sub' },
+          h('span', {}, 'paga ', h('b', { class: 'num', text: fmtRate(v.eff) })),
+          cut != null && h('span', {}, 'corte ', h('b', { class: 'num', text: fmtRate(cut) })),
+          ratio != null && h('span', { class: 'num ' + (ratio >= 1 ? 'up' : 'down'), text: `${ratio >= 10 ? nf.format(Math.round(ratio)) : fix(ratio, ratio < 0.1 ? 2 : 1)}×` })),
+        gap > 0 && h('p', { class: 'll-tip' },
+          h('span', {}, 'Próximo bloque: ', h('b', { class: 'num', text: `≥ ${fmtRate(cut)} sat/vB` }), ' · le faltan ', h('b', { class: 'num', text: `${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : ''),
+          h('span', { class: 'how', title: v.rbf ? 'Señaliza RBF: quien la envió puede reemplazarla por otra con más comisión' : 'No señaliza RBF: lo seguro es CPFP, gastar una de sus salidas con una hija que pague por las dos',
+            text: v.rbf ? 'Salida: subir la fee (RBF)' : 'Salida: que una hija pague (CPFP)… o paciencia' })),
+      ];
+    }
+    el.className = 'll ' + (st.confirmed ? 'ok' : p === 50 ? 'next' : 'wait') + (c.boom ? ' boom' : '');
+    // la cola entre el mempool y el próximo bloque: un escalón por bloque estimado, del color de su fee
+    const track = el.querySelector('.ll-track'), sig = queue.map(q => q.at.toFixed(1) + q.col + q.rest + q.me).join();
+    if (track.dataset.q !== sig) {
+      track.dataset.q = sig;
+      track.querySelectorAll('.ll-q').forEach(n => n.remove());
+      for (const q of queue) { const t = h('i', { class: 'll-q' + (q.rest ? ' rest' : '') + (q.me ? ' me' : '') }); t.style.left = q.at + '%'; t.style.setProperty('--q', q.col); track.querySelector('.ll-s').before(t); }
+    }
+    el.style.setProperty('--c', v.cb ? '#ffffff' : feeCss(v.eff));
+    if (c.lifeReady) el.style.setProperty('--p', p + '%');
+    el.querySelectorAll('.ll-s').forEach((n, i) => n.classList.toggle('on', c.lifeReady && p >= i * 50));
+    const capEl = el.querySelector('.ll-cap');
+    if (!capEl.contains(document.activeElement) || !c.lifeReady) capEl.replaceChildren(...cap.filter(Boolean));
+    return el;
+  }
+
+  async function goBlock(st) {
+    const meta = findBlock(st.hash) || await src.fetchBlockMeta(st.hash) || { id: st.hash, height: st.height, timestamp: st.time || 0, tx_count: 0 };
+    if (cur) showBlock(meta);
+  }
+
+  // ---------- por dentro: lo que entra ↓ la tx ↓ lo que sale ----------
+  // Cada entrada y cada salida es un cuadrado con el área a escala de su valor (la misma escala
+  // arriba y abajo), rotulado con su importe y su dirección abreviada. La comisión es un cuadrado
+  // más. Al tocar uno se lee entero (dirección, tipo de script, si está gastada).
+  function inside(c) {
+    const tx = c.tx, cb = tx.vin[0]?.coinbase === true, sum = (a, x) => a + x.value, u = usd();
+    const sumIn = cb ? 0 : tx.vin.reduce(sum, 0), sumOut = tx.vout.reduce(sum, 0), rate = feeRate(tx);
+    const ins = [], outs = [];
+    if (cb) ins.push({ kind: 'cb', value: sumOut, msg: coinbaseText(tx.vin[0].scriptsig) });
+    else {
+      tx.vin.slice(0, MAX_IO).forEach((i, n) => ins.push({ kind: 'in', n, value: i.value, address: i.address, type: i.type, link: i.txid }));
+      if (tx.vin.length > MAX_IO) ins.push({ kind: 'more', n: tx.nIn - MAX_IO, value: tx.vin.slice(MAX_IO).reduce(sum, 0) });
+    }
+    tx.vout.slice(0, MAX_IO).forEach((o, n) => outs.push({ kind: o.type === 'op_return' ? 'opret' : 'out', n, value: o.value, address: o.address, type: o.type,
+      data: o.type === 'op_return' ? opReturn(o.asm) : null, spend: o.type === 'op_return' ? null : c.spends?.[n] }));
+    if (tx.vout.length > MAX_IO) outs.push({ kind: 'more', n: tx.nOut - MAX_IO, value: tx.vout.slice(MAX_IO).reduce(sum, 0) });
+    if (!cb && tx.fee > 0) outs.push({ kind: 'fee', value: tx.fee, rate });
+    const top = Math.max(1, ...ins.concat(outs).filter(r => r.kind !== 'more').map(r => r.value));
+
+    const read = h('div', { class: 'io-read', 'aria-live': 'off' });
+    const idle = () => read.replaceChildren(h('p', { class: 'io-hint', text: 'Toca un cuadrado para verlo entero.' }));
+    let picked = null, pickedShow = null;
+    const show = (r, left) => {
+      const amount = h('p', { class: 'io-v' }, h('b', { class: 'num', text: fmtFull(r.value) }), u ? h('small', { text: ` ≈ ${fmtUSD(r.value / 1e8 * u)}` }) : null);
+      let kicker, main = null, chips = [], act = null;
+      if (r.kind === 'cb') { kicker = 'Sats nuevos'; main = r.msg ? `El minero dejó escrito: «${r.msg}»` : 'Subsidio más las comisiones del bloque.'; chips = [['Coinbase', 'hi']]; }
+      else if (r.kind === 'fee') { kicker = 'Comisión'; main = `Para el minero: ${fmtRate(r.rate)} sat/vB.`; }
+      else if (r.kind === 'more') { kicker = `${nf.format(r.n)} ${left ? 'entradas' : 'salidas'} más`; main = 'Agrupadas en un solo cuadrado.'; }
+      else if (r.kind === 'opret') { kicker = `Salida ${r.n + 1}`; main = r.data.text ? `«${r.data.text.slice(0, 240)}»` : r.data.hex ? '0x' + r.data.hex.slice(0, 160) : 'Sin datos.'; chips = [['OP_RETURN', 'op']]; }
+      else {
+        const spent = r.spend?.spent;
+        kicker = left ? `Entrada ${r.n + 1} de ${nf.format(tx.nIn)}` : `Salida ${r.n + 1} de ${nf.format(tx.nOut)}`;
+        main = r.address || 'Script sin dirección estándar';
+        chips = [[typeName(r.type)], !left && r.spend ? [spent ? 'Gastada' : 'Sin gastar', spent ? 'spent' : 'utxo'] : null].filter(Boolean);
+        if (left && r.link) act = ['De dónde viene ▸', () => open(r.link)];
+        else if (spent && r.spend.txid) act = ['Dónde se gastó ▸', () => open(r.spend.txid)];
+      }
+      read.replaceChildren(
+        h('p', { class: 'io-k' }, h('span', { text: kicker }), chips.map(([t, cls]) => h('i', { class: 'tchip ' + (cls || ''), text: t }))),
+        h('p', { class: 'io-addr' + (r.kind === 'in' || r.kind === 'out' ? ' mono' : ''), text: main }),
+        h('div', { class: 'io-foot' }, amount, act && h('button', { type: 'button', class: 'btn sm', text: act[0], onclick: act[1] })));
+    };
+
+    // una fila de cuadrados rotulados; `left` = entradas
+    const sideOf = r => (r.kind === 'more' ? 22 : Math.max(5, Math.round(Math.sqrt(r.value / top) * SQ)));
+    const tiles = (list, left) => {
+      const g = h('div', { class: 'io-g', role: 'group', 'aria-label': left ? 'Entradas' : 'Salidas' }, list.map((r, k) => tile(r, k, left)));
+      g.style.setProperty('--h', Math.max(14, ...list.map(sideOf)) + 'px');      // la fila mide lo que su cuadrado mayor
+      return g;
+    };
+    const tile = (r, k, left) => {
+      const side = sideOf(r);
+      const label = r.kind === 'cb' ? 'nuevos' : r.kind === 'fee' ? 'fee' : r.kind === 'more' ? `${nf.format(r.n)} más` : r.kind === 'opret' ? 'OP_RETURN' : r.address ? short(r.address, 5, 4) : typeName(r.type).toLowerCase();
+      const what = r.kind === 'cb' ? 'Coinbase' : r.kind === 'fee' ? 'Comisión' : r.kind === 'more' ? `${nf.format(r.n)} más` : r.kind === 'opret' ? `Salida ${r.n + 1}, OP_RETURN` : `${left ? 'Entrada' : 'Salida'} ${r.n + 1}, ${r.address || typeName(r.type)}`;
+      const sq = h('i', { class: `mq ${r.kind}${r.spend ? (r.spend.spent ? ' spent' : ' utxo') : ''}` }, r.kind === 'more' ? '+' : null);
+      sq.style.width = sq.style.height = side + 'px';
+      const b = h('button', { type: 'button', class: 'io-t', 'aria-label': `${what}: ${fmtAmt(r.value)}${r.spend ? (r.spend.spent ? ', gastada' : ', sin gastar') : ''}`, 'aria-pressed': 'false' },
+        h('span', { class: 'io-sq' }, sq),
+        h('b', { class: 'num', text: r.value >= 1e5 ? fmtBTC(r.value).replace(' ₿', '') : nf.format(r.value) }),
+        h('small', { text: label }));
+      b.style.setProperty('--d', (left ? 60 : 380) + Math.min(k, 18) * 26 + 'ms');
+      const see = () => show(r, left);
+      b.addEventListener('click', () => { picked?.setAttribute('aria-pressed', 'false'); picked = b; pickedShow = see; b.setAttribute('aria-pressed', 'true'); see(); });
+      b.addEventListener('focus', see);
+      b.addEventListener('mouseenter', see);
+      b.addEventListener('mouseleave', () => (pickedShow || idle)());
+      return b;
+    };
+    idle();
+    const mid = h('div', { class: 'io-mid', 'aria-hidden': 'true' }, h('i', {}), h('b', { class: 'mo-tx' }), h('i', {}));
+    mid.querySelector('.mo-tx').style.setProperty('--c', cb ? '#ffffff' : feeCss(c.cpfp?.rate ?? rate));
+    const headRow = (t, n, v) => h('p', { class: 'io-h' }, h('span', {}, t, n != null ? h('em', { class: 'num', text: nf.format(n) }) : null), h('b', { class: 'num', text: fmtAmt(v) }));
+    // leyenda mínima: solo lo que de verdad aparece dibujado
+    const has = k => outs.some(o => (k === 'utxo' ? o.spend && !o.spend.spent : k === 'spent' ? o.spend?.spent : o.kind === k));
+    const key = [has('utxo') && ['out utxo', 'sin gastar'], has('spent') && ['out spent', 'gastada'], has('opret') && ['opret', 'dato'], has('fee') && ['fee', 'fee al minero']].filter(Boolean);
+    return h('section', { class: 'in-c' },
+      h('h3', { class: 'ct' }, 'Por dentro'),
+      headRow(cb ? 'Nacen' : 'Entran', cb ? null : tx.nIn, cb ? sumOut : sumIn), tiles(ins, true),
+      mid,
+      headRow('Salen', tx.nOut, sumOut), tiles(outs, false),
+      key.length > 1 && h('p', { class: 'io-key', 'aria-hidden': 'true' }, key.map(([cls, t]) => h('span', {}, h('i', { class: 'mq ' + cls }), t))),
+      read);
+  }
+
+  // ---------- familia sin confirmar (CPFP): también son cuadrados ----------
+  function family(c) {
+    const r = c.cpfp;
+    if (!r || !(r.ancestors.length || r.descendants.length)) return null;
+    const sq = (a, who) => {
+      const rate = a.weight ? a.fee / (a.weight / 4) : 0;
+      const b = h('button', { type: 'button', class: 'fam-q', title: `${who}: ${fmtRate(rate)} sat/vB · ${short(a.txid)}`, 'aria-label': `${who} ${a.txid}, ${fmtRate(rate)} sat/vB. Abrir`, onclick: () => open(a.txid) });
+      b.style.setProperty('--c', feeCss(rate));
+      return b;
+    };
+    const me = h('i', { class: 'fam-q me', title: 'Esta transacción' }); me.style.setProperty('--c', feeCss(feeRate(c.tx)));
+    return h('section', { class: 'fam' },
+      h('h3', { class: 'ct', title: 'Las hijas pagan por sus madres (CPFP)' }, 'Familia'),
+      h('div', { class: 'fam-row' }, r.ancestors.map(a => sq(a, 'Ancestro')), r.ancestors.length ? h('u', { text: '›' }) : null, me,
+        r.descendants.length ? h('u', { text: '›' }) : null, r.descendants.map(a => sq(a, 'Descendiente'))),
+      r.rate != null && h('p', { class: 'fam-t' }, 'Juntas: ', h('b', { class: 'num', text: fmtRate(r.rate) }), ' sat/vB'));
+  }
+
+  // ---------- eventos ----------
+  $('txv-x').onclick = () => close();
+  copyBtn.onclick = () => {
+    const done = ok => {
+      copyBtn.classList.toggle('ok', ok); copyBtn.classList.toggle('ko', !ok);
+      copyBtn.title = ok ? 'Copiado' : 'No se pudo copiar'; copyBtn.setAttribute('aria-label', copyBtn.title);
+      clearTimeout(copyBtn.t);
+      copyBtn.t = setTimeout(() => { copyBtn.classList.remove('ok', 'ko'); copyBtn.title = 'Copiar el txid'; copyBtn.setAttribute('aria-label', copyBtn.title); }, 1600);
+    };
+    if (navigator.clipboard && cur) navigator.clipboard.writeText(cur.txid).then(() => done(true), () => done(false)); else done(false);
+  };
+  idEl.onclick = () => {                            // el txid, abreviado o entero
+    const full = idEl.getAttribute('aria-expanded') !== 'true';
+    idEl.setAttribute('aria-expanded', String(full));
+    idEl.textContent = full ? cur.txid : short(cur.txid, 12, 12);
+  };
+  $('txv-grab').onclick = () => close();
+  // foco atrapado: Tab da la vuelta dentro del panel
+  root.addEventListener('keydown', ev => {
+    if (ev.key !== 'Tab') return;
+    const f = [...root.querySelectorAll('button:not([tabindex="-1"]), a[href], summary')].filter(el => el.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1], at = document.activeElement;
+    if (ev.shiftKey && (at === first || at === root)) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && at === last) { ev.preventDefault(); first.focus(); }
+  });
+
+  return {
+    open, close,
+    get isOpen() { return !!cur; },
+    get txid() { return cur?.txid || null; },
+    // cada segundo: la tx puede haber aparecido en pantalla, haberse movido o (demo) minado
+    tick() {
+      if (!cur) return;
+      if (!scene.mark || !scene.isLive(scene.mark.e)) mark();
+      side();
+      if (demo && cur.phase === 'ok') { const e = scene.find(cur.txid, false)?.e; if (!e || scene.where(e) !== cur.where) { const v = demoTx(cur); if (v) { head(v); life(cur, v, false); } else render(false); } }
+    },
+    // bloque nuevo: ¿se ha confirmado? (y las confirmaciones de una ya confirmada suben)
+    onBlock() {
+      if (!cur || cur.phase !== 'ok' || demo) return;
+      if (cur.tx.status.confirmed) { cur.boom = false; head(); life(cur, view(cur), false); } else schedule(1500);
+    },
+    // cambia la estimación de los próximos bloques: se actualiza la posición de una sin confirmar
+    onProjected() {
+      if (!cur || cur.phase !== 'ok' || demo || cur.tx.status.confirmed || !cur.life) return;
+      life(cur, view(cur), false);
+    },
+  };
+}

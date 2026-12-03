@@ -28,6 +28,8 @@
 <link rel="modulepreload" href="src/scene.js">
 <link rel="modulepreload" href="src/pack.js">
 <link rel="modulepreload" href="src/color.js">
+<link rel="modulepreload" href="src/format.js">
+<link rel="modulepreload" href="src/tx.js">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -54,7 +56,7 @@
 
   <div class="tools">
     <form id="search" role="search" autocomplete="off">
-      <input id="q" type="search" placeholder="Buscar txid" spellcheck="false" aria-label="Buscar transacción por txid (atajo: /)">
+      <input id="q" type="search" placeholder="Buscar txid" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Buscar transacción por txid (atajo: /)">
       <kbd aria-hidden="true">/</kbd>
     </form>
     <button id="help" type="button" title="Cómo leer esto (atajo: ?)" aria-label="Ayuda: cómo leer esto" aria-controls="guide" aria-expanded="false">?</button>
@@ -63,7 +65,7 @@
 </header>
 
 <main>
-  <canvas id="scene" tabindex="0" role="application" aria-label="Visualización: el mempool y, junto a él, el último bloque. Usa las flechas para recorrer transacciones y Enter para abrirlas en el explorador."></canvas>
+  <canvas id="scene" tabindex="0" role="application" aria-label="Visualización: el mempool y, junto a él, el último bloque. Usa las flechas para recorrer transacciones y Enter para verlas por dentro."></canvas>
   <p id="sr" class="sr" aria-live="polite"></p>
 
   <div id="lbl-pool" class="plabel">
@@ -94,6 +96,21 @@
   <div id="tip" hidden></div>
   <div id="banner" hidden role="alert"></div>
 
+  <section id="txv" class="txv" role="dialog" aria-modal="true" aria-labelledby="txv-t" tabindex="-1" hidden>
+    <button id="txv-grab" class="txv-grab" type="button" tabindex="-1" aria-label="Cerrar la transacción"></button>
+    <header class="txv-h">
+      <h2 id="txv-t">Transacción</h2>
+      <span id="txv-badge" class="txv-badge" role="status"></span>
+      <button id="txv-x" class="x" type="button" aria-label="Cerrar la transacción (Esc)" title="Cerrar (Esc)">×</button>
+      <p class="txv-id"><button id="txv-id" class="txid" type="button" aria-expanded="false" title="Ver el txid entero"></button><button id="txv-copy" class="copy" type="button" aria-label="Copiar el txid" title="Copiar el txid"><i aria-hidden="true"></i></button></p>
+    </header>
+    <div id="txv-body" class="txv-b"></div>
+    <footer class="txv-f">
+      <span id="txv-live" class="txv-live" title="Se actualiza sola: al cambiar la cola y al confirmarse" hidden><i></i>en vivo</span>
+      <a id="txv-ext" target="_blank" rel="noopener noreferrer">Explorador ↗</a>
+    </footer>
+  </section>
+
   <aside id="guide" hidden aria-labelledby="guide-t">
     <button class="x" id="guide-x" type="button" aria-label="Cerrar la guía">×</button>
     <h2 id="guide-t">Cómo leerlo <span>(para nocoiners)</span></h2>
@@ -102,7 +119,7 @@
       <li><b>El color es lo que paga</b> por vbyte: de <span class="lo">índigo</span> (barato) a <span class="hi">amarillo</span> (con prisa).</li>
       <li><b>Izquierda: el mempool.</b> Lo brillante pegado al bloque es lo que entraría en el <b>próximo bloque</b>; lo apagado, a la cola.</li>
       <li><b>Derecha: el último bloque.</b> Cuando se mina uno, sus txs saltan del mempool al bloque y el anterior se encadena abajo.</li>
-      <li>Pasa el ratón o toca una tx para ver el detalle. Atajos: <kbd>/</kbd> buscar, <kbd>?</kbd> ayuda, flechas para recorrer.</li>
+      <li>Pasa el ratón por una tx para ver el detalle; haz clic (o tócala) para <b>verla por dentro</b>. Atajos: <kbd>/</kbd> buscar, <kbd>?</kbd> ayuda, flechas para recorrer, <kbd>↵</kbd> abrir.</li>
     </ul>
     <p class="motto">21 000 000. Ni uno más.</p>
   </aside>
