@@ -55,9 +55,9 @@ function coinbaseText(hex) {
   return txt ? txt.join(' ').trim().slice(0, 120) : '';
 }
 
-export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl }) {
+export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch }) {
   const $ = id => document.getElementById(id);
-  const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live');
+  const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live'), watchBtn = $('txv-watch');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = document.querySelector('main'), flow = document.getElementById('flow');
   let cur = null, seq = 0, opener = null, sideVotes = 0, hideTimer;
@@ -243,6 +243,12 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     ext.parentNode.hidden = demo;                   // en la demo el pie se queda vacío
     if (!demo) ext.href = `${src.explorer}/tx/${c.txid}`;      // servidor ya validado (http/https) + txid hexadecimal
     live.hidden = !(c.phase === 'ok' && !demo && !st.confirmed);
+    // Seguir: para las que aún esperan (o para dejar de seguir una que ya sigues)
+    const on = !!watch?.has(c.txid);
+    watchBtn.hidden = demo || !watch || !(c.phase === 'ok' && c.tx) || (st.confirmed && !on);
+    watchBtn.setAttribute('aria-pressed', String(on));
+    if (!watchBtn.t) watchBtn.textContent = on ? '★ Siguiendo' : '☆ Seguir';
+    watchBtn.title = on ? 'Dejar de seguirla' : 'Te aviso aquí cuando se confirme (se guarda solo en este navegador)';
   }
 
   // ---------- cuerpo ----------
@@ -581,6 +587,14 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     if (navigator.share && narrow.matches) { try { await navigator.share({ title: 'Transacción de Bitcoin · live-blocks', url: link }); } catch { /* cancelado */ } return; }
     try { await navigator.clipboard.writeText(link); say('Enlace copiado ✓', 'ok'); } catch { say('No se pudo copiar', 'ko'); }
   };
+  // Seguir / dejar de seguir (lista local, máx. 10)
+  watchBtn.onclick = () => {
+    if (!cur?.tx) return;
+    const v = view(cur), r = watch.toggle(cur.txid, { rate: v.eff, confirmed: v.status.confirmed, height: v.status.height });
+    clearTimeout(watchBtn.t); watchBtn.t = 0;
+    if (r === 'full') { watchBtn.textContent = 'Máximo 10: quita alguna'; watchBtn.t = setTimeout(() => { watchBtn.t = 0; if (cur) head(); }, 2200); return; }
+    head();
+  };
   idEl.onclick = () => {                            // el txid, abreviado o entero
     const full = idEl.getAttribute('aria-expanded') !== 'true';
     idEl.setAttribute('aria-expanded', String(full));
@@ -609,6 +623,8 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     get txid() { return cur?.txid || null; },
     // la escala de color ha cambiado: se repinta lo que lleve color de fee
     recolor() { if (cur?.phase === 'ok') render(false); },
+    // la lista de seguidas ha cambiado (p. ej. desde el menú): el botón se pone al día
+    onWatch() { if (cur) head(); },
     // cada segundo: la tx puede haber aparecido en pantalla, haberse movido o (demo) minado
     tick() {
       if (!cur) return;

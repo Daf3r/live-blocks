@@ -35,6 +35,7 @@
 <link rel="modulepreload" href="src/tx.js">
 <link rel="modulepreload" href="src/tools.js">
 <link rel="modulepreload" href="src/advisor.js">
+<link rel="modulepreload" href="src/watch.js">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -69,6 +70,8 @@
     <button id="settings" type="button" title="Servidores (tu nodo, tus reglas)"><span aria-hidden="true">⚙</span><span id="api-label">mempool.polarzero.dev</span></button>
   </div>
 </header>
+
+<button id="watch" class="watch" type="button" hidden><b class="w-s" aria-hidden="true">★</b><span id="watch-t" aria-live="polite"></span><span id="watch-n" class="num"></span><span id="watch-e" class="num"></span></button>
 
 <main>
   <canvas id="scene" tabindex="0" role="application" aria-label="Visualización: el mempool y, junto a él, el último bloque. Usa las flechas para recorrer transacciones y Enter para verlas por dentro."></canvas>
@@ -113,6 +116,7 @@
     <div id="txv-body" class="txv-b"></div>
     <footer class="txv-f">
       <span id="txv-live" class="txv-live" title="Se actualiza sola: al cambiar la cola y al confirmarse" hidden><i></i>en vivo</span>
+      <button id="txv-watch" type="button" aria-pressed="false" hidden>☆ Seguir</button>
       <button id="txv-share" type="button" title="Copia el enlace a esta transacción">Compartir</button>
       <a id="txv-ext" target="_blank" rel="noopener noreferrer">Explorador ↗</a>
     </footer>

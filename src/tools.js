@@ -32,7 +32,11 @@ export function createTools({ btn, groups, onOpen }) {
         if (o.title) b.title = o.title;
         b.dataset.opt = `${it.label}/${k}`;
         // se queda abierto (se ve el cambio) y el foco sigue en la misma opción tras repintar
-        b.onclick = () => { o.run(); render(); (body.querySelector(`[data-opt="${CSS.escape(b.dataset.opt)}"]`) || root).focus(); };
+        b.onclick = () => {
+          const again = () => { if (root.hidden || sub) return; render(); (body.querySelector(`[data-opt="${CSS.escape(b.dataset.opt)}"]`) || root).focus(); };
+          const r = o.run(); again();
+          if (r?.then) r.then(again, again);               // opciones que preguntan algo (p. ej. un permiso)
+        };
         seg.append(b);
       });
       return row;
@@ -41,7 +45,7 @@ export function createTools({ btn, groups, onOpen }) {
     b.append(el('span', 'tl-l', it.label));
     if (it.note) b.append(el('small', '', it.note));
     if (it.kbd) { const k = el('kbd', '', it.kbd); k.setAttribute('aria-hidden', 'true'); b.append(k); }
-    b.onclick = () => { if (!it.keep) close(); it.run(); if (it.keep) render(); done?.(); };
+    b.onclick = () => { if (!it.keep) close(); it.run(); if (it.keep) { render(); if (!root.contains(document.activeElement)) (body.querySelector('button') || root).focus(); } done?.(); };
     if (!it.del) return b;
     const row = el('div', 'tl-row'), x = el('button', 'tl-del', '×'); x.type = 'button';
     x.title = it.delLabel || 'Quitar'; x.setAttribute('aria-label', x.title);
@@ -131,5 +135,13 @@ export function createTools({ btn, groups, onOpen }) {
     swallow(ev); close(false);
   }, true);
 
-  return { open, close, show, home, refresh: render, get isOpen() { return !root.hidden; } };
+  // Algo ha cambiado fuera (p. ej. el estado de una tx seguida): se repinta sin mover el foco.
+  function refresh() {
+    if (root.hidden || sub) return;
+    const i = [...body.querySelectorAll('button')].indexOf(document.activeElement);
+    render();
+    if (i >= 0) ([...body.querySelectorAll('button')][i] || root).focus();
+  }
+
+  return { open, close, show, home, refresh, get isOpen() { return !root.hidden; } };
 }

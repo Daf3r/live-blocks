@@ -6,6 +6,7 @@ import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, set
 import { createTxView } from './tx.js';
 import { createTools } from './tools.js';
 import { createAdvisor } from './advisor.js';
+import { createWatch } from './watch.js';
 import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -291,7 +292,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, watch = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); }   // la guía, una tx y el menú: nunca a la vez
   guide.hidden = !open;
@@ -395,7 +396,7 @@ src.on('price', p => {
   if (first && viewing?.thumb && !scene.flight) blockLabel(viewing);   // añade el ≈ USD a la cabecera
   advisor?.update();
 });
-src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); if (!scaleTarget) colorTick(true); advisor?.update(); });
+src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); if (!scaleTarget) colorTick(true); advisor?.update(); watch?.update(); });
 
 function setFee(id, rate) {
   const el = $(id);
@@ -548,7 +549,7 @@ function blockUrl(meta) {
 
 const bootUntil = performance.now() + 9000;
 src.on('block', b => {
-  txv.onBlock();
+  txv.onBlock(); watch?.onBlock();
   // al arrancar, la lista REST puede venir un bloque por detrás del WebSocket: no es un
   // bloque "recién minado" para quien acaba de abrir la página, así que sin fanfarria
   if (!viewing || (performance.now() < bootUntil && !scene.projMode)) {
@@ -960,6 +961,7 @@ const txv = createTxView({
   onOpen: () => { if (!guide.hidden) showGuide(false); },      // la guía y una tx nunca a la vez
   onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
   keyboard: () => kbd,
+  watch: { has: id => !!watch?.has(id), toggle: (id, info) => watch.toggle(id, info) },
   // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
   shareUrl: txid => viewUrl(txid),
   usd: () => usd, proj: () => proj, tip: () => chain[0]?.height, viewing: () => viewing,
@@ -1175,12 +1177,33 @@ tools = createTools({
     ] },
     { title: 'Fee', items: [{ label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open() }] },
     { title: 'Buscar', items: [{ label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() }] },
+    !demo && { title: 'Seguir', empty: 'Abre una tx sin confirmar y pulsa «Seguir».', items: [
+      ...watch.list.map(w => ({ label: watch.short(w.id), note: watch.describe(w), run: () => txv.open(w.id), del: () => watch.remove(w.id), delLabel: 'Dejar de seguir' })),
+      ...(watch.list.length ? [
+        watch.notify.supported && { label: 'Avisar al confirmarse', options: [
+          { label: 'No', on: !watch.notify.on, run: () => watch.notify.set(false) },
+          { label: 'Sí', on: watch.notify.on, title: 'Una notificación del navegador, solo si la pestaña no está a la vista',
+            run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.blocked ? 'El navegador tiene bloqueadas las notificaciones de esta página.' : 'Sin permiso, sin aviso.'); }) }] },
+        { label: 'Borrar la lista', note: `${watch.list.length} de 10`, keep: true, run: () => watch.clear() },
+      ] : []),
+    ].filter(Boolean) },
     { title: 'Compartir', items: [{ label: 'Copiar enlace de esta vista', run: copyLink }] },
     { title: 'Ajustes', items: [
       { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
     ] },
-  ],
+  ].filter(Boolean),
+});
+// Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
+watch = createWatch({
+  src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,
+  openTx: id => txv.open(id), openMenu: () => tools.open(),
+  celebrate: (id, h) => {
+    note(`★ Tu tx ya está en la cadena${h ? ` · bloque #${nf.format(h)}` : ''}`);
+    const ring = () => { if (scene.flight) return setTimeout(ring, 800); if (scene.blockIds.has(id) && scene.find(id, true)) scene.burst(60); };
+    setTimeout(ring, 600);                            // si su bloque está en pantalla: un anillo sobre ella y chispas
+  },
+  onChange: () => { tools.refresh(); txv.onWatch(); },
 });
 advisor = createAdvisor({
   tools, scene, fees: () => lastFees, usd: () => usd, proj: () => proj,
