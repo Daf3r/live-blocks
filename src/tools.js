@@ -106,8 +106,17 @@ export function createTools({ btn, groups, onOpen }) {
       else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
     }
   });
-  // clic o toque fuera: cerrar (el botón de la cabecera ya alterna por su cuenta)
-  document.addEventListener('pointerdown', ev => { if (!root.hidden && !root.contains(ev.target) && !btn.contains(ev.target)) close(false); });
+  // Clic o toque fuera: cerrar, y nada más. Ese gesto no llega a lo que hay debajo (no abre una
+  // tx del lienzo ni pulsa otro botón): se absorben el pointerdown y el clic que lo sigue.
+  // El botón de la cabecera ya alterna por su cuenta.
+  const eat = ev => { ev.preventDefault(); ev.stopPropagation(); };
+  document.addEventListener('pointerdown', ev => {
+    if (root.hidden || root.contains(ev.target) || btn.contains(ev.target)) return;
+    eat(ev); close(false);
+    const done = () => { removeEventListener('click', eat, true); removeEventListener('pointerup', later, true); removeEventListener('pointercancel', done, true); };
+    const later = () => setTimeout(done, 120);            // el clic llega justo después de soltar
+    addEventListener('click', eat, true); addEventListener('pointerup', later, true); addEventListener('pointercancel', done, true);
+  }, true);
 
   return { open, close, show, home, refresh: render, get isOpen() { return !root.hidden; } };
 }

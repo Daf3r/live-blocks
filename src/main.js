@@ -955,8 +955,6 @@ cv.addEventListener('keydown', ev => {
 
 // ---------- buscador de txid ----------
 const narrow = matchMedia('(max-width:760px)');
-const placeholder = () => { $('q').placeholder = narrow.matches ? 'tx o bloque…' : 'Buscar tx o bloque'; };
-narrow.addEventListener('change', placeholder); placeholder();
 $('search').addEventListener('submit', ev => {
   ev.preventDefault();
   find($('q').value);

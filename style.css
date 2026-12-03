@@ -101,6 +101,7 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 #search kbd{position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none}
 #search input:focus+kbd{display:none}
 #search input.bad{border-color:var(--err);animation:shakeX .3s}
+.q-i{display:none}
 /* buscando: una línea que recorre el borde inferior del campo (sin spinner) */
 #search.busy::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--or),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:seek 1s linear infinite}
 @keyframes seek{from{background-position:-100% 0}to{background-position:200% 0}}
@@ -632,8 +633,15 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   #tools-btn{width:31px;padding:6px 0;justify-content:center}
   .badge{padding:2px 5px;font-size:9px}
   .tools{gap:6px;flex:1 1 0;min-width:0;justify-content:flex-end}
-  #search{flex:0 1 150px;min-width:0}
-  #search input,#search input:focus{width:100%;padding-right:8px}
+  /* el buscador es una lupa; al tocarla el campo ocupa la fila entera (nada de placeholder cortado) */
+  #search{flex:0 0 auto}
+  #search input{width:31px;padding:6px 0;color:transparent;caret-color:transparent;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+  #search input::placeholder{color:transparent}
+  .q-i{display:block;position:absolute;pointer-events:none;color:var(--dim);margin:auto;inset:0}
+  #search:focus-within{position:absolute;z-index:3;left:var(--pad);right:var(--pad);top:8px;animation:qIn .18s ease-out}
+  #search:focus-within input{width:100%;padding:7px 11px 7px 34px;font-size:16px;color:var(--fg);caret-color:auto;cursor:text}
+  #search:focus-within input::placeholder{color:var(--mute)}
+  #search:focus-within .q-i{inset:0 auto 0 11px;color:var(--or)}
   dialog{padding:18px 16px}dialog .acts{gap:6px}dialog button{padding:7px 10px}
   #search kbd{display:none}
   #settings{width:31px;padding:6px 0}
@@ -664,6 +672,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .sk-hero{grid-template-columns:80px 1fr}.sk-sq{width:80px;height:80px}
   .tx-kv{gap:8px 16px}
 }
+@keyframes qIn{from{opacity:.4;clip-path:inset(0 0 0 60%)}to{opacity:1;clip-path:inset(0)}}
 @keyframes txvUp{from{opacity:0;transform:translateY(46%)}}
 @keyframes txvDown{to{opacity:0;transform:translateY(30%)}}
 @media (max-width:475px){#st-moscow{display:none}}    /* 3 columnas: 6 cifras, 2 filas justas */
@@ -675,7 +684,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
 @media (max-width:340px){.st dd{font-size:12px;gap:3px}.st.hero dd{font-size:14px}.st dd u{font-size:9px}.st dt{letter-spacing:.04em}}
 @media (max-width:360px){.name h1{font-size:12px;letter-spacing:.05em}}
 @media (pointer:coarse){
-  #tools-btn,#settings{min-width:40px;min-height:40px;justify-content:center}#search input{min-height:40px}
+  #tools-btn,#settings{min-width:40px;min-height:40px;justify-content:center}#search input{min-height:40px;min-width:40px}
   .txv .x,.copy{width:40px;height:40px}#guide .x{width:40px;height:40px}
   #back{padding:8px 12px}
 }
