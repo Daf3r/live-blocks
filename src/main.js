@@ -189,23 +189,51 @@ function updateTitle() {
 // ---------- llegadas en vivo: ritmo y últimas txs ----------
 // Las txs se dibujan al caer en el mempool (escalonadas, ver Scene.drip) y a la vez entran
 // aquí. tx/s es una estimación: vB/s del servidor ÷ tamaño medio de las txs que vemos llegar.
-const recentVs = [];
-let feedN = 0;
-scene.onArrive = (e, k) => {
-  recentVs.push(e.vsize || 0); if (recentVs.length > 80) recentVs.shift();
+// En calma cada tx tiene su fila; en ráfagas (o si llegan de golpe) se muestran sueltas solo
+// las que más pagan y el resto se agrupa en una fila «+N txs» que se va actualizando.
+const recentVs = [], feedQ = [];
+let feedTimer = 0, grp = null;
+scene.onArrive = (e, k, quiet) => {
+  recentVs.push(e.vsize || 0); if (recentVs.length > 300) recentVs.shift();
+  feedQ.push({ e, k, quiet });
+  if (!feedTimer) feedTimer = setTimeout(flushFeed, 110);
+};
+function feedRow(e, k) {
   const li = document.createElement('li');
   li.className = 'in' + (k > 0.8 ? ' hot' : '');
   li.style.setProperty('--c', e.col);
   li.innerHTML = `<i></i><span><b>${fmtRate(e.rate)}</b> sat/vB</span><span>${fmtSize(e.vsize)}</span><span class="v">${e.value != null ? fmtBTC(e.value) : ''}</span>`;
-  li.title = (k > 0.8 ? 'Con prisa: paga muy por encima del corte. ' : '') + e.id;
-  const list = $('feed-list');
-  list.prepend(li);
+  li.title = (k > 0.8 ? 'Con prisa: paga varias veces la fee típica del próximo bloque. ' : '') + e.id;
+  return li;
+}
+function flushFeed() {
+  feedTimer = 0;
+  const q = feedQ.splice(0), list = $('feed-list');
+  if (!q.length) return;
+  const loud = q.filter(x => !x.quiet).sort((a, b) => b.e.rate - a.e.rate).slice(0, 2);
+  const rest = q.filter(x => !loud.includes(x));
+  if (rest.length) {
+    const now = performance.now();
+    if (!grp || !grp.li.isConnected || now - grp.t > 2500) {
+      grp = { li: document.createElement('li'), n: 0, vs: 0, lo: Infinity, hi: 0, t: now };
+      grp.li.className = 'grp';
+      list.prepend(grp.li);
+    }
+    for (const { e } of rest) { grp.n++; grp.vs += e.vsize || 0; grp.lo = Math.min(grp.lo, e.rate); grp.hi = Math.max(grp.hi, e.rate); }
+    grp.t = now;
+    const lo = fmtRate(grp.lo), hi = fmtRate(grp.hi);
+    grp.li.style.setProperty('--g', `linear-gradient(90deg,${feeCss(grp.lo)},${feeCss(grp.hi)})`);
+    grp.li.innerHTML = `<i></i><span><b>+${nf.format(grp.n)}</b> txs</span><span>${fmtSize(grp.vs)}</span><span class="v">${lo === hi ? lo : lo + '–' + hi} sat/vB</span>`;
+    grp.li.title = 'Ráfaga de llegadas, agrupadas';
+    if (!reduce.matches) { grp.li.classList.remove('bump'); void grp.li.offsetWidth; grp.li.classList.add('bump'); }
+  }
+  for (const { e, k } of loud.reverse()) list.prepend(feedRow(e, k));
   while (list.children.length > 5) list.lastChild.remove();
+  const top = q.reduce((a, b) => (b.e.rate > a.e.rate ? b : a));
   const dot = $('feed-dot');
-  dot.style.setProperty('--c', e.col);
+  dot.style.setProperty('--c', top.e.col);
   if (!reduce.matches) { dot.classList.remove('hit'); void dot.offsetWidth; dot.classList.add('hit'); }
-  feedN++;
-};
+}
 function feedRate() {
   const el = $('feed-rate');
   const avg = recentVs.length >= 5 ? recentVs.reduce((a, b) => a + b, 0) / recentVs.length : 0;
@@ -218,18 +246,32 @@ function feedRate() {
   }
 }
 
-// Resumen de cada actualización de la plantilla del próximo bloque.
-let tplTimer;
+// Resumen de los cambios de la plantilla del próximo bloque. mempool.space la recalcula cada
+// ~1-2 s, así que los cambios se acumulan por ventanas: el resumen aparece (~3 s, sumando y
+// botando con cada actualización), se desvanece y vuelve con lo acumulado mientras tanto.
+const tplAcc = { in: 0, out: 0, gone: 0 };
+let tplOn = false, tplRest = false;
 scene.onTemplate = d => {
-  const el = $('tpl');
+  tplAcc.in += d.in; tplAcc.out += d.out; tplAcc.gone += d.gone;
+  if (tplOn) renderTpl();
+  else if (!tplRest) showTpl();
+};
+function renderTpl() {
+  const el = $('tpl'), d = tplAcc;
   const chips = [d.in ? `<b class="in" title="Entran en el próximo bloque estimado">+${nf.format(d.in)} entran</b>` : '',
     d.out ? `<b class="out" title="Vuelven a la cola: otras pagan más">−${nf.format(d.out)} salen</b>` : '',
     d.gone ? `<b class="gone" title="Ya no están en el mempool: minadas, sustituidas (RBF) o en conflicto">✕${nf.format(d.gone)} fuera</b>` : ''].join('');
-  el.innerHTML = `<span class="k">↻ PLANTILLA</span>${chips}${demo ? '<span class="sim">simulado</span>' : ''}`;
-  el.classList.add('show');
+  el.innerHTML = `<span class="k" title="Plantilla del próximo bloque actualizada">↻ <span>PLANTILLA</span></span>${chips}${demo ? '<span class="sim" title="Cambios simulados (modo demo)">sim<span>ulado</span></span>' : ''}`;
   if (!reduce.matches) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
-  clearTimeout(tplTimer); tplTimer = setTimeout(() => el.classList.remove('show'), 2600);
-};
+}
+function showTpl() {
+  tplOn = true; renderTpl(); $('tpl').classList.add('show');
+  setTimeout(() => {
+    tplOn = false; tplRest = true; $('tpl').classList.remove('show');
+    tplAcc.in = tplAcc.out = tplAcc.gone = 0;
+    setTimeout(() => { tplRest = false; if (tplAcc.in || tplAcc.out || tplAcc.gone) showTpl(); }, 1600);
+  }, 3200);
+}
 
 // ---------- bloques ----------
 function mergeHistory(list) {
@@ -335,16 +377,21 @@ function blockLabel(meta, o = {}) {
   if (o.sealed) seal.classList.remove('stamp');
   const fees = meta.extras?.totalFees ?? meta.fees;
   const n = meta.txs ?? meta.tx_count;
+  // si no cabe en una línea se quita lo menos importante: mediana, ≈ USD, pool
+  const sub = $('blk-sub');
+  let drop = 0;
   const render = k => {
     const bits = [];
-    if (meta.extras?.pool?.name) bits.push(`<b>${esc(meta.extras.pool.name)}</b>`);
+    if (meta.extras?.pool?.name && drop < 3) bits.push(`<b>${esc(meta.extras.pool.name)}</b>`);
     if (n) bits.push(`<span class="num">${nf.format(Math.round(n * k))}</span> txs`);
-    if (fees != null) bits.push(`fees <span class="num">${fmtBTC(fees * k)}</span>${usd ? ` <span class="usd">≈ ${fmtUSD(fees * k / 1e8 * usd)}</span>` : ''}`);
-    if (meta.extras?.medianFee != null) bits.push(`~${fmtRate(meta.extras.medianFee)} sat/vB`);
+    if (fees != null) bits.push(`fees <span class="num">${fmtBTC(fees * k)}</span>${usd && drop < 2 ? ` <span class="usd">≈ ${fmtUSD(fees * k / 1e8 * usd)}</span>` : ''}`);
+    if (meta.extras?.medianFee != null && drop < 1) bits.push(`~${fmtRate(meta.extras.medianFee)} sat/vB`);
     if (meta.timestamp) bits.push(`<span class="ago" data-ts="${meta.timestamp}">${ago(meta.timestamp)}</span>`);
     if (o.loading) bits.push('<span class="loading">descargando…</span>');
-    $('blk-sub').innerHTML = bits.join('<i class="sep">·</i>');
+    sub.innerHTML = bits.join('<i class="sep">·</i>');
   };
+  render(1);
+  while (drop < 3 && sub.scrollWidth > sub.clientWidth + 1) { drop++; render(1); }
   cancelAnimationFrame(countAnim);
   if (o.count) {                                   // contador: las txs "entran" mientras vuelan
     const t0 = performance.now();
@@ -466,11 +513,12 @@ function renderHistory() {
   }
 }
 
-let projSig = null;
+let projSig = null, projPulse = 0;
 function renderProjected() {
   const box = $('projected');
   const p0 = proj[0], sig = p0 ? `${p0.nTx}|${Math.round(p0.blockVSize / 1e3)}|${p0.feeRange?.[0]}` : null;
-  const changed = projSig != null && sig !== projSig;
+  const changed = projSig != null && sig !== projSig && performance.now() - projPulse > 4500;   // pulso, como mucho cada ~5 s
+  if (changed) projPulse = performance.now();
   projSig = sig;
   box.replaceChildren(...proj.slice(0, 3).map((p, i) => {
     const min = p.feeRange?.[0];
@@ -507,14 +555,17 @@ function poolLabel() {
   // lo que no cabe en pantalla: datos reales del mempool completo (no inventamos cuadrados)
   const F = scene.free, deep = $('deep');
   const fh = scene.vertical ? 0 : $('feed').offsetHeight;       // en escritorio el feed ocupa la esquina inferior
-  const show = mem && F && st.total && (scene.vertical ? F.h > 70 && F.w > 200 : F.w > 170 && F.h - fh > 110);
+  const show = mem && F && st.total && (scene.vertical ? F.h > 46 && F.w > 200 : F.w > 170 && F.h - fh > 110);
   deep.hidden = !show;
   if (show) {
     Object.assign(deep.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h - fh + 'px' });
+    deep.classList.toggle('vert', scene.vertical);
+    deep.classList.toggle('row', scene.vertical && F.h < 96);         // poco alto: en una o dos líneas
     const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
+    const arrow = scene.vertical ? '↑' : '←';
     deep.querySelector('div').innerHTML = scene.projMode
-      ? `<b>← LA COLA SIGUE</b><span><span class="num">${nf.format(rest)}</span> txs más esperando</span><span>≈ <span class="num">${nf.format(Math.max(1, Math.round(restVs / 1e6)))}</span> bloques de cola</span><small>paciencia de hodler</small>`
-      : `<b>← EL MEMPOOL ENTERO</b><span><span class="num">${nf.format(mem.count)}</span> txs · ${fmtVsize(mem.vsize)}</span><small>aquí ves las que llegan desde que abriste</small>`;
+      ? `<b>${arrow} LA COLA SIGUE</b><span><span class="num">${nf.format(rest)}</span> txs más esperando</span><span>≈ <span class="num">${nf.format(Math.max(1, Math.round(restVs / 1e6)))}</span> bloques de cola</span><small>paciencia de hodler</small>`
+      : `<b>${arrow} EL MEMPOOL ENTERO</b><span><span class="num">${nf.format(mem.count)}</span> txs · ${fmtVsize(mem.vsize)}</span><small>aquí ves las que llegan desde que abriste</small>`;
   }
   const empty = !scene.pool.size;
   $('pool-empty').hidden = !empty;
@@ -639,9 +690,18 @@ function fitHeader() {
   headerEl.classList.remove('wrap');
   for (const el of FOLD) el.classList.remove('fold');
   if (narrow.matches) return;                      // en móvil las cifras se desplazan en horizontal
+  const fits = () => statsEl.scrollWidth <= statsEl.clientWidth + 1;
   const fold = () => {
-    for (const el of FOLD) { if (statsEl.scrollWidth <= statsEl.clientWidth + 1) return true; el.classList.add('fold'); }
-    return statsEl.scrollWidth <= statsEl.clientWidth + 1;
+    for (const el of FOLD) { if (fits()) break; el.classList.add('fold'); }
+    if (!fits()) return false;
+    // vuelve lo plegado que quepa, de lo más a lo menos importante
+    for (let i = FOLD.length - 1; i >= 0; i--) {
+      const el = FOLD[i];
+      if (!el.classList.contains('fold')) continue;
+      el.classList.remove('fold');
+      if (!fits()) el.classList.add('fold');
+    }
+    return true;
   };
   if (fold()) return;
   for (const el of FOLD) el.classList.remove('fold');

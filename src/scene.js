@@ -10,6 +10,10 @@ const TRAIL = [[0.045, 0.30, 0.86], [0.10, 0.16, 0.72], [0.17, 0.07, 0.58]];  //
 const SPARK_COLS = ['#f7931a', '#ffb347', '#ffd27a', '#fff2c4', '#ff7a1a'];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+// cubetas de fee en escala logarítmica: 64 por octava, de 1/16 a 4096 sat/vB
+const FEE_BUCKETS = 1024;
+const feeBucket = r => Math.max(0, Math.min(FEE_BUCKETS - 1, Math.floor((Math.log2(Math.max(1e-6, r)) + 4) * 64)));
+
 const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeOut = t => 1 - (1 - t) ** 3;
 
@@ -36,7 +40,7 @@ export class Scene {
     this.pend = new Map();        // llegadas reales repartidas en el tiempo (goteo)
     this.batch = []; this.batchGap = 2000; this.lastBatch = 0; this.dripEnd = 0;
     this.own = null; this.L = 0; this.D = 0; this.rowFree = null; this.bandEdge = new Int32Array(1); this.tombs = [];
-    this.frontD = 0; this.edgeMin = 0; this.needCompact = false;
+    this.frontD = 0; this.edgeMin = 0; this.needCompact = false; this.depthTab = null; this.bandMed = 0; this.calm = false;
     this.diff = { in: 0, out: 0, gone: 0 }; this.quietUntil = 0;
     this.fEdge = null; this.fGlow = 0;          // frontera animada
     this.dust = [];                             // fragmentos de las txs que se disuelven
@@ -96,8 +100,11 @@ export class Scene {
       this.labels = { pool: { x: PAD, y: 6, w: this.poolRect.w }, block: { x: this.slot.x, y: 6, w: area + D },
         feed: { x: PAD, y: top + availH, w: Math.min(260, this.poolRect.w) } };
     } else {
-      const w = W - 2 * PAD;
-      cell = Math.max(1.5, Math.min(w - D, (H - 2 * LABEL - TICK_V - PAD - GAP_V - D) * 0.56) / BLOCK_COLS);
+      // En vertical el alto se reparte para que en el mempool quepa el próximo bloque entero
+      // (~1 MvB) y algo de cola: a·c² + b·c = alto disponible (c = lado de celda).
+      const w = W - 2 * PAD, avail = H - 2 * LABEL - TICK_V - PAD - GAP_V - D;
+      const a = 1.35 * BLOCK_COLS * BLOCK_COLS / w, b = BLOCK_COLS;
+      cell = Math.max(1, Math.min((w - D) / BLOCK_COLS, (-b + Math.sqrt(b * b + 4 * a * avail)) / (2 * a)));
       const area = cell * BLOCK_COLS;
       this.slot = { x: (W - area - D) / 2, y: H - PAD - area, w: area, h: area };
       this.poolRect = { x: PAD, y: LABEL + TICK_V, w, h: Math.max(20, this.slot.y - D - LABEL - GAP_V - LABEL - TICK_V) };
@@ -137,7 +144,7 @@ export class Scene {
     return {
       id: t.txid, fee: t.fee, vsize: t.vsize, value: t.value, rate, time: t.time,
       cells: cellsFor(t.vsize || 140), col: feeCss(rate), fcol: '#fff',
-      x: 0, y: 0, s: 0, a: 0, vx: 0, vy: 0, z: 1, tx: 0, ty: 0, ts: 0, ta: 1, flash: 0, hold: 0,
+      x: 0, y: 0, s: 0, a: 0, vx: 0, vy: 0, z: 1, tx: 0, ty: 0, ts: 0, ta: 1, flash: 0, fd: 1.6, hold: 0,
       born: performance.now(), band: false, vis: true, where: 'pool', fl: null, spawn: null,
       gl: 0, gd: 0, gs: 1, placed: false, mov: false, dead: false,
     };
@@ -147,11 +154,13 @@ export class Scene {
   split() { return this.projMode || this.feeHint != null; }
   has(id) { return this.pool.has(id) || this.pend.has(id) || this.blockIds.has(id); }
 
-  // Intensidad de una tx según lo que paga frente al corte del próximo bloque:
-  // ~0,1 si le toca esperar, ~0,35 justo en el corte, 1 si paga 16× el corte (urgente).
+  // Intensidad de una tx según lo que paga frente a la fee típica (mediana) del próximo
+  // bloque: ~0,1 si le toca esperar, 0,4 en la mediana, >0,8 si paga 4× la mediana (con
+  // prisa). Relativa a la mediana y no al corte: con el mempool vacío el corte es ~0,1 y
+  // entonces casi todo parecería urgente.
   heat(rate) {
-    const cut = Math.max(0.1, (this.projMode ? this.bandMin : this.feeHint) || 1);
-    return Math.max(0.1, Math.min(1, 0.35 + Math.log2(Math.max(1e-3, rate) / cut) / 6));
+    const ref = Math.max(0.1, this.bandMed || (this.projMode ? this.bandMin : this.feeHint) || 1);
+    return Math.max(0.08, Math.min(1, 0.4 + Math.log2(Math.max(1e-3, rate) / ref) / 4.5));
   }
 
   // marca una ent como "en movimiento": se pinta cada frame por encima de la capa cacheada
@@ -160,15 +169,17 @@ export class Scene {
     if (e.where === 'pool' && !e.mov) { e.mov = true; this.layers.pool.valid = false; }
   }
 
-  spawn(t, band, kind) {
+  // kind: cómo entra en escena ('fresh' recién llegada, 'promo' entra en la plantilla desde el
+  // mempool profundo, 'intro'/'bulk'/'fade' sin fanfarria). quiet: en ráfagas, entrada discreta.
+  // fresh: es una llegada nueva al mempool (cuenta para el ritmo y el feed).
+  spawn(t, band, kind, quiet = false, fresh = kind === 'fresh') {
     const e = this.makeEnt(t);
     // sin proyección del servidor, la franja la decide el fee de corte de mempool-blocks
     e.band = this.projMode ? band : this.feeHint == null || e.rate >= this.feeHint;
-    e.spawn = kind;
+    e.spawn = kind; e.quiet = quiet;
     this.pool.set(e.id, e);
     this.poolArr.push(e);
-    if (kind === 'fresh') { this.arrivals.push(performance.now()); this.onArrive?.(e, this.heat(e.rate)); }
-    else if (kind === 'bulk') this.arrivals.push(performance.now());
+    if (fresh) { this.arrivals.push(performance.now()); this.onArrive?.(e, this.heat(e.rate), quiet || kind !== 'fresh'); }
     if (this.gridOk()) this.place(e); else this.poolDirty = true;
     return e;
   }
@@ -187,7 +198,7 @@ export class Scene {
     this.release(e);
     this.tomb(e, 650);
     e.dead = true;
-    if (e.vis && e.a > 0.05) { if (reduceMotion.matches) this.fading.push(this.ghost(e)); else this.dissolve(e); }
+    if (e.vis && e.a > 0.05) { if (reduceMotion.matches || this.calm) this.fading.push(this.ghost(e)); else this.dissolve(e); }
     if (this.hoverEnt === e) this.hoverEnt = null;
     if (this.selEnt === e) this.selEnt = null;
     this.layers.pool.valid = false;
@@ -226,7 +237,20 @@ export class Scene {
     this.batchGap = this.batchGap * 0.7 + gap * 0.3;
     const start = Math.max(now, this.dripEnd);
     const span = this.batchGap * (start - now > 1500 ? 0.5 : 0.9);      // con retraso, más deprisa
-    for (let i = 0; i < n; i++) { const p = this.pend.get(this.batch[i]); if (p) p.at = start + span * (i + Math.random() * 0.7) / n; }
+    const ps = [];
+    for (let i = 0; i < n; i++) { const p = this.pend.get(this.batch[i]); if (p) { p.at = start + span * (i + Math.random() * 0.7) / n; p.quiet = false; ps.push(p); } }
+    // Avalancha (cientos de golpe, p. ej. al reconectar): de una vez, ordenadas y sin fanfarria.
+    if (ps.length > 400) for (const p of ps) { p.at = now; p.bulk = true; }
+    // Ráfaga: a más de ~12 por segundo cada entrada ya no se aprecia. Solo las que más pagan
+    // entran con destello y onda; el resto, discretas (el feed las agrupa).
+    else {
+      const budget = Math.max(4, Math.round(12 * span / 1000));
+      if (ps.length > budget) {
+        const thr = ps.map(p => p.t.rate).sort((a, b) => b - a)[budget - 1];
+        let loud = 0;
+        for (const p of ps) p.quiet = !(p.t.rate >= thr && loud++ < budget);
+      }
+    }
     this.dripEnd = start + span;
     this.batch.length = 0;
   }
@@ -245,7 +269,8 @@ export class Scene {
       if (!bulk && performance.now() - t0 > 4) break;               // presupuesto por fotograma
       this.pend.delete(id);
       if (this.pool.has(id) || this.blockIds.has(id)) continue;
-      this.spawn(p.t, p.band, bulk ? 'bulk' : now - p.at > 3000 ? 'fade' : p.kind);   // atrasadas (pestaña oculta): sin fanfarria
+      const kind = bulk || p.bulk ? 'bulk' : now - p.at > 3000 ? 'fade' : p.kind;   // atrasadas (pestaña oculta): sin fanfarria
+      this.spawn(p.t, p.band, kind, p.quiet, p.kind === 'fresh');
     }
   }
 
@@ -256,13 +281,19 @@ export class Scene {
     const list = p.full || p.added || [];
     for (const t of list) if (t.time > this.serverNow) this.serverNow = t.time;
     const now = performance.now(), d = this.diff;
+    // Cambio grande (cientos de golpe: pico de fees): cada tx se mueve a su sitio pero sin
+    // destellos, ondas ni polvo por tx, que serían un caos. Enorme (miles, p. ej. al
+    // reconectar): se reordena todo de una vez, deslizándose.
+    const nChg = (p.added?.length || 0) + (p.removed?.length || 0);
+    this.calm = !p.full && nChg > 160;
+    if (!p.full && nChg > 1500 && this.projMode) this.needCompact = true;
     const add = t => {
       if (this.blockIds.has(t.txid)) return;
       const e = this.pool.get(t.txid), q = this.pend.get(t.txid);
       if (e) { this.setRate(e, t.rate); if (!e.band) { this.promote(e, now); d.in++; } }
       else if (q) { if (!q.band) d.in++; q.band = true; q.t.rate = t.rate; }
       else if (this.isFresh(t)) { this.drip(t, true, 'fresh'); d.in++; }
-      else if (!this.gridOk()) this.spawn(t, true, 'promo');      // tras un bloque: entran en la ola ordenada
+      else if (!this.gridOk()) this.spawn(t, true, 'promo', this.calm);      // tras un bloque o un cambio enorme: entran en la reordenación
       else { this.drip(t, true, 'promo'); d.in++; }
     };
     // si paga claramente más que el corte, no la ha echado el fee: se fue del mempool
@@ -309,6 +340,7 @@ export class Scene {
     }
     this.schedule(now);
     this.poolDirty = true;
+    this.calm = false;
     this.reportDiff(now, !(p.full && this.quietUntil > now));
   }
 
@@ -317,7 +349,7 @@ export class Scene {
     const d = this.diff;
     if (ok && (d.in || d.out || d.gone) && now > this.quietUntil && this.split()) {
       this.onTemplate?.({ in: d.in, out: d.out, gone: d.gone });
-      this.fGlow = 1;
+      this.fGlow = Math.max(this.fGlow, Math.min(1, 0.3 + (d.in + d.out + d.gone) / 30));   // la frontera brilla según el tamaño del cambio
     }
     d.in = d.out = d.gone = 0;
   }
@@ -326,26 +358,26 @@ export class Scene {
     e.band = true;
     if (!this.gridOk()) { this.poolDirty = true; return; }
     this.release(e);
-    this.placeBand(e);
+    this.placeBand(e, true, e.gl);
     e.z = 0.75;
     this.aim(e, now);
-    this.glow(e, 0.9);
-    if (e.vis && !reduceMotion.matches) this.fx.push({ x: e.tx, y: e.ty, s: e.ts, t: now + 380, col: e.col, k: 0.55, kind: 'in' });
+    this.glow(e, this.calm ? 0.5 : 0.9);
+    if (e.vis && !reduceMotion.matches && !this.calm) this.fx.push({ x: e.tx, y: e.ty, s: e.ts, t: now + 380, col: e.col, k: 0.55, kind: 'in' });
   }
 
   demote(e, now) {           // sale de la plantilla: se apaga y retrocede a la cola
     e.band = false;
     if (!this.gridOk()) { this.poolDirty = true; return; }
-    if (e.vis && e.a > 0.05 && !reduceMotion.matches) this.fx.push({ x: e.x, y: e.y, s: e.s, t: now, col: '#8a93ad', k: 0.5, kind: 'out' });
+    if (e.vis && e.a > 0.05 && !reduceMotion.matches && !this.calm) this.fx.push({ x: e.x, y: e.y, s: e.s, t: now, col: '#8a93ad', k: 0.5, kind: 'out' });
     this.release(e);
     this.tomb(e, 450);
-    this.occupyAt(e, this.findOut(e.gs));
+    this.occupyAt(e, this.findOut(e.gs, e.gl));
     this.aim(e, now);
   }
 
   glow(e, k) {
     if (reduceMotion.matches || !e.vis) return;
-    e.flash = Math.max(e.flash, k); e.fcol = feeGlow(e.rate);
+    e.flash = Math.max(e.flash, k); e.fcol = feeGlow(e.rate); e.fd = 1.6;
     this.wake(e);
   }
 
@@ -449,15 +481,38 @@ export class Scene {
 
   laneMax(arr, l, s) { let m = 0; for (let k = l; k < l + s; k++) if (arr[k] > m) m = arr[k]; return m; }
 
-  // hueco en la cola: siempre detrás de la franja del próximo bloque en esos carriles
-  findOut(s) { return this.findSpot(s, Math.min(this.frontD, this.edgeMin), Infinity, this.bandEdge); }
+  // hueco en la cola: siempre detrás de la franja del próximo bloque en esos carriles. Con
+  // carril preferido (l0: una tx que sale de la plantilla), el más cercano justo detrás de la
+  // franja: así retrocede en línea recta en vez de cruzar el mempool.
+  findOut(s, l0 = -1) {
+    if (l0 >= 0) {
+      const edge = this.bandEdge, span = this.L - s + 1, base = Math.max(0, Math.min(span - 1, l0));
+      let best = null, bc = Infinity;
+      for (let i = 0; i < 2 * span; i++) {
+        const k = (i + 1) >> 1, l = i & 1 ? base + k : base - k;
+        if (l < 0 || l >= span) continue;
+        const lat = k * 0.6;
+        if (lat >= bc || k > 48) break;
+        const d0 = this.laneMax(edge, l, s);
+        for (let d = d0; d < d0 + 40 && (d - d0) + lat < bc; d++) {
+          this.gridGrow(d + s);
+          const o = d * this.L;
+          if (this.rowFree[d] < s || this.own[o + l] || this.own[o + l + s - 1]) continue;
+          if (this.fits(l, d, s)) { bc = (d - d0) + lat; best = [l, d]; break; }
+        }
+      }
+      if (best) return best;
+    }
+    return this.findSpot(s, Math.min(this.frontD, this.edgeMin), Infinity, this.bandEdge);
+  }
 
   // Sitio en la franja según su fee: a la profundidad que le toca por su puesto en la
   // plantilla. Las que pagan más se cuelan delante y empujan hacia atrás a las que pagan
   // menos (nunca a las que pagan más que ella).
-  placeBand(e, push = true) {
+  // l0: carril preferido (la tx ya estaba a la vista): se busca sitio cerca, sin cruzar el mempool.
+  placeBand(e, push = true, l0 = -1) {
     const s = e.gs, dt = this.depthFor(e.rate);
-    const near = push ? this.findNear(e, dt) : this.findFree(s, dt);
+    const near = push ? this.findNear(e, dt, l0) : this.findFree(s, dt, l0);
     if (near) {
       const [l, d, out] = near;
       for (const x of out) this.release(x);
@@ -465,7 +520,7 @@ export class Scene {
       if (out.size) {
         const now = performance.now();
         for (const x of out) {
-          if (x.band) this.placeBand(x, false); else this.occupyAt(x, this.findOut(x.gs));
+          if (x.band) this.placeBand(x, false, x.gl); else this.occupyAt(x, this.findOut(x.gs, x.gl));
           this.aim(x, now);
         }
       }
@@ -478,14 +533,51 @@ export class Scene {
   }
 
   // profundidad que corresponde a una fee: la parte de la franja (en vbytes) que paga más
+  // (tabla que prepara indexBand)
   depthFor(rate) {
-    let above = 0, total = 0;
-    for (const x of this.pool.values()) if (x.band && x.placed) { total += x.vsize || 0; if (x.rate > rate) above += x.vsize || 0; }
-    return total ? Math.round(this.frontD * above / total) : 0;
+    const T = this.depthTab;
+    if (!T || !T.total) return 0;
+    return Math.round(this.frontD * T.above[feeBucket(rate)] / T.total);
   }
 
-  // hueco libre cerca de la profundidad d (sin desplazar a nadie)
-  findFree(s, d) {
+  // Tras cada maquetado: histograma de vbytes de la franja por fee (escala logarítmica, ~1 %
+  // por cubeta) → profundidad que toca a cada fee y fee mediana (por vbytes) del próximo
+  // bloque, que es la referencia de "cuánto se nota" cada llegada. O(n), sin ordenar.
+  indexBand() {
+    const T = this.depthTab ||= { hist: new Float64Array(FEE_BUCKETS), above: new Float64Array(FEE_BUCKETS), total: 0 };
+    const h = T.hist; h.fill(0);
+    let total = 0;
+    for (const e of this.poolArr) if (e.band && e.placed && !e.dead) { const v = e.vsize || 0; h[feeBucket(e.rate)] += v; total += v; }
+    T.total = total;
+    let acc = 0, med = 0;
+    for (let b = FEE_BUCKETS - 1; b >= 0; b--) {
+      T.above[b] = acc; acc += h[b];
+      if (!med && total && acc >= total / 2) med = 2 ** (b / 64 - 4);
+    }
+    this.bandMed = med;
+  }
+
+  // hueco libre cerca de la profundidad d (sin desplazar a nadie); con carril preferido l0,
+  // el más cercano a (l0, d)
+  findFree(s, d, l0 = -1) {
+    if (l0 >= 0) {
+      const span = this.L - s + 1, base = Math.max(0, Math.min(span - 1, l0));
+      let best = null, bc = Infinity;
+      for (let r = 0; r <= 8 && r < bc; r++) for (const dd of r ? [d - r, d + r] : [d]) {
+        if (dd < 0 || dd > this.frontD) continue;
+        this.gridGrow(dd + s);
+        if (this.rowFree[dd] < s) continue;
+        for (let i = 0; i < 2 * span; i++) {
+          const k = (i + 1) >> 1, l = i & 1 ? base + k : base - k;
+          if (r + k * 0.5 >= bc) break;
+          if (l < 0 || l >= span) continue;
+          const o = dd * this.L;
+          if (this.own[o + l] || this.own[o + l + s - 1]) continue;
+          if (this.fits(l, dd, s)) { bc = r + k * 0.5; best = [l, dd]; break; }
+        }
+      }
+      if (best) return [best[0], best[1], new Set()];
+    }
     for (let r = 0; r <= 8; r++) for (const dd of r ? [d - r, d + r] : [d]) {
       if (dd < 0 || dd + s > this.frontD + s) continue;
       const spot = this.findSpot(s, dd, dd + s);
@@ -495,20 +587,24 @@ export class Scene {
   }
 
   // el mejor sitio cerca de la profundidad d: libre si puede ser; si no, desplazando lo
-  // mínimo (solo txs que pagan menos)
-  findNear(e, d0) {
-    const s = e.gs, L = this.L, own = this.own;
+  // mínimo (solo txs que pagan menos). Con carril preferido l0, a igualdad, el más cercano
+  // (cada 100 carriles de distancia cuentan como una tx desplazada).
+  // Las grandes (consolidaciones) casi nunca encuentran un hueco sin txs que paguen más: pueden
+  // desplazarlas (caro), así no acaban al fondo de la franja con una fee alta.
+  findNear(e, d0, l0 = -1) {
+    const s = e.gs, L = this.L, own = this.own, span = L - s + 1, near = l0 >= 0, big = s >= 6;
+    const base = near ? Math.max(0, Math.min(span - 1, l0)) : (Math.random() * span) | 0;
     let best = null, bestCost = Infinity;
     for (let r = 0; r <= 3 && bestCost > 0; r++) for (const d of r ? [d0 - r, d0 + r] : [d0]) {
       if (d < 0) continue;
       this.gridGrow(d + s);
-      const span = L - s + 1, st = (Math.random() * span) | 0;
-      for (let i = 0; i < span && bestCost > 0; i++) {
-        const l = (st + i) % span;
-        let c = 0;
+      for (let i = 0; i < (near ? 2 * span : span) && bestCost > 0; i++) {
+        let l, c = 0;
+        if (near) { const k = (i + 1) >> 1; l = i & 1 ? base + k : base - k; c = k * 0.01; if (c >= bestCost) break; if (l < 0 || l >= span) continue; }
+        else l = (base + i) % span;
         for (let j = d; j < d + s && c < bestCost; j++) {
           const o = j * L;
-          for (let k = l; k < l + s; k++) { const x = own[o + k]; if (x) { if (x.band && x.rate >= e.rate) { c = Infinity; break; } c++; } }
+          for (let k = l; k < l + s; k++) { const x = own[o + k]; if (x) { if (x.tomb || (x.band && x.rate >= e.rate && !big)) { c = Infinity; break; } c += x.band && x.rate >= e.rate ? 8 : 1; } }
         }
         if (c < bestCost) { bestCost = c; best = [l, d]; }
       }
@@ -678,6 +774,7 @@ export class Scene {
     this.evict();
     if (!this.gridOk() || mode === 'flow') { this.needCompact = false; this.compact(mode, now); }
     else this.tidy(mode, now);
+    this.indexBand();
     this.layers.pool.valid = false;
     this.dirty = true;
   }
@@ -749,19 +846,27 @@ export class Scene {
       e.s = 0; e.a = e.ta;
       e.hold = now + 120 + 1100 * Math.min(1, depth / Math.max(1, this.depthMax)) + Math.random() * 140;
     } else if (kind === 'fresh') {
-      // recién llegada: cae desde arriba con un destello de su color; cuanto más paga, más se nota
-      const k = this.heat(e.rate);
-      e.y = e.ty - (12 + 44 * k); e.vy = 40 + 200 * k;
-      e.s = e.ts * (1 + 0.55 * k); e.a = 0; e.z = k > 0.75 ? 0.55 : 1;
-      e.flash = 0.35 + 0.6 * k; e.fcol = feeGlow(e.rate);
-      this.fx.push({ x: e.tx, y: e.ty, s: e.ts, t: now + 200 + 60 * (1 - k), col: e.col, k, kind: 'in' });
+      // Recién llegada: aparece grande y encendida en el color claro de su fee, cae un poco y
+      // se asienta en su hueco (muelle; las que pagan mucho rebotan) mientras el destello se
+      // apaga; al tocar suelo, onda (y halo y chispas si va con prisa). Cuanto más paga, más
+      // se nota; las baratas, discretas. Las que van a la cola llegan encendidas y se atenúan.
+      // En ráfagas (quiet) la entrada se reduce a un parpadeo breve en su sitio.
+      const k = this.heat(e.rate), q = e.quiet, gr = e.ta < 1;
+      if (q) { e.s = e.ts * 1.4 + 1; e.a = gr ? 0.8 : 0.5; e.flash = 0.3 + 0.3 * k; e.fd = 2.2; }
+      else {
+        e.y = e.ty - (5 + 13 * k); e.vy = 30 + 110 * k;
+        e.s = Math.max(e.ts * (1.7 + 0.8 * k), e.ts + 7); e.a = gr ? 1 : 0.35; e.z = k > 0.7 ? 0.45 : 0.75;
+        e.flash = 0.55 + 0.45 * k; e.fd = 1.5 - 0.5 * k;
+        this.fx.push({ x: e.tx, y: e.ty, s: e.ts, t: now + 140 + 60 * (1 - k), col: e.col, glow: feeGlow(e.rate), k: gr ? Math.min(k, 0.3) : k, kind: 'in' });
+      }
+      e.fcol = feeGlow(e.rate);
     } else if (kind === 'promo') {
       // promocionada desde el mempool profundo: avanza desde el fondo de la cola hasta su sitio
-      const P = this.poolRect;
-      if (this.vertical) e.y = Math.max(P.y + e.ts / 2, e.ty - P.h * 0.5); else e.x = Math.max(P.x + e.ts / 2, e.tx - P.w * 0.5);
+      const P = this.poolRect, q = e.quiet || wave;
+      if (this.vertical) e.y = Math.max(P.y + e.ts / 2, e.ty - P.h * (q ? 0.25 : 0.5)); else e.x = Math.max(P.x + e.ts / 2, e.tx - P.w * (q ? 0.25 : 0.5));
       e.s = e.ts; e.a = 0; e.z = 0.8;
-      e.flash = wave ? 0.45 : 0.8; e.fcol = feeGlow(e.rate);
-      if (!wave && this.fx.length < 400) this.fx.push({ x: e.tx, y: e.ty, s: e.ts, t: now + 420, col: e.col, k: 0.55, kind: 'in' });
+      e.flash = q ? 0.45 : 0.8; e.fcol = feeGlow(e.rate);
+      if (!q && this.fx.length < 400) this.fx.push({ x: e.tx, y: e.ty, s: e.ts, t: now + 420, col: e.col, k: 0.5, kind: 'in' });
     } else { e.s = e.ts; e.a = 0; }   // 'fade'
   }
 
@@ -797,7 +902,7 @@ export class Scene {
         e.fee = t.fee; e.vsize = t.vsize; e.value = t.value; e.rate = t.rate; e.col = feeCss(t.rate);
         e.fromPool = true; fromPool++;
       } else { e = this.makeEnt(t); e.fromPool = false; }
-      e.where = 'block'; e.band = true; e.vis = true; e.hold = 0; e.ta = 1; e.spawn = null; e.vx = e.vy = 0; e.z = 1; e.fcol = '#fff';
+      e.where = 'block'; e.band = true; e.vis = true; e.hold = 0; e.ta = 1; e.spawn = null; e.vx = e.vy = 0; e.z = 1; e.fcol = '#fff'; e.fd = 1.6; e.quiet = false;
       e.cells = pos[i][2]; e.gx = pos[i][0]; e.gy = pos[i][1];
       if (i === 0) { e.col = COINBASE; e.coinbase = true; }
       return e;
@@ -954,7 +1059,7 @@ export class Scene {
     }
     const k = 1 - Math.exp(-dt * 10), ka = 1 - Math.exp(-dt * 7);
     e.s += (e.ts - e.s) * k; e.a += (e.ta - e.a) * ka;
-    if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * 1.6);
+    if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * e.fd);
     if (Math.abs(e.tx - e.x) < 0.05 && Math.abs(e.ty - e.y) < 0.05 && Math.abs(e.vx) < 0.6 && Math.abs(e.vy) < 0.6
         && Math.abs(e.ts - e.s) < 0.04 && Math.abs(e.ta - e.a) < 0.01 && e.flash === 0) {
       e.x = e.tx; e.y = e.ty; e.s = e.ts; e.a = e.ta; e.vx = e.vy = 0; e.z = 1; e.hold = 0;
@@ -1199,9 +1304,18 @@ export class Scene {
       if (now < f.t) continue;
       const out = f.kind === 'out', k = (now - f.t) / (out ? 520 : 420 + 380 * f.k);
       if (k >= 1) { this.fx.splice(i, 1); continue; }
-      if (!f.fired) { f.fired = true; if (f.k > 0.8) this.burstAt(f.x, f.y, f.col, 10); }
+      if (!f.fired) { f.fired = true; if (f.k > 0.8) this.burstAt(f.x, f.y, f.glow || f.col, 8 + Math.round(8 * (f.k - 0.8) / 0.2)); }
+      if (!out && f.glow && f.k > 0.5 && k < 0.7) {         // halo al aterrizar (las que pagan bien)
+        const g = 1 - k / 0.7, R = f.s / 2 + 5 + 16 * f.k;
+        const rg = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, R);
+        rg.addColorStop(0, f.glow); rg.addColorStop(1, 'rgba(0,0,0,0)');
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = 0.5 * g * g * f.k; c.fillStyle = rg;
+        c.fillRect(f.x - R, f.y - R, 2 * R, 2 * R);
+        c.globalCompositeOperation = 'source-over';
+      }
       const r = out ? f.s / 2 + 1 + 9 * (1 - easeOut(k)) : f.s / 2 + 1.5 + easeOut(k) * (3 + 14 * f.k);
-      c.globalAlpha = (1 - k) ** 1.5 * (out ? 0.55 : 0.25 + 0.65 * f.k);
+      c.globalAlpha = (1 - k) ** 1.5 * (out ? 0.55 : 0.3 + 0.6 * f.k);
       c.lineWidth = out ? 1 : 1 + 1.5 * f.k;
       c.strokeStyle = f.col;
       c.strokeRect(f.x - r, f.y - r, 2 * r, 2 * r);
