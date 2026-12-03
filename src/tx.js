@@ -33,6 +33,7 @@ function h(tag, props, ...kids) {
 const short = (a, n = 6, m = 4) => (a.length > n + m + 2 ? a.slice(0, n) + '…' + a.slice(-m) : a);
 const fmtAmt = v => (v < 1e5 ? nf.format(v) + ' sats' : fmtBTC(v));
 const fmtFull = v => fix(v / 1e8, 8) + ' ₿';
+// ₿ con 4 cifras significativas (0,2047 · 0,014 · 1,78 · 0,0003186): misma unidad, sin ceros de relleno
 const TYPES = { v0_p2wpkh: 'P2WPKH', v0_p2wsh: 'P2WSH', v1_p2tr: 'P2TR', p2pkh: 'P2PKH', p2sh: 'P2SH', p2pk: 'P2PK',
   op_return: 'OP_RETURN', multisig: 'MULTISIG', anchor: 'P2A', p2a: 'P2A', unknown: 'SCRIPT', nonstandard: 'NO ESTÁNDAR', empty: 'VACÍO' };
 const typeName = t => TYPES[t] || (t ? t.replace(/^v\d_/, '').toUpperCase().slice(0, 12) : 'SCRIPT');
@@ -53,10 +54,11 @@ function coinbaseText(hex) {
   return txt ? txt.join(' ').trim().slice(0, 120) : '';
 }
 
-export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock }) {
+export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen }) {
   const $ = id => document.getElementById(id);
   const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const stage = document.querySelector('main'), flow = document.getElementById('flow');
   let cur = null, seq = 0, opener = null, sideVotes = 0, hideTimer;
 
   // ---------- abrir / cerrar ----------
@@ -67,6 +69,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     if (cur?.txid === txid) { root.focus({ preventScroll: true }); return true; }
     const was = !!cur;
     if (!was) opener = document.activeElement;
+    onOpen?.();
     stopPoll();
     cur = { txid, seq: ++seq, phase: 'loading', tx: null, cpfp: null, spends: null, boom: false };
     if (push) url(txid, 'pushState');
@@ -83,6 +86,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     if (!cur) return;
     stopPoll();
     cur = null;
+    cover();
     scene.focus(null);
     if (history) url(null, 'replaceState');
     root.classList.remove('in');
@@ -148,11 +152,21 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
   function side(now = false) {
     const e = scene.mark?.e;
     const want = !!e && !scene.vertical && e.x > scene.W / 2;         // la tx está a la derecha: panel a la izquierda
-    if (want === root.classList.contains('left')) { sideVotes = 0; return; }
+    if (want === root.classList.contains('left')) { sideVotes = 0; cover(); return; }
     if (!now && ++sideVotes < 2) return;                             // sin bailes: solo si se mantiene
     sideVotes = 0;
     root.classList.toggle('left', want);
+    cover();
     if (!now && !reduce.matches && !narrow.matches) { root.classList.remove('in'); void root.offsetWidth; root.classList.add('in'); }
+  }
+
+  // Lo que queda debajo del panel (rótulos, feed) se retira entero: nada asoma a medias.
+  function cover() {
+    const on = !!cur && !scene.vertical && !narrow.matches, left = root.classList.contains('left');
+    stage.classList.toggle('txl', on && left);
+    stage.classList.toggle('txr', on && !left);
+    const w = Math.min(420, stage.clientWidth - 20) + 14, x0 = flow.offsetLeft - flow.offsetWidth / 2;   // .flow se centra con translate
+    flow.classList.toggle('cut', on && (left ? x0 < w : x0 + flow.offsetWidth > stage.clientWidth - w));
   }
 
   // ---------- datos ----------
@@ -449,6 +463,11 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     if (tx.vout.length > MAX_IO) outs.push({ kind: 'more', n: tx.nOut - MAX_IO, value: tx.vout.slice(MAX_IO).reduce(sum, 0) });
     if (!cb && tx.fee > 0) outs.push({ kind: 'fee', value: tx.fee, rate });
     const top = Math.max(1, ...ins.concat(outs).filter(r => r.kind !== 'more').map(r => r.value));
+    // una sola unidad en todo el diagrama, rotulada una vez: sats si todo es pequeño; si no, ₿
+    // y en ₿, todas las cifras con los mismos decimales (lo exacto se lee al tocar el cuadrado)
+    const big = Math.max(top, sumIn, sumOut), inSats = big < 1e6, unit = inSats ? 'sats' : '₿';
+    const dec = big >= 1e10 ? 2 : big >= 1e8 ? 3 : big >= 1e7 ? 4 : 5, least = 10 ** (8 - dec);
+    const amt = v => (inSats ? nf.format(v) : v > 0 && v < least / 2 ? '<' + fix(least / 1e8, dec) : fix(v / 1e8, dec));
 
     const read = h('div', { class: 'io-read', 'aria-live': 'off' });
     const idle = () => read.replaceChildren(h('p', { class: 'io-hint', text: 'Toca un cuadrado para verlo entero.' }));
@@ -489,7 +508,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
       sq.style.width = sq.style.height = side + 'px';
       const b = h('button', { type: 'button', class: 'io-t', 'aria-label': `${what}: ${fmtAmt(r.value)}${r.spend ? (r.spend.spent ? ', gastada' : ', sin gastar') : ''}`, 'aria-pressed': 'false' },
         h('span', { class: 'io-sq' }, sq),
-        h('b', { class: 'num', text: r.value >= 1e5 ? fmtBTC(r.value).replace(' ₿', '') : nf.format(r.value) }),
+        h('b', { class: 'num', text: amt(r.value) }),
         h('small', { text: label }));
       b.style.setProperty('--d', (left ? 60 : 380) + Math.min(k, 18) * 26 + 'ms');
       const see = () => show(r, left);
@@ -502,7 +521,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     idle();
     const mid = h('div', { class: 'io-mid', 'aria-hidden': 'true' }, h('i', {}), h('b', { class: 'mo-tx' }), h('i', {}));
     mid.querySelector('.mo-tx').style.setProperty('--c', cb ? '#ffffff' : feeCss(c.cpfp?.rate ?? rate));
-    const headRow = (t, n, v) => h('p', { class: 'io-h' }, h('span', {}, t, n != null ? h('em', { class: 'num', text: nf.format(n) }) : null), h('b', { class: 'num', text: fmtAmt(v) }));
+    const headRow = (t, n, v) => h('p', { class: 'io-h' }, h('span', {}, t, n != null ? h('em', { class: 'num', text: nf.format(n) }) : null), h('b', { class: 'num', text: `${amt(v)} ${unit}` }));
     // leyenda mínima: solo lo que de verdad aparece dibujado
     const has = k => outs.some(o => (k === 'utxo' ? o.spend && !o.spend.spent : k === 'spent' ? o.spend?.spent : o.kind === k));
     const key = [has('utxo') && ['out utxo', 'sin gastar'], has('spent') && ['out spent', 'gastada'], has('opret') && ['opret', 'dato'], has('fee') && ['fee', 'fee al minero']].filter(Boolean);

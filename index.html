@@ -38,20 +38,20 @@
     <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
     <div class="name">
       <h1>LIVE<span>·</span>BLOCKS</h1>
-      <span id="tagline" class="tagline" aria-live="off"></span>
+      <span id="tagline" class="tagline">tick tock, next block</span>
     </div>
     <span id="dot" class="dot" role="img" aria-label="Conectando…" title="Conectando…"></span>
-    <span id="demo-badge" class="badge" hidden title="Modo demo: nada de lo que ves es real">DEMO<span class="long"> · DATOS SIMULADOS</span></span>
+    <span id="demo-badge" class="badge" hidden title="Modo demo: datos simulados, nada de lo que ves es real">DEMO</span>
   </div>
 
   <dl class="stats">
-    <div class="st hero" id="st-height"><dt>Altura</dt><dd><span id="s-height" class="num">—</span></dd><small id="s-ago" class="num" title="Tiempo desde el último bloque">⏱ —</small><span id="ngu" class="ngu" aria-hidden="true">▲ number go up</span></div>
-    <div class="st"><dt>Mempool</dt><dd><span id="s-count" class="num">—</span> <u>txs</u></dd><small id="s-vsize" class="num">—</small></div>
-    <div class="st p3"><dt>Entrada</dt><dd><span id="s-inflow" class="num">—</span> <u>vB/s</u></dd><small>ritmo de llegada</small></div>
-    <div class="st"><dt>Próximo bloque</dt><dd id="s-fast"><i class="chip"></i><span class="v num">—</span> <u>sat/vB</u></dd><small>para entrar ya</small></div>
-    <div class="st p2"><dt>En ~1 hora</dt><dd id="s-hour"><i class="chip"></i><span class="v num">—</span> <u>sat/vB</u></dd><small>si no hay prisa</small></div>
-    <div class="st" id="st-halving"><dt>Halving en</dt><dd><span id="s-halving" class="num">—</span> <u>bloques</u></dd><small id="s-sub" class="num">—</small></div>
-    <div class="st" id="st-moscow" hidden><dt>Moscow time</dt><dd><span id="s-moscow" class="num">—</span></dd><small>sats por dólar</small></div>
+    <div class="st hero" id="st-height" title="Altura de la cadena y tiempo desde el último bloque"><dt>Altura</dt><dd><span id="s-height" class="num"></span><small id="s-ago" class="num"></small></dd></div>
+    <div class="st" id="st-mem" title="Transacciones sin confirmar y lo que ocupan"><dt>Mempool</dt><dd><span id="s-count" class="num"></span> <u>txs</u><small id="s-vsize" class="num"></small></dd></div>
+    <div class="st p3" title="Ritmo de llegada al mempool"><dt>Entrada</dt><dd><span id="s-inflow" class="num"></span> <u>vB/s</u></dd></div>
+    <div class="st" title="Fee para entrar en el próximo bloque"><dt>Próximo bloque</dt><dd id="s-fast"><i class="chip"></i><span class="v num"></span> <u>sat/vB</u></dd></div>
+    <div class="st p2" title="Fee si no hay prisa: confirmar en ~1 hora"><dt>En ~1 h</dt><dd id="s-hour"><i class="chip"></i><span class="v num"></span> <u>sat/vB</u></dd></div>
+    <div class="st" id="st-halving"><dt>Halving</dt><dd><span id="s-halving" class="num"></span> <u>bloques</u></dd></div>
+    <div class="st" id="st-moscow" hidden><dt>Moscow time</dt><dd><span id="s-moscow" class="num"></span></dd></div>
   </dl>
 
   <div class="tools">
@@ -60,7 +60,7 @@
       <kbd aria-hidden="true">/</kbd>
     </form>
     <button id="help" type="button" title="Cómo leer esto (atajo: ?)" aria-label="Ayuda: cómo leer esto" aria-controls="guide" aria-expanded="false">?</button>
-    <button id="settings" type="button" title="Cambiar el servidor de la API (tu nodo, tus reglas)"><span aria-hidden="true">⚙</span><span id="api-label"></span></button>
+    <button id="settings" type="button" title="Cambiar de servidor (tu nodo, tus reglas)"><span aria-hidden="true">⚙</span><span id="api-label">mempool.polarzero.dev</span></button>
   </div>
 </header>
 
@@ -69,7 +69,7 @@
   <p id="sr" class="sr" aria-live="polite"></p>
 
   <div id="lbl-pool" class="plabel">
-    <h2>MEMPOOL <span class="kick">la cola de los que no pidieron permiso</span><span id="tpl" class="tpl"></span></h2>
+    <h2>MEMPOOL <span id="press" class="press" hidden><i></i><i></i><i></i><b></b></span><span id="tpl" class="tpl"></span></h2>
     <p id="pool-sub" aria-live="off"></p>
   </div>
   <div id="lbl-block" class="plabel blockl">
@@ -113,48 +113,46 @@
 
   <aside id="guide" hidden aria-labelledby="guide-t">
     <button class="x" id="guide-x" type="button" aria-label="Cerrar la guía">×</button>
-    <h2 id="guide-t">Cómo leerlo <span>(para nocoiners)</span></h2>
+    <h2 id="guide-t">Cómo leerlo</h2>
     <ul>
-      <li><b>Cada cuadrado es una transacción.</b> Cuantos más vbytes, más grande.</li>
-      <li><b>El color es lo que paga</b> por vbyte: de <span class="lo">índigo</span> (barato) a <span class="hi">amarillo</span> (con prisa).</li>
-      <li><b>Izquierda: el mempool.</b> Lo brillante pegado al bloque es lo que entraría en el <b>próximo bloque</b>; lo apagado, a la cola.</li>
-      <li><b>Derecha: el último bloque.</b> Cuando se mina uno, sus txs saltan del mempool al bloque y el anterior se encadena abajo.</li>
-      <li>Pasa el ratón por una tx para ver el detalle; haz clic (o tócala) para <b>verla por dentro</b>. Atajos: <kbd>/</kbd> buscar, <kbd>?</kbd> ayuda, flechas para recorrer, <kbd>↵</kbd> abrir.</li>
+      <li><span class="g-sz" aria-hidden="true"><i></i><i></i><i></i></span><span><b>1 cuadrado = 1 tx.</b> Más grande, más vbytes.</span></li>
+      <li><span class="g-col" aria-hidden="true"></span><span><b>Color = fee.</b> De barato a con prisa.</span></li>
+      <li><span class="g-flow" aria-hidden="true"><i></i><u></u><i></i></span><span><b>Mempool → bloque.</b> Clic en una tx para abrirla.</span></li>
     </ul>
-    <p class="motto">21 000 000. Ni uno más.</p>
+    <p class="keys"><kbd>/</kbd> buscar <kbd>←→</kbd> recorrer <kbd>↵</kbd> abrir <kbd>?</kbd> ayuda</p>
   </aside>
 </main>
 
 <footer>
   <div class="legend" aria-label="Escala de color: fee en sat/vB">
-    <div class="lt"><span>FEE · sat/vB</span><span class="cut-l"><i></i> corte próx. bloque</span></div>
+    <div class="lt"><span>FEE · sat/vB</span><span class="cut-l" title="Fee mínima para entrar en el próximo bloque"><i></i> corte</span></div>
     <div class="lbar"><div id="legend-bar"></div><b id="legend-cut" hidden></b><b id="legend-mark" hidden></b></div>
     <div id="legend-ticks" class="ticks"></div>
   </div>
   <nav class="chain" aria-label="Cadena: próximos bloques estimados y bloques confirmados">
-    <div class="seg future"><h3>Próximos <small>estimados</small></h3><div id="projected" class="row"></div></div>
+    <div class="seg future"><h3 title="Próximos bloques estimados por el servidor">Próximos</h3><div class="frow"><div id="queue" class="queue" role="img" hidden></div><div id="projected" class="row"></div></div></div>
     <div class="now" aria-hidden="true"><span>⛏</span><b>AHORA</b></div>
-    <div class="seg past"><h3>Confirmados <small>la cadena</small></h3><div id="history" class="row"></div></div>
+    <div class="seg past"><h3>Confirmados</h3><div id="history" class="row"></div></div>
   </nav>
 </footer>
 
 <dialog id="cfg" aria-labelledby="cfg-t">
   <form method="dialog">
     <h2 id="cfg-t">Tu nodo, tus reglas</h2>
-    <p>URL de tu instancia mempool, con o sin <code>/api</code> (cualquier servidor con la API de mempool.space). Debe permitir CORS desde esta página.</p>
+    <p>La URL de tu mempool (API de mempool.space, con CORS).</p>
     <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://mempool.polarzero.dev" aria-label="URL del servidor" aria-describedby="cfg-err">
-    <p id="cfg-err" class="err" role="alert" hidden>Eso no es una URL válida. Ejemplo: <code>https://mi-mempool.ejemplo.com</code> (solo http o https).</p>
+    <p id="cfg-err" class="err" role="alert" hidden>URL no válida. Ejemplo: <code>https://mi-mempool.ejemplo.com</code> (solo https).</p>
     <div class="acts">
       <button value="cancel" formnovalidate>Cancelar</button>
-      <button value="demo" formnovalidate>Modo demo</button>
-      <button value="default" formnovalidate>Mi mempool (por defecto)</button>
+      <button value="demo" formnovalidate>Demo</button>
+      <button value="default" formnovalidate title="Volver al servidor por defecto">Por defecto</button>
       <button value="public" formnovalidate>mempool.space</button>
       <button value="save" class="primary">Guardar</button>
     </div>
   </form>
 </dialog>
 
-<noscript><p class="nojs">live-blocks necesita JavaScript para dibujar el mempool. Actívalo y recarga. Don't trust, verify: el código es abierto.</p></noscript>
+<noscript><p class="nojs">live-blocks necesita JavaScript para dibujar el mempool.</p></noscript>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
