@@ -1103,18 +1103,20 @@ export class Scene {
   // Pinta cuadrados en píxeles físicos (bordes nítidos en HiDPI). Como van ordenados por
   // fee, fillStyle apenas cambia; los destellos blancos se pintan al final.
   renderEnts(c, arr, only, skipFlying, skipMoving) {
-    const d = this.dpr;
+    const d = this.dpr, B = this.band;
     let col = null, alpha = -1, flashes = null, bevels = null;
     for (let i = 0; i < arr.length; i++) {
       const e = arr[i];
       if ((only && e.where !== only) || !e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || (skipFlying && e.fl && !e.fl.mat)
           || (skipMoving && e.mov)) continue;
-      if (e.a !== alpha) c.globalAlpha = alpha = Math.min(1, e.a);
+      const off = B && !(e.rate >= B.lo && e.rate < B.hi);      // fuera del tramo resaltado: atenuada
+      const a = off ? Math.min(1, e.a) * 0.13 : Math.min(1, e.a);
+      if (a !== alpha) c.globalAlpha = alpha = a;
       if (e.col !== col) c.fillStyle = col = e.col;
       const h = e.s / 2, x0 = Math.round((e.x - h) * d), y0 = Math.round((e.y - h) * d);
       const w = Math.round((e.x + h) * d) - x0, g = e.s * d > 3.6 ? 1 : 0;
       c.fillRect(x0, y0, Math.max(1, w - g), Math.max(1, w - g));
-      if (w >= 12) (bevels ||= []).push(x0, y0, w - g);
+      if (w >= 12 && !off) (bevels ||= []).push(x0, y0, w - g);
       if (e.flash > 0.02) (flashes ||= []).push(e);
     }
     if (bevels) {                       // canto superior iluminado en los cuadrados grandes
@@ -1312,7 +1314,7 @@ export class Scene {
 
   // Reflejo que barre el bloque cuando termina de asentarse.
   drawShine(c, now) {
-    const p = (now - this.shine) / 900, R = this.blockRect;
+    const p = Math.max(0, (now - this.shine) / 900), R = this.blockRect;
     if (p >= 1) { this.shine = 0; return; }
     const x = R.x - R.w * 0.6 + (R.w * 2.2) * easeInOut(p);
     const g = c.createLinearGradient(x - R.w * 0.3, R.y, x + R.w * 0.3, R.y + R.h * 0.5);
@@ -1455,7 +1457,7 @@ export class Scene {
   }
 
   drawWave(c, now) {
-    const p = (now - this.wave) / 1100, S = this.box;
+    const p = Math.max(0, (now - this.wave) / 1100), S = this.box;   // el reloj del frame puede ir un pelo por detrás del arranque
     if (p >= 1) { this.wave = 0; return; }
     const cx = S.x + S.w / 2, cy = S.y + S.h / 2, R = Math.hypot(this.W, this.H) * 0.9;
     const k = easeOut(p);
@@ -1514,6 +1516,14 @@ export class Scene {
     if (e.where === 'pool' && !e.vis) return { hidden: true, e };
     if (attention) { this.ring = { e, t: performance.now() }; e.flash = 1; this.wake(e); }
     return { e };
+  }
+
+  // Tramo de fee resaltado desde la leyenda ({lo, hi} en sat/vB, o null): el resto se atenúa.
+  setBand(b) { this.band = b; this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true; }
+  bandStats(lo, hi) {
+    let n = 0, vs = 0;
+    for (const e of this.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate >= lo && e.rate < hi) { n++; vs += e.vsize || 0; }
+    return { n, vs };
   }
 
   // Tx destacada mientras su detalle está abierto: un marcador que la sigue allá donde vaya.

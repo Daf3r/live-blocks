@@ -25,7 +25,10 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   bloque y para ~1 h, bloques hasta el halving y *Moscow time* si el servidor da precio. Los detalles
   están en los tooltips.
 - **Color**: escala logarítmica de 0,1 a 100+ sat/vB (índigo → magenta → naranja → amarillo). La
-  leyenda marca el corte del próximo bloque y la fee de la tx bajo el cursor.
+  leyenda marca el corte del próximo bloque y la fee de la tx bajo el cursor, y es **interactiva**:
+  pasa, arrastra o toca la barra (o usa las flechas con el foco en ella) y se resaltan las txs de
+  ese tramo de fee, con su recuento; «Restablecer» o `Esc` lo quita. Pasar por una tarjeta de
+  «Próximos» resalta las txs de ese bloque.
 
 ### Congestión
 

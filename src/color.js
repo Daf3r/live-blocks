@@ -17,6 +17,9 @@ export function feePos(rate) {
   return Math.min(1, (Math.log10(rate) - L0) / (L1 - L0));
 }
 
+// La inversa: qué fee corresponde a una posición 0..1 de la leyenda.
+export const posFee = t => 10 ** (L0 + (L1 - L0) * Math.max(0, Math.min(1, t)));
+
 function lerpColor(t) {
   let i = 0;
   while (i < POS.length - 2 && t > POS[i + 1]) i++;

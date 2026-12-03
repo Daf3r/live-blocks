@@ -2,7 +2,7 @@ import { MempoolSource, parseApi, probeServer } from './api.js';
 import { DemoSource } from './demo.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
-import { feeColor, feeCss, rgb, feePos, legendGradient, LEGEND_TICKS } from './color.js';
+import { feeColor, feeCss, rgb, feePos, posFee, legendGradient, LEGEND_TICKS } from './color.js';
 import { createTxView } from './tx.js';
 import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
@@ -79,6 +79,52 @@ function legendCut(rate) {
   if (lastCut != null && Math.abs(rate - lastCut) > lastCut * 0.01 && !reduce.matches) { m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
   lastCut = rate;
 }
+
+// Leyenda interactiva: pasar, arrastrar o tocar la barra resalta las txs de ese tramo de fee y
+// atenúa el resto. Al pasar el ratón es una vista previa; al pulsar se queda hasta «Restablecer»
+// (o Esc). Con el teclado: flechas sobre la barra.
+const lbar = $('lbar'), bandEl = $('legend-band'), HALF = 0.07;
+let band = null, bandPinned = false, dragT = null, kbT = 0.5;
+function setBand(t0, t1, pin = false) {
+  if (t0 == null) { band = null; bandPinned = false; }
+  else {
+    t0 = Math.max(0, t0); t1 = Math.min(1, t1);
+    band = { t0, t1, lo: t0 <= 0.001 ? 0 : posFee(t0), hi: t1 >= 0.999 ? Infinity : posFee(t1) };
+    bandPinned = pin;
+    bandEl.style.left = (t0 * 100).toFixed(1) + '%'; bandEl.style.width = ((t1 - t0) * 100).toFixed(1) + '%';
+  }
+  scene.setBand(band);
+  bandEl.hidden = !band;
+  renderBand();
+}
+function renderBand() {
+  const t = $('lg-t');
+  $('lg-x').hidden = !bandPinned;
+  lbar.parentNode.classList.toggle('hl', !!band);
+  if (!band) { t.textContent = 'FEE · sat/vB'; lbar.setAttribute('aria-valuetext', 'sin filtro'); return; }
+  const s = scene.bandStats(band.lo, band.hi);
+  const range = band.lo === 0 ? `< ${fmtRate(band.hi)}` : band.hi === Infinity ? `≥ ${fmtRate(band.lo)}` : `${fmtRate(band.lo)}–${fmtRate(band.hi)}`;
+  const txt = `${nf.format(s.n)} txs`;
+  if (t.dataset.k !== range + txt) { t.dataset.k = range + txt; t.replaceChildren(el('b', 'num', range), ` sat/vB · ${txt}`); }
+  t.title = `${range} sat/vB: ${txt}, ${fmtVsize(s.vs)} en el mempool que ves`;
+  lbar.setAttribute('aria-valuenow', Math.round((band.t0 + band.t1) * 50));
+  lbar.setAttribute('aria-valuetext', `${range} sat/vB, ${txt}`);
+}
+const bandAt = ev => { const r = lbar.getBoundingClientRect(); return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); };
+lbar.addEventListener('pointerdown', ev => { dragT = kbT = bandAt(ev); lbar.setPointerCapture(ev.pointerId); setBand(dragT - HALF, dragT + HALF, true); });
+lbar.addEventListener('pointermove', ev => {
+  const t = bandAt(ev);
+  if (dragT != null) { if (Math.abs(t - dragT) > 0.03) setBand(Math.min(t, dragT), Math.max(t, dragT), true); }
+  else if (!bandPinned && ev.pointerType === 'mouse') setBand(t - HALF, t + HALF);
+});
+const bandUp = () => { dragT = null; };
+lbar.addEventListener('pointerup', bandUp); lbar.addEventListener('pointercancel', bandUp);
+lbar.addEventListener('pointerleave', () => { if (!bandPinned && dragT == null) setBand(null); });
+lbar.addEventListener('keydown', ev => {
+  if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); kbT = Math.max(HALF, Math.min(1 - HALF, kbT + (ev.key === 'ArrowLeft' ? -0.05 : 0.05))); setBand(kbT - HALF, kbT + HALF, true); }
+  else if ((ev.key === 'Escape' || ev.key === 'Delete' || ev.key === 'Backspace') && band) { ev.stopPropagation(); setBand(null); }
+});
+$('lg-x').onclick = () => { setBand(null); lbar.focus(); };
 
 // ---------- diálogo ⚙: principal, respaldo y tu propio mempool ----------
 const cfg = $('cfg'), cfgForm = cfg.querySelector('form'), cfgUrl = $('cfg-url'), cfgBk = $('cfg-backup');
@@ -687,7 +733,15 @@ function renderProjected() {
   if (changed) projPulse = performance.now();
   projSig = sig;
   const list = proj.slice(0, 3);
-  while (projCards.length < list.length) { const c = card('div', 'next'); projCards.push(c); box.prepend(c.el); }   // +1 pegado a "ahora", como el mempool al bloque
+  while (projCards.length < list.length) {
+    const c = card('div', 'next'), i = projCards.length;
+    // pasar por la tarjeta resalta en el lienzo las txs de su tramo de fee; un clic lo deja fijo
+    const show = pin => { const r = proj[i]?.feeRange; if (r?.length) setBand(feePos(r[0]), i ? feePos(r[r.length - 1]) : 1, pin); };
+    c.el.addEventListener('mouseenter', () => { if (!bandPinned) show(false); });
+    c.el.addEventListener('mouseleave', () => { if (!bandPinned) setBand(null); });
+    c.el.addEventListener('click', () => show(true));
+    projCards.push(c); box.prepend(c.el);
+  }   // +1 pegado a "ahora", como el mempool al bloque
   while (projCards.length > list.length) projCards.pop().el.remove();
   list.forEach((p, i) => {
     const c = projCards[i], min = p.feeRange?.[0], range = p.feeRange?.length ? p.feeRange : [p.medianFee];
@@ -742,6 +796,7 @@ setInterval(() => {
   if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
   txv.tick();
   poolLabel();
+  if (band) renderBand();
 }, 1000);
 
 // los textos que se recalculan cada segundo solo tocan el DOM si cambian
@@ -982,7 +1037,7 @@ document.addEventListener('keydown', ev => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.isContentEditable;
   if (ev.key === 'Escape') {
     if (txv.isOpen) { txv.close(); return; }
-    if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur();
+    if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null);
     return;
   }
   if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
