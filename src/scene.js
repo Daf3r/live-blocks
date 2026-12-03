@@ -1,12 +1,14 @@
 import { feeCss, feeGlow } from './color.js';
 import { pack, cellsFor, BLOCK_COLS } from './pack.js';
+import { Grid } from './grid.js';
 
 // Disposición (px CSS). Las etiquetas de cada panel son HTML (main.js) y van en LABEL.
 const PAD = 18, LABEL = 50, GAP = 50, GAP_V = 20, TICK_V = 24;   // TICK_V: franja del feed de llegadas (móvil)
 const POOL_MAX = 9000;          // txs sin confirmar que guardamos como máximo
 const MAX_PIXELS = 16e6;        // tope del lienzo (px físicos): pantallas enormes en HiDPI bajan de densidad antes que de fps
 const COINBASE = '#ffffff';
-const OUT_ALPHA = 0.36;         // txs fuera del próximo bloque estimado: atenuadas
+const OUT_ALPHA = 0.34;         // txs fuera del próximo bloque estimado: atenuadas (las grandes, más: dimOf)
+const BEAT = 800;               // ms mínimos entre dos lotes de cambios del mempool: entre uno y otro, quieto
 const TRAIL = [[0.045, 0.30, 0.86], [0.10, 0.16, 0.72], [0.17, 0.07, 0.58]];  // [retraso, alfa, escala]
 const SPARK_COLS = ['#f7931a', '#ffb347', '#ffd27a', '#fff2c4', '#ff7a1a'];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -42,12 +44,16 @@ export class Scene {
     this.feeHint = null;          // respaldo: fee mínimo del próximo bloque (mempool-blocks)
     this.bandMin = 0;
     this.queue = [];              // txs de /recent esperando a ver si llegan por la proyección
-    this.pend = new Map();        // llegadas reales repartidas en el tiempo (goteo)
-    this.batch = []; this.batchGap = 2000; this.lastBatch = 0; this.dripEnd = 0;
-    this.own = null; this.L = 0; this.D = 0; this.rowFree = null; this.bandEdge = new Int32Array(1); this.tombs = [];
-    this.frontD = 0; this.edgeMin = 0; this.needCompact = false; this.depthTab = null; this.bandMed = 0; this.calm = false;
+    this.newbies = [];            // txs nuevas a la espera del próximo lote (aún sin hueco)
+    this.goners = [];             // las que ya no están en el mempool: se disuelven en el próximo lote
+    this.due = [];                // con hueco reservado, esperando su momento de entrar
+    this.batchGap = 2000; this.lastBatch = 0; this.unseen = 0;
+    this.tplAt = 0; this.tplGap = 2000; this.tplDirty = false;   // ritmo al que el servidor rehace la plantilla
+    this.gB = null; this.gQ = null;             // rejillas: franja del próximo bloque y cola
+    this.F = 0; this.Fq = 0; this.M = 2; this.slack = 0;   // fondo de la franja, corte (profundidad) y pasillo
+    this.frontD = 0; this.needCompact = false; this.depthTab = null; this.bandMed = 0; this.calm = false; this.urgent = false;
     this.diff = { in: 0, out: 0, gone: 0 }; this.quietUntil = 0;
-    this.fEdge = null; this.fGlow = 0;          // frontera animada
+    this.fEdge = null; this.fV = 0; this.fGlow = 0;          // frontera animada
     this.dust = [];                             // fragmentos de las txs que se disuelven
     this.poolMovers = [];
     this.arrivals = [];           // instantes de llegadas nuevas (último minuto)
@@ -138,6 +144,7 @@ export class Scene {
     const pr = Math.min(3, Math.sqrt(P.w * P.h / (1.3 * BLOCK_COLS * BLOCK_COLS)));
     const pq = Math.floor(pr * d2) / d2;
     const pc = this.cell = !v ? this.bcell : Math.max(this.bcell, pq >= pr * 0.85 ? pq : Math.floor(pr * 2 * d2) / (2 * d2));
+    this.M = Math.max(1, Math.min(8, Math.round(7 / pc)));               // pasillo entre la franja y la cola (~7 px)
     this.lanes = Math.max(4, Math.floor((v ? P.w : P.h) / pc));        // carriles a lo largo del borde que da al bloque
     this.laneOff = v ? (P.w - this.lanes * pc) / 2 : 0;
     this.depthMax = (v ? P.h : P.w) / pc;
@@ -167,7 +174,8 @@ export class Scene {
       cells: cellsFor(t.vsize || 140), col: feeCss(rate), fcol: '#fff',
       x: 0, y: 0, s: 0, a: 0, vx: 0, vy: 0, z: 1, tx: 0, ty: 0, ts: 0, ta: 1, flash: 0, fd: 1.6, hold: 0,
       born: performance.now(), band: false, vis: true, where: 'pool', fl: null, spawn: null,
-      gl: 0, gd: 0, gs: 1, placed: false, mov: false, dead: false,
+      gl: 0, gd: 0, gs: 1, g: null, placed: false, mov: false, dead: false, gone: false,
+      dim: 1, cross: 0, at: 0, wait: false, fresh: false, quiet: false, tk: 0, moved: false,
     };
   }
 
@@ -177,7 +185,7 @@ export class Scene {
   addFx(f) { if (!document.hidden && this.fx.length < 600) this.fx.push(f); }
   fade(e) { if (!document.hidden && this.fading.length < 4000) this.fading.push(this.ghost(e)); }
   split() { return this.projMode || this.feeHint != null; }
-  has(id) { return this.pool.has(id) || this.pend.has(id) || this.blockIds.has(id); }
+  has(id) { return this.pool.has(id) || this.blockIds.has(id); }
 
   // Intensidad de una tx según lo que paga frente a la fee típica (mediana) del próximo
   // bloque: ~0,1 si le toca esperar, 0,4 en la mediana, >0,8 si paga 4× la mediana (con
@@ -197,28 +205,19 @@ export class Scene {
   // kind: cómo entra en escena ('fresh' recién llegada, 'promo' entra en la plantilla desde el
   // mempool profundo, 'intro'/'bulk'/'fade' sin fanfarria). quiet: en ráfagas, entrada discreta.
   // fresh: es una llegada nueva al mempool (cuenta para el ritmo y el feed).
+  // Aún no se dibuja: el próximo lote (ver tidy) le reserva su hueco y le da su momento de entrar.
   spawn(t, band, kind, quiet = false, fresh = kind === 'fresh') {
     const e = this.makeEnt(t);
     // sin proyección del servidor, la franja la decide el fee de corte de mempool-blocks
     e.band = this.projMode ? band : this.feeHint == null || e.rate >= this.feeHint;
-    e.spawn = kind; e.quiet = quiet;
+    e.spawn = kind; e.quiet = quiet; e.fresh = fresh;
     this.pool.set(e.id, e);
     this.poolArr.push(e);
-    if (fresh) {
-      const now = performance.now(), A = this.arrivals;
-      A.push(now);
-      while (A.length && A[0] < now - 60000) A.shift();          // solo el último minuto
-      this.onArrive?.(e, this.heat(e.rate), quiet || kind !== 'fresh');
-    }
-    if (this.gridOk()) this.place(e); else this.poolDirty = true;
-    return e;
-  }
-
-  place(e) {
-    e.gs = Math.min(e.cells, this.L);
-    if (e.band || !this.split()) this.placeBand(e); else this.occupyAt(e, this.findOut(e.gs));
-    this.aim(e, performance.now());
+    this.newbies.push(e);
+    // con la pestaña oculta no hay lotes que limpien: lo que entra y sale sin dibujarse se purga aquí
+    if (document.hidden && ++this.unseen % 1024 === 0) { this.newbies = this.newbies.filter(x => !x.dead); this.poolArr = this.poolArr.filter(x => !x.dead && x.where === 'pool'); }
     this.poolDirty = true;
+    return e;
   }
 
   // Se va del mempool (minada, sustituida, expulsada): se disuelve y deja un hueco.
@@ -226,9 +225,8 @@ export class Scene {
     this.pool.delete(e.id);
     this.active.delete(e);
     this.release(e);
-    this.tomb(e, 650);
     e.dead = true;
-    if (e.vis && e.a > 0.05) { if (reduceMotion.matches || this.calm || document.hidden) this.fade(e); else this.dissolve(e); }
+    if (e.vis && e.a > 0.05 && !e.spawn) { if (reduceMotion.matches || this.calm || document.hidden) this.fade(e); else this.dissolve(e); }
     if (this.hoverEnt === e) this.hoverEnt = null;
     if (this.selEnt === e) this.selEnt = null;
     this.layers.pool.valid = false;
@@ -249,102 +247,40 @@ export class Scene {
     let i = 0;
     while (i < this.queue.length && this.queue[i].at <= now) {
       const { t } = this.queue[i++];
-      if (!this.has(t.txid)) this.drip(t, false, 'fresh');
+      if (!this.has(t.txid)) this.spawn(t, false, 'fresh');
     }
-    if (i) { this.queue.splice(0, i); this.schedule(now); }
+    if (i) this.queue.splice(0, i);
   }
 
-  // Los datos llegan en tandas (sondeo y deltas cada ~2 s); aquí se reparten en el tiempo
-  // para que caigan de una en una, al ritmo medio al que llegan las tandas. Nada se inventa:
-  // solo se escalona el momento en que se dibuja cada tx real.
-  drip(t, band, kind) { this.pend.set(t.txid, { t, band, kind, at: Infinity }); this.batch.push(t.txid); }
-
-  schedule(now) {
-    const n = this.batch.length;
-    if (!n) return;
-    const gap = Math.min(4000, Math.max(400, now - (this.lastBatch || now - 2000)));
-    this.lastBatch = now;
-    this.batchGap = this.batchGap * 0.7 + gap * 0.3;
-    const start = Math.max(now, this.dripEnd);
-    const span = this.batchGap * (start - now > 1500 ? 0.5 : 0.9);      // con retraso, más deprisa
-    const ps = [];
-    for (let i = 0; i < n; i++) { const p = this.pend.get(this.batch[i]); if (p) { p.at = start + span * (i + Math.random() * 0.7) / n; p.quiet = false; ps.push(p); } }
-    // Avalancha (cientos de golpe, p. ej. al reconectar): de una vez, ordenadas y sin fanfarria.
-    if (ps.length > 400) for (const p of ps) { p.at = now; p.bulk = true; }
-    // Ráfaga: a más de ~12 por segundo cada entrada ya no se aprecia. Solo las que más pagan
-    // entran con destello y onda; el resto, discretas (el feed las agrupa).
-    else {
-      const budget = Math.max(4, Math.round(12 * span / 1000));
-      if (ps.length > budget) {
-        const thr = ps.map(p => p.t.rate).sort((a, b) => b - a)[budget - 1];
-        let loud = 0;
-        for (const p of ps) p.quiet = !(p.t.rate >= thr && loud++ < budget);
-      }
-    }
-    this.dripEnd = start + span;
-    this.batch.length = 0;
-  }
-
-  flushDrip(now) {
-    if (!this.pend.size) return;
-    let due = 0;
-    for (const p of this.pend.values()) if (p.at <= now) due++;
-    if (!due) return;
-    // avalancha (cientos a la vez): se colocan todas de una vez, ordenadas, sin fanfarria
-    const bulk = due > 250;
-    if (bulk) this.needCompact = true;
-    const t0 = performance.now();
-    for (const [id, p] of this.pend) {
-      if (p.at > now) continue;
-      if (!bulk && performance.now() - t0 > 4) break;               // presupuesto por fotograma
-      this.pend.delete(id);
-      if (this.pool.has(id) || this.blockIds.has(id)) continue;
-      const kind = bulk || p.bulk ? 'bulk' : now - p.at > 3000 ? 'fade' : p.kind;   // atrasadas (pestaña oculta): sin fanfarria
-      this.spawn(p.t, p.band, kind, p.quiet, p.kind === 'fresh');
-    }
-  }
-
-  // Contenido estimado del próximo bloque (lista completa o delta). Cada cambio se
-  // dibuja: las que entran se iluminan y avanzan, las que salen se apagan y retroceden
-  // a la cola, y las que ya no están en el mempool se disuelven.
+  // Contenido estimado del próximo bloque (lista completa o delta). Aquí solo se anota quién
+  // entra, quién sale y quién ya no está; el dibujo cambia en el siguiente lote (tidy), todo a
+  // la vez: las que entran avanzan y se encienden al cruzar el corte, las que salen retroceden
+  // y se apagan, y las que ya no están en el mempool se disuelven.
   applyProjection(p) {
     const list = p.full || p.added || [];
     for (const t of list) if (t.time > this.serverNow) this.serverNow = t.time;
     const now = performance.now(), d = this.diff;
-    // Cambio grande (cientos de golpe: pico de fees): cada tx se mueve a su sitio pero sin
-    // destellos, ondas ni polvo por tx, que serían un caos. Enorme (miles, p. ej. al
-    // reconectar): se reordena todo de una vez, deslizándose.
-    let nChg = (p.added?.length || 0) + (p.removed?.length || 0);
-    if (p.full && this.projMode) {          // resincronización: cuántas cambian de verdad
-      const ids = new Set(); for (const t of p.full) { ids.add(t.txid); if (!this.pool.get(t.txid)?.band) nChg++; }
-      for (const e of this.pool.values()) if (e.band && !ids.has(e.id)) nChg++;
-    }
-    this.calm = nChg > 160;
-    if (!p.full && nChg > 1500 && this.projMode) this.needCompact = true;
+    if (this.tplAt && now - this.tplAt < 6000) this.tplGap += (Math.max(300, now - this.tplAt) - this.tplGap) * 0.3;
+    this.tplAt = now; this.tplDirty = true;
+    // Enorme (miles, p. ej. al reconectar): se reordena todo de una vez, deslizándose.
+    if (!p.full && (p.added?.length || 0) + (p.removed?.length || 0) > 1500 && this.projMode) this.needCompact = true;
     const add = t => {
       if (this.blockIds.has(t.txid)) return;
-      const e = this.pool.get(t.txid), q = this.pend.get(t.txid);
-      if (e) { this.setRate(e, t.rate); if (!e.band) { this.promote(e, now); d.in++; } }
-      else if (q) { if (!q.band) d.in++; q.band = true; q.t.rate = t.rate; }
-      else if (this.isFresh(t)) { this.drip(t, true, 'fresh'); d.in++; }
-      else if (!this.gridOk()) this.spawn(t, true, 'promo', this.calm);      // tras un bloque o un cambio enorme: entran en la reordenación
-      else { this.drip(t, true, 'promo'); d.in++; }
+      const e = this.pool.get(t.txid);
+      if (!e) { this.spawn(t, true, this.isFresh(t) ? 'fresh' : 'promo'); d.in++; return; }
+      this.setRate(e, t.rate);
+      if (e.gone) { e.gone = false; d.gone--; }
+      if (!e.band) { e.band = true; d.in++; }
     };
     // si paga claramente más que el corte, no la ha echado el fee: se fue del mempool
     // (minada, sustituida por RBF o en conflicto); si no, vuelve a la cola
-    const drop = (id, min) => {
-      const q = this.pend.get(id);
-      if (q) {
-        // (con la pestaña oculta, lo que sale de la plantilla sin haberse dibujado no se guarda)
-        if (q.t.rate > min * 1.25 + 0.01 || document.hidden) { this.pend.delete(id); if (q.band) d.gone++; }
-        else if (q.band) { q.band = false; d.out++; }
-        return;
-      }
-      const e = this.pool.get(id);
-      if (!e || !e.band) return;
-      // (con la pestaña oculta los bloques no se dibujan uno a uno: lo que sale de la plantilla
-      // suele haberse minado, así que se retira en vez de dejarlo en la cola para siempre)
-      if (e.rate > min * 1.25 + 0.01 || document.hidden) { this.kill(e); d.gone++; } else { this.demote(e, now); d.out++; }
+    // (con la pestaña oculta los bloques no se dibujan uno a uno: lo que sale de la plantilla
+    // suele haberse minado, así que se retira en vez de dejarlo en la cola para siempre)
+    const drop = (e, min) => {
+      if (!e || !e.band || e.gone || e.ghost) return;
+      if (document.hidden) { this.kill(e); d.gone++; }
+      else if (e.rate > min * 1.25 + 0.01) { e.gone = true; this.goners.push(e); d.gone++; }
+      else { e.band = false; d.out++; }
     };
     if (p.full) {
       const intro = !this.projMode;
@@ -363,53 +299,28 @@ export class Scene {
         for (const e of this.pool.values()) if (!ids.has(e.id) && !e.ghost) e.band = false;
       } else {
         for (const t of p.full) add(t);
-        for (const e of [...this.pool.values()]) if (e.band && !ids.has(e.id) && !e.ghost) drop(e.id, min);
-        for (const [id, q] of this.pend) if (q.band && !ids.has(id)) drop(id, min);
+        for (const e of [...this.pool.values()]) if (!ids.has(e.id)) drop(e, min);
       }
+      if (this.quietUntil > now) d.in = d.out = d.gone = 0;      // al arrancar o tras un bloque no se resume
     } else {
       for (const t of p.added || []) add(t);
-      for (const id of p.removed || []) drop(id, this.bandMin);
+      for (const id of p.removed || []) drop(this.pool.get(id), this.bandMin);
       for (const c of p.changed || []) {          // cambia su fee efectivo (CPFP, aceleración…)
-        const e = this.pool.get(c.txid), q = this.pend.get(c.txid);
-        if (e && c.rate != null && c.rate !== e.rate) { this.setRate(e, c.rate); this.glow(e, 0.5); }
-        else if (q && c.rate != null) q.t.rate = c.rate;
+        const e = this.pool.get(c.txid);
+        if (e && c.rate != null && c.rate !== e.rate) { this.setRate(e, c.rate); if (!e.spawn) this.glow(e, 0.5); }
       }
     }
-    this.schedule(now);
     this.poolDirty = true;
-    this.calm = false;
-    this.reportDiff(now, !(p.full && this.quietUntil > now));
   }
 
   // resumen de cada actualización de la plantilla (no al arrancar ni justo tras un bloque)
-  reportDiff(now, ok = true) {
+  reportDiff(now) {
     const d = this.diff;
-    if (ok && (d.in || d.out || d.gone) && now > this.quietUntil && this.split()) {
-      this.onTemplate?.({ in: d.in, out: d.out, gone: d.gone });
+    if ((d.in > 0 || d.out > 0 || d.gone > 0) && now > this.quietUntil && this.split()) {
+      this.onTemplate?.({ in: Math.max(0, d.in), out: Math.max(0, d.out), gone: Math.max(0, d.gone) });
       this.fGlow = Math.max(this.fGlow, Math.min(1, 0.3 + (d.in + d.out + d.gone) / 30));   // la frontera brilla según el tamaño del cambio
     }
     d.in = d.out = d.gone = 0;
-  }
-
-  promote(e, now) {          // entra en la plantilla: se ilumina y avanza hacia el bloque
-    e.band = true;
-    if (!this.gridOk()) { this.poolDirty = true; return; }
-    this.release(e);
-    this.placeBand(e, true, e.gl);
-    e.z = 0.75;
-    this.aim(e, now);
-    this.glow(e, this.calm ? 0.5 : 0.9);
-    if (e.vis && !reduceMotion.matches && !this.calm) this.addFx({ x: e.tx, y: e.ty, s: e.ts, t: now + 380, col: e.col, k: 0.55, kind: 'in' });
-  }
-
-  demote(e, now) {           // sale de la plantilla: se apaga y retrocede a la cola
-    e.band = false;
-    if (!this.gridOk()) { this.poolDirty = true; return; }
-    if (e.vis && e.a > 0.05 && !reduceMotion.matches && !this.calm) this.addFx({ x: e.x, y: e.y, s: e.s, t: now, col: '#8a93ad', k: 0.5, kind: 'out' });
-    this.release(e);
-    this.tomb(e, 450);
-    this.occupyAt(e, this.findOut(e.gs, e.gl));
-    this.aim(e, now);
   }
 
   glow(e, k) {
@@ -449,424 +360,410 @@ export class Scene {
     }
   }
 
-  // ---------- rejilla del mempool ----------
-  // Cada tx ocupa un hueco fijo (carril × profundidad; profundidad 0 = pegada al bloque).
-  // Altas y bajas son locales: las nuevas caen en un hueco, las que se van dejan uno y las
-  // de detrás avanzan hacia el bloque (gravedad). Reordenar todo por fee mueve miles de
-  // cuadrados a sitios lejanos, así que solo se hace al arrancar, tras cada bloque y al
+  // ---------- rejillas del mempool ----------
+  // Dos rejillas (grid.js), una a cada lado del corte: la franja del próximo bloque (gB, pegada
+  // al bloque, de la profundidad 0 a la del corte Fq) y la cola (gQ, detrás del corte y de un
+  // pasillo de M celdas por el que pasa la línea). Así la frontera es siempre una recta: nada
+  // brillante queda detrás ni nada apagado delante. Dentro de cada una, cada tx tiene un hueco
+  // fijo y va a la profundidad que le toca por su fee.
+  // Los cambios se aplican por lotes (tidy), no de uno en uno: se retira lo que sale, se coloca lo
+  // que entra (desalojando solo a lo que paga menos), se cierran huecos hacia el bloque y todo se
+  // mueve a la vez; hasta el lote siguiente el mosaico queda quieto. Reordenar todo por fee
+  // (compact) mueve miles de cuadrados a sitios lejanos: solo al arrancar, tras cada bloque y al
   // cambiar el tamaño.
-  gridOk() { return !!this.own && !this.needCompact && this.L === this.lanes; }
+  gridOk() { return !!this.gB && !this.needCompact && this.gB.L === this.lanes; }
+  release(e) { if (e.placed) e.g.take(e); }
 
-  gridInit(L, D) {
-    this.L = L; this.D = D; this.tombs = [];
-    this.own = new Array(L * D).fill(null);
-    this.rowFree = new Int32Array(D).fill(L);
-  }
-
-  gridGrow(need) {
-    if (need <= this.D) return;
-    const D = Math.max(need, Math.ceil(this.D * 1.5)), own = new Array(this.L * D).fill(null);
-    for (let i = 0; i < this.own.length; i++) own[i] = this.own[i];
-    const rf = new Int32Array(D).fill(this.L); rf.set(this.rowFree);
-    this.own = own; this.rowFree = rf; this.D = D;
-  }
-
-  occupy(e, l, d) {
-    const s = e.gs, L = this.L;
-    this.gridGrow(d + s);
-    for (let j = d; j < d + s; j++) { const o = j * L; for (let k = l; k < l + s; k++) this.own[o + k] = e; this.rowFree[j] -= s; }
-    e.gl = l; e.gd = d; e.placed = true;
-  }
-
-  // Reserva el hueco que deja una tx unos instantes (para que se vea que se ha ido) y
-  // después lo libera para que avancen las de detrás.
-  tomb(e, ms) {
-    if (!e.vis || reduceMotion.matches || !this.own || document.hidden) return;
-    const t = { tomb: true, band: true, rate: Infinity, gs: e.gs, until: performance.now() + ms };
-    if (!this.fits(e.gl, e.gd, e.gs)) return;
-    this.occupy(t, e.gl, e.gd);
-    this.tombs.push(t);
-  }
-
-  occupyAt(e, spot) { spot ||= this.findSpot(e.gs, this.frontD); this.occupy(e, spot[0], spot[1]); }
-
-  release(e) {
-    if (!e.placed || !this.own) { e.placed = false; return; }
-    const s = e.gs, L = this.L;
-    for (let j = e.gd; j < e.gd + s; j++) { const o = j * L; for (let k = e.gl; k < e.gl + s; k++) this.own[o + k] = null; this.rowFree[j] += s; }
-    e.placed = false;
-  }
-
-  fits(l, d, s) {
-    this.gridGrow(d + s);
-    const L = this.L;
-    for (let j = d; j < d + s; j++) {
-      if (this.rowFree[j] < s) return false;
-      const o = j * L;
-      for (let k = l; k < l + s; k++) if (this.own[o + k]) return false;
-    }
-    return true;
-  }
-
-  // primer hueco (menor profundidad) para un cuadrado de lado s; carril al azar entre empates
-  findSpot(s, d0 = 0, d1 = Infinity, lane = null) {
-    const L = this.L;
-    for (let d = Math.max(0, d0); d + s <= d1; d++) {
-      this.gridGrow(d + s);
-      if (this.rowFree[d] < s) continue;
-      const span = L - s + 1, r = (Math.random() * span) | 0, o = d * L;
-      for (let i = 0; i < span; i++) {
-        const l = (r + i) % span;
-        if (this.own[o + l] || this.own[o + l + s - 1] || (lane && d < this.laneMax(lane, l, s))) continue;
-        if (this.fits(l, d, s)) return [l, d];
-      }
-    }
-    return null;
-  }
-
-  laneMax(arr, l, s) { let m = 0; for (let k = l; k < l + s; k++) if (arr[k] > m) m = arr[k]; return m; }
-
-  // hueco en la cola: siempre detrás de la franja del próximo bloque en esos carriles. Con
-  // carril preferido (l0: una tx que sale de la plantilla), el más cercano justo detrás de la
-  // franja: así retrocede en línea recta en vez de cruzar el mempool.
-  findOut(s, l0 = -1) {
-    if (l0 >= 0) {
-      const edge = this.bandEdge, span = this.L - s + 1, base = Math.max(0, Math.min(span - 1, l0));
-      let best = null, bc = Infinity;
-      for (let i = 0; i < 2 * span; i++) {
-        const k = (i + 1) >> 1, l = i & 1 ? base + k : base - k;
-        if (l < 0 || l >= span) continue;
-        const lat = k * 0.6;
-        if (lat >= bc || k > 48) break;
-        const d0 = this.laneMax(edge, l, s);
-        for (let d = d0; d < d0 + 40 && (d - d0) + lat < bc; d++) {
-          this.gridGrow(d + s);
-          const o = d * this.L;
-          if (this.rowFree[d] < s || this.own[o + l] || this.own[o + l + s - 1]) continue;
-          if (this.fits(l, d, s)) { bc = (d - d0) + lat; best = [l, d]; break; }
-        }
-      }
-      if (best) return best;
-    }
-    return this.findSpot(s, Math.min(this.frontD, this.edgeMin), Infinity, this.bandEdge);
-  }
-
-  // Sitio en la franja según su fee: a la profundidad que le toca por su puesto en la
-  // plantilla. Las que pagan más se cuelan delante y empujan hacia atrás a las que pagan
-  // menos (nunca a las que pagan más que ella).
-  // l0: carril preferido (la tx ya estaba a la vista): se busca sitio cerca, sin cruzar el mempool.
-  placeBand(e, push = true, l0 = -1) {
-    const s = e.gs, dt = this.depthFor(e.rate);
-    const near = push ? this.findNear(e, dt, l0) : this.findFree(s, dt, l0);
-    if (near) {
-      const [l, d, out] = near;
-      for (const x of out) this.release(x);
-      this.occupy(e, l, d);
-      if (out.size) {
-        const now = performance.now();
-        for (const x of out) {
-          if (x.band) this.placeBand(x, false, x.gl); else this.occupyAt(x, this.findOut(x.gs, x.gl));
-          this.aim(x, now);
-        }
-      }
-      return;
-    }
-    const spot = this.findSpot(s, 0, this.frontD + s);
-    if (spot) this.occupy(e, spot[0], spot[1]);
-    else if (s <= 16) this.pushIn(e);
-    else this.occupyAt(e, this.findOut(s));
-  }
-
-  // profundidad que corresponde a una fee: la parte de la franja (en vbytes) que paga más
-  // (tabla que prepara indexBand)
+  // profundidad que corresponde a una fee: la parte de la franja (o de la cola) que paga más
+  // (tablas que prepara indexBand)
   depthFor(rate) {
     const T = this.depthTab;
-    if (!T || !T.total) return 0;
-    return Math.round(this.frontD * T.above[feeBucket(rate)] / T.total);
+    return T && T.total ? Math.round(this.tight() * T.above[feeBucket(rate)] / T.total) : 0;
+  }
+  // fondo justo de la franja: sus celdas más el ~3 % de huecos que deja cualquier empaquetado
+  tight() { return Math.ceil(this.gB.cells * 1.03 / this.gB.L) + 1; }
+  depthQ(rate) {
+    const T = this.depthTab;
+    return T && T.qTotal ? Math.round(this.gQ.end() * T.qAbove[feeBucket(rate)] / T.qTotal) : 0;
   }
 
-  // Tras cada maquetado: histograma de vbytes de la franja por fee (escala logarítmica, ~1 %
-  // por cubeta) → profundidad que toca a cada fee y fee mediana (por vbytes) del próximo
-  // bloque, que es la referencia de "cuánto se nota" cada llegada. O(n), sin ordenar.
+  // Tras cada maquetado: histogramas de vbytes por fee (escala logarítmica, ~1 % por cubeta) de
+  // la franja y de la cola → profundidad que toca a cada fee, y fee mediana (por vbytes) del
+  // próximo bloque, que es la referencia de "cuánto se nota" cada llegada. O(n), sin ordenar.
   indexBand() {
-    const T = this.depthTab ||= { hist: new Float64Array(FEE_BUCKETS), above: new Float64Array(FEE_BUCKETS), total: 0 };
-    const h = T.hist; h.fill(0);
-    let total = 0;
-    for (const e of this.poolArr) if (e.band && e.placed && !e.dead) { const v = e.vsize || 0; h[feeBucket(e.rate)] += v; total += v; }
-    T.total = total;
-    let acc = 0, med = 0;
+    const mk = () => new Float64Array(FEE_BUCKETS);
+    const T = this.depthTab ||= { hist: mk(), above: mk(), total: 0, qHist: mk(), qAbove: mk(), qTotal: 0 };
+    const h = T.hist, q = T.qHist; h.fill(0); q.fill(0);
+    let total = 0, qt = 0;
+    for (const e of this.poolArr) {
+      if (!e.placed || e.dead) continue;
+      const v = e.vsize || 0, b = feeBucket(e.rate);
+      if (e.g === this.gQ) { q[b] += v; qt += v; } else { h[b] += v; total += v; }
+    }
+    T.total = total; T.qTotal = qt;
+    let acc = 0, qa = 0, med = 0;
     for (let b = FEE_BUCKETS - 1; b >= 0; b--) {
       T.above[b] = acc; acc += h[b];
+      T.qAbove[b] = qa; qa += q[b];
       if (!med && total && acc >= total / 2) med = 2 ** (b / 64 - 4);
     }
     this.bandMed = med;
   }
 
-  // hueco libre cerca de la profundidad d (sin desplazar a nadie); con carril preferido l0,
-  // el más cercano a (l0, d)
-  findFree(s, d, l0 = -1) {
-    if (l0 >= 0) {
-      const span = this.L - s + 1, base = Math.max(0, Math.min(span - 1, l0));
-      let best = null, bc = Infinity;
-      for (let r = 0; r <= 8 && r < bc; r++) for (const dd of r ? [d - r, d + r] : [d]) {
-        if (dd < 0 || dd > this.frontD) continue;
-        this.gridGrow(dd + s);
-        if (this.rowFree[dd] < s) continue;
-        for (let i = 0; i < 2 * span; i++) {
-          const k = (i + 1) >> 1, l = i & 1 ? base + k : base - k;
-          if (r + k * 0.5 >= bc) break;
-          if (l < 0 || l >= span) continue;
-          const o = dd * this.L;
-          if (this.own[o + l] || this.own[o + l + s - 1]) continue;
-          if (this.fits(l, dd, s)) { bc = r + k * 0.5; best = [l, dd]; break; }
-        }
-      }
-      if (best) return [best[0], best[1], new Set()];
-    }
-    for (let r = 0; r <= 8; r++) for (const dd of r ? [d - r, d + r] : [d]) {
-      if (dd < 0 || dd + s > this.frontD + s) continue;
-      const spot = this.findSpot(s, dd, dd + s);
-      if (spot) return [spot[0], spot[1], new Set()];
-    }
-    return null;
+  // Sitio en la franja según su fee. Si no hay hueco cerca de su profundidad, desaloja lo mínimo
+  // (solo txs que pagan menos; una grande —consolidación— puede mover a alguna que pague más para
+  // no acabar al fondo con una fee alta) y las desalojadas van al hueco más cercano. Si la franja
+  // está llena, crece por detrás (y el corte con ella).
+  // l0: carril preferido (la tx ya estaba a la vista): se busca sitio cerca, sin cruzar el mempool.
+  putBand(e, l0 = -1) {
+    const G = this.gB, s = e.gs, R = this.calm ? 10 : 24;         // (en una avalancha se busca menos lejos)
+    const back = Math.max(this.tight(), s), hi = this.split() ? back : Infinity;
+    const d0 = Math.min(this.depthFor(e.rate), back - s);
+    const spot = G.near(s, d0, l0, 0, hi, Math.max(6, Math.round(back * 0.12)));
+    if (spot) { G.put(e, spot[0], spot[1]); return; }
+    const r = e.rate, big = s >= 6;
+    if (this.oust(G, e, d0, l0, hi, x => (x.rate >= r ? (big ? 6 + x.gs * x.gs : Infinity) : 1 + x.gs * x.gs * 0.12), R, !this.calm)) return;
+    // todo lo de su sitio paga más: al fondo, entre las más pequeñas (que caben en cualquier hueco)
+    if (s > 1 && s <= back && this.oust(G, e, back - s, l0, hi, x => (x.gs >= s ? Infinity : 1 + x.gs * x.gs * 0.12 + (x.rate > r ? 1 : 0)), R)) return;
+    const p = G.near(s, back, l0, 0, Infinity, Infinity, 0.05);
+    G.put(e, p[0], p[1]);
   }
 
-  // el mejor sitio cerca de la profundidad d: libre si puede ser; si no, desplazando lo
-  // mínimo (solo txs que pagan menos). Con carril preferido l0, a igualdad, el más cercano
-  // (cada 100 carriles de distancia cuentan como una tx desplazada).
-  // Las grandes (consolidaciones) casi nunca encuentran un hueco sin txs que paguen más: pueden
-  // desplazarlas (caro), así no acaban al fondo de la franja con una fee alta.
-  findNear(e, d0, l0 = -1) {
-    const s = e.gs, L = this.L, own = this.own, span = L - s + 1, near = l0 >= 0, big = s >= 6;
-    const base = near ? Math.max(0, Math.min(span - 1, l0)) : (Math.random() * span) | 0;
-    let best = null, bestCost = Infinity;
-    for (let r = 0; r <= 3 && bestCost > 0; r++) for (const d of r ? [d0 - r, d0 + r] : [d0]) {
-      if (d < 0) continue;
-      this.gridGrow(d + s);
-      for (let i = 0; i < (near ? 2 * span : span) && bestCost > 0; i++) {
-        let l, c = 0;
-        if (near) { const k = (i + 1) >> 1; l = i & 1 ? base + k : base - k; c = k * 0.01; if (c >= bestCost) break; if (l < 0 || l >= span) continue; }
-        else l = (base + i) % span;
-        for (let j = d; j < d + s && c < bestCost; j++) {
-          const o = j * L;
-          for (let k = l; k < l + s; k++) { const x = own[o + k]; if (x) { if (x.tomb || (x.band && x.rate >= e.rate && !big)) { c = Infinity; break; } c += x.band && x.rate >= e.rate ? 8 : 1; } }
-        }
-        if (c < bestCost) { bestCost = c; best = [l, d]; }
+  // e se queda con el sitio menos costoso cerca de (l0, d0) y las desalojadas van al hueco libre
+  // más cercano; si no lo hay, al fondo (la franja crece). relay: en vez de saltar al fondo una
+  // que paga bastante, se corre la fila (así el orden por fee se mantiene).
+  oust(G, e, d0, l0, hi, cost, R = 3, relay = false) {
+    const sh = G.shove(e.gs, d0, l0, 0, hi, R, cost);
+    if (!sh) return false;
+    const [l, d, out] = sh;
+    for (const x of out) G.take(x);
+    G.put(e, l, d);
+    for (const x of [...out].sort((a, b) => b.gs - a.gs)) {
+      let p = G.near(x.gs, x.gd, x.gl, 0, hi, 32), y = x;
+      if (!p) {
+        if (relay) y = this.relay(G, x, Math.min(hi, G.end()), e);
+        p = G.near(y.gs, Math.min(hi, G.end()), y.gl, 0, Infinity, Infinity, 0.05);
       }
+      G.put(y, p[0], p[1]);
     }
-    if (!best) return null;
-    const [l, d] = best, out = new Set();
-    for (let j = d; j < d + s; j++) for (let k = l; k < l + s; k++) { const x = own[j * L + k]; if (x) out.add(x); }
-    return [l, d, out];
-  }
-
-  // No hay hueco en la franja: se abre sitio en la frontera empujando cola hacia atrás.
-  pushIn(e) {
-    const s = e.gs, L = this.L, own = this.own;
-    let best = null, cost = Infinity;
-    for (let d = Math.max(0, this.frontD - s); d <= this.frontD + 2 * s && cost > 0; d++) {
-      this.gridGrow(d + s);
-      for (let l = 0; l <= L - s && cost > 0; l++) {
-        let c = 0;
-        for (let j = d; j < d + s && c < cost; j++) {
-          const o = j * L;
-          for (let k = l; k < l + s; k++) { const x = own[o + k]; if (x) { if (x.band) { c = Infinity; break; } c++; } }
-        }
-        if (c < cost) { cost = c; best = [l, d]; }
-      }
-    }
-    if (!best) { this.occupyAt(e, this.findOut(s)); return; }
-    const [l, d] = best, out = new Set();
-    for (let j = d; j < d + s; j++) for (let k = l; k < l + s; k++) { const x = own[j * L + k]; if (x) out.add(x); }
-    for (const x of out) this.release(x);
-    this.occupy(e, l, d);
-    for (let k = l; k < l + s; k++) if (d + s > this.bandEdge[k]) this.bandEdge[k] = d + s;
-    const now = performance.now();
-    for (const x of out) { this.occupyAt(x, this.findOut(x.gs)); this.aim(x, now); }
-  }
-
-  // Gravedad hacia el bloque: los huecos los ocupan las de detrás, que avanzan en recto o
-  // en diagonal (un carril a un lado), así los huecos "viajan" hacia el fondo como en una
-  // cola que avanza. La cola no invade la franja del próximo bloque.
-  gravity(now) {
-    const split = this.split(), edge = this.bandEdge;
-    const list = this.poolArr.filter(e => e.placed && !e.dead).sort((a, b) => a.gd - b.gd);
-    for (const e of list) {
-      let l = e.gl, d = e.gd;
-      const ok = (l2, d2) => (e.band || !split || d2 >= this.laneMax(edge, l2, e.gs)) && this.canAt(e, l2, d2);
-      while (d > 0) {
-        if (ok(l, d - 1)) d--;
-        else if (ok(l - 1, d - 1)) { l--; d--; }
-        else if (ok(l + 1, d - 1)) { l++; d--; }
-        else break;
-      }
-      // sin avance posible, se arrima de lado: cierra las rendijas de un carril (ninguna cabe
-      // en ellas), que así migran hacia el borde y la frontera en vez de quedarse dentro
-      if (d === e.gd) while (l > 0 && ok(l - 1, d)) l--;
-      if (d !== e.gd || l !== e.gl) { this.release(e); this.occupy(e, l, d); this.aim(e, now); }
-    }
-  }
-
-  // Huecos que la gravedad no cierra (la de detrás es más ancha): los ocupa la más cercana
-  // de detrás que quepa, con un deslizamiento corto. Así los huecos acaban en la frontera.
-  fillHoles(now, max = 10) {
-    const L = this.L, own = this.own, edge = this.bandEdge;
-    let n = 0;
-    for (let d = 0; d < this.frontD && n < max; d++) {
-      if (!this.rowFree[d]) continue;
-      for (let l = 0; l < L && n < max; l++) {
-        if (own[d * L + l] || d >= edge[l]) continue;            // solo huecos con franja detrás
-        let s = 0;
-        for (const t of [3, 2, 1]) if (l + t <= L && this.fits(l, d, t)) { s = t; break; }
-        if (!s) continue;
-        let best = null, bd = Infinity;
-        for (const e of this.poolArr) {
-          if (!e.band || !e.placed || e.dead || e.gs > s || e.gd <= d) continue;
-          const dist = (e.gd - d) + Math.abs(e.gl - l);
-          if (dist < bd && e.gd - d <= 24 && Math.abs(e.gl - l) <= 12) { bd = dist; best = e; }
-        }
-        if (!best) continue;
-        this.release(best); this.occupy(best, l, d); this.aim(best, now);
-        n++;
-      }
-    }
-  }
-
-  // La parte de atrás de la franja (lo que menos paga) se reparte para que la frontera quede
-  // pareja: la más atrasada que sobresale pasa, deslizándose, al entrante de un carril cercano.
-  levelEdge(now, max = 4) {
-    const L = this.L, F = this.frontD, edge = this.bandEdge;
-    for (let it = 0; it < max; it++) {
-      let donor = null, de = F + 1;
-      for (const e of this.poolArr) {
-        if (!e.band || !e.placed || e.dead) continue;
-        const end = e.gd + e.gs;
-        if (end > de || (end === de && donor && e.rate < donor.rate)) { de = end; donor = e; }
-      }
-      if (!donor) return;
-      const s = donor.gs, l0 = donor.gl;
-      let best = null, bc = Infinity;
-      for (let l = Math.max(0, l0 - 24); l <= Math.min(L - s, l0 + 24); l++) {
-        const d = this.laneMax(edge, l, s);                  // justo detrás de la franja en esos carriles
-        if (d + s > de - 3 || !this.canAt(donor, l, d)) continue;
-        const c = d * 3 + Math.abs(l - l0);
-        if (c < bc) { bc = c; best = [l, d]; }
-      }
-      if (!best) return;
-      const d0 = donor.gd;
-      this.release(donor); this.occupy(donor, best[0], best[1]); this.aim(donor, now);
-      for (let k = l0; k < l0 + s; k++) edge[k] = Math.min(edge[k], d0);          // aprox.; canAt manda
-      for (let k = best[0]; k < best[0] + s; k++) if (edge[k] < best[1] + s) edge[k] = best[1] + s;
-    }
-  }
-
-  // ¿cabe e en (l, d)? (sus propias celdas cuentan como libres)
-  canAt(e, l, d) {
-    const s = e.gs, L = this.L, own = this.own;
-    if (l < 0 || l + s > L || d < 0) return false;
-    for (let j = d; j < d + s; j++) { const o = j * L; for (let k = l; k < l + s; k++) { const x = own[o + k]; if (x && x !== e) return false; } }
     return true;
   }
 
-  // frontera (profundidad mediana de la franja), estadísticas y hueco libre al fondo
-  measure() {
-    const L = this.L, R = this.poolRect, c = this.cell, v = this.vertical, split = this.split();
-    const edge = this.bandEdge = new Int32Array(L);
-    let nBand = 0, bandVsize = 0, hidden = 0, used = 0, min = Infinity, total = 0;
-    for (const e of this.poolArr) {
-      if (!e.placed || e.dead) continue;
-      const end = e.gd + e.gs, real = !e.ghost;             // el fantasma ocupa sitio pero no cuenta
-      if (real) total++;
-      if (end > used) used = end;
-      if (!e.vis && real) hidden++;
-      if (e.band) {
-        if (real) { nBand++; bandVsize += e.vsize || 0; if (e.rate < min) min = e.rate; }
-        for (let k = e.gl; k < e.gl + e.gs; k++) if (end > edge[k]) edge[k] = end;
+  // x (sin sitio) ocupa el de otra de su mismo tamaño que paga menos, a medio camino del fondo;
+  // y esa, el de otra. Devuelve la que se queda sin sitio: la que menos paga de la fila, que es
+  // a la que le toca el fondo. Como son del mismo tamaño, no se abre ni un hueco.
+  relay(G, x, back, keep) {
+    const L = G.L, own = G.own, s = x.gs;
+    for (let hop = 0; hop < 2; hop++) {
+      const dT = Math.round(x.gd + (back - x.gd) / 2);
+      if (dT - x.gd < 6) break;
+      let y = null;
+      scan: for (let r = 0; r <= 6; r++) for (const d of r ? [dT + r, dT - r] : [dT]) {
+        if (d <= x.gd || d + s > back) continue;
+        const o = d * L;
+        for (let i = 0; i <= 24; i++) for (const l of i ? [x.gl + i, x.gl - i] : [x.gl]) {
+          const c = l >= 0 && l < L ? own[o + l] : null;
+          if (c && c !== keep && c.gs === s && c.rate < x.rate && c.gd > x.gd) { y = c; break scan; }
+        }
       }
+      if (!y) break;
+      const l = y.gl, d = y.gd;
+      G.take(y); G.put(x, l, d);
+      x = y;
     }
-    const sorted = Array.from(edge).sort((a, b) => a - b);
-    const fd = sorted[L >> 1] || 0;
-    this.frontD = split ? fd : 0;
-    this.edgeMin = sorted[0] || 0;
+    return x;
+  }
+
+  // Sitio en la cola: las que salen de la plantilla, justo detrás del corte y en su carril
+  // (retroceden en línea recta); las que llegan, a la profundidad de su fee. Si no hay hueco,
+  // desalojan a las de ese sitio, que se van más atrás.
+  putQueue(e, d0, l0 = -1) {
+    const G = this.gQ, s = e.gs, r = e.rate;
+    let spot = G.near(s, d0, l0, 0, Infinity, 8);
+    if (!spot) {
+      const sh = G.shove(s, d0, l0, 0, Infinity, 2, x => 1 + x.gs * 0.25 + (x.rate > r ? 3 : 0));
+      if (sh) {
+        const [l, d, out] = sh;
+        for (const x of out) G.take(x);
+        G.put(e, l, d);
+        for (const x of [...out].sort((a, b) => b.gs - a.gs)) {
+          const p = G.near(x.gs, x.gd + 1, x.gl, Math.max(0, x.gd - 1), Infinity, Infinity, 0.1);     // el hueco más cercano de detrás
+          G.put(x, p[0], p[1]);
+        }
+        return;
+      }
+      spot = G.near(s, d0, l0);
+    }
+    G.put(e, spot[0], spot[1]);
+  }
+
+  // Gravedad hacia el bloque (o hacia el corte, en la cola): los huecos los ocupan las de detrás,
+  // que avanzan en recto o, si a un lado pueden avanzar más, de lado (hasta W carriles: como
+  // arena que se asienta). Así los huecos "viajan" hacia el fondo, como en una cola que avanza,
+  // y el fondo queda parejo.
+  // from: profundidad a partir de la cual se mira a los lados; tail: solo se repasa ese fondo.
+  gravity(G, W = 1, from = 0, tail = false) {
+    const list = [];
+    for (const e of this.poolArr) if (e.placed && e.g === G && !e.dead && (!tail || e.gd >= from)) list.push(e);
+    list.sort((a, b) => (a.gd - b.gd) || (a.gl - b.gl));
+    const drop = (e, l, d) => { while (d > 0 && G.canAt(e, l, d - 1)) d--; return d; };
+    for (const e of list) {
+      const l0 = e.gl, d0 = e.gd;
+      if (!d0) continue;
+      let bl = l0, bd = drop(e, l0, d0), bs = bd;
+      for (let k = 1, w = d0 >= from ? W : 1; k <= w; k++) for (const l of [l0 - k, l0 + k]) {
+        if (bs <= k * 0.3 || !G.canAt(e, l, d0)) continue;
+        const d = drop(e, l, d0), sc = d + k * 0.3;
+        if (sc < bs - 0.5) { bs = sc; bl = l; bd = d; }
+      }
+      if (bd !== d0 || bl !== l0) { G.take(e); G.put(e, bl, bd); }
+    }
+  }
+
+  // El fondo de la franja se iguala: lo que sobresale de la profundidad justa pasa al hueco
+  // libre más cercano de más adelante. Así el borde que da al corte queda parejo.
+  trim() {
+    const G = this.gB, L = G.L, tight = this.tight(), lim = tight + 3;      // (3 filas de más son el relieve normal)
+    for (let pass = 0; pass < 8; pass++) {        // las desalojadas (siempre más pequeñas) pasan a su vez
+      const end = G.end();
+      if (end <= lim) return;
+      const seen = new Set();
+      for (let d = end - 1; d >= lim; d--) { const o = d * L; for (let l = 0; l < L; l++) { const x = G.own[o + l]; if (x) seen.add(x); } }
+      let n = 0;
+      for (const e of [...seen].sort((a, b) => (b.gd + b.gs) - (a.gd + a.gs) || a.gs - b.gs)) {
+        const l0 = e.gl, d0 = e.gd, s = e.gs;
+        G.take(e);
+        const p = G.near(s, tight - s, l0, 0, tight, 40);
+        if (p) { G.put(e, p[0], p[1]); n++; }
+        // una grande que asoma no cabe en ningún hueco: se hace sitio entre las pequeñas
+        else if (s >= 3 && s <= tight && this.oust(G, e, tight - s, l0, tight, x => (x.gs >= s ? Infinity : 1 + x.gs * x.gs * 0.12), s >= 8 ? 4 * s : 24)) n++;
+        else G.put(e, l0, d0);
+      }
+      if (!n) return;
+    }
+  }
+
+  // El corte va un poco por detrás del fondo justo de la franja (holgura: ahí caen las que no
+  // encuentran hueco hasta que lo hay) y no se mueve con cada lote: retrocede solo si la franja
+  // no cabe y avanza cuando lleva un rato sobrando sitio. Si se mueve, la cola entera va con él.
+  cut(now) {
+    const want = this.split() ? this.tight() + Math.max(4, Math.round(6 / this.cell)) : 0;
+    if (now || this.F > this.Fq) { this.Fq = Math.max(this.F, want); this.slack = 0; }
+    else if (Math.max(this.F, want) < this.Fq - 2 && ++this.slack >= 4) { this.Fq = Math.max(this.F, want); this.slack = 0; }
+    else if (Math.max(this.F, want) >= this.Fq - 2) this.slack = 0;
+  }
+
+  // cifras, corte (profundidad y línea) y hueco libre al fondo
+  measure() {
+    const R = this.poolRect, c = this.cell, v = this.vertical, split = this.split(), gQ = this.gQ;
+    let nBand = 0, bandVsize = 0, hidden = 0, min = Infinity, total = 0;
+    for (const e of this.poolArr) {
+      if (!e.placed || e.dead || e.ghost) continue;            // el fantasma ocupa sitio pero no cuenta
+      total++;
+      if (e.gd + e.gs + (e.g === gQ ? this.Fq + this.M : 0) > this.depthMax + 0.01) hidden++;
+      if (e.band) { nBand++; bandVsize += e.vsize || 0; if (e.rate < min) min = e.rate; }
+    }
+    const qEnd = gQ.end(), used = qEnd ? this.Fq + this.M + qEnd : this.F;
+    this.frontD = split ? this.Fq : 0;
     this.bandMin = nBand ? min : 0;
     this.stats = { band: split ? nBand : 0, bandVsize, out: total - (split ? nBand : 0), hidden, total };
-    const F = split && nBand && fd < this.depthMax - 0.5 ? { edge: v ? R.y + R.h - fd * c : R.x + R.w - fd * c, v } : null;
-    if (F && (this.fEdge == null || !this.frontier || this.frontier.v !== F.v)) this.fEdge = F.edge;
+    const ld = this.Fq + this.M / 2;                           // la línea va por el centro del pasillo
+    const F = split && nBand && this.Fq + this.M < this.depthMax - 0.5 ? { edge: v ? R.y + R.h - ld * c : R.x + R.w - ld * c, v } : null;
+    if (F && (this.fEdge == null || !this.frontier || this.frontier.v !== F.v)) { this.fEdge = F.edge; this.fV = 0; }
     this.frontier = F;
     const fdp = Math.max(0, this.depthMax - used) * c;
     this.free = v ? { x: R.x, y: R.y, w: R.w, h: fdp } : { x: R.x, y: R.y, w: fdp, h: R.h };
   }
 
+  // las de la cola, atenuadas; las grandes más, para que no pesen más que el próximo bloque
+  dimOf(e) { return OUT_ALPHA - 0.14 * Math.max(0, Math.min(1, (e.gs * this.cell - 12) / 48)); }
+
   aim(e, now, mode = 'tween') {
-    const R = this.poolRect, c = this.cell, v = this.vertical, s = e.gs, size = s * c;
-    const x = (v ? R.x + this.laneOff + e.gl * c : R.x + R.w - (e.gd + s) * c) + size / 2;
-    const y = (v ? R.y + R.h - (e.gd + s) * c : R.y + e.gl * c) + size / 2;
-    const vis = e.gd + s <= this.depthMax + 0.01;
+    const R = this.poolRect, c = this.cell, v = this.vertical, s = e.gs, size = s * c, q = e.g === this.gQ;
+    const dep = e.gd + (q ? this.Fq + this.M : 0);
+    const x = (v ? R.x + this.laneOff + e.gl * c : R.x + R.w - (dep + s) * c) + size / 2;
+    const y = (v ? R.y + R.h - (dep + s) * c : R.y + e.gl * c) + size / 2;
+    const vis = dep + s <= this.depthMax + 0.01;
     if (!e.spawn) {
       if (!vis && e.vis && e.a > 0.05) this.fade(e);          // se va al fondo: se apaga
       if (vis && !e.vis) { e.x = x; e.y = y; e.s = size; e.a = 0; e.vx = e.vy = 0; e.vis = true; this.wake(e); }   // asoma: aparece en su sitio
     }
-    e.vis = vis;
-    this.target(e, x, y, size, e.band || !this.split() ? 1 : OUT_ALPHA, mode, now, e.gd);
+    e.vis = vis; e.dim = this.dimOf(e);
+    this.target(e, x, y, size, q ? e.dim : 1, mode, now, dep);
   }
 
   // ---------- maquetado del mempool ----------
   relayoutPool(mode = 'tween') {
-    this.poolDirty = false;
+    this.poolDirty = false; this.urgent = false; this.tplDirty = false;
     if (!this.poolRect) return;
     const now = performance.now();
+    if (this.goners.length) { this.calm = this.goners.length > 80; for (const e of this.goners) if (e.gone && !e.dead) this.kill(e); this.goners.length = 0; this.poolDirty = false; }
     this.evict();
+    if (this.newbies.length > 1200) this.needCompact = true;       // avalancha (p. ej. al reconectar): todo de una vez, sin fanfarria
     if (!this.gridOk() || mode === 'flow') { this.needCompact = false; this.compact(mode, now); }
     else this.tidy(mode, now);
     this.indexBand();
+    if (mode === 'instant' || reduceMotion.matches) { this.fEdge = this.frontier?.edge ?? null; this.fV = 0; }
     this.layers.pool.valid = false;
     this.dirty = true;
   }
 
-  // Orden completo por fee: lo más caro pegado al bloque; primero lo que entraría en el
-  // próximo bloque (brillante) y detrás lo que sigue esperando (atenuado).
+  // Orden completo por fee: lo más caro pegado al bloque; a un lado del corte lo que entraría
+  // en el próximo bloque (brillante) y al otro lo que sigue esperando (atenuado).
   compact(mode, now) {
-    const L = this.lanes, hint = this.feeHint;
-    const arr = this.poolArr = [...this.pool.values()];
+    const L = this.lanes, hint = this.feeHint, split = this.split();
+    const arr = [...this.pool.values()];
     if (!this.projMode) for (const e of arr) e.band = hint == null || e.rate >= hint;
-    arr.sort((a, b) => (b.band - a.band) || (b.rate - a.rate) || (a.born - b.born));
-    for (const e of arr) { e.gs = Math.min(e.cells, L); e.placed = false; }
-    const { pos, rows } = pack(arr.map(e => e.gs), L);
-    this.gridInit(L, Math.max(64, rows + 32, Math.ceil(this.depthMax) + 32));
-    for (let i = 0; i < arr.length; i++) this.occupy(arr[i], pos[i][0], pos[i][1]);
+    const many = this.newbies.length > 60;
+    const B = [], Q = [];
+    for (const e of arr) {
+      e.gs = Math.min(e.cells, L); e.placed = false; e.g = null;
+      if (e.spawn) { e.at = 0; if (many && (e.spawn === 'fresh' || e.spawn === 'promo') && mode !== 'flow') { e.spawn = 'bulk'; e.quiet = true; } }
+      (split && !e.band ? Q : B).push(e);
+    }
+    this.newbies.length = 0;
+    this.gB = this.fill(B, L, true); this.gQ = this.fill(Q, L, false);
+    this.poolArr = B.concat(Q);
+    this.trim();
+    this.F = this.gB.end();
+    this.cut(true);
     this.measure();
-    if (mode !== 'tween' || this.fEdge == null) this.fEdge = this.frontier?.edge ?? null;
-    for (const e of arr) this.aim(e, now, mode);
+    if (mode !== 'tween' || this.fEdge == null) { this.fEdge = this.frontier?.edge ?? null; this.fV = 0; }
+    this.aimKey = '';
+    for (const e of this.poolArr) { e.moved = false; this.aim(e, now, mode); }
     this.diff.in = this.diff.out = this.diff.gone = 0;
   }
 
-  // Ajustes incrementales: franja por fee de corte (modo respaldo), gravedad, frontera.
-  tidy(mode, now) {
-    if (!this.projMode) {          // sin proyección: el diff es el de las franjas al cambiar el corte
-      const hint = this.feeHint;
-      for (const e of [...this.pool.values()]) {
-        const b = hint == null || e.rate >= hint;
-        if (b !== e.band) { if (b) { this.promote(e, now); this.diff.in++; } else { this.demote(e, now); this.diff.out++; } }
-      }
-      this.reportDiff(now);
+  // Empaqueta una lista por fee (lo que más paga, delante). align: las grandes se adelantan lo
+  // que miden para acabar a la altura de su fee en vez de asomar por detrás del resto.
+  fill(list, L, align) {
+    list.sort((a, b) => (b.rate - a.rate) || (a.born - b.born));
+    if (align) {
+      let acc = 0;
+      for (const e of list) { e.ord = acc / L - (e.gs > 3 ? e.gs : 0); acc += e.gs * e.gs; }
+      list.sort((a, b) => a.ord - b.ord);
     }
-    this.poolArr = this.poolArr.filter(e => !e.dead && e.where === 'pool');
-    if (this.tombs.length) this.tombs = this.tombs.filter(t => (t.until > now ? true : (this.release(t), false)));
+    const { pos, rows } = pack(list.map(e => e.gs), L, -1, true);
+    const G = new Grid(L, Math.max(64, rows + 32));
+    for (let i = 0; i < list.length; i++) G.put(list[i], pos[3 * i], pos[3 * i + 1]);
+    return G;
+  }
+
+  // Un lote: todo lo que ha cambiado desde el anterior se recoloca de una vez.
+  tidy(mode, now) {
+    const d = this.diff;
+    if (!this.projMode) {          // sin proyección: la franja la marca el fee de corte
+      const hint = this.feeHint;
+      for (const e of this.pool.values()) {
+        const b = hint == null || e.rate >= hint;
+        if (b !== e.band) { e.band = b; if (!e.spawn) { if (b) d.in++; else d.out++; } }
+      }
+    }
+    const split = this.split(), gB = this.gB, gQ = this.gQ;
+    const arr = this.poolArr = this.poolArr.filter(e => !e.dead && e.where === 'pool');
+    const ins = [], outs = [], nb = [], nq = [];
+    for (const e of arr) {
+      const q = split && !e.band;
+      if (!e.placed) { e.gs = Math.min(e.cells, this.lanes); (q ? nq : nb).push(e); }
+      else if ((e.g === gQ) !== q) (q ? outs : ins).push(e);
+    }
+    this.newbies.length = 0;
+    // Cambio grande (cientos de golpe: pico de fees): cada tx va a su sitio pero sin destellos,
+    // ondas ni polvo por tx, que serían un caos.
+    const calm = this.calm = ins.length + outs.length + nb.length + nq.length > 160;
+    const bySize = (a, b) => (b.gs - a.gs) || (b.rate - a.rate);
+    for (const e of outs) { e.l0 = e.gl; gB.take(e); }
+    for (const e of ins) { e.l0 = e.gl; gQ.take(e); e.cross = calm ? 0.25 : 0.5; }
+    for (const e of ins.sort(bySize)) this.putBand(e, e.l0);
+    for (const e of nb.sort(bySize)) this.putBand(e);
+    this.gravity(gB, 16, this.tight() - 30);
+    this.trim();
+    this.gravity(gB, 16, this.tight() - 30, true);
+    // el corte sigue a la franja: retrocede en cuanto hace falta y avanza cuando sobra sitio un rato
+    this.F = gB.end();
+    this.cut(false);
+    for (const e of outs.sort(bySize)) this.putQueue(e, 0, e.l0);
+    for (const e of nq.sort(bySize)) this.putQueue(e, this.depthQ(e.rate));
+    this.gravity(gQ, 8);
     this.measure();
-    this.gravity(now);
-    if (this.split()) { this.fillHoles(now); this.measure(); this.levelEdge(now); }
-    this.measure();
-    for (const e of this.poolArr) this.aim(e, now, mode);
+    this.stagger(nb.concat(nq), now, mode);
+    // solo se reapunta lo que ha cambiado de hueco (o todo, si se ha movido el corte o la escala)
+    const key = this.Fq + '|' + this.M + '|' + this.cell + '|' + this.depthMax + '|' + this.poolRect.x + '|' + this.poolRect.y + '|' + this.poolRect.w + '|' + this.poolRect.h + '|' + this.vertical;
+    const all = mode !== 'tween' || key !== this.aimKey;
+    this.aimKey = key;
+    for (const e of arr) if (all || e.moved) { e.moved = false; this.aim(e, now, mode); }
+    this.calm = false;
+    this.reportDiff(now);
+  }
+
+  // Cuándo entra cada llegada del lote: las que estrena la plantilla, con el movimiento; las
+  // recién llegadas al mempool, de una en una justo después (ya tienen el hueco abierto). Nada
+  // se inventa: solo se escalona el momento en que se dibuja cada tx real.
+  stagger(list, now, mode) {
+    if (!list.length) return;
+    const still = mode === 'instant' || reduceMotion.matches, fresh = [];
+    for (const e of list) {
+      if (e.spawn === 'promo' && !e.band) e.spawn = 'fade';
+      if (this.calm) e.quiet = true;
+      if (still || e.ghost) e.at = now;
+      else if (now - e.born > 3500) { e.spawn = 'fade'; e.at = now; }       // atrasadas (pestaña oculta): sin fanfarria
+      else if (e.spawn === 'fresh') fresh.push(e);
+      else e.at = now + Math.random() * 200;
+    }
+    const n = fresh.length;
+    if (!n) return;
+    const gap = Math.min(4000, Math.max(400, now - (this.lastBatch || now - 2000)));
+    this.lastBatch = now;
+    this.batchGap = this.batchGap * 0.7 + gap * 0.3;
+    const span = Math.max(300, Math.min(1100, this.batchGap * 0.55));
+    for (let i = n - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0, t = fresh[i]; fresh[i] = fresh[j]; fresh[j] = t; }
+    for (let i = 0; i < n; i++) { fresh[i].at = now + 180 + span * (i + Math.random() * 0.7) / n; fresh[i].quiet = this.calm; }
+    // Ráfaga: a más de ~12 por segundo cada entrada ya no se aprecia. Solo las que más pagan
+    // entran con destello y onda; el resto, discretas (el feed las agrupa).
+    const budget = Math.max(4, Math.round(12 * span / 1000));
+    if (n > budget && !this.calm) {
+      const thr = fresh.map(e => e.rate).sort((a, b) => b - a)[budget - 1];
+      let loud = 0;
+      for (const e of fresh) e.quiet = !(e.rate >= thr && loud++ < budget);
+    }
+  }
+
+  // Las que esperan su momento de entrar (ya con el hueco reservado).
+  flushDue(now) {
+    const D = this.due;
+    let keep = 0;
+    for (let i = 0; i < D.length; i++) {
+      const e = D[i];
+      if (e.dead || e.where !== 'pool' || !e.spawn) { e.wait = false; continue; }
+      if (e.at > now) { D[keep++] = e; continue; }
+      e.wait = false;
+      if (now - e.at > 3000) e.spawn = 'fade';                 // la pestaña estuvo oculta
+      this.appear(e, now);
+    }
+    D.length = keep;
+  }
+
+  appear(e, now, depth = 0, wave = false) {
+    const kind = e.spawn;
+    this.spawnAt(e, kind, now, depth, wave);
+    e.spawn = null;
+    if (e.fresh) {
+      e.fresh = false;
+      const A = this.arrivals;
+      A.push(now);
+      while (A.length && A[0] < now - 60000) A.shift();          // solo el último minuto
+      this.onArrive?.(e, this.heat(e.rate), e.quiet || kind !== 'fresh');
+    }
+    this.wake(e);
   }
 
   target(e, x, y, s, a, mode, now, depth) {
     if (e.spawn) {
       e.tx = x; e.ty = y; e.ts = s; e.ta = a;
+      if (e.at > now) { e.x = x; e.y = y; if (!e.wait) { e.wait = true; this.due.push(e); } return; }
       const wave = mode === 'flow' && e.spawn === 'promo';   // tras un bloque: entran en bloque, sin anillos
-      this.spawnAt(e, e.spawn, now, depth, wave);
+      this.appear(e, now, depth, wave);
       if (wave) e.hold = now + 300 + 900 * Math.min(1, depth / Math.max(1, this.depthMax)) + Math.random() * 120;
-      e.spawn = null;
-      this.wake(e);
       return;
     }
     if (e.tx === x && e.ty === y && e.ts === s && e.ta === a) return;
@@ -886,32 +783,37 @@ export class Scene {
   spawnAt(e, kind, now, depth, wave = false) {
     e.x = e.tx; e.y = e.ty; e.vx = e.vy = 0;
     if (reduceMotion.matches || kind === 'instant' || !e.vis) { e.s = e.ts; e.a = e.ta; return; }
+    const P = this.poolRect, v = this.vertical;
+    // entra desde más atrás (lejos del bloque), a px de su hueco, y avanza hasta él
+    const from = px => { if (v) e.y = Math.max(P.y + e.ts / 2, e.ty - px); else e.x = Math.max(P.x + e.ts / 2, e.tx - px); };
     if (kind === 'intro') {        // primera carga: ola desde el borde del bloque hacia fuera
       e.s = 0; e.a = e.ta;
       e.hold = now + 120 + 1100 * Math.min(1, depth / Math.max(1, this.depthMax)) + Math.random() * 140;
     } else if (kind === 'fresh') {
-      // Recién llegada: aparece grande y encendida en el color claro de su fee, cae un poco y
-      // se asienta en su hueco (muelle; las que pagan mucho rebotan) mientras el destello se
-      // apaga; al tocar suelo, onda (y halo y chispas si va con prisa). Cuanto más paga, más
-      // se nota; las baratas, discretas. Las que van a la cola llegan encendidas y se atenúan.
-      // En ráfagas (quiet) la entrada se reduce a un parpadeo breve en su sitio.
-      const k = this.heat(e.rate), q = e.quiet, gr = e.ta < 1;
-      if (q) { e.s = e.ts * 1.4 + 1; e.a = gr ? 0.8 : 0.5; e.flash = 0.3 + 0.3 * k; e.fd = 2.2; }
+      // Recién llegada: aparece un poco más atrás, algo mayor y encendida en el color claro de su
+      // fee, y cae a su hueco (muelle; las que pagan mucho rebotan) mientras el destello se apaga;
+      // al llegar, onda (y halo y chispas si va con prisa). Cuanto más paga, más se nota; las
+      // baratas, discretas. Las grandes no deslumbran: se ve su trayecto. Las que van a la cola
+      // entran ya atenuadas. En ráfagas (quiet) la entrada se reduce a un parpadeo en su sitio.
+      const k = this.heat(e.rate), gr = e.ta < 1, big = Math.min(1, 20 / e.ts);
+      if (e.quiet) { e.s = e.ts * 0.5; e.a = gr ? e.ta : 0.8; e.flash = (0.3 + 0.3 * k) * big * (gr ? 0.5 : 1); e.fd = 2.2; }
       else {
-        e.y = e.ty - (5 + 13 * k); e.vy = 30 + 110 * k;
-        e.s = Math.max(e.ts * (1.7 + 0.8 * k), e.ts + 7); e.a = gr ? 1 : 0.35; e.z = k > 0.7 ? 0.45 : 0.75;
-        e.flash = 0.55 + 0.45 * k; e.fd = 1.5 - 0.5 * k;
-        this.addFx({ x: e.tx, y: e.ty, s: e.ts, t: now + 140 + 60 * (1 - k), col: e.col, glow: feeGlow(e.rate), k: gr ? Math.min(k, 0.3) : k, kind: 'in' });
+        from(Math.min(96, 10 + e.ts * (0.8 + 0.5 * k)));
+        e.s = e.ts + Math.min(e.ts * (0.7 + 0.8 * k), 6 + 8 * k); e.a = gr ? e.ta * 0.5 : 0.7;
+        e.z = e.ts > 20 ? 1 : k > 0.7 ? 0.5 : 0.75;
+        e.flash = (0.55 + 0.45 * k) * big * (gr ? 0.4 : 1); e.fd = 1.5 - 0.5 * k;
+        if (!gr || k > 0.5) this.addFx({ x: e.tx, y: e.ty, s: e.ts, t: now + 220 + 60 * (1 - k), col: e.col, glow: feeGlow(e.rate), k: gr ? Math.min(k, 0.3) : k, kind: 'in' });
       }
       e.fcol = feeGlow(e.rate);
     } else if (kind === 'promo') {
-      // promocionada desde el mempool profundo: avanza desde el fondo de la cola hasta su sitio
-      const P = this.poolRect, q = e.quiet || wave;
-      if (this.vertical) e.y = Math.max(P.y + e.ts / 2, e.ty - P.h * (q ? 0.25 : 0.5)); else e.x = Math.max(P.x + e.ts / 2, e.tx - P.w * (q ? 0.25 : 0.5));
-      e.s = e.ts; e.a = 0; e.z = 0.8;
-      e.flash = q ? 0.45 : 0.8; e.fcol = feeGlow(e.rate);
-      if (!q && this.fx.length < 400) this.addFx({ x: e.tx, y: e.ty, s: e.ts, t: now + 420, col: e.col, k: 0.5, kind: 'in' });
-    } else { e.s = e.ts; e.a = 0; }   // 'fade'
+      // entra en la plantilla desde el mempool profundo: asoma detrás del corte, apagada, avanza
+      // hasta su sitio y se enciende al cruzarlo (tras un bloque, en ola desde más atrás)
+      const q = e.quiet || wave || this.calm, F = this.frontier;
+      if (F && !wave) from(Math.max(16, (v ? e.ty : e.tx) - F.edge + e.ts / 2 + this.M * this.cell / 2 + 4 + Math.random() * 28));
+      else from((v ? P.h : P.w) * (q ? 0.25 : 0.5));
+      e.s = e.ts; e.a = 0; e.fcol = feeGlow(e.rate);
+      if (F) e.cross = q ? 0.3 : 0.6; else e.flash = q ? 0.45 : 0.8;
+    } else { e.s = e.ts * 0.5; e.a = e.ta * 0.6; }   // 'fade', 'bulk': crece en su sitio
   }
 
   // se deshace en fragmentos de su color que se dispersan y apagan
@@ -956,6 +858,7 @@ export class Scene {
     for (let i = 0; i < ordered.length; i++) {
       const t = ordered[i];
       let e = animate ? this.pool.get(t.txid) : null;
+      if (e && (e.spawn || !e.placed)) { this.kill(e); e = null; }      // aún no se había dibujado: se «imprime» en el bloque
       if (e) {                                    // ya estaba en el mempool visible: volará al bloque
         this.pool.delete(t.txid);
         this.release(e);
@@ -979,7 +882,6 @@ export class Scene {
     this.faceRates = lay.face;
     this.faces = lay.face ? lay.face.map(feeCss) : ['#3a2306', '#24170a'];
     this.blockIds = lay.ids;
-    if (this.pend.size) for (const id of lay.ids) this.pend.delete(id);
     if (animate) { this.needCompact = true; this.quietUntil = performance.now() + 6000; }
     if (this.hoverEnt && !this.isLive(this.hoverEnt)) this.hoverEnt = null;
     if (this.selEnt && !this.isLive(this.selEnt)) this.selEnt = null;
@@ -1075,9 +977,13 @@ export class Scene {
     // equipo no llega, lo accesorio (estelas del vuelo) se aligera antes de perder fluidez
     if (raw > 0 && raw < 250) this.lag += (raw - this.lag) * 0.12;
     if (this.queue.length) this.flushQueue(now);
-    if (this.pend.size) this.flushDrip(now);
-    if (this.tombs.length && now > this.tombs[0].until) this.poolDirty = true;
-    if (this.poolDirty && now - this.lastPack > 250) {
+    if (this.due.length) this.flushDue(now);
+    // Los cambios del mempool van por lotes: como mucho uno cada BEAT (lo urgente —un bloque, el
+    // asesor— no espera tanto). Y si la plantilla va cambiando a su ritmo, lo demás (las txs
+    // sueltas que llegan a la cola) espera a su siguiente cambio: un solo movimiento por ciclo.
+    const rush = this.urgent || this.needCompact;
+    if (this.poolDirty && now - this.lastPack > (rush ? 120 : BEAT)
+        && (rush || this.tplDirty || !this.projMode || now - this.tplAt > Math.max(1200, Math.min(3500, this.tplGap * 1.3)))) {
       this.lastPack = now;
       this.relayoutPool(this.afterBlock ? 'flow' : 'tween');
       this.afterBlock = false;
@@ -1117,8 +1023,10 @@ export class Scene {
     if (this.dust.length) this.stepDust(dt);
     let fMoving = false;
     if (this.frontier && this.fEdge != null) {
-      const d = this.frontier.edge - this.fEdge;
-      if (Math.abs(d) > 0.15) { this.fEdge += d * (1 - Math.exp(-dt * 4)); fMoving = true; } else this.fEdge = this.frontier.edge;
+      // la línea del corte se mueve con el mismo muelle que los cuadrados: va con la cola
+      const T = this.frontier.edge, n = dt > 0.02 ? 2 : 1, h = dt / n;
+      for (let i = 0; i < n; i++) { this.fV += (144 * (T - this.fEdge) - 24 * this.fV) * h; this.fEdge += this.fV * h; }
+      if (Math.abs(T - this.fEdge) < 0.1 && Math.abs(this.fV) < 0.6) { this.fEdge = T; this.fV = 0; } else fMoving = true;
     }
     if (this.fGlow > 0) this.fGlow = Math.max(0, this.fGlow - dt * 0.9);
 
@@ -1153,8 +1061,19 @@ export class Scene {
       e.vx += (w * w * (e.tx - e.x) - 2 * z * w * e.vx) * h; e.x += e.vx * h;
       e.vy += (w * w * (e.ty - e.y) - 2 * z * w * e.vy) * h; e.y += e.vy * h;
     }
-    const k = 1 - Math.exp(-dt * 10), ka = 1 - Math.exp(-dt * 7);
-    e.s += (e.ts - e.s) * k; e.a += (e.ta - e.a) * ka;
+    const k = 1 - Math.exp(-dt * 10);
+    let ta = e.ta, ka = 7;
+    if (e.where === 'pool' && (e.dim < 1 || e.cross) && this.frontier) {
+      // En el mempool el brillo lo da el sitio, no el destino: mientras se mueve, una tx está
+      // encendida a un lado del corte y apagada al otro, y cambia al cruzarlo.
+      const dx = e.tx - e.x, dy = e.ty - e.y;
+      if (dx * dx + dy * dy > 0.3) {
+        const f = Math.max(0, Math.min(1, 0.5 + ((this.vertical ? e.y : e.x) - this.fEdge) / Math.max(6, e.s)));
+        ta = e.dim + (1 - e.dim) * f; ka = 14;
+        if (e.cross && f > 0.6) { e.flash = Math.max(e.flash, e.cross); e.cross = 0; }
+      } else if (e.cross) { if (e.ta === 1) e.flash = Math.max(e.flash, e.cross); e.cross = 0; }
+    }
+    e.s += (e.ts - e.s) * k; e.a += (ta - e.a) * (1 - Math.exp(-dt * ka));
     if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * e.fd);
     if (Math.abs(e.tx - e.x) < 0.05 && Math.abs(e.ty - e.y) < 0.05 && Math.abs(e.vx) < 0.6 && Math.abs(e.vy) < 0.6
         && Math.abs(e.ts - e.s) < 0.04 && Math.abs(e.ta - e.a) < 0.01 && e.flash === 0) {
@@ -1183,7 +1102,7 @@ export class Scene {
       const h = e.s / 2, x0 = Math.round((e.x - h) * d), y0 = Math.round((e.y - h) * d);
       const w = Math.round((e.x + h) * d) - x0, g = e.s * d > 3.6 ? 1 : 0;
       c.fillRect(x0, y0, Math.max(1, w - g), Math.max(1, w - g));
-      if (w >= 12 && !off) (bevels ||= []).push(x0, y0, w - g);
+      if (w >= 12 && !off && a > 0.6) (bevels ||= []).push(x0, y0, w - g);        // (las apagadas de la cola, sin relieve)
       if (e.flash > 0.02 && !flat) (flashes ||= []).push(e);
     }
     if (bevels) {                       // canto superior iluminado en los cuadrados grandes
@@ -1609,7 +1528,7 @@ export class Scene {
   hit(x, y, tol = 0) {
     let best = null, bd = tol * tol;
     const test = e => {
-      if (e.a < 0.3 || e.s <= 0) return;
+      if (e.a < 0.1 || e.s <= 0) return;
       const h = e.s / 2 + 0.5, dx = Math.abs(x - e.x), dy = Math.abs(y - e.y);
       if (dx <= h && dy <= h) { best = e; bd = -1; return; }
       if (bd >= 0 && tol) { const d = (dx - h) ** 2 + (dy - h) ** 2; if (d < bd) { bd = d; best = e; } }
@@ -1623,7 +1542,7 @@ export class Scene {
   neighbor(e, dx, dy) {
     let best = null, bs = Infinity;
     this.all(o => {
-      if (o === e || o.a < 0.3) return;
+      if (o === e || o.a < 0.1) return;
       const vx = o.x - e.x, vy = o.y - e.y, along = vx * dx + vy * dy;
       if (along < 0.5) return;
       const sc = along + Math.abs(vx * dy - vy * dx) * 2.2;
@@ -1659,7 +1578,7 @@ export class Scene {
     this.dirty = true;
     if (!t) return null;
     const e = this.spawn({ txid: 'fantasma-' + (++this.ghostN), fee: Math.ceil(t.rate * t.vsize), vsize: t.vsize, value: null, rate: t.rate }, t.band, 'fresh', false, false);
-    e.ghost = true;
+    e.ghost = true; this.urgent = true;
     return (this.ghostEnt = e);
   }
 
