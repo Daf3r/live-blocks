@@ -8,6 +8,16 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+// El gesto que cierra un panel (clic o toque fuera) no actúa sobre lo que hay debajo: se
+// absorben este pointerdown y el clic que lo sigue.
+const eat = ev => { ev.preventDefault(); ev.stopPropagation(); };
+export function swallow(ev) {
+  eat(ev);
+  const done = () => { removeEventListener('click', eat, true); removeEventListener('pointerup', later, true); removeEventListener('pointercancel', done, true); };
+  const later = () => setTimeout(done, 120);              // el clic llega justo después de soltar
+  addEventListener('click', eat, true); addEventListener('pointerup', later, true); addEventListener('pointercancel', done, true);
+}
+
 export function createTools({ btn, groups, onOpen }) {
   const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back');
   let opener = null, sub = null;
@@ -113,13 +123,9 @@ export function createTools({ btn, groups, onOpen }) {
   // Clic o toque fuera: cerrar, y nada más. Ese gesto no llega a lo que hay debajo (no abre una
   // tx del lienzo ni pulsa otro botón): se absorben el pointerdown y el clic que lo sigue.
   // El botón de la cabecera ya alterna por su cuenta.
-  const eat = ev => { ev.preventDefault(); ev.stopPropagation(); };
   document.addEventListener('pointerdown', ev => {
     if (root.hidden || root.contains(ev.target) || btn.contains(ev.target)) return;
-    eat(ev); close(false);
-    const done = () => { removeEventListener('click', eat, true); removeEventListener('pointerup', later, true); removeEventListener('pointercancel', done, true); };
-    const later = () => setTimeout(done, 120);            // el clic llega justo después de soltar
-    addEventListener('click', eat, true); addEventListener('pointerup', later, true); addEventListener('pointercancel', done, true);
+    swallow(ev); close(false);
   }, true);
 
   return { open, close, show, home, refresh: render, get isOpen() { return !root.hidden; } };

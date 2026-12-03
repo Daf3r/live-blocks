@@ -958,6 +958,8 @@ const txv = createTxView({
   // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
   shareUrl: txid => viewUrl(txid),
   usd: () => usd, proj: () => proj, tip: () => chain[0]?.height, viewing: () => viewing,
+  onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
+  keyboard: () => kbd,
   findBlock: hash => chain.find(b => b.id === hash),
   showBlock: meta => { if (meta.id !== viewing?.id) showBlock(meta); },
 });
@@ -1015,13 +1017,14 @@ function pin(e) {
 }
 function unpin() { pinned = null; scene.select(null); hideTip(); }
 function entAt(ev, tol) { const r = cv.getBoundingClientRect(); return scene.hit(ev.clientX - r.left, ev.clientY - r.top, tol); }
-function openTx(e) { unpin(); txv.open(e.id); }
+function openTx(e) { kbEnt = kbd ? e : null; unpin(); if (!e.ghost) txv.open(e.id); }
 
 cv.addEventListener('pointermove', ev => {
   if (ev.pointerType !== 'mouse') return;
   const e = entAt(ev);
   scene.setHover(e);
   cv.style.cursor = e ? 'pointer' : '';
+let kbd = false, kbEnt = null;                      // ¿se maneja con el teclado? · la tx abierta desde él
   if (pinned) return;
   if (e) showTip(e, ev.clientX, ev.clientY); else hideTip();
 });
@@ -1033,9 +1036,18 @@ cv.addEventListener('click', ev => {
 });
 document.addEventListener('pointerdown', ev => { if (pinned && ev.target !== cv) unpin(); });
 
-// teclado sobre el canvas: flechas para recorrer txs, Enter para abrir su vista
-// (solo si el foco llega con el teclado: un clic ya abre la tx que toca)
-cv.addEventListener('focus', () => { if (!pinned && cv.matches(':focus-visible')) { const e = scene.block.ents[1] || scene.poolArr[0]; if (e) pin(e); } });
+// teclado sobre el canvas: flechas para recorrer txs, Enter para abrir su vista.
+// Solo si el foco llega con el teclado (un clic o un toque ya abren la tx que tocan). No se
+// pregunta a :focus-visible: en iOS un focus() por script lo da por bueno aunque vengas de un
+// toque, y quedaba una tx «seleccionada». Se lleva la cuenta de con qué se está manejando.
+addEventListener('keydown', ev => { if (!/^(Shift|Control|Alt|Meta)$/.test(ev.key)) kbd = true; }, true);
+for (const t of ['pointerdown', 'touchstart']) addEventListener(t, () => { kbd = false; }, { capture: true, passive: true });
+const alive = e => !!e && !e.dead && (e.where === 'block' ? scene.block.ents.includes(e) : scene.pool.get(e.id) === e);
+cv.addEventListener('focus', () => {
+  if (pinned || !kbd) return;
+  const e = alive(kbEnt) ? kbEnt : scene.block.ents[1] || scene.poolArr[0];      // al volver de una tx, la misma
+  if (e) pin(e);
+});
 cv.addEventListener('blur', () => unpin());
 cv.addEventListener('keydown', ev => {
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];

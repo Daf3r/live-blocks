@@ -9,6 +9,7 @@
 // textContent o atributos de texto; aquí no hay ni un innerHTML.
 import { TXID } from './api.js';
 import { feeCss, feePos, legendGradient } from './color.js';
+import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
 import { nf, fix, fmtRate, fmtBTC, fmtUSD, ago, fmtDate, subsidy, pageUrl } from './format.js';
 
@@ -54,7 +55,7 @@ function coinbaseText(hex) {
   return txt ? txt.join(' ').trim().slice(0, 120) : '';
 }
 
-export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen, shareUrl }) {
+export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl }) {
   const $ = id => document.getElementById(id);
   const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -93,7 +94,12 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     const done = () => { root.hidden = true; root.classList.remove('out'); };
     clearTimeout(hideTimer);
     if (reduce.matches) done(); else { root.classList.add('out'); hideTimer = setTimeout(done, 240); }
-    if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
+    onClose?.();
+    // El foco vuelve a quien abrió la vista solo si se va con el teclado. Con ratón o dedo (X,
+    // tirador, clic fuera) no: en un móvil, enfocar por script el lienzo deja una tx «seleccionada»
+    // y enfocar el buscador abre el teclado.
+    if (restore && keyboard?.() && opener?.isConnected) opener.focus({ preventScroll: true });
+    else if (root.contains(document.activeElement)) document.activeElement.blur();
     opener = null;
   }
 
@@ -581,6 +587,12 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     idEl.textContent = full ? cur.txid : short(cur.txid, 12, 12);
   };
   $('txv-grab').onclick = () => close();
+  // En móvil es una hoja con velo: tocar fuera la cierra, y ese toque no abre nada de debajo.
+  const sheet = matchMedia('(max-width:760px)');
+  document.addEventListener('pointerdown', ev => {
+    if (!cur || !sheet.matches || root.contains(ev.target) || !$('tools').hidden || ev.target.closest?.('dialog')) return;
+    swallow(ev); close();
+  }, true);
   // foco atrapado: Tab da la vuelta dentro del panel
   root.addEventListener('keydown', ev => {
     if (ev.key !== 'Tab') return;
