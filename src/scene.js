@@ -33,6 +33,10 @@ export class Scene {
     this.flyers = [];
     this.fx = [];                 // destellos de llegada
     this.old = null;              // instantánea del bloque saliente
+    this.snap = null;             // lienzo de esa instantánea (se reutiliza de un bloque a otro)
+    this.reveal = null;           // el bloque entra fundiéndose de arriba abajo {t0, sweep}
+    this.landed = [];             // txs del bloque recién asentadas: pasan a la capa cacheada
+    this.blockMovers = [];
     this.flight = null;           // coreografía en curso {t0, end, kind}
     this.projMode = false;        // ¿tenemos el próximo bloque proyectado del servidor?
     this.feeHint = null;          // respaldo: fee mínimo del próximo bloque (mempool-blocks)
@@ -56,6 +60,7 @@ export class Scene {
     this.stats = { band: 0, bandVsize: 0, out: 0, hidden: 0 };
     this.layers = { pool: makeLayer(), block: makeLayer() };
     this.poolMoving = 0; this.blockMoving = 0;
+    this.lag = 16;                // ms por fotograma (media móvil)
     this.dirty = true; this.poolDirty = false; this.afterBlock = false; this.lastPack = 0;
     this.t0 = performance.now(); this.last = this.t0;
     this.onLayout = null; this.onSettle = null; this.historyTarget = null; this.onArrive = null; this.onTemplate = null;
@@ -76,29 +81,36 @@ export class Scene {
     this.dpr = dpr; this.W = r.width; this.H = r.height;
     this.cv.width = Math.round(r.width * dpr);
     this.cv.height = Math.round(r.height * dpr);
-    this.endFlight();
+    const cut = this.endFlight();
     this.old = null;
     this.computeRects();
     this.applyBlockTargets('instant');
     this.relayoutPool('instant');
     this.dirty = true;
+    // girar o redimensionar en pleno aterrizaje lo da por terminado: que nadie se quede esperando
+    // el final de una animación que ya no va a llegar (el sello del bloque, p. ej.)
+    if (cut) this.onSettle?.(cut);
   }
 
   computeRects() {
     const { W, H } = this;
     if (!W) return;
-    const v = this.vertical = W < 700 || W < H * 0.8;
+    // estrecho = en vertical (el mempool arriba)… salvo un móvil apaisado, que es todo ancho y nada de alto
+    const flat = H < 320 && W > H * 1.8;
+    const v = this.vertical = (W < 700 && !flat) || W < H * 0.8;
     const rows = Math.max(BLOCK_COLS, this.block.rows || 0);
     const D = this.depth = v ? 7 : 11;            // profundidad del "cubo" del bloque
     let cell;
     if (!v) {
       const top = LABEL + D, availH = H - top - PAD - 4;
       const maxW = Math.min(W * 0.46, W - 2 * PAD - GAP - D - 160);
-      cell = Math.max(1.5, Math.min(maxW, availH) / BLOCK_COLS);
+      cell = Math.max(0.5, Math.min(maxW, availH) / BLOCK_COLS);      // móvil apaisado: pequeño, pero entero
       const area = cell * BLOCK_COLS;
       this.slot = { x: W - PAD - D - area, y: top, w: area, h: area };
       this.poolRect = { x: PAD, y: top, w: this.slot.x - GAP - PAD, h: availH };
-      this.labels = { pool: { x: PAD, y: 6, w: this.poolRect.w }, block: { x: this.slot.x, y: 6, w: area + D },
+      // con un bloque muy pequeño su rótulo no cabe encima: se ensancha hacia la izquierda (y el del mempool le deja sitio)
+      const lw = Math.max(area + D, Math.min(300, W * 0.42)), lx = W - PAD - lw;
+      this.labels = { pool: { x: PAD, y: 6, w: Math.min(this.poolRect.w, lx - PAD - 12) }, block: { x: lx, y: 6, w: lw },
         feed: { x: PAD, y: top + availH, w: Math.min(272, this.poolRect.w) } };
     } else {
       // En vertical manda el mempool, que es donde se ve llegar cada tx: el bloque va abajo,
@@ -915,17 +927,34 @@ export class Scene {
   }
 
   // ---------- bloque ----------
-  setBlock(meta, txs, { animate = false, first = false } = {}) {
+  // La maqueta de un bloque: sus txs ordenadas por fee (coinbase primero) y dónde cae cada una en
+  // la rejilla (pos = [x, y, lado…] en celdas). No depende del tamaño de la pantalla ni del modo
+  // de color, así que se calcula una vez por bloque y se guarda (la miniatura sale de ella).
+  layout(txs) {
+    const list = txs.map(t => ({ ...t, rate: t.rate ?? (t.vsize ? t.fee / t.vsize : 0) }));
+    const ordered = [list[0], ...list.slice(1).sort((a, b) => b.rate - a.rate)];
+    const n = ordered.length, sizes = new Uint8Array(n);
+    for (let i = 0; i < n; i++) sizes[i] = cellsFor(ordered[i].vsize || 250);
+    const { pos, rows } = pack(sizes, BLOCK_COLS, -1, true);
+    return { ordered, pos, rows, ids: new Set(ordered.map(t => t.txid)),
+      face: n > 1 ? [ordered[1 + Math.floor((n - 1) * 0.05)].rate, ordered[1 + Math.floor((n - 1) * 0.5)].rate] : null, fromPool: 0 };
+  }
+
+  // `layout`: la maqueta de este bloque si ya se tiene (de layout() o de un setBlock anterior):
+  // con ella no se vuelve a ordenar ni a empaquetar.
+  setBlock(meta, txs, { animate = false, first = false, layout = null } = {}) {
     const motion = !reduceMotion.matches;
     this.endFlight();
     this.old = this.block.ents.length ? { img: this.snapshot(), r: { ...this.blockRect }, t0: null, kind: animate && motion ? 'drop' : 'fade', id: this.block.meta?.id } : null;
     for (const e of this.block.ents) this.active.delete(e);
+    this.landed.length = 0; this.reveal = null;
 
-    const list = txs.map(t => ({ ...t, rate: t.rate ?? (t.vsize ? t.fee / t.vsize : 0) }));
-    const ordered = [list[0], ...list.slice(1).sort((a, b) => b.rate - a.rate)];   // coinbase primero
-    const { pos, rows } = pack(ordered.map(t => cellsFor(t.vsize || 250)), BLOCK_COLS);
-    let fromPool = 0;
-    const ents = ordered.map((t, i) => {
+    const lay = layout || this.layout(txs);
+    const { ordered, pos, rows } = lay;
+    let fromPool = 0, killed = false;
+    const ents = new Array(ordered.length);
+    for (let i = 0; i < ordered.length; i++) {
+      const t = ordered[i];
       let e = animate ? this.pool.get(t.txid) : null;
       if (e) {                                    // ya estaba en el mempool visible: volará al bloque
         this.pool.delete(t.txid);
@@ -936,35 +965,42 @@ export class Scene {
       } else {
         // bloque que no se anima (arranque, historial, reintento): si alguna de sus txs seguía
         // dibujada en el mempool, ya está confirmada y se va de él
-        const stale = animate ? null : this.pool.get(t.txid);
-        if (stale) this.kill(stale);
+        const stale = animate || !this.pool.size ? null : this.pool.get(t.txid);
+        if (stale) { this.kill(stale); killed = true; }
         e = this.makeEnt(t); e.fromPool = false;
       }
       e.where = 'block'; e.band = true; e.vis = true; e.hold = 0; e.ta = 1; e.spawn = null; e.vx = e.vy = 0; e.z = 1; e.fcol = '#fff'; e.fd = 1.6; e.quiet = false;
-      e.cells = pos[i][2]; e.gx = pos[i][0]; e.gy = pos[i][1];
+      e.cells = pos[3 * i + 2]; e.gx = pos[3 * i]; e.gy = pos[3 * i + 1];
       if (i === 0) { e.col = COINBASE; e.coinbase = true; }
-      return e;
-    });
+      ents[i] = e;
+    }
     this.block = { ents, rows, meta };
-    const rs = ordered.slice(1).map(t => t.rate);
-    if (rs.length) { this.faceRates = [rs[Math.floor(rs.length * 0.05)], rs[Math.floor(rs.length * 0.5)]]; this.faces = this.faceRates.map(feeCss); }
-    this.blockIds = new Set(ordered.map(t => t.txid));
-    for (const id of this.blockIds) this.pend.delete(id);
+    // caras del cubo: con sus fees; un bloque sin más tx que la coinbase vuelve a las neutras
+    this.faceRates = lay.face;
+    this.faces = lay.face ? lay.face.map(feeCss) : ['#3a2306', '#24170a'];
+    this.blockIds = lay.ids;
+    if (this.pend.size) for (const id of lay.ids) this.pend.delete(id);
     if (animate) { this.needCompact = true; this.quietUntil = performance.now() + 6000; }
     if (this.hoverEnt && !this.isLive(this.hoverEnt)) this.hoverEnt = null;
     if (this.selEnt && !this.isLive(this.selEnt)) this.selEnt = null;
+    if (this.ring && !this.isLive(this.ring.e)) this.ring = null;
+    if (this.mark && !this.isLive(this.mark.e)) this.mark = null;      // la marca de una tx del bloque que se va
+    const scale = this.cell + '|' + this.lanes + '|' + this.depthMax;
     this.computeRects();
     this.applyBlockTargets(!motion ? (this.old ? 'fade' : 'instant') : animate ? 'fly' : first ? 'build' : 'fade');
-    this.poolDirty = true;                         // la escala del mempool sigue a la del bloque
+    // la escala del mempool sigue a la del bloque: solo se remaqueta si ha cambiado (un bloque con
+    // más filas que columnas), si el bloque se ha llevado txs o si ha habido que retirar alguna
+    if (animate || killed || scale !== this.cell + '|' + this.lanes + '|' + this.depthMax) this.poolDirty = true;
     if (animate) this.afterBlock = motion;
     this.dirty = true;
-    return { pos, rows, ordered, fromPool };
+    lay.fromPool = fromPool;
+    return lay;
   }
 
-  isLive(e) { return e.where === 'pool' ? this.pool.get(e.id) === e : this.block.ents.includes(e); }
+  isLive(e) { return e.where === 'pool' ? this.pool.get(e.id) === e : this.blockIds.has(e.id) && this.block.ents.includes(e); }
 
   applyBlockTargets(mode = 'instant') {
-    const R = this.blockRect, c = this.bcell, ents = this.block.ents, now = performance.now();
+    const R = this.blockRect, c = this.bcell, ents = this.block.ents;
     if (!R || !ents.length) return;
     const rows = this.block.rows || 1;
     let end = 0;
@@ -985,42 +1021,59 @@ export class Scene {
         const base = mode === 'fly' ? 0.45 : 0.05, span = mode === 'fly' ? 1.05 : 0.85;
         e.fl = { d: base + span * (mode === 'fly' ? rank : e.gy / rows) + Math.random() * 0.1, dur: 0.38, mat: true, x0: e.tx, y0: e.ty, s0: 0 };
         e.x = e.tx; e.y = e.ty; e.s = 0; e.a = 1;
-      } else if (mode === 'fade') {
-        e.fl = null; e.x = e.tx; e.y = e.ty; e.s = e.ts; e.a = 0; e.hold = now + 260 * (e.gy / rows);
       } else {
+        // 'fade' e 'instant': cada tx, ya en su sitio. El fundido de 'fade' se hace con la capa
+        // entera (ver drawBlock): cuesta lo mismo con 500 txs que con 10 000
         e.fl = null; e.x = e.tx; e.y = e.ty; e.s = e.ts; e.a = 1; e.flash = 0;
       }
-      if (e.fl) end = Math.max(end, e.fl.d + e.fl.dur);
-      if (mode !== 'instant') this.active.add(e);
+      if (e.fl) { end = Math.max(end, e.fl.d + e.fl.dur); this.active.add(e); }
     }
     this.flight = mode === 'fly' || mode === 'build' ? { t0: null, end, kind: mode } : null;
+    this.reveal = mode === 'fade' ? { t0: null, sweep: reduceMotion.matches ? 0 : 260 } : null;
+    this.landed.length = 0;
     this.layers.block.valid = false;
   }
 
+  // Corta la coreografía en curso (llega otro bloque, cambia el tamaño): todo a su sitio.
+  // Devuelve qué se estaba animando ('fly' | 'build') o null.
   endFlight() {
-    if (!this.flight) return;
-    for (const e of this.block.ents) if (e.fl) { e.fl = null; e.x = e.tx; e.y = e.ty; e.s = e.ts; e.a = 1; e.vx = e.vy = 0; }
+    if (!this.flight) return null;
+    const kind = this.flight.kind;
+    for (const e of this.block.ents) if (e.fl) { e.fl = null; e.x = e.tx; e.y = e.ty; e.s = e.ts; e.a = 1; e.vx = e.vy = 0; e.flash = 0; }
     this.flight = null;
+    this.landed.length = 0;
+    this.layers.block.valid = false;
+    return kind;
   }
 
   setLoading(on) { this.loading = on; this.dirty = true; }
 
+  // Lo que se ve del bloque ahora mismo, para despedirlo (se encoge hacia la cadena o se funde).
+  // El lienzo se reutiliza; si la capa cacheada está al día se copia en vez de repintar cada tx.
   snapshot() {
-    const R = this.blockRect, d = this.dpr;
-    const c = document.createElement('canvas');
-    c.width = Math.ceil(R.w * d) + 2; c.height = Math.ceil(R.h * d) + 2;
+    const R = this.blockRect, d = this.dpr, L = this.layers.block;
+    const c = this.snap ||= document.createElement('canvas');
+    const w = Math.ceil(R.w * d) + 2, h = Math.ceil(R.h * d) + 2;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const x = c.getContext('2d');
-    x.translate(-Math.round(R.x * d), -Math.round(R.y * d));
-    this.renderEnts(x, this.block.ents);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalAlpha = 1;
+    x.clearRect(0, 0, w, h);
+    const ox = Math.round(R.x * d), oy = Math.round(R.y * d);
+    if (L.valid && !this.landed.length && !this.blockMoving) this.drawBlock(x, performance.now(), L.ox - ox, L.oy - oy, false);
+    else { x.translate(-ox, -oy); this.renderEnts(x, this.block.ents); }
     return c;
   }
 
   // ---------- bucle ----------
   frame(now) {
     requestAnimationFrame(this.loop);
-    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    const raw = now - this.last, dt = Math.min(0.05, Math.max(0, raw / 1000));
     this.last = now;
     if (document.hidden) return;
+    // cuánto está tardando de verdad cada fotograma (media móvil, sin contar parones): si el
+    // equipo no llega, lo accesorio (estelas del vuelo) se aligera antes de perder fluidez
+    if (raw > 0 && raw < 250) this.lag += (raw - this.lag) * 0.12;
     if (this.queue.length) this.flushQueue(now);
     if (this.pend.size) this.flushDrip(now);
     if (this.tombs.length && now > this.tombs[0].until) this.poolDirty = true;
@@ -1032,15 +1085,20 @@ export class Scene {
     if (this.flight && this.flight.t0 == null) this.flight.t0 = now;   // empieza al primer frame visible
 
     let pm = 0, bm = 0;
-    const fly = this.flyers, pmv = this.poolMovers; fly.length = 0; pmv.length = 0;
+    const fly = this.flyers, pmv = this.poolMovers, bmv = this.blockMovers; fly.length = 0; pmv.length = 0; bmv.length = 0;
     for (const e of this.active) {
+      const had = e.fl;
       if (!this.step(e, dt, now)) {
         this.active.delete(e);
         if (e.mov) { e.mov = false; this.layers.pool.valid = false; }     // quieta: pasa a la capa cacheada
         continue;
       }
       if (e.where === 'pool') { pm++; pmv.push(e); }
-      else { bm++; if (e.fl && !e.fl.mat) fly.push(e); }
+      else {
+        bm++;
+        if (e.fl && !e.fl.mat) fly.push(e); else bmv.push(e);
+        if (had && !e.fl) this.landed.push(e);                           // acaba de llegar: a la capa cacheada del bloque
+      }
     }
     this.poolMoving = pm; this.blockMoving = bm;
     for (let i = this.fading.length - 1; i >= 0; i--) {
@@ -1066,7 +1124,7 @@ export class Scene {
 
     const busy = this.dirty || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
-      || fMoving || this.fGlow > 0 || this.mark || this.ghostEnt;
+      || fMoving || this.fGlow > 0 || this.mark || this.ghostEnt || this.reveal || this.landed.length;
     if (busy) { this.draw(now); this.dirty = false; }
   }
 
@@ -1109,12 +1167,14 @@ export class Scene {
   // ---------- dibujo ----------
   // Pinta cuadrados en píxeles físicos (bordes nítidos en HiDPI). Como van ordenados por
   // fee, fillStyle apenas cambia; los destellos blancos se pintan al final.
-  renderEnts(c, arr, only, skipFlying, skipMoving) {
+  // skipFlying: true = sin las que vuelan desde el mempool; 2 = sin ninguna que aún no haya
+  // llegado (tampoco las que se «imprimen»). flat = sin destello (para la capa cacheada).
+  renderEnts(c, arr, only, skipFlying, skipMoving, flat) {
     const d = this.dpr, B = this.band;
     let col = null, alpha = -1, flashes = null, bevels = null;
     for (let i = 0; i < arr.length; i++) {
       const e = arr[i];
-      if ((only && e.where !== only) || !e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || (skipFlying && e.fl && !e.fl.mat)
+      if ((only && e.where !== only) || !e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || (skipFlying && e.fl && (skipFlying === 2 || !e.fl.mat))
           || (skipMoving && e.mov)) continue;
       const off = B && !(e.rate >= B.lo && e.rate < B.hi);      // fuera del tramo resaltado: atenuada
       const a = off ? Math.min(1, e.a) * 0.13 : Math.min(1, e.a);
@@ -1124,7 +1184,7 @@ export class Scene {
       const w = Math.round((e.x + h) * d) - x0, g = e.s * d > 3.6 ? 1 : 0;
       c.fillRect(x0, y0, Math.max(1, w - g), Math.max(1, w - g));
       if (w >= 12 && !off) (bevels ||= []).push(x0, y0, w - g);
-      if (e.flash > 0.02) (flashes ||= []).push(e);
+      if (e.flash > 0.02 && !flat) (flashes ||= []).push(e);
     }
     if (bevels) {                       // canto superior iluminado en los cuadrados grandes
       c.globalAlpha = 0.22; c.fillStyle = '#fff';
@@ -1181,7 +1241,22 @@ export class Scene {
     this.drawFrontier(c);
     if (this.old) this.drawOld(c, now);
     c.setTransform(1, 0, 0, 1, 0, 0);
-    this.withLayer(this.layers.block, this.blockMoving === 0, x => this.renderEnts(x, this.block.ents, null, true));
+    // El bloque: la capa cacheada guarda las txs que ya están en su sitio; las que aterrizan se
+    // le suman una a una (sin repintar las demás) y encima solo se pinta lo que se mueve.
+    const B = this.layers.block;
+    if (!B.valid) {
+      B.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      B.ctx.clearRect(0, 0, B.c.width, B.c.height);
+      B.ctx.translate(-B.ox, -B.oy);
+      this.renderEnts(B.ctx, this.block.ents, null, 2);
+      B.valid = true; this.landed.length = 0;
+    } else if (this.landed.length) {
+      B.ctx.setTransform(1, 0, 0, 1, -B.ox, -B.oy);
+      this.renderEnts(B.ctx, this.landed, 'block', 2, false, true);
+      this.landed.length = 0;
+    }
+    this.drawBlock(c, now, B.ox, B.oy, true);
+    if (this.blockMovers.length) this.renderEnts(c, this.blockMovers, 'block');
     if (this.flyers.length) this.drawFlyers(c);
 
     c.setTransform(d, 0, 0, d, 0, 0);
@@ -1279,6 +1354,25 @@ export class Scene {
   }
 
   // El bloque anterior se encoge y cae hacia el historial (o se funde si no hay animación).
+  // Pinta la capa del bloque en (ox, oy) píxeles físicos. Si el bloque acaba de cambiar entra
+  // fundiéndose de arriba abajo, por franjas: unas pocas copias de la capa por fotograma, haya
+  // las txs que haya. advance = false: solo copiar el estado actual (para la instantánea).
+  drawBlock(c, now, ox, oy, advance) {
+    const L = this.layers.block, rv = this.reveal;
+    if (!rv) { c.drawImage(L.c, ox, oy); return; }
+    if (rv.t0 == null) { if (!advance) return; rv.t0 = now; }
+    const t = now - rv.t0, FADE = 300, N = rv.sweep ? 24 : 1, H = L.c.height, W = L.c.width;
+    if (t >= rv.sweep + FADE) { if (advance) this.reveal = null; c.drawImage(L.c, ox, oy); return; }
+    for (let k = 0; k < N; k++) {
+      const a = Math.min(1, Math.max(0, (t - rv.sweep * (k / N)) / FADE));
+      if (a <= 0) break;
+      const y0 = Math.round(k * H / N), y1 = Math.round((k + 1) * H / N);
+      c.globalAlpha = a * (2 - a);                    // sale deprisa y frena al llegar
+      c.drawImage(L.c, 0, y0, W, y1 - y0, ox, oy + y0, W, y1 - y0);
+    }
+    c.globalAlpha = 1;
+  }
+
   drawOld(c, now) {
     const o = this.old;
     if (o.t0 == null) o.t0 = now;
@@ -1286,7 +1380,9 @@ export class Scene {
     if (p >= 1) { this.old = null; return; }
     let r = o.r, a = 1 - p;
     if (o.kind === 'drop') {
-      const T = this.historyTarget?.(o.id) || { x: o.r.x + o.r.w * 0.35, y: this.H + 30, w: o.r.w * 0.2, h: o.r.h * 0.2 };
+      // a dónde va (su tarjeta en la cadena) se mide de vez en cuando, no en cada fotograma: medir obliga a maquetar
+      if (!o.T || now - o.Tt > 120) { o.T = this.historyTarget?.(o.id) || { x: o.r.x + o.r.w * 0.35, y: this.H + 30, w: o.r.w * 0.2, h: o.r.h * 0.2 }; o.Tt = now; }
+      const T = o.T;
       const q = easeInOut(p);
       r = { x: o.r.x + (T.x - o.r.x) * q, y: o.r.y + (T.y - o.r.y) * q, w: o.r.w + (T.w - o.r.w) * q, h: o.r.h + (T.h - o.r.h) * q };
       a = 1 - p * p * 0.9;
@@ -1300,8 +1396,11 @@ export class Scene {
   // Txs en vuelo: estela luminosa (modo aditivo) y el cuadrado encima.
   drawFlyers(c) {
     const d = this.dpr, fl = this.flyers;
+    // estelas: tres pasadas en modo aditivo… si el equipo va holgado (≈ 60 fps); si no, una o ninguna
+    const passes = this.lag > 27 ? 0 : this.lag > 21 ? 1 : TRAIL.length;
     c.globalCompositeOperation = 'lighter';
-    for (const [lag, alpha, sc] of TRAIL) {
+    for (let p = 0; p < passes; p++) {
+      const [lag, alpha, sc] = TRAIL[p];
       c.globalAlpha = alpha;
       let col = null;
       for (const e of fl) {

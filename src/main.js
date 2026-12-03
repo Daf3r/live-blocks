@@ -580,6 +580,22 @@ function arrive(b) {
 
 function release() { holding = false; clearTimeout(holdTimer); const q = held; held = []; q.forEach(p => scene.applyProjection(p)); }
 
+// Lo que cuesta traer un bloque (~1 MB, y en un nodo propio un bloque antiguo puede tardar
+// mucho) no se tira: un mismo bloque no se pide dos veces a la vez, lo que llega cuando ya se
+// mira otro se guarda (en su bloque si está en la cadena; si no, los 3 últimos), y la maqueta
+// de los últimos que no están en la cadena, también.
+const txsN = n => nf.format(n) + (n === 1 ? ' tx' : ' txs');
+const fetching = new Map(), fetched = new Map(), kept = new Map();
+const cap = (m, n) => { while (m.size > n) m.delete(m.keys().next().value); };
+const stash = (meta, txs) => { if (chain.includes(meta)) meta.raw = txs; else { fetched.set(meta.id, txs); cap(fetched, 3); } };
+function summary(meta) {
+  const got = meta.raw || fetched.get(meta.id);
+  if (got) return got;
+  let p = fetching.get(meta.id);
+  if (!p) { p = src.fetchBlockSummary(meta.id, meta).finally(() => fetching.delete(meta.id)); fetching.set(meta.id, p); }
+  return p;
+}
+
 async function showBlock(meta, { animate = false, first = false } = {}) {
   const my = ++token;
   viewing = meta;
@@ -590,12 +606,17 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
   const slow = setTimeout(() => {
     if (my !== token) return;
     scene.setLoading(true);
-    blkMsg(`Descargando ${meta.tx_count ? nf.format(meta.tx_count) + ' txs' : 'el bloque'}…`);
+    blkMsg(`Descargando ${meta.tx_count ? txsN(meta.tx_count) : 'el bloque'}…`);
   }, animate ? 0 : 400);
   try {
-    // un bloque ya descargado (está en la cadena con su miniatura) no se vuelve a pedir: ~1 MB menos
-    const txs = meta.thumb?.ordered || await src.fetchBlockSummary(meta.id, meta);
-    if (my !== token) return;                               // llegó otro bloque mientras cargaba
+    // un bloque ya maquetado (está en la cadena con su miniatura) ni se vuelve a pedir ni se
+    // vuelve a ordenar y empaquetar: se monta con la maqueta guardada
+    const lay = meta.thumb || kept.get(meta.id) || null;
+    const txs = lay ? lay.ordered : await summary(meta);
+    if (my !== token) {                                     // ya se mira otro bloque: esta respuesta no pinta nada…
+      if (!lay && txs?.length) stash(meta, txs);              // …pero no se tira
+      return;
+    }
     if (!txs?.length) throw new Error('respuesta vacía');
     if (txs[0].unknown) {                                   // instancia sin /summary: solo sabemos txids
       txs.forEach(t => {
@@ -604,8 +625,19 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
         else Object.assign(t, { vsize: 200, rate: meta.extras?.medianFee ?? 1, unknown: false });
       });
     }
-    const r = scene.setBlock(meta, txs, { animate: animate && meta === viewing, first });
+    // Un bloque grande se monta en tres tiempos (leer la respuesta · ordenar y empaquetar · crear
+    // sus cuadrados), cediendo el turno entre ellos: ningún fotograma carga con todo a la vez.
+    // Con temporizador y no con requestAnimationFrame: también debe avanzar con la pestaña oculta.
+    let made = lay;
+    if (!made && txs.length > 1200) {
+      await new Promise(r => setTimeout(r));
+      if (my === token) { made = scene.layout(txs); await new Promise(r => setTimeout(r)); }
+      if (my !== token) { stash(meta, txs); return; }
+    }
+    const r = scene.setBlock(meta, txs, { animate: animate && meta === viewing, first, layout: made });
     meta.thumb = r;
+    fetched.delete(meta.id); delete meta.raw;
+    if (!chain.includes(meta)) { kept.delete(meta.id); kept.set(meta.id, r); cap(kept, 3); }
     meta.fees = txs.slice(1).reduce((s, t) => s + (t.fee || 0), 0);
     meta.txs = txs.length;
     if (animate) meta.fromPool = r.fromPool;
@@ -616,7 +648,10 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
   } catch (e) {
     if (my !== token) return;
     console.warn('bloque', meta.height, e);
-    blkMsg('No se pudo descargar el bloque', e.message, () => showBlock(meta, { animate: false }));
+    // corto: qué pasa y el botón; la ruta y el hash se quedan en la consola
+    const why = navigator.onLine === false ? 'Parece que no hay conexión.' : e?.late ? 'El nodo tarda demasiado en contestar.'
+      : e?.status ? `El nodo contesta con un error (HTTP ${e.status}).` : e?.kind === 'network' ? 'No se pudo conectar.' : 'La respuesta no se entiende.';
+    blkMsg('No se pudo descargar el bloque', why, () => showBlock(meta, { animate: false }));
     blockLabel(meta, { error: true });
   } finally {
     clearTimeout(slow);
@@ -651,11 +686,11 @@ function blockLabel(meta, o = {}) {
   const sub = $('blk-sub'), pool = meta.extras?.pool?.name;
   sub.title = [fees != null ? `Fees: ${fmtBTC(fees)}${usd ? ` (≈ ${fmtUSD(fees / 1e8 * usd)})` : ''}` : '',
     meta.extras?.medianFee != null ? `mediana ~${fmtRate(meta.extras.medianFee)} sat/vB` : ''].filter(Boolean).join(' · ');
-  let drop = 0;
+  let drop = 0, num = null;
   const render = k => {
     const bits = [];
     if (pool && drop < 1) bits.push(el('b', '', pool));
-    if (n) bits.push(el('span', '', null, el('span', 'num', nf.format(Math.round(n * k))), ' txs'));
+    if (n) bits.push(el('span', '', null, num = el('span', 'num', nf.format(Math.round(n * k))), n === 1 ? ' tx' : ' txs'));
     if (meta.timestamp) { const a = el('span', 'ago', ago(meta.timestamp)); a.dataset.ts = +meta.timestamp || 0; bits.push(a); }
     if (o.loading) bits.push(el('span', 'loading', '…'));
     sub.replaceChildren(...bits.flatMap((b, i) => { b.classList.add('bit'); return i ? [el('i', 'sep', '·'), b] : [b]; }));
@@ -667,8 +702,10 @@ function blockLabel(meta, o = {}) {
   fitBlockSub();
   cancelAnimationFrame(countAnim);
   if (o.count) {                                   // contador: las txs "entran" mientras vuelan
+    // solo cambia la cifra: el rótulo se monta una vez (no en cada fotograma)
     const t0 = performance.now();
-    const tick = now => { const p = Math.min(1, (now - t0) / 2100); render(1 - (1 - p) ** 3); if (p < 1) countAnim = requestAnimationFrame(tick); };
+    render(0);
+    const tick = now => { const p = Math.min(1, (now - t0) / 2100); if (num) setText(num, nf.format(Math.round(n * (1 - (1 - p) ** 3)))); if (p < 1) countAnim = requestAnimationFrame(tick); };
     tick(t0);
   } else render(1);
 }
@@ -693,7 +730,7 @@ function celebrate(b) {
   $('toast-kicker').textContent = b.reorg ? '⚠ REORG' : demo ? '⛏ BLOQUE · SIMULADO' : '⛏ BLOQUE MINADO';
   $('toast-main').textContent = '#' + nf.format(b.height);
   const pool = b.extras?.pool?.name;
-  $('toast-sub').textContent = [pool, b.tx_count ? nf.format(b.tx_count) + ' txs' : '', b.reorg ? 'sustituye al anterior' : ''].filter(Boolean).join(' · ');
+  $('toast-sub').textContent = [pool, b.tx_count ? txsN(b.tx_count) : '', b.reorg ? 'sustituye al anterior' : ''].filter(Boolean).join(' · ');
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
   scene.boom();
@@ -734,14 +771,14 @@ function drawThumb(cv, meta) {
   c.clearRect(0, 0, W, H);
   const t = meta.thumb;
   if (t) {
-    const cell = W / BLOCK_COLS;
+    const cell = W / BLOCK_COLS, P = t.pos, L = t.ordered;
     let col = null;
-    t.ordered.forEach((tx, i) => {
-      const css = i === 0 ? '#fff' : feeCss(tx.rate);
+    for (let i = 0, k = 0; i < L.length; i++, k += 3) {
+      const css = i === 0 ? '#fff' : feeCss(L[i].rate);
       if (css !== col) c.fillStyle = col = css;
-      const [x, y, s] = t.pos[i];
-      c.fillRect(x * cell, y * cell, Math.max(1, s * cell - (s * cell > 3 ? 0.6 : 0)), Math.max(1, s * cell - (s * cell > 3 ? 0.6 : 0)));
-    });
+      const w = P[k + 2] * cell, side = Math.max(1, w - (w > 3 ? 0.6 : 0));
+      c.fillRect(P[k] * cell, P[k + 1] * cell, side, side);
+    }
   } else feeProfile(c, W, H, meta.extras?.feeRange, meta.weight ? meta.weight / 4e6 : 1, 0.85);
 }
 
@@ -797,7 +834,7 @@ function renderHistory() {
     setText(c.head, '#' + nf.format(m.height));
     if (m.timestamp) c.l1.dataset.ts = m.timestamp; else delete c.l1.dataset.ts;
     setText(c.l1, m.timestamp ? ago(m.timestamp) : '');
-    const more = [pool, m.tx_count ? nf.format(m.tx_count) + ' txs' : '', mf != null ? `~${fmtRate(mf)} sat/vB` : ''].filter(Boolean).join(' · ');
+    const more = [pool, m.tx_count ? txsN(m.tx_count) : '', mf != null ? `~${fmtRate(mf)} sat/vB` : ''].filter(Boolean).join(' · ');
     c.el.setAttribute('aria-label', `Bloque ${nf.format(m.height)}${pool ? ', ' + pool : ''}${active ? ' (en pantalla)' : ''}`);
     c.el.title = `${active ? 'En pantalla' : 'Ver el bloque'}: ${more}`;
     const key = m.thumb || 'perfil';                       // la miniatura solo se repinta si cambia

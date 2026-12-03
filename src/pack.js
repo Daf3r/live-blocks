@@ -2,9 +2,11 @@
 // de ancho fijo, siempre en la posición más baja/izquierda disponible.
 // `mark` (opcional): tras colocar los primeros `mark` elementos guarda una copia del
 // perfil (útil para dibujar dónde acaba el "próximo bloque" dentro del mempool).
-export function pack(sizes, cols, mark = -1) {
+// `flat`: las posiciones salen en un Uint16Array [x, y, lado, x, y, lado…] en vez de en un
+// array de tríos (miles de arrays menos por bloque, y se guarda tal cual como maqueta).
+export function pack(sizes, cols, mark = -1, flat = false) {
   const sky = new Int32Array(cols);
-  const pos = new Array(sizes.length);
+  const pos = flat ? new Uint16Array(sizes.length * 3) : new Array(sizes.length);
   let rows = 0, markSky = mark === 0 ? sky.slice() : null;
   for (let i = 0; i < sizes.length; i++) {
     const s = Math.min(sizes[i], cols);
@@ -18,7 +20,7 @@ export function pack(sizes, cols, mark = -1) {
       if (m < by) { by = m; bx = x; if (m === 0) break; }
     }
     for (let k = bx; k < bx + s; k++) sky[k] = by + s;
-    pos[i] = [bx, by, s];
+    if (flat) { pos[3 * i] = bx; pos[3 * i + 1] = by; pos[3 * i + 2] = s; } else pos[i] = [bx, by, s];
     if (by + s > rows) rows = by + s;
     if (i === mark - 1) markSky = sky.slice();
   }
