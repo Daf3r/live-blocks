@@ -51,7 +51,7 @@ export class Scene {
     this.pulse = 0; this.shine = 0; this.loading = false;
     this.wave = 0; this.sparks = [];       // onda de choque y chispas del bloque minado
     this.faces = ['#3a2306', '#24170a'];   // caras 3D del bloque (tintadas con sus fees)
-    this.hoverEnt = null; this.selEnt = null; this.ring = null; this.mark = null;
+    this.hoverEnt = null; this.selEnt = null; this.ring = null; this.mark = null; this.ghostEnt = null; this.ghostN = 0;
     this.frontier = null;
     this.stats = { band: 0, bandVsize: 0, out: 0, hidden: 0 };
     this.layers = { pool: makeLayer(), block: makeLayer() };
@@ -348,10 +348,10 @@ export class Scene {
           const e = this.pool.get(t.txid);
           if (e) { e.band = true; this.setRate(e, t.rate); } else this.spawn(t, true, 'intro');
         }
-        for (const e of this.pool.values()) if (!ids.has(e.id)) e.band = false;
+        for (const e of this.pool.values()) if (!ids.has(e.id) && !e.ghost) e.band = false;
       } else {
         for (const t of p.full) add(t);
-        for (const e of [...this.pool.values()]) if (e.band && !ids.has(e.id)) drop(e.id, min);
+        for (const e of [...this.pool.values()]) if (e.band && !ids.has(e.id) && !e.ghost) drop(e.id, min);
         for (const [id, q] of this.pend) if (q.band && !ids.has(id)) drop(id, min);
       }
     } else {
@@ -429,7 +429,7 @@ export class Scene {
   evict() {
     const extra = this.pool.size - POOL_MAX;
     if (extra <= 0) return;
-    const out = [...this.pool.values()].filter(e => !e.band).sort((a, b) => a.rate - b.rate || a.born - b.born);
+    const out = [...this.pool.values()].filter(e => !e.band && !e.ghost).sort((a, b) => a.rate - b.rate || a.born - b.born);
     for (let i = 0; i < Math.min(extra, out.length); i++) {
       const e = out[i];
       this.pool.delete(e.id); this.active.delete(e); this.release(e); e.dead = true;
@@ -763,13 +763,12 @@ export class Scene {
     let nBand = 0, bandVsize = 0, hidden = 0, used = 0, min = Infinity, total = 0;
     for (const e of this.poolArr) {
       if (!e.placed || e.dead) continue;
-      total++;
-      const end = e.gd + e.gs;
+      const end = e.gd + e.gs, real = !e.ghost;             // el fantasma ocupa sitio pero no cuenta
+      if (real) total++;
       if (end > used) used = end;
-      if (!e.vis) hidden++;
+      if (!e.vis && real) hidden++;
       if (e.band) {
-        nBand++; bandVsize += e.vsize || 0;
-        if (e.rate < min) min = e.rate;
+        if (real) { nBand++; bandVsize += e.vsize || 0; if (e.rate < min) min = e.rate; }
         for (let k = e.gl; k < e.gl + e.gs; k++) if (end > edge[k]) edge[k] = end;
       }
     }
@@ -1067,7 +1066,7 @@ export class Scene {
 
     const busy = this.dirty || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
-      || fMoving || this.fGlow > 0 || this.mark;
+      || fMoving || this.fGlow > 0 || this.mark || this.ghostEnt;
     if (busy) { this.draw(now); this.dirty = false; }
   }
 
@@ -1406,6 +1405,23 @@ export class Scene {
       box(e, 7 + 5 * k, '#ffffff', 2);
       c.restore();
     }
+    const g = this.ghostEnt;
+    if (g && g.vis && !g.dead && g.a > 0.05) {           // la fantasma: borde discontinuo que camina y su rótulo
+      const r = Math.max(g.s, 5) / 2 + 4, txt = 'TU TX';
+      c.save();
+      c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeRect(g.x - r, g.y - r, 2 * r, 2 * r);
+      c.setLineDash([4, 3]); if (!reduceMotion.matches) c.lineDashOffset = -(now / 70) % 7;
+      c.lineWidth = 1.5; c.strokeStyle = '#ffffff'; c.shadowColor = '#fff'; c.shadowBlur = 8;
+      c.strokeRect(g.x - r, g.y - r, 2 * r, 2 * r);
+      c.setLineDash([]); c.shadowBlur = 0;
+      c.font = '800 9px ui-sans-serif, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const w = c.measureText(txt).width + 10, h = 15, P = this.poolRect;
+      const lx = Math.max(w / 2 + 2, Math.min(this.W - w / 2 - 2, g.x)), up = g.y - r - h - 3 > (P ? P.y - 6 : 0), ly = up ? g.y - r - h / 2 - 4 : g.y + r + h / 2 + 4;
+      c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(lx - w / 2 - 1, ly - h / 2 - 1, w + 2, h + 2);
+      c.fillStyle = '#ffffff'; c.fillRect(lx - w / 2, ly - h / 2, w, h);
+      c.fillStyle = '#0a0a0b'; c.fillText(txt, lx, ly + 0.5);
+      c.restore();
+    }
     const m = this.mark?.e;
     if (m && m.vis && !m.dead && m.a > 0.05) {           // esquinas blancas y halo naranja que respira
       const k = 0.5 + 0.5 * Math.sin((now - this.mark.t) / 380), r = Math.max(m.s, 4) / 2 + 5 + 1.5 * k, L = Math.max(4, Math.min(10, r * 0.55));
@@ -1530,8 +1546,22 @@ export class Scene {
   setBand(b) { this.band = b; this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true; }
   bandStats(lo, hi) {
     let n = 0, vs = 0;
-    for (const e of this.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate >= lo && e.rate < hi) { n++; vs += e.vsize || 0; }
+    for (const e of this.pool.values()) if (!e.dead && e.vis && !e.ghost && e.where === 'pool' && e.rate >= lo && e.rate < hi) { n++; vs += e.vsize || 0; }
     return { n, vs };
+  }
+
+  // Tx fantasma (asesor de fee): un cuadrado que no existe en el servidor, puesto donde caería
+  // una tx con ese fee y tamaño. Cae como una llegada más, lleva su rótulo, no cuenta en las
+  // cifras y la plantilla del servidor no la toca. t = { rate, vsize, band } o null (quitarla).
+  setGhost(t) {
+    const old = this.ghostEnt;
+    this.ghostEnt = null;
+    if (old && !old.dead && this.pool.get(old.id) === old) this.kill(old);
+    this.dirty = true;
+    if (!t) return null;
+    const e = this.spawn({ txid: 'fantasma-' + (++this.ghostN), fee: Math.ceil(t.rate * t.vsize), vsize: t.vsize, value: null, rate: t.rate }, t.band, 'fresh', false, false);
+    e.ghost = true;
+    return (this.ghostEnt = e);
   }
 
   // Tx destacada mientras su detalle está abierto: un marcador que la sigue allá donde vaya.

@@ -238,6 +238,9 @@ export class MempoolSource extends Emitter {
   #projected(list) { const p = normProjected(list); if (p) this.emit('projected', p); }
   #mempool(count, vsize) { if (Number.isFinite(+count) && Number.isFinite(+vsize)) this.emit('mempool', { count: +count, vsize: +vsize }); }
 
+  // Pide ya las cifras (fees, bloques estimados, mempool): para un «Reintentar» del usuario.
+  refresh() { this.#refreshStats(); }
+
   #refreshStats() {
     const g = this.gen, same = f => v => { if (g === this.gen) f(v); };
     this.json('/api/v1/fees/recommended').then(same(f => this.#fees(f))).catch(() => {});

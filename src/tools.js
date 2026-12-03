@@ -82,18 +82,21 @@ export function createTools({ btn, groups, onOpen }) {
     root.hidden = true; root.classList.remove('in');
     btn.setAttribute('aria-expanded', 'false');
     const s = sub; sub = null; s?.onClose?.();
+    root.classList.remove('see');
     if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
     opener = null;
   }
   // Subvista (p. ej. el asesor de fee): ocupa el panel, con «volver» a la lista.
   function show(name, node, onClose) {
     sub = { onClose };
+    root.classList.add('see');                           // en móvil, menos velo: la subvista señala cosas en la escena
     title.textContent = name; back.hidden = false; filter.hidden = true;
     body.replaceChildren(node);
-    (node.querySelector('button,input') || root).focus();
+    ([...node.querySelectorAll('button,input')].find(n => n.offsetParent && !n.disabled) || root).focus();
   }
   function home(focus = true) {
     const s = sub; sub = null; s?.onClose?.();
+    root.classList.remove('see');
     title.textContent = 'Herramientas'; back.hidden = true; filter.hidden = false;
     render();
     if (focus) filter.focus();

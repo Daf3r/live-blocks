@@ -5,6 +5,7 @@ import { BLOCK_COLS } from './pack.js';
 import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks } from './color.js';
 import { createTxView } from './tx.js';
 import { createTools } from './tools.js';
+import { createAdvisor } from './advisor.js';
 import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -74,10 +75,10 @@ function legendScale() {
   }));
 }
 legendScale();
-let markRate = null;
+let markRate = null, advRate = null;                  // lo que se señala al pasar por una tx; si no, la fee del asesor
 function legendMark(rate) {
   const m = $('legend-mark');
-  markRate = rate;
+  markRate = rate = rate ?? advRate;
   if (rate == null) { m.hidden = true; return; }
   m.hidden = false; m.style.left = (feePos(rate) * 100).toFixed(1) + '%';
   m.dataset.v = fmtRate(rate);
@@ -290,7 +291,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); }   // la guía, una tx y el menú: nunca a la vez
   guide.hidden = !open;
@@ -332,8 +333,9 @@ scene.historyTarget = id => {
 };
 
 // ---------- conexión ----------
-let errTimer;
+let errTimer, connState = 'connecting';
 src.on('status', s => {
+  connState = s.state; advisor?.update();
   const dot = $('dot');
   dot.className = 'dot ' + ({ ok: 'on', degraded: 'warn', error: 'err' }[s.state] || '') + (src.onBackup ? ' bk' : '');
   const txt = { ok: src.onBackup ? `En vivo por el respaldo (${host})` : 'Conectado en vivo', degraded: 'Conexión parcial: reintentando', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
@@ -380,7 +382,7 @@ src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').text
 src.on('fees', f => {
   lastFees = f;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
-  updateTitle();
+  updateTitle(); advisor?.update();
 });
 src.on('price', p => {
   if (!(p?.USD > 0)) return;
@@ -391,8 +393,9 @@ src.on('price', p => {
   $('s-moscow').textContent = sats >= 10000 ? nf.format(sats) : `${Math.floor(sats / 100)}:${String(sats % 100).padStart(2, '0')}`;
   $('st-moscow').title = `Sats por dólar: 1 $ = ${nf.format(sats)} sats (precio de ${host})`;
   if (first && viewing?.thumb && !scene.flight) blockLabel(viewing);   // añade el ≈ USD a la cabecera
+  advisor?.update();
 });
-src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); if (!scaleTarget) colorTick(true); });
+src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); if (!scaleTarget) colorTick(true); advisor?.update(); });
 
 function setFee(id, rate) {
   const el = $(id);
@@ -955,11 +958,11 @@ function poolLabel() {
 const txv = createTxView({
   src, scene, demo,
   onOpen: () => { if (!guide.hidden) showGuide(false); },      // la guía y una tx nunca a la vez
+  onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
+  keyboard: () => kbd,
   // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
   shareUrl: txid => viewUrl(txid),
   usd: () => usd, proj: () => proj, tip: () => chain[0]?.height, viewing: () => viewing,
-  onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
-  keyboard: () => kbd,
   findBlock: hash => chain.find(b => b.id === hash),
   showBlock: meta => { if (meta.id !== viewing?.id) showBlock(meta); },
 });
@@ -984,6 +987,11 @@ function status(e) {                                // [clase, texto]: en qué p
   }
 }
 function tipNodes(e) {
+  if (e.ghost) {                                    // la tx fantasma del asesor: no existe, solo marca el sitio
+    const chip = el('i'); chip.style.background = e.col;
+    return [el('div', 't-rate', null, chip, el('b', '', fmtRate(e.rate), el('small', '', ' sat/vB')), el('em', '', 'tu tx')),
+      el('p', 't-fig', `${nf.format(Math.round(e.vsize))} vB · ${nf.format(e.fee)} sats`), el('span', 'st wait', 'Simulada: aquí caería')];
+  }
   const r = e.rate, tag = e.coinbase ? '' : Math.round(r) === 21 ? '21 · respect' : r >= 50 ? '🔥 con prisa' : r > 0 && r <= 0.2 ? '🐢 hodler' : '';
   const [cls, txt] = status(e), chip = el('i');
   chip.style.background = e.col;
@@ -1016,6 +1024,7 @@ function pin(e) {
   $('sr').textContent = `${e.coinbase ? 'Coinbase' : fmtRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}. Enter para abrirla.`;
 }
 function unpin() { pinned = null; scene.select(null); hideTip(); }
+let kbd = false, kbEnt = null;                      // ¿se maneja con el teclado? · la tx abierta desde él
 function entAt(ev, tol) { const r = cv.getBoundingClientRect(); return scene.hit(ev.clientX - r.left, ev.clientY - r.top, tol); }
 function openTx(e) { kbEnt = kbd ? e : null; unpin(); if (!e.ghost) txv.open(e.id); }
 
@@ -1024,7 +1033,6 @@ cv.addEventListener('pointermove', ev => {
   const e = entAt(ev);
   scene.setHover(e);
   cv.style.cursor = e ? 'pointer' : '';
-let kbd = false, kbEnt = null;                      // ¿se maneja con el teclado? · la tx abierta desde él
   if (pinned) return;
   if (e) showTip(e, ev.clientX, ev.clientY); else hideTip();
 });
@@ -1165,6 +1173,7 @@ tools = createTools({
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ] },
+    { title: 'Fee', items: [{ label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open() }] },
     { title: 'Buscar', items: [{ label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() }] },
     { title: 'Compartir', items: [{ label: 'Copiar enlace de esta vista', run: copyLink }] },
     { title: 'Ajustes', items: [
@@ -1172,6 +1181,11 @@ tools = createTools({
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
     ] },
   ],
+});
+advisor = createAdvisor({
+  tools, scene, fees: () => lastFees, usd: () => usd, proj: () => proj,
+  offline: () => connState === 'error', retry: () => src.refresh(),
+  onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
 });
 
 document.addEventListener('keydown', ev => {

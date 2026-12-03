@@ -73,8 +73,9 @@ export class DemoSource extends Emitter {
     }));
     const vs = sorted.reduce((s, t) => s + t.vsize, 0);
     this.emit('mempool', { count: 31_000 + this.pending.size, vsize: 21e6 + vs });
-    this.emit('fees', { fastestFee: pct(blocks[0]?.map(t => t.rate).sort((a, b) => a - b) || [], 0.5),
-                        halfHourFee: 2, hourFee: Math.max(0.1, pct(blocks[2]?.map(t => t.rate).sort((a, b) => a - b) || [], 0.5)) });
+    // como mempool.space: la mediana de los bloques +1, +2 y +3, y un suelo para quien no tiene prisa
+    const med = (b, p = 0.5) => Math.max(0.1, pct(b?.map(t => t.rate).sort((x, y) => x - y) || [], p) || 0);
+    this.emit('fees', { fastestFee: med(blocks[0]), halfHourFee: med(blocks[1]), hourFee: med(blocks[2]), economyFee: med(blocks[2], 0), minimumFee: 0.1 });
   }
 
   // El mempool "profundo" simulado: se rellena para que siempre haya ~2,6 MvB esperando.
@@ -82,6 +83,8 @@ export class DemoSource extends Emitter {
     let vs = 0; for (const t of this.pending.values()) vs += t.vsize;
     while (vs < 2.6e6) { const t = this.tx(600 + Math.random() * 7200); this.pending.set(t.txid, t); vs += t.vsize; }
   }
+
+  refresh() { /* la demo no pide nada */ }
 
   start() {
     this.emit('status', { state: 'ok', ws: true });
