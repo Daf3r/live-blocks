@@ -9,13 +9,15 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 ## Qué ves
 
 - **Mempool** (izquierda; arriba en móvil): el contenido estimado del **próximo bloque**, ordenado
-  por fee y pegado al bloque; lo que no entra queda apagado, a la cola. Al lado, cuántas txs más
+  por fee y pegado al bloque. Una línea de corte lo separa de la **cola**, que queda detrás, más
+  tenue: lo que entra está siempre a un lado y lo que espera al otro. Al fondo, cuántas txs más
   esperan y a cuántos bloques equivalen (dato real de `/api/mempool`, no cuadrados inventados).
 - **Llegadas**: cada tx nueva cae a la profundidad que le toca por fee con un destello de su color.
   El feed «ENTRANDO» da el ritmo (tx/s) y las últimas txs; las ráfagas se agrupan en una fila «+N».
-- **Cambios de plantilla** (deltas reales de `track-mempool-block`): las que entran en el próximo
-  bloque avanzan, las que salen retroceden y las sustituidas se disuelven. Un chip «↻ +N −M ✕K» lo
-  resume y se desvanece.
+- **Cambios de plantilla** (deltas reales de `track-mempool-block`): se aplican por lotes, uno por
+  ciclo. Las que entran en el próximo bloque cruzan el corte y se encienden, las que salen se apagan
+  y retroceden, y las sustituidas se disuelven; entre lote y lote el mosaico queda quieto. Un chip
+  «↻ +N −M ✕K» lo resume y se desvanece.
 - **Bloque** (derecha; abajo en móvil): el último bloque real con su pool, nº de txs y hace cuánto
   (fees y mediana, en el tooltip). Al llegar uno nuevo: destello, vuelo de las txs que estabas viendo
   y sello «✓ SELLADO».
@@ -28,7 +30,9 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   leyenda marca el corte del próximo bloque y la fee de la tx bajo el cursor, y es **interactiva**:
   pasa, arrastra o toca la barra (o usa las flechas con el foco en ella) y se resaltan las txs de
   ese tramo de fee, con su recuento; «Restablecer» o `Esc` lo quita. Pasar por una tarjeta de
-  «Próximos» resalta las txs de ese bloque.
+  «Próximos» resalta las txs de ese bloque. La escala es **absoluta** por defecto (un color
+  significa siempre lo mismo); con **Adaptativo** (Herramientas → Color, o `?color=auto`) el degradé
+  se reparte entre las fees que hay ahora en el mempool, para ver matices cuando el mercado está plano.
 
 ### Congestión
 
@@ -48,6 +52,22 @@ confirmaciones, y un diagrama «Por dentro» con entradas, salidas y comisión a
 sola al cambiar la cola y al confirmarse. `Esc` la cierra; la URL cambia sin recargar. «Compartir»
 copia el enlace (ver *Privacidad*).
 
+### Herramientas
+
+El botón **☰ Herramientas** de la cabecera (o `Ctrl+K` / `⌘K`, con filtro al escribir) reúne todo lo
+que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja inferior en móvil.
+
+- **Color**: Absoluto / Adaptativo. **Resaltar un tramo de fee** en la leyenda.
+- **¿Cuánto pago?**: eliges la urgencia (ya, ~30 min, ~1 h, sin prisa) y el tamaño (140, 225, 400 vB
+  o el tuyo) y dice cuánto pagar en sat/vB, sats y USD, con las fees que ya recomienda tu servidor.
+  Una tx fantasma cae en el mempool donde caería la tuya y la leyenda marca su fee. No pide nada
+  nuevo a la red.
+- **Seguir**: en la vista de una tx sin confirmar, «Seguir» la añade a una lista local (máx. 10).
+  Mientras alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse
+  se celebra. «Avisar al confirmarse» (apagado por defecto) pide permiso de notificaciones al
+  activarlo y solo avisa si la pestaña no está a la vista.
+- **Copiar enlace de esta vista**, **Servidores** y **Cómo leerlo**.
+
 ### Buscar y enlazar
 
 El buscador (`/`) acepta un **txid**, una **altura** (`978630`) o un **hash de bloque**. Solo
@@ -58,10 +78,11 @@ consulta al enviar. Enlaces con estado, siempre limpios:
 | `?tx=<txid>` | esa transacción |
 | `?block=<altura o hash>` | ese bloque |
 | `?api=https://tu-mempool` | otro servidor (ver abajo) |
+| `?color=auto` | escala de color adaptativa |
 | `?demo=1&every=10` | fuente **simulada** (marcada «DEMO»), un bloque cada 10 s |
 
-Teclado: `/` buscar · `?` ayuda · flechas para recorrer txs en el lienzo · `Enter` abrir la tx ·
-`Esc` cerrar.
+Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · flechas para recorrer txs en el lienzo ·
+`Enter` abrir la tx · `Esc` cerrar.
 
 ## Servidores
 
@@ -100,6 +121,12 @@ momento tranquilo, nunca a mitad de la animación de un bloque.
 Además, si el principal no tiene a mano el contenido de un bloque antiguo (su nodo tendría que
 reconstruirlo), a los 12 s se pide al respaldo, si está activado.
 
+**Vista de transacción con cobertura.** Lo que alguien está esperando a ver no depende de un solo
+servidor: si el principal tarda más de 3 s en dar una tx (o falla por red, 5xx o 429), la misma
+petición sale también al respaldo, gana la primera respuesta válida y la otra se cancela. Si gana
+el respaldo, durante un minuto las dos salen casi a la vez. Un 404 del principal es una respuesta:
+no se pregunta a nadie más. Solo con el respaldo activado; sin él, nunca se consulta a un tercero.
+
 ### Nota para quien aloja el principal
 
 Cada visitante abre un WebSocket y sondea `/api/mempool/recent` cada ~2 s (en pausa con la pestaña
@@ -119,6 +146,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Txs nuevas (muestra) | `GET /api/mempool/recent` |
 | Sin WebSocket | `/api/blocks/tip/height`, `/api/v1/fees/recommended`, `/api/v1/fees/mempool-blocks`, `/api/mempool` |
 | Vista de transacción | `GET /api/tx/:txid`, `/status`, `/outspends` y `/api/v1/cpfp/:txid` |
+| Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y
 el corte de `mempool-blocks`. Reconexión con backoff, relleno de bloques perdidos, detección de
@@ -132,8 +160,13 @@ reorgs, timeouts y errores en español.
 - **El servidor ve lo que consultas**: los txid, alturas y hashes que abras o busques, y tu IP, como
   cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.guide` y `lb.priv` (avisos ya vistos). Nunca se envían. Se borran
-  con «Borrar mis datos locales» en ⚙.
+  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.watch` (los txid que sigues, máx.
+  10), `lb.notify` (aviso al confirmarse), `lb.guide` y `lb.priv` (avisos ya vistos). Se validan al
+  leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.
+- **Seguir una tx** solo añade consultas de su estado al servidor que ya usas; la lista no sale de
+  tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
+  ese momento, nunca al cargar.
+- **El asesor de fee** no envía nada: calcula con las fees que ya tiene la página.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **Nada interno del nodo**: «Probar conexión» muestra altura, latencia y WebSocket; no se consultan
@@ -186,11 +219,16 @@ Antes de desplegar tu propia copia:
 
 - `index.html`, `style.css` – página y estilos
 - `_headers` – cabeceras de seguridad y caché para Cloudflare Pages
-- `favicon.svg`, `apple-touch-icon.png`, `og.png` – iconos e imagen para compartir
+- `favicon.svg`, `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
 - `src/main.js` – interfaz: cabecera, etiquetas, cadena, buscador, diálogo de servidores, teclado
-- `src/api.js` – cliente REST/WebSocket: validación, límites, reconexión, respaldo automático
+- `src/api.js` – cliente REST/WebSocket: validación, límites, reconexión, respaldo automático y
+  peticiones con cobertura
 - `src/tx.js` – vista de transacción
-- `src/scene.js` – lienzo: maquetado y animaciones
+- `src/tools.js` – menú Herramientas y paleta `Ctrl+K`
+- `src/advisor.js` – asesor de fee «¿Cuánto pago?»
+- `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
+- `src/scene.js` – lienzo: maquetado del mempool por lotes y animaciones
+- `src/grid.js` – rejilla de huecos del mempool (franja del próximo bloque y cola)
 - `src/pack.js` – empaquetado de cuadrados (1 celda = 25 vB)
 - `src/color.js` – escala de color por fee
 - `src/format.js` – números, fechas y URL limpia
