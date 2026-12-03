@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>live-blocks · del mempool al bloque, en vivo</title>
+<meta name="description" content="Visualización en vivo de transacciones Bitcoin: del mempool a los bloques confirmados.">
+<meta name="theme-color" content="#0a0c11">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo"><i></i><i></i><i></i><i></i></span>
+    <b>live-blocks</b>
+    <span id="dot" class="dot" title="Conexión"></span>
+  </div>
+
+  <div class="stats">
+    <div><label>Altura</label><span id="s-height">—</span></div>
+    <div><label>Mempool</label><span id="s-count">—</span></div>
+    <div><label>Tamaño</label><span id="s-vsize">—</span></div>
+    <div><label>Próximo bloque</label><span id="s-fast"><i class="chip"></i>—</span></div>
+    <div><label>En ~1 hora</label><span id="s-hour"><i class="chip"></i>—</span></div>
+  </div>
+
+  <form id="search" autocomplete="off">
+    <input id="q" placeholder="Buscar txid…" spellcheck="false" aria-label="Buscar transacción por txid">
+  </form>
+  <button id="help" title="Cómo leer esto" aria-label="Ayuda">?</button>
+  <button id="settings" title="Cambiar servidor de la API">⚙ <span id="api-label"></span></button>
+</header>
+
+<main>
+  <canvas id="scene"></canvas>
+  <div id="tip" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="banner" hidden></div>
+
+  <aside id="guide" hidden>
+    <button class="x" id="guide-x" aria-label="Cerrar">×</button>
+    <h2>Cómo leerlo</h2>
+    <ul>
+      <li><b>Cada cuadrado es una transacción.</b> Cuanto más pesa (vbytes), más grande.</li>
+      <li><b>El color es lo que paga</b> por vbyte: de <span class="lo">morado</span> (barato) a <span class="hi">amarillo</span> (urgente).</li>
+      <li><b>A la izquierda</b> las que esperan; los mineros eligen primero las más caras, las que están pegadas al bloque.</li>
+      <li><b>A la derecha</b> el último bloque. Cuando se mina uno nuevo, las txs confirmadas vuelan hacia él.</li>
+      <li>Pasa el ratón para ver el detalle; haz clic para abrirla en el explorador.</li>
+    </ul>
+  </aside>
+</main>
+
+<footer>
+  <div class="legend">
+    <span>fee · sat/vB</span>
+    <div id="legend-bar"></div>
+    <div class="ticks"><i>.5</i><i>1</i><i>2</i><i>4</i><i>8</i><i>16</i><i>32</i><i>64+</i></div>
+  </div>
+  <div class="group">
+    <h3>Próximos</h3>
+    <div id="projected" class="row"></div>
+  </div>
+  <div class="group grow">
+    <h3>Confirmados</h3>
+    <div id="history" class="row" aria-label="Bloques anteriores"></div>
+  </div>
+</footer>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
