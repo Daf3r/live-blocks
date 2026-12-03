@@ -33,6 +33,7 @@
 <link rel="modulepreload" href="src/color.js">
 <link rel="modulepreload" href="src/format.js">
 <link rel="modulepreload" href="src/tx.js">
+<link rel="modulepreload" href="src/tools.js">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -62,7 +63,7 @@
       <input id="q" type="search" placeholder="Buscar tx o bloque" spellcheck="false" autocapitalize="off" autocorrect="off" title="txid, altura o hash de bloque" aria-label="Buscar: txid, altura o hash de bloque (atajo: /)">
       <kbd aria-hidden="true">/</kbd>
     </form>
-    <button id="help" type="button" title="Cómo leer esto (atajo: ?)" aria-label="Ayuda: cómo leer esto" aria-controls="guide" aria-expanded="false">?</button>
+    <button id="tools-btn" type="button" title="Herramientas (Ctrl+K)" aria-label="Herramientas" aria-haspopup="dialog" aria-controls="tools" aria-expanded="false"><span aria-hidden="true">☰</span><span class="lbl">Herramientas</span></button>
     <button id="settings" type="button" title="Servidores (tu nodo, tus reglas)"><span aria-hidden="true">⚙</span><span id="api-label">mempool.polarzero.dev</span></button>
   </div>
 </header>
@@ -115,6 +116,12 @@
     </footer>
   </section>
 
+  <section id="tools" class="tlp" role="dialog" aria-modal="true" aria-labelledby="tools-t" tabindex="-1" hidden>
+    <div class="tl-h"><button id="tools-back" class="tl-back" type="button" aria-label="Volver a Herramientas" title="Volver" hidden>‹</button><h2 id="tools-t">Herramientas</h2><button id="tools-x" class="x" type="button" aria-label="Cerrar (Esc)" title="Cerrar (Esc)">×</button></div>
+    <input id="tools-q" type="search" placeholder="Filtrar…" aria-label="Filtrar acciones" spellcheck="false" autocomplete="off" autocapitalize="off">
+    <div id="tools-body" class="tl-b"></div>
+  </section>
+
   <aside id="guide" hidden aria-labelledby="guide-t">
     <button class="x" id="guide-x" type="button" aria-label="Cerrar la guía">×</button>
     <h2 id="guide-t">Cómo leerlo</h2>
@@ -123,7 +130,7 @@
       <li><span class="g-col" aria-hidden="true"></span><span><b>Color = fee.</b> De barato a con prisa.</span></li>
       <li><span class="g-flow" aria-hidden="true"><i></i><u></u><i></i></span><span><b>Mempool → bloque.</b> Clic en una tx para abrirla.</span></li>
     </ul>
-    <p class="keys"><kbd>/</kbd> buscar <kbd>←→</kbd> recorrer <kbd>↵</kbd> abrir <kbd>?</kbd> ayuda</p>
+    <p class="keys"><kbd>/</kbd> buscar <kbd>←→</kbd> recorrer <kbd>↵</kbd> abrir <kbd>?</kbd> ayuda <kbd>Ctrl K</kbd> todo</p>
   </aside>
 </main>
 

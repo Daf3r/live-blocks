@@ -1,0 +1,113 @@
+// Menú «Herramientas» y paleta (Ctrl+K): es el mismo panel, con un filtro arriba. Todo lo que
+// tiene atajo está también aquí como botón. Popover en escritorio, hoja inferior en móvil.
+// Los grupos se piden cada vez que se abre (pueden cambiar: txs seguidas, modo de color…).
+//
+// Un elemento es { label, note?, kbd?, run, keep? } (acción), { label, options: [{ label, on, run }] }
+// (elección entre varias) o { label, note?, run, del, delLabel } (acción con «quitar»).
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export function createTools({ btn, groups, onOpen }) {
+  const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back');
+  let opener = null, sub = null;
+
+  function item(it, done) {
+    if (it.options) {                                   // elección: botones con aria-pressed
+      const row = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
+      row.setAttribute('role', 'group'); row.setAttribute('aria-label', it.label);
+      row.append(el('span', 'tl-l', it.label), seg);
+      for (const o of it.options) {
+        const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on));
+        if (o.title) b.title = o.title;
+        b.onclick = () => { o.run(); render(); };        // se queda abierto: se ve el cambio
+        seg.append(b);
+      }
+      return row;
+    }
+    const b = el('button', 'tl-i'); b.type = 'button';
+    b.append(el('span', 'tl-l', it.label));
+    if (it.note) b.append(el('small', '', it.note));
+    if (it.kbd) { const k = el('kbd', '', it.kbd); k.setAttribute('aria-hidden', 'true'); b.append(k); }
+    b.onclick = () => { if (!it.keep) close(); it.run(); if (it.keep) render(); done?.(); };
+    if (!it.del) return b;
+    const row = el('div', 'tl-row'), x = el('button', 'tl-del', '×'); x.type = 'button';
+    x.title = it.delLabel || 'Quitar'; x.setAttribute('aria-label', x.title);
+    x.onclick = () => { it.del(); render(); (body.querySelector('button') || filter).focus(); };
+    row.append(b, x);
+    return row;
+  }
+
+  function render() {
+    if (sub) return;
+    const q = plain(filter.value.trim()), out = [];
+    for (const g of groups()) {
+      const items = g.items.filter(it => !q || plain(`${g.title} ${it.label} ${it.note || ''} ${(it.options || []).map(o => o.label).join(' ')}`).includes(q));
+      if (!items.length && !(g.empty && !q)) continue;
+      const sec = el('section', 'tl-g'), h = el('h3', '', g.title);
+      sec.append(h, ...items.map(it => item(it)));
+      if (!items.length) sec.append(el('p', 'tl-empty', g.empty));
+      out.push(sec);
+    }
+    if (!out.length) out.push(el('p', 'tl-empty', 'Nada con ese nombre.'));
+    body.replaceChildren(...out);
+  }
+
+  function open({ palette = false } = {}) {
+    if (!root.hidden) { if (palette) filter.focus(); return; }
+    onOpen?.();
+    opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : btn;
+    home(false);
+    filter.value = '';
+    render();
+    root.hidden = false; root.classList.remove('out'); root.classList.add('in');
+    btn.setAttribute('aria-expanded', 'true');
+    // con teclado (paleta) se empieza escribiendo; con ratón o dedo no se abre el teclado del móvil
+    if (palette || matchMedia('(hover:hover) and (pointer:fine)').matches) filter.focus(); else root.focus();
+  }
+  function close(restore = true) {
+    if (root.hidden) return;
+    root.hidden = true; root.classList.remove('in');
+    btn.setAttribute('aria-expanded', 'false');
+    const s = sub; sub = null; s?.onClose?.();
+    if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
+    opener = null;
+  }
+  // Subvista (p. ej. el asesor de fee): ocupa el panel, con «volver» a la lista.
+  function show(name, node, onClose) {
+    sub = { onClose };
+    title.textContent = name; back.hidden = false; filter.hidden = true;
+    body.replaceChildren(node);
+    (node.querySelector('button,input') || root).focus();
+  }
+  function home(focus = true) {
+    const s = sub; sub = null; s?.onClose?.();
+    title.textContent = 'Herramientas'; back.hidden = true; filter.hidden = false;
+    render();
+    if (focus) filter.focus();
+  }
+
+  btn.onclick = () => (root.hidden ? open() : close());
+  $('tools-x').onclick = () => close();
+  back.onclick = () => home();
+  filter.addEventListener('input', render);
+  root.addEventListener('keydown', ev => {
+    const focusable = [...root.querySelectorAll('input:not([hidden]),button:not([hidden]),select')].filter(n => n.offsetParent);
+    const i = focusable.indexOf(document.activeElement);
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (sub) home(); else close(); }
+    else if (ev.key === 'Enter' && document.activeElement === filter) { ev.preventDefault(); body.querySelector('button')?.click(); }
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      if (document.activeElement?.type === 'number') return;       // las flechas cambian la cifra
+      ev.preventDefault();
+      focusable[(i + (ev.key === 'ArrowDown' ? 1 : -1) + focusable.length) % focusable.length]?.focus();
+    } else if (ev.key === 'Tab' && focusable.length) {             // el foco no se escapa del panel
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (ev.shiftKey && (document.activeElement === first || i < 0)) { ev.preventDefault(); last.focus(); }
+      else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    }
+  });
+  // clic o toque fuera: cerrar (el botón de la cabecera ya alterna por su cuenta)
+  document.addEventListener('pointerdown', ev => { if (!root.hidden && !root.contains(ev.target) && !btn.contains(ev.target)) close(false); });
+
+  return { open, close, show, home, refresh: render, get isOpen() { return !root.hidden; } };
+}

@@ -4,6 +4,7 @@ import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
 import { feeColor, feeCss, rgb, feePos, posFee, legendGradient, LEGEND_TICKS } from './color.js';
 import { createTxView } from './tx.js';
+import { createTools } from './tools.js';
 import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -48,7 +49,9 @@ function serverLabel() {
   const bk = !demo && src.onBackup, b = $('settings');
   $('api-label').textContent = bk ? `respaldo · ${host}` : host;
   b.classList.toggle('bk', bk);
-  b.title = bk ? `${hostOf(base)} no responde: usando el respaldo y reintentando` : 'Servidores (tu nodo, tus reglas)';
+  $('api-label').classList.toggle('keep', bk);
+  requestAnimationFrame(() => queueFit());          // el rótulo cambia de ancho: la cabecera se reajusta
+  b.title = bk ? `${hostOf(base)} no responde: usando el respaldo y reintentando` : demo ? 'Servidores (ahora: demo)' : `Servidores · ${host}`;
   b.setAttribute('aria-label', demo ? 'Modo demo. Servidores' : bk ? `Usando el respaldo ${host}: ${hostOf(base)} no responde. Servidores` : `Servidor: ${host}. Cambiar`);
   $('dot').classList.toggle('bk', bk);
 }
@@ -194,16 +197,14 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null;                                 // se enlaza al crear la vista de tx
+let closeTx = null, tools = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
-  if (open) closeTx?.();                            // la guía y una tx, nunca a la vez
+  if (open) { closeTx?.(); tools?.close(false); }   // la guía, una tx y el menú: nunca a la vez
   guide.hidden = !open;
-  $('help').setAttribute('aria-expanded', String(open));
   if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
 }
 showGuide(!store.get('lb.guide') && innerWidth >= 760 && !params.has('tx'), false);   // nunca a la vez que una tx
-$('guide-x').onclick = () => { showGuide(false); $('help').focus(); };
-$('help').onclick = () => showGuide(guide.hidden);
+$('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
 
 // ---------- etiquetas sobre el canvas ----------
 scene.onLayout = L => {
@@ -861,7 +862,7 @@ const txv = createTxView({
   src, scene, demo,
   onOpen: () => { if (!guide.hidden) showGuide(false); },      // la guía y una tx nunca a la vez
   // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
-  shareUrl: txid => `${location.origin}${location.pathname}?${base === PUBLIC_API ? 'api=' + encodeURIComponent(base) + '&' : ''}tx=${txid}`,
+  shareUrl: txid => viewUrl(txid),
   usd: () => usd, proj: () => proj, tip: () => chain[0]?.height, viewing: () => viewing,
   findBlock: hash => chain.find(b => b.id === hash),
   showBlock: meta => { if (meta.id !== viewing?.id) showBlock(meta); },
@@ -989,7 +990,9 @@ async function find(raw) {
 // Las cifras nunca se cortan: si no caben, se pliegan primero las menos importantes
 // (tras apretar los márgenes: ritmo de entrada; lema; fee a 1 h; Moscow time). Si aun así no caben (tableta), pasan a su propia fila.
 const headerEl = document.querySelector('header'), statsEl = document.querySelector('.stats');
-const FOLD = [headerEl, statsEl.querySelector('.p3'), $('tagline'), statsEl.querySelector('.p2'), $('st-moscow')];
+// (el nombre del servidor es lo primero que se pliega: queda en el tooltip de ⚙ y en Herramientas;
+// mientras se usa el respaldo no se pliega nunca)
+const FOLD = [headerEl, $('api-label'), statsEl.querySelector('.p3'), $('tagline'), statsEl.querySelector('.p2'), $('st-moscow')];
 let fitQueued = false;
 function fitHeader() {
   fitQueued = false;
@@ -1032,8 +1035,44 @@ function note(msg) {
 
 // ---------- atajos ----------
 let lastKey = '';
+// ---------- Herramientas (botón de la cabecera) y paleta Ctrl+K: las mismas acciones ----------
+// Enlace a lo que se ve ahora (tx, bloque), siempre limpio y sin servidor privado: ?api= solo
+// viaja si es el público (mempool.space); un nodo propio o local nunca sale en un enlace.
+function viewUrl(tx = txv.txid) {
+  const q = new URLSearchParams();
+  if (demo) q.set('demo', '1'); else if (base === PUBLIC_API) q.set('api', base);
+  if (viewing && chain[0] && viewing.id !== chain[0].id) q.set('block', viewing.height);
+  if (tx && !demo) q.set('tx', tx);
+  const qs = q.toString();
+  return location.origin + location.pathname + (qs ? '?' + qs : '');
+}
+async function copyLink() {
+  try { await navigator.clipboard.writeText(viewUrl()); note('Enlace copiado ✓'); } catch { note('No se pudo copiar el enlace.'); }
+}
+tools = createTools({
+  btn: $('tools-btn'),
+  onOpen: () => { if (!guide.hidden) showGuide(false); },
+  groups: () => [
+    { title: 'Ver', items: [
+      band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
+        : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
+    ] },
+    { title: 'Buscar', items: [{ label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() }] },
+    { title: 'Compartir', items: [{ label: 'Copiar enlace de esta vista', run: copyLink }] },
+    { title: 'Ajustes', items: [
+      { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
+      { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
+    ] },
+  ],
+});
+
 document.addEventListener('keydown', ev => {
   if (cfg.open) return;                             // el diálogo de ajustes gestiona sus teclas
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {   // paleta
+    ev.preventDefault();
+    if (tools.isOpen) tools.close(); else tools.open({ palette: true });
+    return;
+  }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.isContentEditable;
   if (ev.key === 'Escape') {
     if (txv.isOpen) { txv.close(); return; }
