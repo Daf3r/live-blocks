@@ -1,14 +1,40 @@
-// Escala de color por fee rate (sat/vB): 0.5 → 64+, interpolada en log2.
-const HEX = ['#4b2fa3', '#6a33a0', '#8a2f84', '#b6406a', '#dc5f45', '#f28e24', '#f9c933', '#fdf4a8'];
-const STOPS = HEX.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+// Escala de color por fee rate (sat/vB), logarítmica de 0,1 a 100+.
+// Hoy casi todo el tráfico está entre 0,1 y 5 sat/vB, así que la parte baja tiene
+// tantos matices como la alta: índigo (barato) → violeta → magenta → naranja → amarillo (urgente).
+export const FEE_MIN = 0.1, FEE_MAX = 100;
+const STOPS = [
+  [0.1, '#4a3fc6'], [0.2, '#6a3fd2'], [0.5, '#8f3fc9'], [1, '#b13cb0'], [2, '#d3438e'],
+  [5, '#ef5466'], [10, '#f7793a'], [20, '#f99f1c'], [50, '#fcc832'], [100, '#fff0a6'],
+];
+const L0 = Math.log10(FEE_MIN), L1 = Math.log10(FEE_MAX);
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const POS = STOPS.map(([v]) => (Math.log10(v) - L0) / (L1 - L0));
+const RGB = STOPS.map(([, h]) => hex(h));
 
-export function feeColor(rate) {
-  const t = Math.min(STOPS.length - 1, Math.max(0, Math.log2(Math.max(rate, 0.5)) + 1));
-  const i = Math.min(STOPS.length - 2, Math.floor(t));
-  const f = t - i;
-  const a = STOPS[i], b = STOPS[i + 1];
-  return [0, 1, 2].map(k => Math.round(a[k] + (b[k] - a[k]) * f));
+// Posición 0..1 en la escala (para la leyenda y el marcador).
+export function feePos(rate) {
+  if (!(rate > FEE_MIN)) return 0;
+  return Math.min(1, (Math.log10(rate) - L0) / (L1 - L0));
 }
 
+function lerpColor(t) {
+  let i = 0;
+  while (i < POS.length - 2 && t > POS[i + 1]) i++;
+  const f = Math.max(0, Math.min(1, (t - POS[i]) / (POS[i + 1] - POS[i])));
+  return [0, 1, 2].map(k => Math.round(RGB[i][k] + (RGB[i + 1][k] - RGB[i][k]) * f));
+}
+
+// Colores cuantizados en 120 niveles: las cadenas se reutilizan (el canvas apenas
+// cambia de fillStyle al pintar txs ordenadas por fee) y no se crean strings por frame.
+const BINS = 120;
+const TABLE = Array.from({ length: BINS + 1 }, (_, i) => lerpColor(i / BINS));
+const CSS = TABLE.map(c => `rgb(${c[0]},${c[1]},${c[2]})`);
+
+export const feeColor = rate => TABLE[Math.round(feePos(rate) * BINS)];
+export const feeCss = rate => CSS[Math.round(feePos(rate) * BINS)];
 export const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
-export const legendGradient = `linear-gradient(90deg, ${HEX.join(',')})`;
+
+export const legendGradient = `linear-gradient(90deg, ${STOPS.map(([, h], i) => `${h} ${(POS[i] * 100).toFixed(1)}%`).join(', ')})`;
+// Marcas de la leyenda: [valor, etiqueta, principal]
+export const LEGEND_TICKS = [[0.1, '≤0,1', 1], [0.2, '', 0], [0.5, '', 0], [1, '1', 1], [2, '', 0], [5, '', 0],
+  [10, '10', 1], [20, '', 0], [50, '', 0], [100, '100+', 1]];

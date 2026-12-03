@@ -2,69 +2,113 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>live-blocks · del mempool al bloque, en vivo</title>
-<meta name="description" content="Visualización en vivo de transacciones Bitcoin: del mempool a los bloques confirmados.">
-<meta name="theme-color" content="#0a0c11">
+<meta name="description" content="Bitcoin en vivo: mira cómo las transacciones esperan en el mempool y saltan al bloque cuando se mina. Tick tock, next block.">
+<meta name="theme-color" content="#050505">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23050505'/%3E%3Crect x='2' y='2' width='5' height='5' fill='%23f7931a'/%3E%3Crect x='9' y='2' width='5' height='5' fill='%23ffd27a'/%3E%3Crect x='2' y='9' width='5' height='5' fill='%23a93fbd'/%3E%3Crect x='9' y='9' width='5' height='5' fill='%23f7931a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <div class="brand">
-    <span class="logo"><i></i><i></i><i></i><i></i></span>
-    <b>live-blocks</b>
-    <span id="dot" class="dot" title="Conexión"></span>
+    <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <div class="name">
+      <b>LIVE<span>·</span>BLOCKS</b>
+      <span id="tagline" class="tagline" aria-live="off"></span>
+    </div>
+    <span id="dot" class="dot" role="status" aria-label="Conectando…" title="Conectando…"></span>
+    <span id="demo-badge" class="badge" hidden title="Modo demo: nada de lo que ves es real">DEMO<span class="long"> · DATOS SIMULADOS</span></span>
   </div>
 
-  <div class="stats">
-    <div><label>Altura</label><span id="s-height">—</span></div>
-    <div><label>Mempool</label><span id="s-count">—</span></div>
-    <div><label>Tamaño</label><span id="s-vsize">—</span></div>
-    <div><label>Próximo bloque</label><span id="s-fast"><i class="chip"></i>—</span></div>
-    <div><label>En ~1 hora</label><span id="s-hour"><i class="chip"></i>—</span></div>
-  </div>
+  <dl class="stats">
+    <div class="st hero"><dt>Altura</dt><dd><span id="s-height" class="num">—</span><span id="ngu" class="ngu" hidden>▲ number go up</span></dd><small id="s-ago" class="num" title="Tiempo desde el último bloque">⏱ —</small></div>
+    <div class="st"><dt>Mempool</dt><dd><span id="s-count" class="num">—</span> <u>txs</u></dd><small id="s-vsize" class="num">—</small></div>
+    <div class="st p3"><dt>Entrada</dt><dd><span id="s-inflow" class="num">—</span> <u>vB/s</u></dd><small>ritmo de llegada</small></div>
+    <div class="st"><dt>Próximo bloque</dt><dd id="s-fast"><i class="chip"></i><span class="v num">—</span> <u>sat/vB</u></dd><small>para entrar ya</small></div>
+    <div class="st p2"><dt>En ~1 hora</dt><dd id="s-hour"><i class="chip"></i><span class="v num">—</span> <u>sat/vB</u></dd><small>si no hay prisa</small></div>
+    <div class="st" id="st-halving"><dt>Halving en</dt><dd><span id="s-halving" class="num">—</span> <u>bloques</u></dd><small id="s-sub" class="num">—</small></div>
+    <div class="st" id="st-moscow" hidden><dt>Moscow time</dt><dd><span id="s-moscow" class="num">—</span></dd><small>sats por dólar</small></div>
+  </dl>
 
-  <form id="search" autocomplete="off">
-    <input id="q" placeholder="Buscar txid…" spellcheck="false" aria-label="Buscar transacción por txid">
-  </form>
-  <button id="help" title="Cómo leer esto" aria-label="Ayuda">?</button>
-  <button id="settings" title="Cambiar servidor de la API">⚙ <span id="api-label"></span></button>
+  <div class="tools">
+    <form id="search" role="search" autocomplete="off">
+      <input id="q" type="search" placeholder="Buscar txid" spellcheck="false" aria-label="Buscar transacción por txid (atajo: /)">
+      <kbd aria-hidden="true">/</kbd>
+    </form>
+    <button id="help" type="button" title="Cómo leer esto (atajo: ?)" aria-label="Ayuda">?</button>
+    <button id="settings" type="button" title="Cambiar el servidor de la API (tu nodo, tus reglas)"><span aria-hidden="true">⚙</span><span id="api-label"></span></button>
+  </div>
 </header>
 
 <main>
-  <canvas id="scene"></canvas>
-  <div id="tip" hidden></div>
-  <div id="toast" hidden></div>
-  <div id="banner" hidden></div>
+  <canvas id="scene" tabindex="0" aria-label="Visualización: a la izquierda el mempool, a la derecha el último bloque. Usa las flechas para recorrer transacciones y Enter para abrirlas."></canvas>
 
-  <aside id="guide" hidden>
-    <button class="x" id="guide-x" aria-label="Cerrar">×</button>
-    <h2>Cómo leerlo</h2>
+  <div id="lbl-pool" class="plabel">
+    <h2>MEMPOOL <span class="kick">la cola de los que no pidieron permiso</span></h2>
+    <p id="pool-sub" aria-live="off"></p>
+  </div>
+  <div id="lbl-block" class="plabel blockl">
+    <h2>BLOQUE <b id="blk-h" class="num">#—</b> <span id="seal" class="seal" hidden>✓ SELLADO</span> <button id="back" type="button" hidden>⟲ volver al último</button></h2>
+    <p id="blk-sub"></p>
+  </div>
+
+  <div id="flow" class="flow" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div id="pool-empty" class="overlay" hidden><div></div></div>
+  <div id="deep" hidden aria-live="off"><div></div></div>
+  <div id="blk-msg" class="overlay" hidden><div></div></div>
+  <div id="flash" aria-hidden="true"></div>
+
+  <div id="toast" hidden role="status" aria-live="polite">
+    <div id="toast-kicker" class="k"></div>
+    <div id="toast-main" class="m num"></div>
+    <div id="toast-sub" class="s"></div>
+  </div>
+  <div id="note" hidden role="status" aria-live="polite"></div>
+  <div id="tip" hidden></div>
+  <div id="banner" hidden role="alert"></div>
+
+  <aside id="guide" hidden aria-labelledby="guide-t">
+    <button class="x" id="guide-x" type="button" aria-label="Cerrar la guía">×</button>
+    <h2 id="guide-t">Cómo leerlo <span>(para nocoiners)</span></h2>
     <ul>
-      <li><b>Cada cuadrado es una transacción.</b> Cuanto más pesa (vbytes), más grande.</li>
-      <li><b>El color es lo que paga</b> por vbyte: de <span class="lo">morado</span> (barato) a <span class="hi">amarillo</span> (urgente).</li>
-      <li><b>A la izquierda</b> las que esperan; los mineros eligen primero las más caras, las que están pegadas al bloque.</li>
-      <li><b>A la derecha</b> el último bloque. Cuando se mina uno nuevo, las txs confirmadas vuelan hacia él.</li>
-      <li>Pasa el ratón para ver el detalle; haz clic para abrirla en el explorador.</li>
+      <li><b>Cada cuadrado es una transacción.</b> Cuantos más vbytes, más grande.</li>
+      <li><b>El color es lo que paga</b> por vbyte: de <span class="lo">índigo</span> (barato) a <span class="hi">amarillo</span> (con prisa).</li>
+      <li><b>Izquierda: el mempool.</b> Lo brillante pegado al bloque es lo que entraría en el <b>próximo bloque</b>; lo apagado, a la cola.</li>
+      <li><b>Derecha: el último bloque.</b> Cuando se mina uno, sus txs saltan del mempool al bloque y el anterior se encadena abajo.</li>
+      <li>Pasa el ratón o toca una tx para ver el detalle. Atajos: <kbd>/</kbd> buscar, <kbd>?</kbd> ayuda, flechas para recorrer.</li>
     </ul>
+    <p class="motto">21 000 000. Ni uno más.</p>
   </aside>
 </main>
 
 <footer>
-  <div class="legend">
-    <span>fee · sat/vB</span>
-    <div id="legend-bar"></div>
-    <div class="ticks"><i>.5</i><i>1</i><i>2</i><i>4</i><i>8</i><i>16</i><i>32</i><i>64+</i></div>
+  <div class="legend" aria-label="Escala de color: fee en sat/vB">
+    <div class="lt"><span>FEE · sat/vB</span><span class="cut-l"><i></i> corte próx. bloque</span></div>
+    <div class="lbar"><div id="legend-bar"></div><b id="legend-cut" hidden></b><b id="legend-mark" hidden></b></div>
+    <div id="legend-ticks" class="ticks"></div>
   </div>
-  <div class="group">
-    <h3>Próximos</h3>
-    <div id="projected" class="row"></div>
-  </div>
-  <div class="group grow">
-    <h3>Confirmados</h3>
-    <div id="history" class="row" aria-label="Bloques anteriores"></div>
-  </div>
+  <nav class="chain" aria-label="Cadena: próximos bloques estimados y bloques confirmados">
+    <div class="seg future"><h3>Próximos <small>estimados</small></h3><div id="projected" class="row"></div></div>
+    <div class="now" aria-hidden="true"><span>⛏</span><b>AHORA</b></div>
+    <div class="seg past"><h3>Confirmados <small>la cadena</small></h3><div id="history" class="row"></div></div>
+  </nav>
 </footer>
+
+<dialog id="cfg">
+  <form method="dialog">
+    <h2>Tu nodo, tus reglas</h2>
+    <p>URL de tu instancia mempool (cualquier servidor con la API de mempool.space). Debe permitir CORS desde esta página.</p>
+    <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://mempool.space" aria-label="URL del servidor">
+    <div class="acts">
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button value="demo" formnovalidate>Modo demo</button>
+      <button value="default" formnovalidate>Usar mempool.space</button>
+      <button value="save" class="primary">Guardar</button>
+    </div>
+  </form>
+</dialog>
 
 <script type="module" src="src/main.js"></script>
 </body>
