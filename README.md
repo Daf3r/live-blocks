@@ -38,8 +38,9 @@ en arco al bloque, este se sella y el anterior se encadena en el historial. Insp
 
 ## Cómo funciona
 
-Habla con cualquier servidor con la API de **mempool.space** (REST + WebSocket), así que sirve la
-instancia pública o la tuya:
+Habla con cualquier servidor con la API de **mempool.space** (REST + WebSocket). Por defecto usa la
+instancia propia `https://mempool.polarzero.dev`; con `?api=` o el botón ⚙ se puede cambiar a
+`https://mempool.space` o a cualquier otra:
 
 | Dato | Origen |
 |---|---|

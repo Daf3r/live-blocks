@@ -6,7 +6,8 @@ import { feeColor, feeCss, rgb, feePos, legendGradient, LEGEND_TICKS } from './c
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const DEFAULT_API = 'https://mempool.space';
+const DEFAULT_API = 'https://mempool.polarzero.dev';   // instancia propia por defecto
+const PUBLIC_API = 'https://mempool.space';
 const demo = params.has('demo');
 // la URL del servidor se guarda sin barras finales ni sufijo /api (o /api/v1): vale cualquiera de las dos formas
 const normApi = u => u.trim().replace(/\/+$/, '').replace(/\/api(\/v1)?$/i, '').replace(/\/+$/, '');
@@ -90,6 +91,7 @@ cfg.addEventListener('close', () => {
   params.delete('api'); params.delete('demo'); params.delete('every');
   if (act === 'demo') params.set('demo', '1');
   else if (act === 'default' || !v) localStorage.removeItem('lb.api');
+  else if (act === 'public') localStorage.setItem('lb.api', PUBLIC_API);
   else localStorage.setItem('lb.api', /^https?:\/\//.test(v) ? v : 'https://' + v);
   location.search = params.toString();
 });

@@ -104,11 +104,12 @@
   <form method="dialog">
     <h2>Tu nodo, tus reglas</h2>
     <p>URL de tu instancia mempool, con o sin <code>/api</code> (cualquier servidor con la API de mempool.space). Debe permitir CORS desde esta página.</p>
-    <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://mempool.space" aria-label="URL del servidor">
+    <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://mempool.polarzero.dev" aria-label="URL del servidor">
     <div class="acts">
       <button value="cancel" formnovalidate>Cancelar</button>
       <button value="demo" formnovalidate>Modo demo</button>
-      <button value="default" formnovalidate>Usar mempool.space</button>
+      <button value="default" formnovalidate>Mi mempool (por defecto)</button>
+      <button value="public" formnovalidate>mempool.space</button>
       <button value="save" class="primary">Guardar</button>
     </div>
   </form>
