@@ -1295,7 +1295,7 @@ scene.onSettle = kind => {
 };
 
 // ---------- el momento del bloque ----------
-let toastTimer, pendingCelebrate = null;
+let toastTimer, pendingCelebrate = null, spoken = null;
 function celebrate(b) {
   if (document.hidden) { pendingCelebrate = b; unseen = true; updateHeight(false); return; }   // la altura sí se actualiza (título de la pestaña)
   pendingCelebrate = null;
@@ -1306,6 +1306,13 @@ function celebrate(b) {
   const med = kiosk && b.extras?.medianFee > 0 ? `mediana ${fmtRate(b.extras.medianFee)} sat/vB` : '';     // en modo pantalla, el rótulo grande lo cuenta todo
   $('toast-sub').textContent = [pool, b.tx_count ? txsN(b.tx_count) : '', med, b.reorg ? 'sustituye al anterior' : ''].filter(Boolean).join(' · ');
   ticker(`${b.reorg ? '⚠ reorg' : '⛏'} ${nf.format(b.height)}${pool ? ' · ' + pool : ''}`, true);
+  // para lectores de pantalla: una frase por bloque, una sola vez (el rótulo grande es solo visual)
+  if (spoken !== b.id) {
+    spoken = b.id;
+    const mf = b.extras?.medianFee;
+    $('sr').textContent = [`${b.reorg ? 'Reorganización: bloque' : demo ? 'Bloque simulado' : 'Bloque'} ${nf.format(b.height)}${b.reorg ? ' sustituye al anterior' : pool ? ` minado por ${pool}` : ' minado'}`,
+      b.tx_count ? txsN(b.tx_count) : '', mf > 0 ? `fee mediana ${fmtRate(mf)} sat/vB` : ''].filter(Boolean).join(', ') + '.';
+  }
   if (!scene.vertical) kFoot(9000);                 // en vertical el pie taparía el cubo justo cuando llega el bloque
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
