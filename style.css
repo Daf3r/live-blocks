@@ -1076,6 +1076,10 @@ html.light .tx-sqw{background:#0c0c0d;border-color:#0c0c0d}                     
 html.light :is(.ll-run,.feebar .me,.mo-tx,.fam-q,.mq){outline:1px solid rgba(0,0,0,.28);outline-offset:0}   /* una fee amarilla no se pierde sobre claro */
 html.light :is(#legend-bar,.feebar-g){box-shadow:0 0 0 1px rgba(0,0,0,.22)}
 html.light main :is(.ll-run,.feebar .me,.mo-tx,.fam-q,.mq):not(.txv *,.rep *,.tlp *){outline:0}
+/* la unión entre lo claro y la escena: un filo en el borde claro y, del lado oscuro, una luz muy tenue que se apaga */
+html.light body>header,html.light .watch{border-bottom-color:var(--line2)}html.light body>footer{border-top-color:var(--line2)}
+html.light main::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(255,255,255,.16),inset 0 16px 20px -16px rgba(255,244,225,.2),inset 0 -16px 20px -16px rgba(255,244,225,.2)}
 
 /* ---------- más contraste (prefers-contrast: more): textos secundarios y líneas más claros, foco más grueso ---------- */
 @media (prefers-contrast:more){
@@ -1086,6 +1090,8 @@ html.light main :is(.ll-run,.feebar .me,.mo-tx,.fam-q,.mq):not(.txv *,.rep *,.tl
   .watch,body>header,body>footer{border-color:var(--line2)}
   .txv-b{-webkit-mask-image:none;mask-image:none}
   ::placeholder{color:var(--dim);opacity:1}
+  html.light,html.light main :is(.txv,.tlp,.rep,#tip,#note,#guide){--dim:#39342c;--mute:#48423a;--line:#a59d8e;--line2:#6e675a;--faint:#48423a}
+  html.light main{--dim:#d6d0c4;--mute:#bdb7ab;--line:#3c3c44;--line2:#6a6a74}
 }
 
 /* ---------- colores forzados (alto contraste del sistema) ----------
