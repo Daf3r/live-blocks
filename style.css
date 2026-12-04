@@ -909,6 +909,51 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .txv .x,.copy{width:40px;height:40px}#guide .x{width:40px;height:40px}
   #back{padding:8px 12px}
 }
+/* Zona de toque: lo pequeño se ve igual pero responde en 24×24 como poco (44×44 con el dedo). La zona
+   es un ::after invisible centrado en el control; donde hay vecinos pegados crece hacia el lado libre. */
+:root{--hit:24px}
+@media (pointer:coarse){:root{--hit:44px}}
+:where(#blk-rep,#blk-img,#back,.pool,.cmp,#cfg-wipe,.about a,#txv-id,.tx-more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button){position:relative}
+:where(#blk-rep,#blk-img,#back,.pool,.cmp,#cfg-wipe,.about a,#txv-id,.tx-more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button)::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--hit));height:max(100%,var(--hit));transform:translate(-50%,-50%)}
+#blk-prev::after{left:auto;right:-1px;transform:translateY(-50%)}      /* ‹ y › están pegados: una crece a la izquierda, la otra a la derecha */
+#blk-next::after{left:-1px;transform:translateY(-50%)}
+.blockl .acts,.blockl .acts .r{display:contents}      /* solo agrupan en móvil */
+.lbar{z-index:1}      /* su zona de toque, por encima de las marcas de la escala */
+.plabel p,.blockl.side .bit,.rep .pool,dialog .state dd{overflow-x:clip;overflow-y:visible}      /* recortan el texto largo, no la zona de toque */
+@media (pointer:coarse){
+  /* Etiqueta del bloque en columna (móvil): dos filas, ‹ › con el sello (o «volver») y debajo «Informe» e
+     «Imagen». Las zonas de la primera crecen hacia arriba, sobre el título; las de la segunda y la del
+     pool, hacia abajo, sobre texto que no se pulsa. Caben 44 px de alto casi sin que la etiqueta crezca. */
+  .blockl.side .acts{display:flex;flex-direction:column;gap:7px;flex-basis:100%}
+  .blockl.side .acts .r{display:flex;align-items:center;gap:8px}
+  .blockl.side .nav{margin:0 16px 0 6px}
+  .blockl.side :is(#blk-prev,#blk-next)::after{top:auto;bottom:0;transform:none}
+  #back{min-width:44px}
+  .blockl.side #back::after{top:auto;bottom:0;transform:translateX(-50%)}
+  .blockl.side .seal:has(~#back:not([hidden])){display:none}      /* «volver» ya dice que es uno antiguo */
+  @media (max-width:359px){.blockl.side #back span{display:none}}
+  .blockl.side :is(#blk-rep,#blk-img)::after{top:-7px;height:45px;transform:translateX(-50%)}
+  /* con el pool debajo, un poco más de aire arriba y abajo (5 px cada uno) para que quepan las tres zonas */
+  .blockl.side:has(.pool) .acts{gap:12px}
+  .blockl.side:has(.pool) :is(#blk-rep,#blk-img)::after{top:-12px}
+  .blockl.side .pool{margin-top:14px}      /* si con esto no cabe, el pool se cae como siempre (fitBlockSub) */
+  .blockl.side .pool::after{top:0;transform:translateX(-50%)}
+  /* etiqueta en línea (tableta): aire entre › y «volver», y las zonas un poco hacia abajo, que arriba acaba el lienzo */
+  .blockl:not(.side) .nav:has(~#back:not([hidden])){margin-right:14px}
+  .blockl:not(.side) :is(.nav button,#back,#blk-rep,#blk-img)::after{top:calc(50% + 4px)}
+  .tl-i{min-height:44px}
+  #txv-id::after{top:auto;bottom:0;transform:translateX(-50%)}
+  dialog .acts{row-gap:14px}
+  .lbar::before{inset:-8px 0 -26px}
+  #tools-btn,#settings{min-width:44px;min-height:44px}#search input{min-width:44px;min-height:44px}
+  #tools-q,dialog input[type=url],dialog input[type=text]{min-height:44px}
+  .txv-f{padding-top:11px;padding-bottom:11px}
+  .rep .big button{padding-top:14px;padding-bottom:14px}
+  #cfg-wipe::after{top:auto;bottom:-2px;transform:translateX(-50%)}
+  dialog .about{margin-top:18px}
+  .sgc button{min-height:44px}
+  .txv .x{z-index:2}      /* por encima del tirador, que le comía el borde de arriba */
+}
 @supports (padding:max(0px)){
   body>header{padding-left:max(var(--pad),env(safe-area-inset-left));padding-right:max(var(--pad),env(safe-area-inset-right))}
   body>footer{padding-left:max(var(--pad),env(safe-area-inset-left));padding-right:max(var(--pad),env(safe-area-inset-right));padding-bottom:max(8px,env(safe-area-inset-bottom))}
