@@ -32,6 +32,17 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 - **Informe del bloque** («Informe» o `i`): pool, recompensa (subsidio + fees), cuánto se llenó, fee
   mediana y sus tres txs más grandes (clic para abrirlas). Sale de lo que ya se tiene del bloque: no
   pide nada. Un clic en el **pool** resalta sus bloques entre los recientes de la tira.
+  Si el servidor marca las txs, dice cuántas llevan **OP_RETURN** y qué parte son (sin la coinbase).
+- **Verificar este bloque** (al pie del Informe): no confíes, verifica. Al pulsarlo —y solo entonces—
+  se piden el encabezado del bloque (80 bytes) y su lista de txids, y **tu navegador** hace las cuentas:
+  1. el doble SHA-256 del encabezado es el id del bloque;
+  2. ese hash no supera el objetivo que sale del campo `bits` (prueba de trabajo);
+  3. la raíz de Merkle recalculada con los txids es la del encabezado;
+  4. el encabezado apunta al bloque anterior que tienes cargado.
+
+  Cada línea sale con ✓, ✗ o «–» (no se pudo: el servidor no dio ese dato, o el bloque anterior no
+  está cargado). Lo que **no** hace: validar firmas, scripts, importes ni el resto de reglas de
+  consenso, ni saber si esa es la cadena con más trabajo. Eso lo hace un nodo. En modo demo no aparece.
 - **Vídeo de 10 s** (Herramientas → Compartir): graba la escena —mempool y bloque, con una franja al
   pie que dice qué se ve, la fecha y el dominio público— y te deja descargarla. Todo en tu
   navegador (`canvas.captureStream()` + `MediaRecorder`): no se sube ni se guarda nada, y el servidor
@@ -313,9 +324,10 @@ Habla con cualquier servidor con la API de **mempool.space** (REST + WebSocket).
 En ⚙ también puedes **probar la conexión** (latencia medida desde tu navegador, altura y si abre el
 WebSocket), restaurar los valores por defecto y borrar tus datos locales. Y, plegados:
 
-- **Conecta tu nodo**: tres pasos para usar tu propio mempool. Si «Probar conexión» falla, dice la
-  causa **probable** (el navegador no da el motivo, así que se deduce): contenido mixto, falta de
-  CORS, certificado o servidor que no contesta, pantalla de acceso, dirección equivocada o WebSocket
+- **Conecta tu nodo**: tres pasos para usar tu propio mempool y el formato típico de su dirección en
+  Umbrel, Start9, RaspiBlitz o autoalojado (formatos, no direcciones reales). Si «Probar conexión» falla, dice la
+  causa **probable** (el navegador no da el motivo, así que se deduce): contenido mixto, falta la
+  cabecera `Access-Control-Allow-Origin` (CORS), certificado o servidor que no contesta, pantalla de acceso, dirección equivocada o WebSocket
   que no pasa; con cómo arreglarlo y un fragmento de nginx o Caddy marcado como ejemplo. Para
   distinguir «no hay CORS» de «no hay nadie», al fallar la prueba se repite una vez sin leer la
   respuesta; siempre a la dirección que escribiste y solo al pulsar el botón.
@@ -378,6 +390,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Bloques recientes / huecos | `GET /api/v1/blocks` y `/api/v1/blocks/:altura` |
 | Contenido de un bloque | `GET /api/v1/block/:hash/summary` (último recurso: `/api/block/:hash/txids`) |
 | Un bloque por altura o hash | `GET /api/block-height/:altura`, `/api/v1/block/:hash` |
+| Verificar este bloque | `GET /api/block/:hash/header` y `/api/block/:hash/txids`, solo al pulsar el botón, al servidor activo |
 | Txs nuevas (muestra) | `GET /api/mempool/recent` |
 | Sin WebSocket | `/api/blocks/tip/height`, `/api/v1/fees/recommended`, `/api/v1/fees/mempool-blocks`, `/api/mempool` |
 | Vista de transacción | `GET /api/tx/:txid`, `/status`, `/outspends` y `/api/v1/cpfp/:txid`; `GET /api/address/:dirección` solo si pulsas «Mirar más allá» y confirmas |
@@ -471,7 +484,7 @@ python3 -m http.server 8000   # y abre http://localhost:8000
 **Cloudflare Pages**: conecta el repositorio, deja el *build command* vacío y pon `/` como
 *output directory*. Cada push a la rama conectada redespliega. `_headers` aplica las cabeceras de
 arriba; otros servidores lo ignoran (copia las cabeceras a tu nginx o similar). `.assetsignore` deja
-`tests/` fuera de lo que se publica (con Cloudflare Workers Builds; en otros servidores, no copies esa carpeta).
+`tests/`, `.github/` y `CONTRIBUTING.md` fuera de lo que se publica (con Cloudflare Workers Builds; en otros servidores, no copies esa carpeta).
 
 Antes de desplegar tu propia copia:
 
@@ -504,7 +517,8 @@ Antes de desplegar tu propia copia:
 - `src/flags.js` – marcas de cada tx (RBF, CPFP, OP_RETURN), rasgos resaltables y la cuenta del pico de entrada; puro, con tests
 - `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
-- `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
+- `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes) y «Verificar este bloque»
+- `src/verify.js` – las cuentas de la verificación (encabezado, objetivo de `bits`, raíz de Merkle, SHA-256 de reserva); puro, con tests sobre bloques reales
 - `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos)
 - `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
 - `src/pulse.js` – «Pulso de la red»: ¿está barato?, ritmo, ajuste de dificultad, halving y mínimo del mempool
