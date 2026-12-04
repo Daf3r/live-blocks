@@ -62,6 +62,7 @@ export class Scene {
     this.wave = 0; this.sparks = [];       // onda de choque y chispas del bloque minado
     this.faces = ['#3a2306', '#24170a'];   // caras 3D del bloque (tintadas con sus fees)
     this.hoverEnt = null; this.selEnt = null; this.ring = null; this.mark = null; this.ghostEnt = null; this.ghostN = 0;
+    this.stars = []; this.starEnts = new Map();
     this.frontier = null;
     this.stats = { band: 0, bandVsize: 0, out: 0, hidden: 0 };
     this.layers = { pool: makeLayer(), block: makeLayer() };
@@ -1466,6 +1467,23 @@ export class Scene {
       }
       c.restore();
     }
+    for (const id of this.stars) {                       // las que sigues: un banderín ★ que va con ellas
+      let e = this.starEnts.get(id);
+      if (!e || e.dead || !this.isLive(e)) { e = this.pool.get(id) || (this.blockIds.has(id) ? this.block.ents.find(x => x.id === id) : null); if (e) this.starEnts.set(id, e); else this.starEnts.delete(id); }
+      if (!e || !e.vis || e.dead || e.a <= 0.05) continue;
+      const r = Math.max(e.s, 4) / 2 + 3, R = 7.5, top = this.poolRect && e.where === 'pool' ? this.poolRect.y : 0;
+      const up = e.y - r - 5 - 2 * R > top - 4, cx = Math.max(R + 2, Math.min(this.W - R - 2, e.x)), cy = up ? e.y - r - 5 - R : e.y + r + 5 + R;
+      c.save();
+      if (e !== m) { c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r); c.lineWidth = 1.5; c.strokeStyle = '#f7931a'; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r); }
+      c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.beginPath(); c.moveTo(e.x, up ? e.y - r : e.y + r); c.lineTo(cx, up ? cy + R : cy - R); c.stroke();
+      c.lineWidth = 1.5; c.strokeStyle = '#f7931a'; c.stroke();
+      c.beginPath(); c.arc(cx, cy, R + 1.5, 0, 6.2832); c.fillStyle = 'rgba(0,0,0,0.75)'; c.fill();
+      c.beginPath(); c.arc(cx, cy, R, 0, 6.2832); c.fillStyle = '#f7931a'; c.fill();
+      c.fillStyle = '#0a0a0b'; c.beginPath();
+      for (let i = 0; i < 10; i++) { const q = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? 2.3 : 5.4; c.lineTo(cx + d * Math.cos(q), cy + 0.3 + d * Math.sin(q)); }
+      c.fill();
+      c.restore();
+    }
     if (this.selEnt && this.selEnt !== this.hoverEnt && this.selEnt !== m) box(this.selEnt, 3, '#ffffff', 1.5);
     if (this.hoverEnt) box(this.hoverEnt, 2.5, '#ffffff', 1.5);
   }
@@ -1589,6 +1607,9 @@ export class Scene {
     e.ghost = true; this.urgent = true;
     return (this.ghostEnt = e);
   }
+
+  // Las txs que sigues (ids): llevan un banderín ★ mientras estén dibujadas, en la cola o en su bloque.
+  setStars(ids) { this.stars = ids; this.starEnts.clear(); this.dirty = true; }
 
   // Tx destacada mientras su detalle está abierto: un marcador que la sigue allá donde vaya.
   focus(e) { this.mark = e ? { e, t: performance.now() } : null; this.dirty = true; }

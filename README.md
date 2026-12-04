@@ -88,6 +88,11 @@ que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja
   Mientras alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse
   se celebra. «Avisar al confirmarse» (apagado por defecto) pide permiso de notificaciones al
   activarlo y solo avisa si la pestaña no está a la vista.
+  **Verla viajar**: cada tx que sigues lleva un banderín ★ sobre su cuadrado, en la cola y luego en su
+  bloque, y un punto en el raíl de la banda (un tramo por bloque estimado; el próximo, a la derecha).
+  El punto y el cuadrado solo se mueven cuando cambia algo de verdad (la cola del servidor o un bloque
+  nuevo); al entrar en el próximo bloque se avisa una vez. Con «reducir movimiento», sin animación.
+  No añade peticiones.
 - **Compartir → Imagen…**: ver *Imagen para compartir*.
 - **Copiar enlace de esta vista**, **Servidores** y **Cómo leerlo**.
 

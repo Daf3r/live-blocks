@@ -108,6 +108,17 @@ body>header{grid-row:1}.watch{grid-row:2}main{grid-row:3}body>footer{grid-row:4}
 .watch{display:flex;align-items:center;gap:10px;width:100%;min-height:30px;padding:5px 18px;border:0;border-bottom:1px solid var(--line);
   background:linear-gradient(90deg,rgba(247,147,26,.13),rgba(247,147,26,.03) 60%);color:var(--fg);font:12px var(--sans);text-align:left;cursor:pointer;transition:background .2s}
 .watch[hidden]{display:none}
+/* el raíl del viaje: un tramo por bloque estimado (el próximo, a la derecha) y un punto por tx seguida */
+.watch{position:relative}
+.w-r{position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent 0 2px,rgba(247,147,26,.28) 2px calc(100%/var(--n,8)));background-size:calc(100% + 2px) 100%}
+.w-r::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--x,0%);background:linear-gradient(90deg,rgba(247,147,26,0),var(--or));opacity:0;transition:width .9s cubic-bezier(.3,.7,.2,1),opacity .3s}
+.w-r.one::before{opacity:1}
+.w-r i{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--or);box-shadow:0 0 0 2px var(--bg),0 0 8px rgba(247,147,26,.8);transition:left .9s cubic-bezier(.3,.7,.2,1)}
+.watch.ok .w-r{background:var(--ok)}.watch.ok .w-r::before{opacity:0}
+.watch.ok .w-r i{background:var(--ok);box-shadow:0 0 0 2px var(--bg),0 0 8px rgba(70,212,131,.8)}
+.watch.hop{animation:w-hop 2.4s ease-out}
+@keyframes w-hop{0%,30%{background-color:rgba(247,147,26,.34)}100%{background-color:transparent}}
 .watch:hover{background:linear-gradient(90deg,rgba(247,147,26,.2),rgba(247,147,26,.05) 60%)}
 .watch:focus-visible{outline-offset:-2px}
 .watch .w-s{color:var(--or);font-size:13px;line-height:1}

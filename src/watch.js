@@ -1,6 +1,8 @@
 // Seguir transacciones: una lista local (máx. 10) que vive solo en este navegador. Mientras
 // alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse se
-// celebra (y se avisa con una notificación solo si lo activaste). Lo único que sale de aquí
+// celebra (y se avisa con una notificación solo si lo activaste). Y se las ve viajar: llevan un
+// banderín ★ en la escena y un punto en el raíl de la banda, que solo se mueven cuando de verdad
+// cambia algo (la cola del servidor o un bloque). Lo único que sale de aquí
 // son las consultas de estado al servidor que ya usas (/api/tx/:txid y /api/tx/:txid/status).
 import { nf } from './format.js';
 import { TXID } from './api.js';
@@ -11,10 +13,11 @@ const short = id => id.slice(0, 8) + '…' + id.slice(-8);
 const eta = n => { const m = n * 10; return m < 60 ? `≈ ${m} min` : `≈ ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
 
 // proj(): bloques estimados · flight(): ¿hay un bloque animándose? · openTx(id) · openMenu() ·
-// celebrate(id, altura): la fiesta en la escena · onChange(): algo cambió (para repintar menús)
-export function createWatch({ src, scene, store, demo, proj, flight, openTx, openMenu, celebrate, onChange }) {
-  const band = $('watch'), text = $('watch-t'), sub = $('watch-n'), when = $('watch-e');
-  let list = load(), party = null, partyT = 0, showT = 0, busy = false;
+// celebrate(id, altura): la fiesta en la escena · hop(id): acaba de entrar en el próximo bloque · onChange(): algo cambió (para repintar menús)
+export function createWatch({ src, scene, store, demo, proj, flight, openTx, openMenu, celebrate, hop, onChange }) {
+  const band = $('watch'), text = $('watch-t'), sub = $('watch-n'), when = $('watch-e'), rail = $('watch-r');
+  let list = load(), party = null, partyT = 0, showT = 0, hopT = 0, busy = false;
+  const dots = new Map();                                        // id → su punto en el raíl
 
   // Lo guardado se valida al leerlo: lista corta de { id: txid, c: altura de confirmación o 0 }.
   function load() {
@@ -33,7 +36,8 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
       return out;
     } catch { return []; }
   }
-  const save = () => { if (list.length) store.set(KEY, JSON.stringify(list.map(w => ({ id: w.id, c: w.c })))); else store.del(KEY); };
+  const save = () => { if (list.length) store.set(KEY, JSON.stringify(list.map(w => ({ id: w.id, c: w.c })))); else store.del(KEY); scene.setStars(list.map(w => w.id)); };
+  scene.setStars(list.map(w => w.id));
 
   // ¿Cuántos bloques tiene por delante? { i: 0 } = entra en el próximo; null = aún no se sabe.
   function ahead(w) {
@@ -76,10 +80,38 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
       t = `Sigues ${pend.length} txs`; s = best ? (best.a.i === 0 ? 'la primera, en el próximo bloque' : best.a.rest ? 'al fondo de la cola' : `la primera, a ~${best.a.i + 1} bloques`) : 'buscándolas…';
       label = 'Ver las transacciones que sigues';
     }
+    travel(pend);
     if (text.textContent !== t) text.textContent = t;
     if (sub.textContent !== s) sub.textContent = s;
     if (when.textContent !== e) when.textContent = e;
     band.title = label;
+  }
+
+  // El raíl: un tramo por bloque estimado, de «al fondo» (izquierda) a «el próximo» (derecha), y
+  // un punto por cada tx que sigues. El punto se desliza cuando su tx cambia de bloque, y al
+  // entrar de verdad en el próximo (lo dice la plantilla o la cola del servidor) se avisa una vez.
+  function travel(pend) {
+    const n = Math.max(2, Math.min(8, proj().length)), live = new Set(), same = new Map();
+    rail.style.setProperty('--n', String(n));
+    rail.classList.toggle('one', pend.length === 1 && !party);
+    for (const w of party ? [party] : pend) {
+      const a = w.c ? { i: -1 } : w.st === 'gone' ? null : ahead(w);
+      if (!w.c && a && w.i > 0 && a.i === 0 && w.st !== 'gone') {
+        band.classList.remove('hop'); void band.offsetWidth; band.classList.add('hop');
+        clearTimeout(hopT); hopT = setTimeout(() => band.classList.remove('hop'), 2600);
+        hop?.(w.id);
+      }
+      if (!w.c) w.i = a ? a.i : null;
+      if (!a) continue;
+      let d = dots.get(w.id);
+      if (!d) { d = document.createElement('i'); dots.set(w.id, d); rail.append(d); }
+      const x = a.i < 0 ? 100 : (n - Math.min(a.i, n - 1) - 0.5) / n * 100;
+      d.style.left = x.toFixed(2) + '%';
+      const k = same.get(x) || 0; same.set(x, k + 1); d.style.marginLeft = (a.i < 0 ? -10 : -4 - 7 * k) + 'px';   // las que comparten bloque, en fila
+      if (rail.classList.contains('one')) rail.style.setProperty('--x', x.toFixed(2) + '%');
+      live.add(w.id);
+    }
+    for (const [id, d] of dots) if (!live.has(id)) { d.remove(); dots.delete(id); }
   }
 
   function confirmed(w, height) {

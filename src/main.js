@@ -1135,7 +1135,7 @@ setInterval(() => {
   const top = chain[0];
   if (top?.timestamp) $('s-ago').textContent = clock(top.timestamp);
   if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
-  txv.tick();
+  txv.tick(); watch?.update();
   $('blk-img').hidden = !viewing?.thumb || !!scene.flight;   // «Imagen» del bloque: cuando ya está montado
   poolLabel();
   markLabel();
@@ -1613,6 +1613,10 @@ watch = createWatch({
     note(`★ Tu tx ya está en la cadena${h ? ` · bloque #${nf.format(h)}` : ''}`);
     const ring = () => { if (scene.flight) return setTimeout(ring, 800); if (scene.blockIds.has(id) && scene.find(id, true)) scene.burst(60); };
     setTimeout(ring, 600);                            // si su bloque está en pantalla: un anillo sobre ella y chispas
+  },
+  hop: id => {                                        // acaba de entrar en el próximo bloque: se dice y se la señala
+    note('★ Tu tx entra en el próximo bloque');
+    if (!reduce.matches && !document.hidden) scene.find(id, true);
   },
   onChange: () => { tools.refresh(); txv.onWatch(); },
 });

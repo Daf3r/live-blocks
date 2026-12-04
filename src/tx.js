@@ -282,7 +282,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     watchBtn.hidden = demo || !watch || !(c.phase === 'ok' && c.tx) || (st.confirmed && !on);
     watchBtn.setAttribute('aria-pressed', String(on));
     if (!watchBtn.t) watchBtn.textContent = on ? '★ Siguiendo' : '☆ Seguir';
-    watchBtn.title = on ? 'Dejar de seguirla' : 'Te aviso aquí cuando se confirme (se guarda solo en este navegador)';
+    watchBtn.title = on ? 'Dejar de seguirla' : 'La marco con ★ en la escena y te aviso aquí cuando se confirme (se guarda solo en este navegador)';
   }
 
   // ---------- cuerpo ----------
