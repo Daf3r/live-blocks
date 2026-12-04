@@ -445,6 +445,7 @@ scene.onLayout = L => {
   place($('lbl-pool'), L.labels.pool);
   place($('lbl-block'), L.labels.block);
   $('lbl-block').classList.toggle('side', !!L.labels.block.side);     // móvil: etiqueta junto al bloque
+  for (const [c, w] of [['nA', 470], ['nB', 450], ['nC', 340]]) $('lbl-block').classList.toggle(c, L.labels.block.w < w);   // rótulo estrecho: se aprieta (ver style.css)
   $('rec').style.setProperty('--bx', L.labels.block.x + 'px');       // el aviso de vídeo acaba donde empieza el rótulo del bloque
   fitBlockSub?.();
   const box = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
