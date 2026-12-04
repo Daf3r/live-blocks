@@ -305,6 +305,9 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 /* pool resaltado en la tira de confirmados */
 #history.pooling .blk:not(.hl){opacity:.36}
 .blk.hl{border-color:var(--or3)}
+/* hito: un rombo pequeño en la esquina de la tarjeta; qué es, en su título y en el informe */
+.blk .hm{position:absolute;top:5px;right:6px;width:6px;height:6px;border-radius:1px;transform:rotate(45deg);background:var(--or2);box-shadow:0 0 6px rgba(247,147,26,.6)}
+.rep .hito dt{color:var(--or2)}.rep .hito dd{font:600 12px/1.35 var(--sans);white-space:normal;display:grid;gap:3px}
 .blk.hl::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;border-radius:2px;background:var(--or3)}
 .blockl.side #blk-img{margin-left:0}
 /* móvil: la etiqueta del bloque va a su izquierda, en columna */

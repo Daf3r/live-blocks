@@ -13,6 +13,7 @@ import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
 import { createReport } from './report.js';
 import { createCompare } from './compare.js';
+import { milestones } from './hitos.js';
 import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -753,7 +754,15 @@ src.on('block', b => {
   arrive(b);
 });
 let awayBlock = false, lateBlock = null;
+// Hitos (hitos.js): marca en la tira, línea en el informe y, al llegar el bloque, una nota. Se
+// apagan en Herramientas; con la pantalla bloqueada no salen.
+let hitos = store.get('lb.hitos') !== '0', hitoT = 0;
+const hitosOf = m => (hitos && !kLock && m ? milestones(m, chain) : []);
+function setHitos(on) { hitos = !!on; if (hitos) store.del('lb.hitos'); else store.set('lb.hitos', '0'); clearTimeout(hitoT); renderHistory(); if (report?.isOpen && viewing) report.render(viewing, hlPool); }
 function arrive(b) {
+  clearTimeout(hitoT);
+  const hs = hitosOf(b);                                   // la nota espera a que se vaya el rótulo del bloque
+  if (hs.length) hitoT = setTimeout(() => { if (!document.hidden && !kLock && hitos && chain[0]?.id === b.id) note('◆ ' + hs[0]); }, 7600);
   holding = true; holdToken = token + 1;           // la plantilla espera a que el bloque esté dibujado
   clearTimeout(holdTimer); holdTimer = setTimeout(release, 25000);
   celebrate(b);
@@ -949,7 +958,7 @@ compare = createCompare({
   show: (b, a) => { vsMem.set(a.height, a); cap(vsMem, 4); compare.set(a.height); showBlock(chain.find(m => m.id === b.id) || b); },
   onChange: () => { if (viewing && !askedBlock) blockUrl(viewing); },
 });
-report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id), compare,
+report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id), compare, hitos: hitosOf,
   onClose: () => $('blk-rep').setAttribute('aria-expanded', 'false') });
 function startCompare(h) {
   if (kLock || !viewing) return;
@@ -1082,10 +1091,12 @@ function renderHistory() {
       c.el.onclick = () => { const cur = chain.find(h => h.id === m.id); if (cur && cur.id !== viewing?.id) showBlock(cur); };
       c.el.addEventListener('animationend', () => c.el.classList.remove('new'));
       c.l1.className = 'ago';
+      c.mark = el('i', 'hm'); c.mark.hidden = true; c.el.append(c.mark);
       cards.set(m.id, c);
     }
-    const active = m.id === viewing?.id, mf = m.extras?.medianFee, pool = m.extras?.pool?.name;
+    const active = m.id === viewing?.id, mf = m.extras?.medianFee, pool = m.extras?.pool?.name, hs = hitosOf(m);
     c.el.classList.toggle('active', active);
+    c.mark.hidden = !hs.length;
     c.el.classList.toggle('tip', i === 0);
     c.el.classList.toggle('hl', !!hlPool && pool === hlPool);
     c.el.classList.toggle('old', !!m.stale);             // de la última visita: rejilla fantasma hasta que llegue el bloque real
@@ -1094,8 +1105,8 @@ function renderHistory() {
     if (m.timestamp) c.l1.dataset.ts = m.timestamp; else delete c.l1.dataset.ts;
     setText(c.l1, m.timestamp ? ago(m.timestamp) : '');
     const more = [pool, m.tx_count ? txsN(m.tx_count) : '', mf != null ? `~${fmtRate(mf)} sat/vB` : ''].filter(Boolean).join(' · ');
-    c.el.setAttribute('aria-label', `Bloque ${nf.format(m.height)}${pool ? ', ' + pool : ''}${active ? ' (en pantalla)' : ''}`);
-    c.el.title = `${active ? 'En pantalla' : 'Ver el bloque'}: ${more}`;
+    c.el.setAttribute('aria-label', `Bloque ${nf.format(m.height)}${pool ? ', ' + pool : ''}${active ? ' (en pantalla)' : ''}${hs.length ? '. ' + hs.join('. ') : ''}`);
+    c.el.title = `${active ? 'En pantalla' : 'Ver el bloque'}: ${more}${hs.length ? '\n◆ ' + hs.join('\n◆ ') : ''}`;
     const key = m.thumb || 'perfil';                       // la miniatura solo se repinta si cambia
     if (c.drawn !== key) { c.drawn = key; drawThumb(c.cv, m); }
     return c.el;
@@ -1634,6 +1645,9 @@ tools = createTools({
       { label: 'Paleta', options: [
         { label: 'Normal', on: pal === 'std', run: () => setPal('std'), title: 'Índigo → magenta → naranja → amarillo' },
         { label: 'Daltonismo', on: pal === 'cb', run: () => setPal('cb'), title: 'Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde' }] },
+      { label: 'Hitos', options: [
+        { label: 'Sí', on: hitos, run: () => setHitos(true), title: 'Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes' },
+        { label: 'No', on: !hitos, run: () => setHitos(false) }] },
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ].filter(Boolean) },

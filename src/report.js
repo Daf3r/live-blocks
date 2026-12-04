@@ -12,7 +12,7 @@ const short = id => id.slice(0, 6) + '…' + id.slice(-6);
 // box: el <aside>. onTx(txid): abrir una tx. onPool(nombre): resaltar los bloques de ese pool.
 // pools(nombre): [cuántos de los recientes son suyos, cuántos recientes hay]. compare: el comparador
 // (compare.js), que pinta en este mismo panel cuando se le elige un segundo bloque.
-export function createReport({ box, onTx, onPool, pools, onClose, compare }) {
+export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos }) {
   const body = el('div', 'rep-b'), title = el('h2', '', 'Informe'), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', 'Cerrar el informe'); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
@@ -44,6 +44,8 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare }) {
       rows.push(row('Lleno', `${fix(pct, pct >= 99.95 ? 0 : 1)} %`, bar, el('small', '', [fmtVsize(w / 4), n ? nf.format(n) + ' txs' : ''].filter(Boolean).join(' · '))));
     }
     if (med != null) rows.push(row('Fee mediana', `~${fmtRate(med)} sat/vB`, range.length > 1 ? el('small', '', `de ${fmtRate(range[0])} a ${fmtRate(range[range.length - 1])}`) : ''));
+    const hs = hitos?.(meta) || [];
+    if (hs.length) rows.push(el('div', 'r hito', null, el('dt', '', hs.length > 1 ? '◆ Hitos' : '◆ Hito'), el('dd', '', null, ...hs.map(h => el('span', '', h)))));
     // las tres más grandes (por vbytes), sin la coinbase: salen de la maqueta, cuando ya está
     const txs = meta.thumb?.ordered, list = el('ol', 'big');
     if (txs?.length > 1) {

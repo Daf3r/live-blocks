@@ -32,6 +32,12 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 - **Informe del bloque** («Informe» o `i`): pool, recompensa (subsidio + fees), cuánto se llenó, fee
   mediana y sus tres txs más grandes (clic para abrirlas). Sale de lo que ya se tiene del bloque: no
   pide nada. Un clic en el **pool** resalta sus bloques entre los recientes de la tira.
+- **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
+  en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
+  2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
+  los recientes («el más caro de los últimos 15 bloques»: solo se compara con los que hay en memoria,
+  y así se dice). Sale de la altura y de cifras que ya se tienen: no pide ni guarda nada. Se apagan
+  en Herramientas → Ver → Hitos; con la pantalla bloqueada no salen.
 - **Comparar dos bloques** (en el informe, «Comparar con otro bloque…», o en Herramientas): el que
   miras frente a otro, con sus dos mosaicos en la misma escala de color, sus cifras y lo que cambia
   escrito en palabras («6.103 txs menos», «2,5 sat/vB más cara»), no solo con color. Abrirlo no pide
@@ -298,7 +304,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` (hitos apagados), `lb.watch` (los txid que sigues, máx.
   10), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
@@ -319,7 +325,7 @@ reorgs, timeouts y errores en español.
   reutiliza una dirección dentro de la propia tx), el 32 % «Sin indicios», el 17 % «Buena» y el 5 %
   «Media». Versión, locktime 0 y nSequence final no cuentan como huella: los llevan entre el 20 % y
   el 90 % de las txs.
-  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`.
+  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs` y `node tests/hitos.test.mjs`.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
@@ -392,6 +398,7 @@ Antes de desplegar tu propia copia:
 - `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
+- `src/hitos.js` – hitos de un bloque (altura redonda, ajuste, halving, récord entre los recientes)
 - `src/compare.js` – comparador de dos bloques (cifras, mosaicos y diferencias en palabras)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas
 - `src/scene.js` – lienzo: maquetado del mempool por lotes y animaciones
