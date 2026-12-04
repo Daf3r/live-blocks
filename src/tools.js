@@ -1,9 +1,13 @@
-// Menú «Herramientas» y paleta (Ctrl+K): es el mismo panel, con un filtro arriba. Todo lo que
-// tiene atajo está también aquí como botón. Popover en escritorio, hoja inferior en móvil.
+// Menú «Herramientas» y paleta (Ctrl+K): es el mismo panel. Arriba, lo de todos los días en seis
+// fichas («Rápido»); debajo, tres pestañas (Acciones · Ver · Ajustes). Al escribir en el filtro
+// desaparecen fichas y pestañas y queda una sola lista con todo lo que coincide. Todo lo que tiene
+// atajo está también aquí como botón. Popover en escritorio, hoja inferior en móvil.
 // Los grupos se piden cada vez que se abre (pueden cambiar: txs seguidas, modo de color…).
 //
-// Un elemento es { label, note?, kbd?, run, keep? } (acción), { label, options: [{ label, on, run }] }
-// (elección entre varias) o { label, note?, run, del, delLabel } (acción con «quitar»).
+// Un grupo es { title, tab: 'acc' | 'ver' | 'aj', items }. Un elemento es { label, note?, kbd?, run,
+// keep?, quick? } (acción; quick: { icon, label } la sube a las fichas), { label, options: [{ label,
+// on, run }] } (elección entre varias) o { label, note?, run, del, delLabel } (acción con «quitar»).
+import { icon } from './icons.js';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -18,9 +22,37 @@ export function swallow(ev) {
   addEventListener('click', eat, true); addEventListener('pointerup', later, true); addEventListener('pointercancel', done, true);
 }
 
-export function createTools({ btn, groups, onOpen }) {
-  const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back');
-  let opener = null, sub = null;
+const TABS = [['acc', 'Acciones'], ['ver', 'Ver'], ['aj', 'Ajustes']];
+
+// tab: { get(), set(v) } recuerda la última pestaña (solo su nombre)
+export function createTools({ btn, groups, onOpen, tab }) {
+  const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back'), top = $('tools-top');
+  let opener = null, sub = null, cur = TABS.some(t => t[0] === tab?.get()) ? tab.get() : 'acc';
+  const tiles = el('div', 'tl-tiles'), tabs = el('div', 'tl-tabs');
+  tiles.setAttribute('role', 'group'); tiles.setAttribute('aria-label', 'Rápido');
+  tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Secciones');
+  const tabBtn = new Map();
+  for (const [k, name] of TABS) {
+    const b = el('button', 'tl-tab', name); b.type = 'button'; b.id = 'tl-tab-' + k; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'tools-body');
+    b.onclick = () => setTab(k, true);
+    tabBtn.set(k, b); tabs.append(b);
+  }
+  top.append(tiles, tabs);
+  function setTab(k, focus) {
+    cur = k; tab?.set(k);
+    render(); body.scrollTop = 0;
+    if (focus) tabBtn.get(k).focus();
+  }
+  function tile(it) {
+    const b = el('button', 'tl-t'); b.type = 'button';
+    b.append(icon(it.quick.icon), el('span', '', it.quick.label || it.label));
+    if (it.kbd) { const k = el('kbd', '', it.kbd); k.setAttribute('aria-hidden', 'true'); b.append(k); }
+    b.title = it.label + (it.note ? ` · ${it.note}` : '');
+    if (it.quick.on) b.classList.add('on');
+    if (it.off) b.disabled = true;
+    b.onclick = () => { if (!it.keep) close(); it.run(); };
+    return b;
+  }
 
   function item(it, done) {
     if (it.options) {                                   // elección: botones con aria-pressed
@@ -42,6 +74,7 @@ export function createTools({ btn, groups, onOpen }) {
       return row;
     }
     const b = el('button', 'tl-i'); b.type = 'button';
+    if (it.off) b.disabled = true;
     b.append(el('span', 'tl-l', it.label));
     if (it.note) b.append(el('small', '', it.note));
     if (it.kbd) { const k = el('kbd', '', it.kbd); k.setAttribute('aria-hidden', 'true'); b.append(k); }
@@ -56,9 +89,19 @@ export function createTools({ btn, groups, onOpen }) {
 
   function render() {
     if (sub) return;
-    const q = plain(filter.value.trim()), out = [];
-    for (const g of groups()) {
-      const items = g.items.filter(it => !q || plain(`${g.title} ${it.label} ${it.note || ''} ${(it.options || []).map(o => o.label).join(' ')}`).includes(q));
+    const q = plain(filter.value.trim()), out = [], all = groups();
+    // sin filtro: fichas + la pestaña elegida (sin repetir lo que ya está en las fichas)
+    top.hidden = !!q;
+    if (!q) {
+      const act = document.activeElement, ti = [...tiles.children].indexOf(act);
+      tiles.replaceChildren(...all.flatMap(g => g.items).filter(it => it.quick).slice(0, 6).map(tile));
+      if (ti >= 0) (tiles.children[ti] || root).focus();
+      for (const [k, b] of tabBtn) { b.setAttribute('aria-selected', String(k === cur)); b.tabIndex = k === cur ? 0 : -1; }
+      body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', 'tl-tab-' + cur);
+    } else { body.removeAttribute('role'); body.removeAttribute('aria-labelledby'); }
+    for (const g of all) {
+      if (!q && g.tab !== cur) continue;
+      const items = g.items.filter(it => (q ? true : !it.quick) && (!q || plain(`${g.title} ${it.label} ${it.note || ''} ${(it.options || []).map(o => o.label).join(' ')}`).includes(q)));
       if (!items.length && !(g.empty && !q)) continue;
       const sec = el('section', 'tl-g'), h = el('h3', '', g.title);
       sec.append(h, ...items.map(it => item(it)));
@@ -94,7 +137,8 @@ export function createTools({ btn, groups, onOpen }) {
   function show(name, node, onClose) {
     sub = { onClose };
     root.classList.add('see');                           // en móvil, menos velo: la subvista señala cosas en la escena
-    title.textContent = name; back.hidden = false; filter.hidden = true;
+    title.textContent = name; back.hidden = false; filter.hidden = true; top.hidden = true;
+    body.removeAttribute('role'); body.removeAttribute('aria-labelledby');
     body.replaceChildren(node);
     ([...node.querySelectorAll('button,input')].find(n => n.offsetParent && !n.disabled) || root).focus();
   }
@@ -113,8 +157,21 @@ export function createTools({ btn, groups, onOpen }) {
   back.onclick = () => home();
   filter.addEventListener('input', render);
   root.addEventListener('keydown', ev => {
-    const focusable = [...root.querySelectorAll('input:not([hidden]),button:not([hidden]),select')].filter(n => n.offsetParent);
-    const i = focusable.indexOf(document.activeElement);
+    const focusable = [...root.querySelectorAll('input:not([hidden]),button:not([hidden]),select')].filter(n => n.offsetParent && n.tabIndex >= 0);
+    const act = document.activeElement, i = focusable.indexOf(act);
+    // fichas (rejilla de 3 columnas) y pestañas: también con ← → ; ↑ ↓ saltan de fila
+    if (!sub && ev.key.startsWith('Arrow') && (act?.classList.contains('tl-t') || act?.classList.contains('tl-tab'))) {
+      const T = [...tiles.children], k = T.indexOf(act), dx = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0, dy = ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowUp' ? -1 : 0;
+      ev.preventDefault(); ev.stopPropagation();
+      if (k >= 0) {
+        if (dx) T[(k + dx + T.length) % T.length].focus();
+        else if (T[k + dy * 3]) T[k + dy * 3].focus();
+        else (dy > 0 ? tabBtn.get(cur) : filter).focus();
+      } else if (dx) { const n = TABS.findIndex(t => t[0] === cur); setTab(TABS[(n + dx + TABS.length) % TABS.length][0], true); }
+      else if (dy < 0) (T[Math.min(T.length - 1, 3)] || filter).focus();
+      else (body.querySelector('button') || filter).focus();
+      return;
+    }
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (sub) home(); else close(); }
     else if (ev.key === 'Enter' && document.activeElement === filter) {
       // Enter en el filtro pulsa lo primero que queda; si es una elección (Sí/No…), la opción que no está puesta

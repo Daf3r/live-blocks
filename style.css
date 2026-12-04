@@ -474,7 +474,7 @@ body.klock .rec{display:none}
 #banner .acts>[aria-busy]{animation:blink 1s steps(2) infinite;cursor:progress}
 
 /* ---------- Herramientas / paleta (Ctrl+K): mismo lenguaje que el panel de tx ---------- */
-.tlp{position:absolute;right:10px;top:8px;z-index:9;width:min(330px,calc(100% - 20px));max-height:calc(100% - 16px);display:flex;flex-direction:column;outline:none;overflow:hidden;
+.tlp{position:absolute;right:10px;top:8px;z-index:9;width:min(348px,calc(100% - 20px));max-height:calc(100% - 16px);display:flex;flex-direction:column;outline:none;overflow:hidden;
   background:linear-gradient(180deg,var(--s7),var(--s8));border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.7),0 0 0 1px rgba(247,147,26,.08)}
 .tlp[hidden]{display:none}
 .tlp.in{animation:tlIn .18s ease-out}
@@ -488,6 +488,22 @@ body.klock .rec{display:none}
 #tools-q:focus{border-color:var(--or);box-shadow:0 0 0 3px rgba(247,147,26,.15)}
 #tools-q::placeholder{color:var(--mute)}
 .tl-b{overflow-y:auto;overscroll-behavior:contain;padding:2px 8px 10px;scrollbar-width:thin;scrollbar-color:var(--sb) transparent}
+/* «Rápido»: seis fichas con icono; debajo, las pestañas */
+.tl-top{flex:0 0 auto}.tl-top[hidden]{display:none}
+.tl-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 12px 10px}
+.tl-t{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:64px;padding:9px 4px 7px;border:1px solid var(--line2);border-radius:10px;
+  background:var(--panel);color:var(--fg);font:600 11px/1.15 var(--sans);text-align:center;transition:border-color .15s,background .15s}
+.tl-t .ico{flex:0 0 auto;color:var(--or)}
+.tl-t kbd{position:absolute;top:4px;right:4px}
+.tl-t:hover:not(:disabled),.tl-t:focus-visible{border-color:var(--or);background:rgba(247,147,26,.1);outline:none}
+.tl-t:focus-visible{box-shadow:0 0 0 2px rgba(247,147,26,.35)}
+.tl-t.on{border-color:var(--or);background:rgba(247,147,26,.16)}
+.tl-t:disabled,button.tl-i:disabled{opacity:.4;cursor:default}
+.tl-tabs{display:flex;margin:0 12px;border-bottom:1px solid var(--line)}
+.tl-tab{flex:1;padding:8px 4px 9px;border:0;margin-bottom:-1px;background:none;color:var(--dim);font:700 10.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;transition:color .15s}
+.tl-tab[aria-selected="true"]{color:var(--or);border-bottom:2px solid var(--or);padding-bottom:7px}
+.tl-tab:hover{color:var(--fg)}.tl-tab[aria-selected="true"]:hover{color:var(--or)}
+.tl-tab:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--or);border-radius:6px 6px 0 0}
 .tl-g h3{font:700 9.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);padding:10px 8px 4px}
 .tl-i{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--fg);font:13px var(--sans);text-align:left}
 button.tl-i:hover,button.tl-i:focus-visible{background:rgba(247,147,26,.1);outline:none}
@@ -1124,13 +1140,15 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .txv,.txv.left{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:88dvh;z-index:12;border-radius:18px 18px 0 0;border-bottom:0;
     padding-bottom:env(safe-area-inset-bottom);box-shadow:0 0 0 100vmax rgba(0,0,0,.62),0 0 0 1px rgba(247,147,26,.14)}
   .txv.in,.txv.left.in{animation-name:txvUp}.txv.out{animation-name:txvDown}
-  .tlp{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:82dvh;z-index:13;border-radius:18px 18px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom);
+  .tlp{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:88dvh;z-index:13;border-radius:18px 18px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom);
     box-shadow:0 0 0 100vmax rgba(0,0,0,.62),0 0 0 1px rgba(247,147,26,.14)}
   .tlp.in{animation:txvUp .22s ease-out}
   .tlp.see{box-shadow:0 0 0 100vmax rgba(0,0,0,.18),0 0 0 1px rgba(247,147,26,.14);transition:box-shadow .2s}
   .adv-in input{font-size:16px;width:84px;min-height:40px}.adv-u button{min-height:40px}
   .tl-i{min-height:44px;font-size:14px}.sgc button{min-height:36px;padding:6px 12px}.tl-del{flex-basis:44px;height:44px}
   .tl-h{padding-top:14px}#tools-q{font-size:16px}
+  .tlp:not(.see){height:min(88dvh,760px)}             /* la hoja no cambia de alto al cambiar de pestaña */
+  .tl-t{min-height:70px;font-size:12px}.tl-t .ico{width:25px;height:25px}.tl-tab{min-height:44px;font-size:11.5px}.tl-t kbd{display:none}
   .prob-a .btn{min-height:44px;padding:0 16px;font-size:13px}
   .txv-grab{display:block;position:relative;z-index:1;flex:0 0 auto;align-self:center;width:120px;height:44px;margin-bottom:-34px;padding:0;border:0;background:none}
   .txv-grab::before{content:"";position:absolute;left:50%;top:9px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line2)}

@@ -1862,9 +1862,10 @@ async function copyLink() {
 tools = createTools({
   btn: $('tools-btn'),
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },
+  tab: { get: () => store.get('lb.tab'), set: v => { if (v === 'acc') store.del('lb.tab'); else store.set('lb.tab', v); } },
   groups: () => [
-    { title: 'Ver', items: [
-      { label: kiosk ? 'Salir del modo pantalla' : 'Modo pantalla', note: kiosk ? '' : 'inmersivo', kbd: 'k', run: () => setKiosk(!kiosk) },
+    { title: 'Pantalla', tab: 'ver', items: [
+      { label: kiosk ? 'Salir del modo pantalla' : 'Modo pantalla', note: kiosk ? '' : 'inmersivo', kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? 'Salir de pantalla' : 'Modo pantalla', on: kiosk } },
       canFull && { label: document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa', kbd: 'f', run: toggleFull },
       pip.supported && !kLock && { label: pip.open ? 'Cerrar la ventana flotante' : 'Ventana flotante', note: pip.open ? '' : 'siempre encima', run: () => pip.toggle() },
       kiosk && { label: 'Bloquear la pantalla', note: 'solo mirar · Esc sale', run: () => setKiosk(true, true) },
@@ -1877,6 +1878,27 @@ tools = createTools({
       { label: 'Paleta', options: [
         { label: 'Normal', on: pal === 'std', run: () => setPal('std'), title: 'Índigo → magenta → naranja → amarillo' },
         { label: 'Daltonismo', on: pal === 'cb', run: () => setPal('cb'), title: 'Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde' }] },
+      band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
+        : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
+    ].filter(Boolean) },
+    { title: 'Bloque', tab: 'acc', items: [
+      { label: 'Informe', note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report' } },
+      { label: 'Comparar con otro bloque', off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: 'Comparar' } }] },
+    { title: 'Mempool y fee', tab: 'acc', items: [
+      { label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open(), quick: { icon: 'trend' } },
+      { label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open(), quick: { icon: 'fee' } },
+      { label: 'Pulso de la red', note: 'ritmo · halving', keep: true, run: () => pulse.open() },
+      alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },
+    { title: 'Transacciones', tab: 'acc', items: [
+      { label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() },
+      ...(demo ? [] : watch.list.map(w => ({ label: watch.short(w.id), note: watch.describe(w), run: () => txv.open(w.id), del: () => watch.remove(w.id), delLabel: 'Dejar de seguir' }))),
+      !demo && watch.list.length && { label: 'Borrar la lista de seguidas', note: `${watch.list.length} de 10`, keep: true, run: () => watch.clear() }].filter(Boolean) },
+    { title: 'Compartir', tab: 'acc', items: [
+      { label: 'Imagen…', note: 'PNG para redes', run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: 'Imagen' } },
+      video?.supported && (video.isOn ? { label: 'Parar la grabación', run: () => video.stop() }
+        : { label: 'Vídeo de 10 s', note: `${video.ext.toUpperCase()} · local`, run: () => video.start() }),
+      { label: 'Copiar enlace de esta vista', run: copyLink }].filter(Boolean) },
+    { title: 'Escena', tab: 'aj', items: [
       { label: 'Hitos', options: [
         { label: 'No', on: !hitos, run: () => setHitos(false) },
         { label: 'Sí', on: hitos, run: () => setHitos(true), title: 'Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes' }] },
@@ -1886,37 +1908,16 @@ tools = createTools({
       sound.supported && { label: 'Sonido', options: [
         { label: 'No', on: !sound.on, run: () => sound.set(false) },
         { label: 'Sí', on: sound.on, run: () => sound.set(true), title: 'Un aviso corto y suave cuando se mina un bloque (y con los hitos y cometas, si están encendidos). Al encenderlo suena la muestra' }] },
-      band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
-        : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ].filter(Boolean) },
-    viewing && { title: 'Bloque', items: [
-      { label: 'Informe', note: '#' + nf.format(viewing.height), kbd: 'i', run: () => toggleReport(true) },
-      { label: 'Comparar con otro bloque', run: () => startCompare() }] },
-    { title: 'Mempool', items: [{ label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open() },
-      { label: 'Pulso de la red', note: 'ritmo · ajuste · halving', keep: true, run: () => pulse.open() }] },
-    { title: 'Fee', items: [{ label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open() },
-      alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },
-    { title: 'Buscar', items: [{ label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() }] },
-    !demo && { title: 'Seguir', empty: 'Abre una tx sin confirmar y pulsa «Seguir».', items: [
-      ...watch.list.map(w => ({ label: watch.short(w.id), note: watch.describe(w), run: () => txv.open(w.id), del: () => watch.remove(w.id), delLabel: 'Dejar de seguir' })),
-      ...(watch.list.length ? [
-        watch.notify.supported && { label: 'Avisar al confirmarse', options: [
-          { label: 'No', on: !watch.notify.on, run: () => watch.notify.set(false) },
-          { label: 'Sí', on: watch.notify.on, title: 'Una notificación del navegador, solo si la pestaña no está a la vista',
-            run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.blocked ? 'El navegador tiene bloqueadas las notificaciones de esta página.' : 'Sin permiso, sin aviso.'); }) }] },
-        { label: 'Borrar la lista', note: `${watch.list.length} de 10`, keep: true, run: () => watch.clear() },
-      ] : []),
-    ].filter(Boolean) },
-    { title: 'Compartir', items: [
-      { label: 'Imagen…', note: 'PNG para redes', run: () => shot.open(txv.isOpen ? 'tx' : 'pool') },
-      video?.supported && (video.isOn ? { label: 'Parar la grabación', run: () => video.stop() }
-        : { label: 'Vídeo de 10 s', note: `${video.ext.toUpperCase()} · se queda en tu equipo`, run: () => video.start() }),
-      { label: 'Copiar enlace de esta vista', run: copyLink }].filter(Boolean) },
-    { title: 'Ajustes', items: [
+    { title: 'Ajustes', tab: 'aj', items: [
+      !demo && watch.notify.supported && { label: 'Avisar al confirmarse', options: [
+        { label: 'No', on: !watch.notify.on, run: () => watch.notify.set(false) },
+        { label: 'Sí', on: watch.notify.on, title: 'Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista',
+          run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.blocked ? 'El navegador tiene bloqueadas las notificaciones de esta página.' : 'Sin permiso, sin aviso.'); }) }] },
       { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
       { label: 'Copiar diagnóstico', note: 'sin datos personales', run: copyDiag },
-    ] },
+    ].filter(Boolean) },
   ].filter(Boolean),
 });
 // Imagen para compartir (mempool, bloque o tx): se dibuja aquí, con el dominio público como único sello
