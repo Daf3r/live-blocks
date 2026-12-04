@@ -1101,9 +1101,9 @@ export class Scene {
     else if (this.frontier && !this.flight && !reduceMotion.matches && now - (this.fRest || 0) > 6500) this.fLight = now;
 
     // velo del resaltado: entra tras una pausa corta sobre la misma zona y sale al apartar el puntero
-    const hT = this.hoverEnt && !this.flight && (this.hv > 0 || now - this.hovAt > 260) ? 1 : 0;
+    const hE = this.hoverEnt || this.selEnt, hT = hE && !this.flight && (this.hv > 0 || now - this.hovAt > 350) ? 1 : 0;
     if (this.hv !== hT) this.hv = reduceMotion.matches ? hT : hT ? Math.min(1, this.hv + dt * 7) : Math.max(0, this.hv - dt * 5);
-    const hMoving = this.hv !== hT || (this.hoverEnt && !this.hv);
+    const hMoving = this.hv !== hT || (hE && !this.hv && !this.flight);
     const busy = this.dirty || hMoving || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
       || fMoving || this.fGlow > 0 || this.fLight || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet || this.threads.length;
@@ -1524,10 +1524,10 @@ export class Scene {
       c.lineWidth = w + 2; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r);
       c.lineWidth = w; c.strokeStyle = col; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r);
     };
-    const hv = this.hv, he = this.hoverEnt;
+    const hv = this.hv, he = this.hoverEnt || this.selEnt;
     if (hv > 0.01) {                                     // el resto, atenuado: un velo y la tx señalada otra vez encima
       const P = this.poolRect, S = this.box;
-      c.fillStyle = `rgba(5,5,5,${0.45 * hv})`;
+      c.fillStyle = `rgba(5,5,5,${0.38 * hv})`;
       if (P) c.fillRect(P.x - 1, P.y - 1, P.w + 2, P.h + 2);
       if (S) c.fillRect(S.x, S.y, S.w, S.h);
       if (he && he.vis && !he.dead && he.a > 0.05) { const h = he.s / 2; c.fillStyle = he.col; c.fillRect(he.x - h, he.y - h, he.s, he.s); }
@@ -1662,7 +1662,7 @@ export class Scene {
   // ---------- interacción ----------
   // Al pararse sobre una tx (un instante, para que cruzar la escena no la apague) el resto se atenúa.
   setHover(e) { if (e !== this.hoverEnt) { if (e && !this.hoverEnt) this.hovAt = performance.now(); this.hoverEnt = e; this.dirty = true; } }
-  select(e) { if (e !== this.selEnt) { this.selEnt = e; this.dirty = true; } }
+  select(e) { if (e !== this.selEnt) { if (e && !this.selEnt && !this.hoverEnt) this.hovAt = performance.now(); this.selEnt = e; this.dirty = true; } }      // con el teclado, lo mismo
 
   all(fn) {
     for (const e of this.block.ents) fn(e);
