@@ -1403,11 +1403,22 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   body>header{padding-left:max(var(--pad),env(safe-area-inset-left));padding-right:max(var(--pad),env(safe-area-inset-right))}
   body>footer{padding-left:max(var(--pad),env(safe-area-inset-left));padding-right:max(var(--pad),env(safe-area-inset-right));padding-bottom:max(8px,env(safe-area-inset-bottom))}
 }
-/* móvil apaisado (muy poca altura): manda la escena; las cifras y la leyenda vuelven al girar */
+/* móvil apaisado o ventana muy ampliada (muy poca altura): manda la escena. De las cifras quedan las dos que
+   importan —la altura y la fee del próximo bloque—, en la misma fila que la marca; las demás y la leyenda vuelven al girar */
 @media (max-height:480px) and (orientation:landscape){
-  body>header .stats,body>footer .legend{display:none}
+  body>footer .legend{display:none}
+  body>header .stats{order:0!important;flex:0 1 auto!important;display:flex!important;gap:16px;margin:0 auto 0 6px;padding:0;border:0;overflow:visible}
+  body>header .stats .st:not(#st-height):not(:has(#s-fast)){display:none!important}
+  body>header .stats .st{padding:0;border:0}body>header .stats #s-ago,body>header .stats .arr{display:none}
   #back span{display:none}
 }
+@media (max-height:480px) and (orientation:landscape) and (max-width:600px){      /* sin sitio para los rótulos: solo las dos cifras */
+  body>header .stats{gap:10px;margin-left:0}body>header .stats dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body>header .stats .st dd,body>header .stats .st.hero dd{font-size:13px}body>header .stats u{font-size:9px}
+  #blk-img{display:none}      /* el rótulo del bloque no da para dos botones: «Imagen» sigue en Herramientas */
+}
+@media (max-height:340px) and (orientation:landscape){#feed{display:none}}      /* tan bajo, «Entrando» caía encima de las cifras del mempool */
+
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* …salvo lo que usa una animación solo para esperar: el aviso de «va lento» sigue saliendo a los 5 s, sin moverse */
 @media (prefers-reduced-motion:reduce){.sk-t.slow{animation:skSlow .01s 5s forwards!important}}
