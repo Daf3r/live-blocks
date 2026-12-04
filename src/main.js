@@ -1329,6 +1329,8 @@ function poolLabel() {
     press.title = `${nf.format(nq)} bloques de cola (${fmtVsize(mem.vsize)}, ${nf.format(mem.count)} txs) · próximo bloque desde ${fmtRate(P.cut)} sat/vB. ${PRESS[lvl][1]}`;
     press.setAttribute('aria-label', `Mempool ${PRESS[lvl][0].toLowerCase()}: ${press.title}`);
   }
+  // favicon vivo: el icono de la pestaña se calienta con el mempool (cuatro SVG estáticos del propio sitio)
+  if (P && lvl !== pressLvl) $('icon').href = lvl ? `favicon-${lvl}.svg` : 'favicon.svg';
   pressLvl = lvl;
   const th = $('thermo');
   th.hidden = !P;
