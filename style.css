@@ -546,7 +546,7 @@ body.klock .rec{display:none}
 .lq-pop b{display:block;margin-bottom:3px;font:800 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--or)}
 .lq-pop .lq-m{margin-top:5px;color:var(--dim)}
 .lq-more{margin-top:5px;padding:2px 0;border:0;background:none;color:var(--or);font:600 11.5px var(--sans)}.lq-more:hover{text-decoration:underline}
-.gl-q{display:block;width:calc(100% - 16px);margin:0 8px 8px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:13px var(--sans);color:var(--fg);outline:none}.gl-q:focus{border-color:var(--or)}
+.gl-q{display:block;width:calc(100% - 16px);margin:0 8px 8px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:13px var(--sans);color:var(--fg);outline:none}.gl-q:focus{border-color:var(--or);box-shadow:0 0 0 3px rgba(247,147,26,.15)}
 .gl dt[hidden],.gl dd[hidden]{display:none}@media (max-width:760px){.gl-q{font-size:16px}}
 .gl{padding:0 8px 10px}.gl dt{margin-top:11px;font:700 12.5px var(--sans);color:var(--fg)}.gl dt:first-child{margin-top:2px}
 .gl dd{margin:2px 0 0;font:12.5px/1.4 var(--sans);color:var(--dim)}.gl dd small{display:block;margin-top:1px;font-size:11.5px;color:var(--mute)}
@@ -878,7 +878,7 @@ dialog .state dd .cmp:hover{color:var(--or3)}
 dialog .state dd small{font:500 11px var(--sans);color:var(--dim);margin-left:6px}
 @media (max-width:340px){dialog .state{grid-template-columns:1fr}}
 dialog input[type=text]{width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:7px;padding:9px 11px;font:13px var(--mono);outline:none}
-dialog input[type=text]:focus{border-color:var(--or)}
+dialog input[type=text]:focus{border-color:var(--or);box-shadow:0 0 0 3px rgba(247,147,26,.15)}
 dialog input[aria-invalid="true"]{border-color:var(--err)}
 dialog .err{color:var(--err2);font-size:12px;margin:8px 0 0}
 dialog code{font:12px var(--mono);color:var(--fg)}
@@ -1491,6 +1491,7 @@ html.hc.light main{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
   .blk.active,.io-t[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
   .txv-f button[aria-pressed="true"],.pool[aria-pressed="true"]{text-decoration:underline}
   .ll-s.on,.ll-confs i.on{background:Highlight;border-color:Highlight}.ll-s.on span{font-weight:900}
+  :focus-visible{outline:2px solid Highlight!important;outline-offset:1px}      /* el foco que aquí era un cambio de color o un halo: el sistema los borra */
 }
 @media (forced-colors:active) and (max-width:760px){#search:not(:focus-within) input{text-indent:-999px}}      /* la lupa plegada: su texto «transparente» lo pintaría el sistema */
 
