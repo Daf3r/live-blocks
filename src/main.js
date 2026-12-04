@@ -482,7 +482,7 @@ const onStatus = s => {
   // verde solo con conexión viva Y algún dato real en pantalla; hasta entonces, a la espera
   dot.className = 'dot ' + ({ ok: gotData ? 'on' : 'wait', degraded: 'warn', error: 'err' }[s.state] || 'wait') + (src.onBackup ? ' bk' : '');
   lastStatus = s;
-  const txt = { ok: !gotData ? 'Conectando…' : src.onBackup ? `En vivo por el respaldo (${hostTxt()})` : 'Conectado en vivo', degraded: 'Conexión parcial: reintentando', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
+  const txt = { ok: !gotData ? 'Conectando…' : src.onBackup ? `En vivo por el respaldo (${hostTxt()})` : 'En vivo · tick tock', degraded: 'Conexión a medias: insistiendo…', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
   dot.title = s.error ? `${txt} · ${s.error}` : txt;
   dot.setAttribute('aria-label', dot.title);
   clearTimeout(errTimer);
@@ -578,6 +578,7 @@ function setFee(id, rate) {
 }
 // ---------- ticker: el lema de la cabecera cede el sitio unos segundos al último evento ----------
 const TAGLINE = $('tagline').textContent;
+let slowFor = null;
 let tickT, tickFee = null, tickFeeT = -1e9, tickHold = 0;
 function ticker(msg, block) {
   if (block) tickHold = performance.now() + 6000;            // el bloque manda: nada lo pisa mientras se lee
@@ -1312,6 +1313,9 @@ setInterval(() => {
   document.querySelectorAll('.ago[data-ts]').forEach(el => { el.textContent = ago(+el.dataset.ts); });
   const top = chain[0];
   if (top?.timestamp) $('s-ago').textContent = clock(top.timestamp);
+  // media hora sin bloque: el ticker lo comenta (una vez por bloque)
+  if (top?.timestamp && gotData && connState === 'ok' && slowFor !== top.id && Date.now() / 1000 - top.timestamp >= 1800 && Date.now() / 1000 - top.timestamp < 7200
+    && ticker('30 min sin bloque · paciencia')) slowFor = top.id;
   if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
   txv.tick(); watch?.update();
   $('blk-img').hidden = !viewing?.thumb || !!scene.flight;   // «Imagen» del bloque: cuando ya está montado
@@ -1391,14 +1395,14 @@ function poolLabel() {
     setKids(deep.querySelector('div'), !scene.projMode
       ? [el('b', '', arrow + ' ', num(mem.count), ' txs'), el('span', '', `el mempool entero · ${fmtVsize(mem.vsize)}`)]
       : rest < 50 || restVs < 50_000        // casi vacío: todo lo que espera cabe en el próximo bloque
-      ? [el('b', '', '✓ MEMPOOL LIMPIO'), el('span', '', 'todo cabe en el próximo bloque')]
+      ? [el('b', '', '✓ MEMPOOL LIMPIO'), el('span', '', 'todo cabe en el próximo bloque: fees de saldo')]
       : [el('b', '', arrow + ' +', num(rest), ' txs'),
         nb < 1 ? el('span', '', slim ? '< 1 bloque' : 'menos de 1 bloque de cola') : el('span', '', '≈ ', num(nb), ` ${nb === 1 ? 'bloque' : 'bloques'}${slim ? '' : ' de cola'}`)]);
   }
   if (!show) { $('qh').hidden = true; $('trm').hidden = true; }
   const empty = !scene.pool.size;
   $('pool-empty').hidden = !empty;
-  if (empty) setKids($('pool-empty').querySelector('div'), scene.block.ents.length ? ['Esperando transacciones…']
+  if (empty) setKids($('pool-empty').querySelector('div'), scene.block.ents.length ? ['Silencio en la red… esperando txs']
     : [`Conectando con ${connName()}…`, stale ? el('small', 'old', `últimas cifras: ${ago(stale / 1000)}`) : '']);
   ghosts();
 }
