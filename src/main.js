@@ -2229,8 +2229,9 @@ $('q-follow').onclick = () => {
 };
 // Un solo buscador: txid, altura o hash de bloque. Solo consulta al enviar (nunca mientras escribes).
 let finding = 0, toldPriv = false;
+for (const ev of ['input', 'blur']) $('q').addEventListener(ev, () => $('q').classList.remove('bad'));   // el rojo del error no se queda puesto
 async function find(raw) {
-  const input = $('q'), q = raw.trim().toLowerCase().replace(/^#/, '').replace(/(\d)[.\s](?=\d{3}\b)/g, '$1');
+  const input = $('q'), q = raw.trim().toLowerCase().replace(/^#/, '').replace(/(\d)[.,\s](?=\d{3}\b)/g, '$1');
   const isId = /^[0-9a-f]{64}$/.test(q), isH = /^\d{1,8}$/.test(q);
   if (!isId && !isH) {
     input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad');
