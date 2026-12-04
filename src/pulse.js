@@ -80,7 +80,7 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
     if (P) {
       ui.pv.textContent = mmss(P.avg);
       const pct = Math.round(Math.abs(P.luck - 1) * 100);
-      ui.pt.textContent = `últimos ${P.n} bloques · ${pct < 3 ? 'al ritmo esperado (10 min)' : `un ${pct} % más ${P.luck > 1 ? 'rápido' : 'lento'} de lo esperado`}`;
+      ui.pt.textContent = `últimos ${P.n} bloques, una barra cada uno · ${pct < 3 ? 'al ritmo esperado (10 min)' : `un ${pct} % más ${P.luck > 1 ? 'rápido' : 'lento'} de lo esperado`}`;
       const s = [...ts].sort((a, b) => a - b), iv = s.slice(1).map((t, i) => Math.max(0, t - s[i])), max = Math.max(1200, ...iv);
       ui.pbars.replaceChildren(...iv.map(v => { const b = el('i', v > 600 ? 'slow' : ''); b.style.height = Math.max(4, v / max * 100).toFixed(0) + '%'; b.title = mmss(v); return b; }));
       ui.pbars.style.setProperty('--ten', (600 / max * 100).toFixed(1) + '%');
@@ -94,7 +94,7 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
       ui.dv.textContent = `${D.change >= 0 ? '+' : '−'}${fix(Math.abs(D.change), 1)} %`; ui.dv.className = 'pu-v num ' + (D.change >= 0 ? 'up' : 'dn');
       const left = D.remainingBlocks, when = D.estimatedRetargetDate > Date.now() ? new Date(D.estimatedRetargetDate) : null;
       ui.dt.textContent = `en ${nf.format(left)} bloques` + (when ? ` · ≈ ${dayFmt.format(when)}` : '');
-      ui.dn.textContent = `Estimación: en esta época los bloques salen cada ${mmss(D.timeAvg / 1000)} de media. Cambia hasta el último bloque.`;
+      ui.dn.textContent = `Estimación · media de la época: ${mmss(D.timeAvg / 1000)} por bloque`;
     }
     // --- halving ---
     ui.halv.hidden = !E;
@@ -115,7 +115,7 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
       ui.mbar.hidden = ui.mn.hidden = use == null;
       if (use != null) {
         ui.mbar.style.setProperty('--x', (use * 100).toFixed(1) + '%');
-        ui.mn.textContent = `Memoria usada: ${Math.round(use * 100)} % de ${nf.format(Math.round(M.max / 1e6))} MB. Al llenarse sube el mínimo.`;
+        ui.mn.textContent = `Memoria: ${Math.round(use * 100)} % de ${nf.format(Math.round(M.max / 1e6))} MB`;
         ui.mbar.setAttribute('aria-label', ui.mn.textContent);
       }
     }
