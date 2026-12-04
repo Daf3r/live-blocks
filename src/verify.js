@@ -96,6 +96,9 @@ export async function verifyBlock({ id, header, txids, prevId = null, isGenesis 
   }
   const hash = bytesToHex(flip(await sha256d(h.bytes)));
   out.hash = { ok: hash === id, got: hash };
+  // Si el encabezado no es el de este bloque, lo demás no diría nada de él (un encabezado ajeno
+  // puede tener su prueba de trabajo en regla): se deja sin comprobar.
+  if (!out.hash.ok) { for (const k of ['pow', 'merkle', 'prev']) out[k].why = 'encabezado ajeno'; return out; }
   const target = bitsToTarget(h.bits);
   out.pow = target == null ? { ok: false, why: 'bits no válidos' } : { ok: BigInt('0x' + hash) <= target, zeros: hash.length - hash.replace(/^0+/, '').length };
   if (Array.isArray(txids) && txids.length) {

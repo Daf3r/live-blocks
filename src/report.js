@@ -29,7 +29,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
   const MARK = { true: ['✓', 'ok', 'Correcto: '], false: ['✗', 'bad', 'No cuadra: '], null: ['–', 'na', 'Sin comprobar: '] };
   const WHY = { 'sin encabezado': 'el servidor no dio el encabezado', 'encabezado no válido': 'el encabezado que dio el servidor no mide 80 bytes',
     'sin lista de txs': 'el servidor no dio la lista de txs', 'lista de txs no válida': 'la lista de txs no es válida', 'bits no válidos': 'el objetivo del encabezado no es válido',
-    'anterior no cargado': 'el bloque anterior no está cargado aquí' };
+    'anterior no cargado': 'el bloque anterior no está cargado aquí', 'encabezado ajeno': 'ese encabezado no es el de este bloque' };
   function verifyNode(meta) {
     let c = checks.get(meta.id);
     if (c) return c.node;
@@ -54,10 +54,11 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
           : r.prev.ok ? `Apunta al bloque anterior, ${prevN}` : r.prev.ok === false ? `No apunta al ${prevN} que tienes cargado` : 'Enlace con el anterior' + why('prev')));
       const all = [r.hash.ok, r.pow.ok, r.merkle.ok, r.prev.ok], bad = all.includes(false), part = all.includes(null);
       say.className = 'vf-s' + (bad ? ' bad' : '');
-      say.replaceChildren(el('b', '', bad ? 'Algo no cuadra con lo que da este servidor.' : part ? 'Lo comprobado lo has comprobado tú, no tu servidor.' : 'Lo has comprobado tú, no tu servidor.'),
+      say.replaceChildren(el('b', '', bad ? 'Algo no cuadra con lo que da este servidor.' : part ? 'Lo que sale con ✓ lo has comprobado tú, no tu servidor.' : 'Lo has comprobado tú, no tu servidor.'),
         ' No valida las firmas ni los scripts: eso lo hace tu nodo.');
       say.hidden = false;
-      if (part && !bad) { go.disabled = false; go.textContent = 'Reintentar'; } else go.hidden = true;
+      if (part && !bad) { go.disabled = false; go.textContent = 'Reintentar'; }
+      else { const had = document.activeElement === go; go.hidden = true; if (had) { say.tabIndex = -1; say.focus({ preventScroll: true }); } }   // el foco no se pierde con el botón
     };
     checks.set(meta.id, { node });
     if (checks.size > 6) checks.delete(checks.keys().next().value);

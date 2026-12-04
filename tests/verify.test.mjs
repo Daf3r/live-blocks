@@ -61,10 +61,15 @@ test('verifyBlock: génesis, 170 y 586 pasan las cuatro', async () => {
 test('verifyBlock detecta cada mentira por separado', async () => {
   // otro id
   let r = await verifyBlock({ id: GEN.id, header: B170.header, txids: B170.txids, prevId: B170.prev });
-  assert.deepEqual([r.hash.ok, r.pow.ok, r.merkle.ok, r.prev.ok], [false, true, true, true]);
-  // nonce cambiado: ni el id ni la prueba de trabajo
+  assert.deepEqual([r.hash.ok, r.pow.ok, r.merkle.ok, r.prev.ok], [false, null, null, null]);   // un encabezado ajeno (aunque válido) no dice nada de este bloque
+  assert.equal(r.pow.why, 'encabezado ajeno');
+  // nonce cambiado: ya no es el encabezado de ese id
   r = await verifyBlock({ id: B170.id, header: B170.header.slice(0, 152) + '00000000', txids: B170.txids, prevId: B170.prev });
-  assert.equal(r.hash.ok, false); assert.equal(r.pow.ok, false); assert.equal(r.merkle.ok, true);
+  assert.deepEqual([r.hash.ok, r.pow.ok], [false, null]);
+  // un «bloque» coherente pero sin trabajo: el id es el hash de su encabezado, y no baja del objetivo
+  const lazy = B170.header.slice(0, 152) + '00000000', lazyId = bytesToHex((await sha256d(hexToBytes(lazy))).reverse());
+  r = await verifyBlock({ id: lazyId, header: lazy, txids: B170.txids, prevId: B170.prev });
+  assert.deepEqual([r.hash.ok, r.pow.ok, r.merkle.ok, r.prev.ok], [true, false, true, true]);
   // una tx cambiada, quitada o en otro orden
   for (const ids of [[B170.txids[0], GEN.txids[0]], [B170.txids[0]], [...B170.txids].reverse()]) {
     r = await verifyBlock({ id: B170.id, header: B170.header, txids: ids, prevId: B170.prev });
