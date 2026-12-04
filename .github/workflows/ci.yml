@@ -1,0 +1,25 @@
+# Lo mínimo: los tests puros y una comprobación de que nada mete HTML sin sanear.
+# Sin dependencias que instalar: el proyecto no tiene package.json.
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: node --test tests/*.mjs
+      - name: Sin innerHTML, insertAdjacentHTML ni eval en src/
+        # Las líneas que son solo comentario no cuentan (hay comentarios que nombran innerHTML para decir que no se usa).
+        run: |
+          if grep -rnE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|(^|[^.[:alnum:]_])eval\(|new Function' src/ | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|/\*|\*)'; then
+            echo "::error::Los datos entran por textContent: nada de innerHTML, insertAdjacentHTML ni eval."
+            exit 1
+          fi
