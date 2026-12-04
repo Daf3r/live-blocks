@@ -163,6 +163,12 @@
   <form method="dialog">
     <h2 id="cfg-t">Servidores</h2>
     <p class="srv"><span>Principal</span><b id="cfg-main">mempool.polarzero.dev</b><i id="cfg-def">por defecto</i></p>
+    <dl id="cfg-state" class="state" aria-label="Estado de la conexión" hidden>
+      <div><dt>Estado</dt><dd id="st-now">…</dd></div>
+      <div class="w"><dt>Altura</dt><dd id="st-h">—</dd></div>
+      <div><dt>Latencia</dt><dd id="st-lat">—</dd></div>
+      <div><dt>WebSocket</dt><dd id="st-ws">—</dd></div>
+    </dl>
     <label class="fld" for="cfg-url">Tu propio mempool</label>
     <input id="cfg-url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://… (vacío = por defecto)" aria-describedby="cfg-err cfg-hint">
     <p id="cfg-err" class="err" role="alert" hidden>URL no válida: solo <code>https://</code> (o <code>http://localhost</code>).</p>

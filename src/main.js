@@ -35,6 +35,7 @@ const hostOf = u => u.replace(/^https?:\/\//, '');
 const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
 const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
 let host = demo ? 'demo' : hostOf(base);
+const subject = base === DEFAULT_API || base === PUBLIC_API ? 'El servidor' : 'Tu nodo';   // de quién se habla en los avisos
 // Color: ?color=auto|abs manda sobre lo guardado; cualquier otro valor se ignora (y sale de la URL).
 const askedColor = params.get('color'), badColor = askedColor != null && askedColor !== 'auto' && askedColor !== 'abs';
 if (badColor) params.delete('color');
@@ -58,7 +59,7 @@ function serverLabel() {
   b.classList.toggle('bk', bk);
   $('api-label').classList.toggle('keep', bk);
   requestAnimationFrame(() => queueFit());          // el rótulo cambia de ancho: la cabecera se reajusta
-  b.title = bk ? `${hostOf(base)} no responde: usando el respaldo y reintentando` : demo ? 'Servidores (ahora: demo)' : `Servidores · ${host}`;
+  b.title = bk ? `${hostOf(base)} ${src.health().why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo y reintentando` : demo ? 'Servidores (ahora: demo)' : `Servidores · ${host}`;
   b.setAttribute('aria-label', demo ? 'Modo demo. Servidores' : bk ? `Usando el respaldo ${host}: ${hostOf(base)} no responde. Servidores` : `Servidor: ${host}. Cambiar`);
   $('dot').classList.toggle('bk', bk);
 }
@@ -252,7 +253,29 @@ function cfgSync() {
   cfgBk.disabled = same; if (same) cfgBk.checked = false;
   $('cfg-res').replaceChildren(); testing++;
 }
-$('settings').onclick = () => { cfgUrl.value = demo || !custom ? '' : base; bkTouched = false; cfgBad(false); cfgSync(); cfg.showModal(); cfgUrl.select(); };
+// Estado de la conexión de ahora (no de lo que se escribe abajo): se refresca mientras el diálogo
+// está abierto. La altura se compara con el otro servidor solo si el respaldo está activado: con
+// él apagado no se pregunta a nadie más.
+let peerInfo, peerAt = 0, stateTimer = 0;
+function cfgState() {
+  if (demo) return;
+  const h = src.health(), set = (id, cls, t, more) => { const d = $(id); d.className = cls; d.replaceChildren(t, more ? el('small', '', more) : ''); d.title = d.textContent; };
+  const what = h.why === 'lento' ? 'va lento' : 'no responde';
+  if (h.state === 'ok' && h.onBackup) set('st-now', 'warn', 'Por el respaldo', h.why === 'a mano' ? '' : `${subject.toLowerCase()} ${what}`);
+  else set('st-now', { ok: 'ok', degraded: 'warn', error: 'ko' }[h.state] || '', { ok: gotData ? '● En vivo' : 'Conectando…', degraded: 'Conexión parcial', error: 'Sin conexión' }[h.state] || 'Conectando…');
+  set('st-lat', h.slow ? 'warn' : '', h.restMs == null ? '—' : `${nf.format(h.restMs)} ms`, h.slow ? 'lento' : '');
+  set('st-ws', h.ws ? '' : 'warn', h.ws ? '✓ en vivo' : '✗ reconectando', h.ws && h.wsMs != null ? `${nf.format(h.wsMs)} ms` : '');
+  const other = h.onBackup ? 'el principal' : 'el respaldo', p = peerInfo, d = p?.height != null && h.height != null ? p.height - h.height : null;
+  set('st-h', d > 0 ? 'warn' : '', h.height == null ? '—' : nf.format(h.height),
+    p === null ? 'sin comparar: respaldo apagado' : !p ? '' : d == null ? `${other} no contesta` : d === 0 ? `✓ igual que ${other}` : d > 0 ? `${d} por detrás d${other}` : `${-d} por delante`);
+  if (performance.now() - peerAt > 30000 || !peerAt) { peerAt = performance.now(); src.peer().then(v => { peerInfo = v; if (cfg.open) cfgState(); }); }
+}
+$('settings').onclick = () => {
+  cfgUrl.value = demo || !custom ? '' : base; bkTouched = false; cfgBad(false); cfgSync();
+  $('cfg-state').hidden = demo; peerInfo = undefined; peerAt = 0; cfgState();
+  clearInterval(stateTimer); if (!demo) stateTimer = setInterval(cfgState, 1000);
+  cfg.showModal(); cfgUrl.select();
+};
 cfgUrl.addEventListener('input', () => { cfgBad(false); cfgSync(); });
 cfgBk.addEventListener('change', () => { bkTouched = true; });
 $('cfg-ver').textContent = 'v' + VERSION;
@@ -288,6 +311,7 @@ cfgForm.addEventListener('submit', ev => {
 cfg.addEventListener('close', () => {
   const act = cfg.returnValue, v = parseApi(cfgUrl.value);
   cfg.returnValue = ''; testing++;                 // un Esc posterior no repite la última acción
+  clearInterval(stateTimer);
   if (!act || act === 'cancel') return;
   const params = new URLSearchParams(location.search);       // la URL de ahora (puede llevar ?tx=)
   params.delete('api'); params.delete('demo'); params.delete('every');
@@ -389,8 +413,10 @@ src.on('server', s => {
   held = []; hist = null; histAsk = performance.now() - 22000;   // el servidor nuevo ya manda sus cifras; si no traen la cola, se pide en 3 s
   serverLabel();
   $('banner').hidden = true; clearTimeout(errTimer);
-  note(s.backup ? `Respaldo: ${host}` : `De vuelta en ${host}`);
+  note(!s.backup ? `De vuelta en ${host}` : s.why === 'a mano' ? `Respaldo: ${host}` : `${subject} ${s.why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo`);
 });
+// Lento y sin respaldo automático: se dice (una vez cada tanto) y se deja a mano el remedio.
+src.on('slow', () => note(`${subject} va lento. Puedes activar el respaldo en ⚙`));
 // La vuelta al principal espera a un momento tranquilo: nunca a mitad de la animación de un bloque.
 setInterval(() => { if (src.returnReady && !holding && !scene.flight && !document.hidden) src.restore(); }, 1000);
 

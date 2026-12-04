@@ -25,6 +25,9 @@ const STALE_MS = 60000;             // sin un solo mensaje (ni pong) en este tie
 // Respaldo automático (ver #strike y #probe): el principal se da por caído al sumar FAIL_POINTS
 // en FAIL_WINDOW; estando en el respaldo, se le sondea con calma hasta que responde bien
 const FAIL_WINDOW = 120000, FAIL_POINTS = 3;
+// Lentitud: una petición ligera (cifras, altura) que tarda más de SLOW_MS en empezar a contestar
+// cuenta como tropiezo del principal ('lento'); varias seguidas llevan al respaldo como cualquier fallo.
+const SLOW_MS = 3500, LIGHT = /^\/api\/(mempool$|blocks\/tip\/|v1\/fees\/|v1\/blocks$)/;
 const PROBE_MS = 60000, PROBE_MAX = 600000, PROBE_GOOD = 2;
 
 // Nada de lo que manda el servidor se da por bueno: los números se convierten (o se
@@ -166,6 +169,7 @@ export class MempoolSource extends Emitter {
     const late = () => Object.assign(new Error(`sin respuesta en ${ms / 1000} s (${path})`), stop?.aborted ? { kind: 'network', stopped: true } : { kind: 'network', late: true });
     const halt = () => ctl.abort();
     if (stop?.aborted) halt(); else stop?.addEventListener('abort', halt, { once: true });
+    const t0 = performance.now();
     try {
       let r;
       try { r = await fetch(base + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' }); }
@@ -178,6 +182,7 @@ export class MempoolSource extends Emitter {
           : 'no se pudo conectar (servidor caído, URL incorrecta o CORS bloqueado)'), { kind: 'network' });
       }
       if (!r.ok) throw Object.assign(new Error(`el servidor respondió HTTP ${r.status} en ${path}`), { status: r.status, retryAfter: retryAfter(r) });
+      if (base === this.http && LIGHT.test(path)) this.#took(performance.now() - t0);
       const big = () => Object.assign(new Error(`respuesta demasiado grande en ${path}`), { kind: 'format' });
       if (+r.headers.get('content-length') > max) { ctl.abort(); throw big(); }
       try {
@@ -212,6 +217,7 @@ export class MempoolSource extends Emitter {
       const run = (i, base, left) => this.json(path, left, as, max, base, ctl[i].signal).then(v => {
         if (done) return;
         this.slowAt = i ? Date.now() : 0;          // ha ganado el respaldo: durante un rato la cobertura sale casi a la vez
+        if (i) this.#strike(1, 'lento');
         end(resolve, v);
       }, e => fail(i, e));
       const hedge = () => { if (done || second) return; second = true; clearTimeout(timer); run(1, alt, Math.max(4000, ms - (performance.now() - t0))); };
@@ -245,6 +251,41 @@ export class MempoolSource extends Emitter {
     document.removeEventListener('visibilitychange', this.onVis);
     removeEventListener('online', this.onVis);
     this.#lost(this.sock);
+  }
+
+  // ---------- salud: latencia, lentitud y comparación con el otro servidor ----------
+  // Lo que tarda el servidor activo en empezar a contestar una petición ligera (media móvil).
+  #took(ms) {
+    this.restMs = this.restMs == null ? ms : this.restMs * 0.5 + ms * 0.5;
+    this.restAt = Date.now();
+    if (ms < SLOW_MS || document.hidden || navigator.onLine === false) { if (ms < SLOW_MS / 2) this.slowRun = 0; return; }
+    const now = Date.now();
+    if (now - (this.slowHit || 0) < 20000) return;   // varias peticiones lentas a la vez cuentan una
+    this.slowHit = now; this.slowRun = (this.slowRun || 0) + 1;
+    if (this.onBackup) return;
+    if (this.auto) this.#strike(1, 'lento');
+    else if (this.slowRun >= 3 && now - (this.slowSaid || 0) > 600000) { this.slowSaid = now; this.emit('slow', { ms: Math.round(this.restMs) }); }
+  }
+  // Para el panel de estado de ⚙. Sin nombres de servidor: solo cifras.
+  health() {
+    return { state: this.lastState || 'connecting', onBackup: this.onBackup, auto: this.auto, why: this.onBackup ? this.why : null,
+      ws: !!this.wsOk, wsMs: this.wsOk ? this.wsMs ?? null : null, restMs: this.restMs == null ? null : Math.round(this.restMs),
+      slow: this.restMs != null && this.restMs >= SLOW_MS, height: this.tip?.height ?? null };
+  }
+  // La altura del otro servidor (el respaldo, o el principal si se está en el respaldo), para saber
+  // si el activo va al día. Con el respaldo apagado no se pregunta a nadie: devuelve null.
+  async peer() {
+    const other = this.onBackup ? this.primary : this.auto ? this.backup : null;
+    if (!other) return null;
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000), t0 = performance.now();
+    try {
+      const r = await fetch(other + '/api/blocks/tip/height', { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const h = +(await limited(r, 32, ctl));
+      if (!Number.isInteger(h) || h < 0) throw new Error('formato');
+      return { height: h, ms: Math.round(performance.now() - t0) };
+    } catch { return { height: null, ms: null }; }
+    finally { clearTimeout(timer); }
   }
 
   // ---------- estado de conexión ----------
@@ -337,6 +378,7 @@ export class MempoolSource extends Emitter {
       ws.send(JSON.stringify({ action: 'init' }));
       ws.send(JSON.stringify({ action: 'want', data: ['blocks', 'stats', 'mempool-blocks'] }));
       ws.send(JSON.stringify({ 'track-mempool-block': 0 }));
+      const beatNow = () => { if (this.sock === ws && ws.readyState === 1) { this.pingAt = performance.now(); ws.send(JSON.stringify({ action: 'ping' })); } };
       ping = setInterval(() => {                      // un latido por socket (se apaga con su cierre)
         const now = Date.now(), slept = now - beat > 45000;       // el propio temporizador se paró: equipo suspendido
         beat = now;
@@ -344,8 +386,9 @@ export class MempoolSource extends Emitter {
           if (!slept) this.#strike(FAIL_POINTS - 1, 'sin datos');   // casi definitivo: un fallo más y al respaldo
           return this.#lost(ws);
         }
-        if (ws.readyState === 1) ws.send(JSON.stringify({ action: 'ping' }));
+        beatNow();
       }, 20000);
+      setTimeout(beatNow, 3000);                      // la primera medida de ida y vuelta, pasado el aluvión inicial
       this.#ws(true);
     };
     ws.onmessage = ev => {
@@ -391,8 +434,10 @@ export class MempoolSource extends Emitter {
     if (!this.auto || this.onBackup || this.stopped || document.hidden || navigator.onLine === false) return;
     const now = Date.now();
     this.strikes = this.strikes.filter(s => now - s.t < FAIL_WINDOW);
-    this.strikes.push({ t: now, n });
-    if (this.strikes.reduce((a, s) => a + s.n, 0) >= FAIL_POINTS) this.#switch(true, why);
+    this.strikes.push({ t: now, n, why });
+    const sum = f => this.strikes.reduce((a, s) => a + (f(s) ? s.n : 0), 0), all = sum(() => true);
+    // el motivo que se cuenta es el que más pesa: si casi todo ha sido lentitud, «lento»
+    if (all >= FAIL_POINTS) this.#switch(true, sum(s => s.why === 'lento') * 2 > all ? 'lento' : why === 'lento' ? this.strikes.find(s => s.why !== 'lento').why : why);
   }
 
   // Cambio de servidor sin recargar: se sueltan el socket y los temporizadores del anterior y se
@@ -413,6 +458,7 @@ export class MempoolSource extends Emitter {
     this.wsOk = false; this.restOk = undefined; this.lastErr = null; this.polling = false;
     this.retry = 0; this.seq = 0; this.pollFails = 0; this.boots = 0; this.strikes = [];
     this.probeOk = 0; this.probeFails = 0; this.returnReady = false;
+    this.why = why; this.restMs = null; this.wsMs = null; this.slowRun = 0; this.pingAt = 0;
     this.emit('server', { base: this.http, backup: toBackup, why });
     this.#status();
     this.#bootstrap(); this.#connect(); this.#poll();
@@ -451,6 +497,7 @@ export class MempoolSource extends Emitter {
 
   #message(m) {
     if (!m || typeof m !== 'object') return;
+    if (m.pong && this.pingAt) { this.wsMs = Math.round(performance.now() - this.pingAt); this.pingAt = 0; }
     // el orden importa: primero el bloque y luego el delta del bloque proyectado
     if (Array.isArray(m.blocks)) this.#ingest(m.blocks);
     if (m.block) this.#newBlock(m.block);

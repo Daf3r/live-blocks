@@ -434,6 +434,17 @@ dialog .srv span,dialog .fld{font:700 10px var(--sans);letter-spacing:.12em;text
 dialog .srv b{font:600 13px var(--mono);color:var(--fg);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 dialog .srv i{font:normal 600 10px var(--sans);color:var(--or);border:1px solid rgba(247,147,26,.4);border-radius:99px;padding:1px 7px;white-space:nowrap}
 dialog .fld{display:block;margin-bottom:6px}
+/* estado de la conexión de ahora: cuatro cifras, sin nombres de servidor */
+dialog .state{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin:0 0 14px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:8px;overflow:hidden;background:rgba(255,255,255,.1)}
+dialog .state div{background:#0c0b0a;padding:7px 10px;min-width:0}
+dialog .state div:first-child,dialog .state div.w{grid-column:1/-1}
+dialog .state dt{font:700 9px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+dialog .state dd{margin:0;font:600 12px var(--mono);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog .state dd.ok{color:var(--ok,#46d483)}
+dialog .state dd.warn{color:var(--or2,#ffb347)}
+dialog .state dd.ko{color:var(--err,#ff6b5e)}
+dialog .state dd small{font:500 11px var(--sans);color:var(--dim);margin-left:6px}
+@media (max-width:340px){dialog .state{grid-template-columns:1fr}}
 dialog input[type=text]{width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:7px;padding:9px 11px;font:13px var(--mono);outline:none}
 dialog input[type=text]:focus{border-color:var(--or)}
 dialog input[aria-invalid="true"]{border-color:var(--err)}

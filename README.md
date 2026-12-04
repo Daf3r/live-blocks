@@ -126,6 +126,16 @@ El principal se da por caído al sumar 3 puntos en 2 minutos (un tropiezo suelto
 | El WebSocket no abre (8 s), se cae, o abre y no dice nada en 10 s | 1 cada vez |
 | 60 s sin un solo mensaje del WebSocket (ni pong) | 2 |
 | Error de red, HTTP 5xx o 429 en el sondeo | 1 cada vez |
+| Una petición ligera (cifras, altura) tarda más de 3,5 s en empezar a contestar, o el respaldo gana la carrera de una tx | 1 (como mucho uno cada 20 s) |
+
+Si lo que más ha pesado es la lentitud, el aviso lo dice: «Tu nodo va lento: usando el respaldo» (o
+«El servidor…» con el principal por defecto). Con el respaldo apagado no se conmuta: solo se avisa
+de que va lento.
+
+**Estado en ⚙.** El diálogo de servidores enseña la conexión de ahora: estado, altura (y si va al
+día frente al otro servidor), latencia de las peticiones ligeras e ida y vuelta del WebSocket. La
+comparación de altura pregunta al respaldo solo si está activado; apagado, no se consulta a nadie.
+Son cifras sin nombres de servidor.
 
 Con la pestaña oculta o el equipo sin red no se cuenta nada. Mientras se usa el respaldo, al
 principal solo se le pregunta la altura (`/api/blocks/tip/height`) cada ~60 s con jitter, más
