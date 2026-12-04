@@ -256,23 +256,34 @@ function cfgSync() {
 // Estado de la conexión de ahora (no de lo que se escribe abajo): se refresca mientras el diálogo
 // está abierto. La altura se compara con el otro servidor solo si el respaldo está activado: con
 // él apagado no se pregunta a nadie más.
-let peerInfo, peerAt = 0, stateTimer = 0;
+let peerInfo, peerAt = 0, peerOn = false, stateTimer = 0;
+const cmpBtn = el('button', 'cmp', 'Comparar'); cmpBtn.type = 'button'; cmpBtn.title = 'Pregunta la altura al respaldo (una petición a mempool.space)';
+cmpBtn.onclick = () => { peerOn = true; cfgState(); };
 function cfgState() {
   if (demo) return;
-  const h = src.health(), set = (id, cls, t, more) => { const d = $(id); d.className = cls; d.replaceChildren(t, more ? el('small', '', more) : ''); d.title = d.textContent; };
+  const h = src.health(), set = (id, cls, t, more, node) => {
+    const d = $(id), key = `${cls}|${t}|${more}|${!!node}`;
+    if (d.dataset.k === key) return;                  // sin cambios: no se rehace (un botón dentro no pierde el clic)
+    d.dataset.k = key; d.className = cls; d.replaceChildren(t, more ? el('small', '', more) : '', node || ''); d.title = d.textContent;
+  };
   const what = h.why === 'lento' ? 'va lento' : 'no responde';
   if (h.state === 'ok' && h.onBackup) set('st-now', 'warn', 'Por el respaldo', h.why === 'a mano' ? '' : `${subject.toLowerCase()} ${what}`);
   else set('st-now', { ok: 'ok', degraded: 'warn', error: 'ko' }[h.state] || '', { ok: gotData ? '● En vivo' : 'Conectando…', degraded: 'Conexión parcial', error: 'Sin conexión' }[h.state] || 'Conectando…');
   set('st-lat', h.slow ? 'warn' : '', h.restMs == null ? '—' : `${nf.format(h.restMs)} ms`, h.slow ? 'lento' : '');
   set('st-ws', h.ws ? '' : 'warn', h.ws ? '✓ en vivo' : '✗ reconectando', h.ws && h.wsMs != null ? `${nf.format(h.wsMs)} ms` : '');
-  const other = h.onBackup ? 'el principal' : 'el respaldo', p = peerInfo, d = p?.height != null && h.height != null ? p.height - h.height : null;
+  // Con qué se compara la altura: estando en el respaldo, con el principal (el tuyo: se le pregunta
+  // sin más). Con el principal en uso, al respaldo solo se le pregunta si lo pides («Comparar»);
+  // con el respaldo apagado, ni eso.
+  const other = h.onBackup ? 'el principal' : 'el respaldo', ask = h.onBackup || (h.auto && peerOn);
+  const p = ask ? peerInfo : null, d = p?.height != null && h.height != null ? p.height - h.height : null;
   set('st-h', d > 0 ? 'warn' : '', h.height == null ? '—' : nf.format(h.height),
-    p === null ? 'sin comparar: respaldo apagado' : !p ? '' : d == null ? `${other} no contesta` : d === 0 ? `✓ igual que ${other}` : d > 0 ? `${d} por detrás d${other}` : `${-d} por delante`);
-  if (performance.now() - peerAt > 30000 || !peerAt) { peerAt = performance.now(); src.peer().then(v => { peerInfo = v; if (cfg.open) cfgState(); }); }
+    !ask ? (h.auto ? 'respaldo: sin comparar' : 'sin comparar: respaldo apagado') : !p ? 'comparando…' : d == null ? `${other} no contesta` : d === 0 ? `✓ igual que ${other}` : d > 0 ? `${d} por detrás d${other}` : `${-d} por delante`,
+    !ask && h.auto ? cmpBtn : null);
+  if (ask && (performance.now() - peerAt > 30000 || !peerAt)) { peerAt = performance.now(); src.peer().then(v => { peerInfo = v; if (cfg.open) cfgState(); }); }
 }
 $('settings').onclick = () => {
   cfgUrl.value = demo || !custom ? '' : base; bkTouched = false; cfgBad(false); cfgSync();
-  $('cfg-state').hidden = demo; peerInfo = undefined; peerAt = 0; cfgState();
+  $('cfg-state').hidden = demo; peerInfo = undefined; peerAt = 0; peerOn = false; cfgState();
   clearInterval(stateTimer); if (!demo) stateTimer = setInterval(cfgState, 1000);
   cfg.showModal(); cfgUrl.select();
 };
@@ -413,7 +424,7 @@ src.on('server', s => {
   held = []; hist = null; histAsk = performance.now() - 22000;   // el servidor nuevo ya manda sus cifras; si no traen la cola, se pide en 3 s
   serverLabel();
   $('banner').hidden = true; clearTimeout(errTimer);
-  note(!s.backup ? `De vuelta en ${host}` : s.why === 'a mano' ? `Respaldo: ${host}` : `${subject} ${s.why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo`);
+  note(!s.backup ? `De vuelta en ${subject === 'Tu nodo' ? 'tu nodo' : host}` : s.why === 'a mano' ? `Respaldo: ${host}` : `${subject} ${s.why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo`);
 });
 // Lento y sin respaldo automático: se dice (una vez cada tanto) y se deja a mano el remedio.
 src.on('slow', () => note(`${subject} va lento. Puedes activar el respaldo en ⚙`));

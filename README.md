@@ -134,7 +134,9 @@ de que va lento.
 
 **Estado en ⚙.** El diálogo de servidores enseña la conexión de ahora: estado, altura (y si va al
 día frente al otro servidor), latencia de las peticiones ligeras e ida y vuelta del WebSocket. La
-comparación de altura pregunta al respaldo solo si está activado; apagado, no se consulta a nadie.
+comparación de altura con el respaldo solo se hace si pulsas «Comparar» (una petición, y otra cada
+30 s mientras el diálogo siga abierto); abrir ⚙ no contacta con nadie más, y con el respaldo apagado
+ni siquiera se ofrece.
 Son cifras sin nombres de servidor.
 
 Con la pestaña oculta o el equipo sin red no se cuenta nada. Mientras se usa el respaldo, al

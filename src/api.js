@@ -388,7 +388,7 @@ export class MempoolSource extends Emitter {
         }
         beatNow();
       }, 20000);
-      setTimeout(beatNow, 3000);                      // la primera medida de ida y vuelta, pasado el aluvión inicial
+      setTimeout(beatNow, 8000);                      // la primera medida de ida y vuelta, pasado el aluvión inicial
       this.#ws(true);
     };
     ws.onmessage = ev => {
