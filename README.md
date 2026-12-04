@@ -169,6 +169,10 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
 - **Al señalar una tx** (ratón parado casi medio segundo, o flechas del teclado) las demás de su
   panel pierden algo de color, sin oscurecerse; el otro panel no cambia.
   Cuando se mina una tx que sigues, un hilo curvo une unos segundos su sitio en la cola con el del bloque.
+- **Lupa**: la rueda del ratón, un pellizco o `+` / `−` acercan el mempool o el bloque (hasta 12×) para
+  estudiar una zona; se arrastra para moverse y «1×», `0` o `Esc` la quitan. Los cuadrados se repintan
+  a ese aumento (nítidos, no una imagen estirada) y en la esquina un minimapa marca qué parte ves.
+  Señalar, abrir, seguir y las flechas funcionan igual. Al llegar un bloque o cambiar de tamaño vuelve a 1×.
 - **Preferencias** (Ajustes): **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
   se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
   **Contraste** alto (texto y bordes más marcados, txs con contorno). También ahí «Copiar diagnóstico»

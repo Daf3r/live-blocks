@@ -503,7 +503,7 @@ $('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
 const KEYS = [
   ['/', 'Buscar una tx o un bloque'], ['Ctrl K', 'Herramientas, con filtro'], ['← →', 'Bloque anterior o siguiente'],
   ['Tab  ↑ ↓ ← →', 'Recorrer las txs'], ['↵', 'Abrir la tx señalada'], ['P', 'Pausar o volver a lo vivo'],
-  ['I', 'Informe del bloque'], ['K', 'Modo pantalla'], ['F', 'Pantalla completa'], ['?', 'Cómo leerlo'],
+  ['+ − 0', 'Lupa: acercar, alejar y volver a 1×'], ['I', 'Informe del bloque'], ['K', 'Modo pantalla'], ['F', 'Pantalla completa'], ['?', 'Cómo leerlo'],
   ['↓ ↑', 'Recientes, en el buscador'], ['Esc', 'Cerrar o quitar el resaltado'],
 ];
 const hasKeys = matchMedia('(hover:hover) and (pointer:fine)');
@@ -1919,10 +1919,10 @@ function showTip(e, x, y) {
   legendMark(e.coinbase ? null : e.rate);
 }
 function hideTip() { tip.hidden = true; legendMark(null); }
-function entScreen(e) { const r = cssBox(cv); return [r.left + e.x + e.s / 2, r.top + e.y + e.s / 2]; }
+function entScreen(e) { const r = cssBox(cv), p = scene.screenOf(e); return [r.left + p.x + p.s / 2, r.top + p.y + p.s / 2]; }
 // con el teclado la tx queda «fijada» (se recorre con las flechas) y se anuncia a los lectores de pantalla
 function pin(e) {
-  pinned = e; scene.select(e);
+  pinned = e; scene.select(e); scene.zoomReveal(e);
   showTip(e, ...entScreen(e));
   $('sr').textContent = `${e.coinbase ? 'Coinbase' : fmtRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}. Enter para abrirla.`;
 }
@@ -1931,17 +1931,90 @@ let kbd = false, kbEnt = null;                      // ¿se maneja con el teclad
 function entAt(ev, tol) { const r = cv.getBoundingClientRect(), z = pageZoom; return scene.hit((ev.clientX - r.left) / z, (ev.clientY - r.top) / z, tol); }
 function openTx(e) { if (kLock) return; kbEnt = kbd ? e : null; unpin(); if (!e.ghost) txv.open(e.id); }
 
+// ---------- lupa: rueda, pellizco o + − 0; arrastrar para moverse; «1×» para volver ----------
+// Amplía un panel (mempool o bloque) repintando sus cuadrados, con un minimapa en la esquina (scene.js).
+const zm = $('zm'), cvXY = p => { const r = cv.getBoundingClientRect(), z = pageZoom; return [(p.clientX - r.left) / z, (p.clientY - r.top) / z]; };
+let zPanel = 'pool', zDrag = null, zMoved = false, zTouch = null;      // último panel bajo el puntero · arrastre con ratón · ¿hubo arrastre? (ese clic no abre nada) · gesto táctil
+scene.onZoom = Z => {
+  zm.hidden = !Z; cv.classList.toggle('zoomed', !!Z);
+  if (!Z) { cv.style.cursor = ''; return; }
+  const R = scene.zoomRect();
+  $('zm-z').textContent = fix(Z.z, Z.z < 10 ? 1 : 0) + '×';
+  zm.style.left = R.x + 8 + 'px'; zm.style.top = R.y + 8 + 'px';
+  if (!pinned) hideTip();
+};
+function zoomBy(f, which, ax, ay) {
+  if (kLock || kiosk) return;
+  const Z = scene.zoom; which ||= Z?.which || zPanel;
+  if (Z && Z.which !== which) scene.setZoom(null);
+  scene.setZoom(which, (scene.zoom?.z || 1) * f, ax, ay);
+  if (pinned && scene.zoom) scene.zoomReveal(pinned);
+}
+$('zm-1').onclick = () => { scene.setZoom(null); cv.focus({ preventScroll: true }); };
+cv.addEventListener('wheel', ev => {
+  if (kLock || kiosk) return;
+  const [x, y] = cvXY(ev), w = scene.panelAt(x, y);
+  if (!w) return;
+  ev.preventDefault();
+  zoomBy(Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : ev.ctrlKey ? 0.01 : 0.0016)), w, x, y);
+}, { passive: false });
+cv.addEventListener('pointerdown', ev => {
+  zMoved = false;
+  if (ev.pointerType !== 'mouse' || ev.button !== 0 || !scene.zoom) return;
+  if (scene.panelAt(...cvXY(ev)) !== scene.zoom.which) return;
+  zDrag = { x: ev.clientX, y: ev.clientY, on: false }; cv.setPointerCapture(ev.pointerId);
+});
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { if (zDrag?.on) { zMoved = true; cv.style.cursor = ''; } zDrag = null; });
+cv.addEventListener('touchstart', ev => {
+  zTouch = null;
+  if (kLock || kiosk) return;
+  const T = ev.touches;
+  if (T.length === 2) {
+    const [ax, ay] = cvXY(T[0]), [bx, by] = cvXY(T[1]), w = scene.panelAt((ax + bx) / 2, (ay + by) / 2);
+    if (w) zTouch = { pinch: true, which: w, d: Math.hypot(ax - bx, ay - by) || 1, x: (ax + bx) / 2, y: (ay + by) / 2, on: true };
+  } else if (T.length === 1 && scene.zoom) {
+    const [x, y] = cvXY(T[0]);
+    if (scene.panelAt(x, y) === scene.zoom.which) zTouch = { x, y, on: false };
+  }
+}, { passive: true });
+cv.addEventListener('touchmove', ev => {
+  const g = zTouch, T = ev.touches;
+  if (!g) return;
+  if (g.pinch) {
+    if (T.length !== 2) return;
+    ev.preventDefault();
+    const [ax, ay] = cvXY(T[0]), [bx, by] = cvXY(T[1]), d = Math.hypot(ax - bx, ay - by) || 1, x = (ax + bx) / 2, y = (ay + by) / 2;
+    zoomBy(d / g.d, g.which, x, y); scene.panZoom(x - g.x, y - g.y);
+    g.d = d; g.x = x; g.y = y;
+  } else if (T.length === 1 && scene.zoom) {
+    const [x, y] = cvXY(T[0]);
+    if (!g.on && Math.hypot(x - g.x, y - g.y) < 6) return;
+    ev.preventDefault(); g.on = true;
+    scene.panZoom(x - g.x, y - g.y); g.x = x; g.y = y;
+  }
+}, { passive: false });
+for (const t of ['touchend', 'touchcancel']) cv.addEventListener(t, ev => { if (zTouch?.on) { zMoved = true; if (ev.cancelable && t === 'touchend') ev.preventDefault(); } zTouch = null; }, { passive: false });
+
 cv.addEventListener('pointermove', ev => {
   if (ev.pointerType !== 'mouse') return;
+  zPanel = scene.panelAt(...cvXY(ev)) || zPanel;
+  if (zDrag) {                                      // arrastrar con la lupa puesta mueve lo que se ve
+    const dx = (ev.clientX - zDrag.x) / pageZoom, dy = (ev.clientY - zDrag.y) / pageZoom;
+    if (!zDrag.on && Math.hypot(dx, dy) < 4) return;
+    zDrag.on = true; zDrag.x = ev.clientX; zDrag.y = ev.clientY;
+    scene.panZoom(dx, dy); scene.setHover(null); cv.style.cursor = 'grabbing'; if (!pinned) hideTip();
+    return;
+  }
   const e = entAt(ev);
   scene.setHover(e);
-  cv.style.cursor = e ? 'pointer' : '';
+  cv.style.cursor = e ? 'pointer' : scene.zoom && scene.panelAt(...cvXY(ev)) === scene.zoom.which ? 'grab' : '';
   if (pinned) return;
   if (e) showTip(e, ev.clientX / pageZoom, ev.clientY / pageZoom); else hideTip();
 });
 cv.addEventListener('pointerleave', () => { scene.setHover(null); if (!pinned) hideTip(); });
 // clic o toque sobre un cuadrado: su vista de transacción
 cv.addEventListener('click', ev => {
+  if (zMoved) { zMoved = false; return; }           // era el final de un arrastre de la lupa
   const e = entAt(ev, ev.pointerType === 'mouse' ? 0 : 12);
   if (e) openTx(e); else unpin();
 });
@@ -1955,7 +2028,7 @@ cv.addEventListener('touchstart', ev => {
   if (ev.touches.length !== 1 || kLock) return;
   const t = ev.touches[0], r = cv.getBoundingClientRect(), z = pageZoom, B = scene.blockRect;
   const x = (t.clientX - r.left) / z, y = (t.clientY - r.top) / z;
-  if (B && x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8) sw = { x: t.clientX, y: t.clientY, t: ev.timeStamp };
+  if (B && scene.zoom?.which !== 'block' && x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8) sw = { x: t.clientX, y: t.clientY, t: ev.timeStamp };
 }, { passive: true });
 cv.addEventListener('touchend', ev => {
   const s = sw; sw = null;
@@ -2395,6 +2468,7 @@ function applyKiosk() {
 }
 // Un fundido corto tapa el cambio de tamaño (≈ 70 ms de ida y 100 de vuelta); el fondo no cambia.
 function setKiosk(on, lock = false) {
+  if (on) scene.setZoom(null);                      // en modo pantalla no hay lupa
   on = !!on; lock = on && !!lock;
   if (on === kiosk && lock === kLock) return;
   if (lock && shot.isOpen) return;
@@ -2452,8 +2526,8 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') {
     if (txv.isOpen) { txv.close(); return; }
     if (report.isOpen) { report.close(); return; }
-    const some = pinned || !guide.hidden || typing || band || pickK || hlPool || tools.isOpen;
-    if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (pickK) setPick(null); if (hlPool) setPool(null);
+    const some = pinned || !guide.hidden || typing || band || pickK || hlPool || tools.isOpen || scene.zoom;
+    if (scene.zoom) scene.setZoom(null); if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (pickK) setPick(null); if (hlPool) setPool(null);
     if (!some && kiosk && !document.fullscreenElement) setKiosk(false);       // nada que cerrar: Esc sale del modo pantalla
     return;
   }
@@ -2464,6 +2538,11 @@ document.addEventListener('keydown', ev => {
   else if (ev.key === 'k' && !tools.isOpen) setKiosk(!kiosk);
   else if (ev.key === 'p' && !tools.isOpen && !txv.isOpen) setPause(!paused);
   else if (ev.key === 'f' && !tools.isOpen) toggleFull();
+  else if ((ev.key === '+' || ev.key === '=' || ev.key === '-') && !tools.isOpen && !txv.isOpen) {      // lupa: sobre la tx señalada, o en el centro del panel
+    const p = pinned ? scene.screenOf(pinned) : null;
+    zoomBy(ev.key === '-' ? 1 / 1.5 : 1.5, pinned ? (pinned.where === 'block' ? 'block' : 'pool') : null, p?.x, p?.y);
+  }
+  else if (ev.key === '0' && scene.zoom) scene.setZoom(null);
   else if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.shiftKey && !ev.defaultPrevented && !pinned && !txv.isOpen && !tools.isOpen && ev.target !== lbar && !ev.target.closest?.('dialog,[role="menu"],[role="listbox"],.adv')) {
     ev.preventDefault(); stepBlock(ev.key === 'ArrowRight' ? -1 : 1);
   }

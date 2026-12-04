@@ -73,6 +73,7 @@ export class Scene {
     this.lag = 16;                // ms por fotograma (media móvil)
     this.dirty = true; this.poolDirty = false; this.afterBlock = false; this.lastPack = 0;
     this.t0 = performance.now(); this.last = this.t0;
+    this.zoom = null; this.onZoom = null;      // lupa: { which: 'pool'|'block', z, cx, cy } (centro de lo visible, en px de la escena) o null
     this.onLayout = null; this.onSettle = null; this.historyTarget = null; this.onArrive = null; this.onTemplate = null;
     new ResizeObserver(() => this.resize()).observe(canvas);
     addEventListener('resize', () => this.resize());          // cambios de zoom / devicePixelRatio
@@ -97,6 +98,7 @@ export class Scene {
     const cut = this.endFlight();
     this.threads.length = 0;
     this.old = null;
+    this.setZoom(null);
     this.computeRects();
     this.applyBlockTargets('instant');
     this.relayoutPool('instant');
@@ -912,6 +914,7 @@ export class Scene {
   setBlock(meta, txs, { animate = false, first = false, layout = null } = {}) {
     const motion = !reduceMotion.matches;
     this.endFlight();
+    if (this.zoom && (animate || this.zoom.which === 'block')) this.setZoom(null);      // otro bloque (o uno nuevo, con su vuelo): la lupa vuelve a 1×
     this.old = this.block.ents.length ? { img: this.snapshot(), r: { ...this.blockRect }, t0: null, kind: animate && motion ? 'drop' : 'fade', id: this.block.meta?.id } : null;
     for (const e of this.block.ents) this.active.delete(e);
     this.landed.length = 0; this.reveal = null; this.threads.length = 0;
@@ -1219,7 +1222,7 @@ export class Scene {
   dimOff(c) { if (CAN_FILTER) c.filter = 'none'; c.globalAlpha = 1; }
 
   // Capa cacheada: si nada se mueve, se reutiliza el bitmap en vez de repintar miles de txs.
-  withLayer(L, cacheable, render) {
+  withLayer(L, cacheable, render, blit = true) {
     if (!cacheable) { L.valid = false; render(this.ctx, 0, 0); return; }
     if (!L.valid) {
       L.ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1228,7 +1231,121 @@ export class Scene {
       render(L.ctx);
       L.valid = true;
     }
-    this.ctx.drawImage(L.c, L.ox, L.oy);
+    if (blit) this.ctx.drawImage(L.c, L.ox, L.oy);
+  }
+
+  // ---------- lupa: acercarse a una zona del mempool o del bloque ----------
+  // La lupa no escala un bitmap: repinta los cuadrados de ese panel con sus coordenadas ampliadas
+  // (bordes nítidos a cualquier aumento). Sin lupa (zoom = null) no se toca nada del dibujo normal.
+  zoomRect(which = this.zoom?.which) { return which === 'block' ? this.blockRect : which === 'pool' ? (this.zoom?.which === 'pool' ? this.zoom.R : this.poolBox()) : null; }
+  // El mosaico del mempool no llena su panel (al lado van las cifras de la cola): la lupa trabaja
+  // sobre lo que ocupan los cuadrados, hasta el borde que da al bloque. Se recalcula como mucho 2 veces por segundo.
+  poolBox() {
+    const now = performance.now(), P = this.poolRect;
+    if (this.pbox && now - this.pbox.t < 500 && this.pbox.P === P) return this.pbox.R;
+    let lo = Infinity;
+    const v = this.vertical;
+    for (const e of this.poolArr) if (e.where === 'pool' && e.vis && !e.dead && e.a > 0.1) { const q = (v ? e.y : e.x) - e.s / 2; if (q < lo) lo = q; }
+    const far = v ? P.y + P.h : P.x + P.w, start = Math.max(v ? P.y : P.x, Math.min(far - Math.min(140, v ? P.h : P.w), (lo === Infinity ? far : lo) - 4));
+    const R = v ? { x: P.x, y: start, w: P.w, h: far - start } : { x: start, y: P.y, w: far - start, h: P.h };
+    this.pbox = { t: now, P, R };
+    return R;
+  }
+  panelAt(x, y) {
+    for (const w of ['block', 'pool']) { const R = this.zoomRect(w); if (R && x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h) return w; }
+    return null;
+  }
+  // z: aumento (1–12; ≤ 1 la quita). (ax, ay): el punto de la pantalla que se queda quieto (el del puntero).
+  setZoom(which, z = 1, ax = null, ay = null) {
+    const R = which ? this.zoomRect(which) : null, old = this.zoom;
+    if (!R || !(z > 1.02)) { if (old) { this.zoom = null; this.dirty = true; this.onZoom?.(null); } return; }
+    z = Math.min(12, z);
+    const cur = old && old.which === which ? old : { z: 1, cx: R.x + R.w / 2, cy: R.y + R.h / 2, R };
+    if (ax == null) { ax = R.x + R.w / 2; ay = R.y + R.h / 2; }
+    // el punto de la escena bajo (ax, ay) antes del cambio sigue bajo (ax, ay) después
+    const lx = cur.cx + (ax - R.x - R.w / 2) / cur.z, ly = cur.cy + (ay - R.y - R.h / 2) / cur.z;
+    this.zoom = { which, z, cx: lx - (ax - R.x - R.w / 2) / z, cy: ly - (ay - R.y - R.h / 2) / z, R: cur.R };
+    this.clampZoom(); this.dirty = true; this.onZoom?.(this.zoom);
+  }
+  clampZoom() {
+    const Z = this.zoom, R = this.zoomRect(); if (!Z || !R) return;
+    const hw = R.w / (2 * Z.z), hh = R.h / (2 * Z.z);
+    Z.cx = Math.max(R.x + hw, Math.min(R.x + R.w - hw, Z.cx)); Z.cy = Math.max(R.y + hh, Math.min(R.y + R.h - hh, Z.cy));
+  }
+  panZoom(dx, dy) { const Z = this.zoom; if (!Z) return; Z.cx -= dx / Z.z; Z.cy -= dy / Z.z; this.clampZoom(); this.dirty = true; this.onZoom?.(Z); }
+  // que una tx (señalada con el teclado, p. ej.) quede dentro de lo visible
+  zoomReveal(e) {
+    const Z = this.zoom; if (!Z || !e || (e.where === 'block' ? 'block' : 'pool') !== Z.which) return;
+    const R = this.zoomRect(), hw = R.w / (2 * Z.z), hh = R.h / (2 * Z.z), m = e.s / 2 + 6 / Z.z;
+    if (e.x - m < Z.cx - hw) Z.cx = e.x - m + hw; else if (e.x + m > Z.cx + hw) Z.cx = e.x + m - hw;
+    if (e.y - m < Z.cy - hh) Z.cy = e.y - m + hh; else if (e.y + m > Z.cy + hh) Z.cy = e.y + m - hh;
+    this.clampZoom(); this.dirty = true; this.onZoom?.(Z);
+  }
+  inZoom(e) { return !!this.zoom && (e.where === 'block' ? 'block' : 'pool') === this.zoom.which; }
+  // Dónde se ve una tx en la pantalla: { x, y, s, out } (out: la lupa la deja fuera de lo visible).
+  screenOf(e) {
+    const Z = this.zoom;
+    if (!Z || !this.inZoom(e)) return { x: e.x, y: e.y, s: e.s, out: false };
+    const R = this.zoomRect(), x = R.x + R.w / 2 + (e.x - Z.cx) * Z.z, y = R.y + R.h / 2 + (e.y - Z.cy) * Z.z, h = e.s * Z.z / 2;
+    return { x, y, s: e.s * Z.z, out: x + h < R.x || x - h > R.x + R.w || y + h < R.y || y - h > R.y + R.h };
+  }
+  drawZoom(c) {
+    const Z = this.zoom, R = this.zoomRect(), d = this.dpr, k = Z.z * d, B = this.band, K = this.pick, O = this.outline;
+    const ox = (R.x + R.w / 2) * d - Z.cx * k, oy = (R.y + R.h / 2) * d - Z.cy * k;
+    const L = Math.floor(R.x * d), T = Math.floor(R.y * d), Rt = Math.ceil((R.x + R.w) * d), Bt = Math.ceil((R.y + R.h) * d);
+    const arr = Z.which === 'block' ? this.block.ents : this.poolArr, pool = Z.which === 'pool', gap = Math.max(1, Math.round(Z.z * 0.5));
+    c.save(); c.beginPath(); c.rect(L, T, Rt - L, Bt - T); c.clip();
+    let col = null, alpha = -1, bevels = null, lines = null;
+    for (let i = 0; i < arr.length; i++) {
+      const e = arr[i];
+      if ((pool && e.where !== 'pool') || !e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || e.fl) continue;
+      const h = e.s / 2, x0 = Math.round((e.x - h) * k + ox), y0 = Math.round((e.y - h) * k + oy), w = Math.round((e.x + h) * k + ox) - x0;
+      if (x0 > Rt || y0 > Bt || x0 + w < L || y0 + w < T) continue;
+      const off = (B && !(e.rate >= B.lo && e.rate < B.hi)) || (K && !K(e));
+      const a = off ? Math.min(1, e.a) * 0.13 : Math.min(1, e.a);
+      if (a !== alpha) c.globalAlpha = alpha = a;
+      if (e.col !== col) c.fillStyle = col = e.col;
+      const g = w > 3 ? Math.min(gap, w >> 2 || 1) : 0, q = Math.max(1, w - g);
+      c.fillRect(x0, y0, q, q);
+      if (q >= 12 && !off && a > 0.6) (bevels ||= []).push(x0, y0, q);
+      if (O && q >= 9 && !off && a > 0.6) (lines ||= []).push(x0, y0, q);
+    }
+    if (bevels) {
+      c.globalAlpha = 0.22; c.fillStyle = '#fff';
+      for (let i = 0; i < bevels.length; i += 3) { const b = Math.max(1, Math.min(6, bevels[i + 2] >> 4)); c.fillRect(bevels[i], bevels[i + 1], bevels[i + 2], b); c.fillRect(bevels[i], bevels[i + 1], b, bevels[i + 2]); }
+      c.globalAlpha = 0.25; c.fillStyle = '#000';
+      for (let i = 0; i < bevels.length; i += 3) { const b = Math.max(1, Math.min(6, bevels[i + 2] >> 4)); c.fillRect(bevels[i], bevels[i + 1] + bevels[i + 2] - b, bevels[i + 2], b); c.fillRect(bevels[i] + bevels[i + 2] - b, bevels[i + 1], b, bevels[i + 2]); }
+    }
+    if (lines) {
+      c.globalAlpha = 0.45; c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath();
+      for (let i = 0; i < lines.length; i += 3) c.rect(lines[i] + 0.5, lines[i + 1] + 0.5, lines[i + 2] - 1, lines[i + 2] - 1);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    // minimapa: el panel entero en pequeño (su capa en caché) y, en naranja, lo que se está viendo
+    const Ly = this.layers[Z.which], mw = Math.round(Math.min(92, Math.max(48, R.w * 0.2)) * d), mh = Math.max(Math.round(12 * d), Math.round(mw * R.h / R.w)), pad = Math.round(8 * d);
+    const mwc = mh > R.h * d * 0.45 ? Math.round(mw * (R.h * d * 0.45) / mh) : mw, mhc = Math.min(mh, Math.round(R.h * d * 0.45));
+    const mx = Rt - mwc - pad, my = Bt - mhc - pad;
+    c.fillStyle = 'rgba(5,5,5,0.86)'; c.fillRect(mx - 2, my - 2, mwc + 4, mhc + 4);
+    if (Ly.valid) { c.imageSmoothingEnabled = true; c.drawImage(Ly.c, Math.round(R.x * d) - Ly.ox, Math.round(R.y * d) - Ly.oy, Math.round(R.w * d), Math.round(R.h * d), mx, my, mwc, mhc); }
+    c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 1; c.strokeRect(mx - 1.5, my - 1.5, mwc + 3, mhc + 3);
+    const vw = mwc / Z.z, vh = mhc / Z.z, vx = mx + (Z.cx - R.x) / R.w * mwc - vw / 2, vy = my + (Z.cy - R.y) / R.h * mhc - vh / 2;
+    c.fillStyle = 'rgba(247,147,26,0.22)'; c.fillRect(vx, vy, vw, vh);
+    c.strokeStyle = '#f7931a'; c.lineWidth = Math.max(1, Math.round(1.5 * d)); c.strokeRect(Math.round(vx) + 0.5, Math.round(vy) + 0.5, Math.max(2, Math.round(vw)), Math.max(2, Math.round(vh)));
+    c.restore();
+  }
+  // Las marcas (señalada, seguida ★, abierta…) se pintan con el código de siempre: a las txs del
+  // panel ampliado se les prestan, mientras dura el trazo, sus coordenadas de pantalla.
+  marksZoomed(c, now) {
+    const set = new Set([this.hoverEnt, this.selEnt, this.ring?.e, this.ghostEnt, this.mark?.e, ...this.starEnts.values()]), keep = [];
+    for (const e of set) {
+      if (!e || !this.inZoom(e)) continue;
+      const p = this.screenOf(e);
+      keep.push([e, e.x, e.y, e.s, e.vis]);
+      e.x = p.x; e.y = p.y; e.s = p.s; if (p.out) e.vis = false;
+    }
+    const th = this.threads; this.threads = [];
+    try { this.drawMarks(c, now); } finally { this.threads = th; for (const [e, x, y, s, v] of keep) { e.x = x; e.y = y; e.s = s; e.vis = v; } }
   }
 
   draw(now) {
@@ -1242,10 +1359,11 @@ export class Scene {
     c.setTransform(1, 0, 0, 1, 0, 0);
 
     const clipPool = x => { x.save(); x.beginPath(); x.rect(Math.floor(P.x * d) - 1, Math.floor(P.y * d) - 1, Math.ceil(P.w * d) + 2, Math.ceil(P.h * d) + 2); x.clip(); };
-    const dimP = this.dimOn(c, 'pool');
-    this.withLayer(this.layers.pool, true, x => { clipPool(x); this.renderEnts(x, this.poolArr, 'pool', false, true); x.restore(); });
+    const zw = this.zoom?.which;                         // con lupa, ese panel lo pinta drawZoom (su capa sigue al día para el minimapa)
+    const dimP = !zw && this.dimOn(c, 'pool');
+    this.withLayer(this.layers.pool, true, x => { clipPool(x); this.renderEnts(x, this.poolArr, 'pool', false, true); x.restore(); }, zw !== 'pool');
     if (dimP) this.dimOff(c);
-    if (this.poolMovers.length || this.fading.length || this.dust.length) {
+    if (zw !== 'pool' && (this.poolMovers.length || this.fading.length || this.dust.length)) {
       clipPool(c);
       if (this.fading.length) this.renderEnts(c, this.fading);
       if (this.poolMovers.length) this.renderEnts(c, this.poolMovers, 'pool');
@@ -1254,7 +1372,7 @@ export class Scene {
     }
 
     c.setTransform(d, 0, 0, d, 0, 0);
-    this.drawFrontier(c, now);
+    if (zw !== 'pool') this.drawFrontier(c, now);
     if (this.old) this.drawOld(c, now);
     c.setTransform(1, 0, 0, 1, 0, 0);
     // El bloque: la capa cacheada guarda las txs que ya están en su sitio; las que aterrizan se
@@ -1271,10 +1389,13 @@ export class Scene {
       this.renderEnts(B.ctx, this.landed, 'block', 2, false, true);
       this.landed.length = 0;
     }
-    const dimB = !this.reveal && this.dimOn(c, 'block');
-    this.drawBlock(c, now, B.ox, B.oy, true);
-    if (dimB) this.dimOff(c);
-    if (this.blockMovers.length) this.renderEnts(c, this.blockMovers, 'block');
+    const dimB = !zw && !this.reveal && this.dimOn(c, 'block');
+    if (zw !== 'block') {
+      this.drawBlock(c, now, B.ox, B.oy, true);
+      if (dimB) this.dimOff(c);
+      if (this.blockMovers.length) this.renderEnts(c, this.blockMovers, 'block');
+    } else if (this.reveal) this.reveal = null;
+    if (zw) this.drawZoom(c);
     if (this.flyers.length) this.drawFlyers(c);
 
     c.setTransform(d, 0, 0, d, 0, 0);
@@ -1283,7 +1404,7 @@ export class Scene {
     if (this.wave) this.drawWave(c, now);
     if (this.fx.length) this.drawFx(c, now);
     if (this.comet) this.drawComet(c, now);
-    this.drawMarks(c, now);
+    if (zw) this.marksZoomed(c, now); else this.drawMarks(c, now);
   }
 
   // Hueco del bloque con forma de cubo: cara frontal + caras superior y lateral
@@ -1545,6 +1666,7 @@ export class Scene {
 
   drawMarks(c, now) {
     const box = (e, pad, col, w) => {
+      if (!e.vis && this.zoom) return;                   // la lupa la deja fuera de lo visible
       const r = Math.max(e.s, 3) / 2 + pad;
       c.lineWidth = w + 2; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r);
       c.lineWidth = w; c.strokeStyle = col; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r);
@@ -1693,6 +1815,11 @@ export class Scene {
   }
 
   hit(x, y, tol = 0) {
+    const Z = this.zoom, zin = Z && this.panelAt(x, y) === Z.which;
+    if (Z) {                                             // con lupa: dentro del panel ampliado se busca donde cae de verdad el puntero
+      const R = this.zoomRect();
+      if (zin) { x = Z.cx + (x - R.x - R.w / 2) / Z.z; y = Z.cy + (y - R.y - R.h / 2) / Z.z; tol /= Z.z; }
+    }
     let best = null, bd = tol * tol;
     const test = e => {
       if (e.a < 0.1 || e.s <= 0) return;
@@ -1700,8 +1827,8 @@ export class Scene {
       if (dx <= h && dy <= h) { best = e; bd = -1; return; }
       if (bd >= 0 && tol) { const d = (dx - h) ** 2 + (dy - h) ** 2; if (d < bd) { bd = d; best = e; } }
     };
-    for (const e of this.block.ents) { test(e); if (bd < 0) return best; }
-    for (const e of this.poolArr) if (e.where === 'pool' && e.vis && !e.dead) { test(e); if (bd < 0) return best; }
+    if (!Z || zin === (Z.which === 'block')) for (const e of this.block.ents) { test(e); if (bd < 0) return best; }
+    if (!Z || zin === (Z.which === 'pool')) for (const e of this.poolArr) if (e.where === 'pool' && e.vis && !e.dead) { test(e); if (bd < 0) return best; }
     return best;
   }
 

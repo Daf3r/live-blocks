@@ -203,6 +203,14 @@ main{position:relative;min-height:0;overflow:hidden;
 main.shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes shake{10%,90%{transform:translate(-1px,1px)}20%,80%{transform:translate(2px,-1px)}30%,50%,70%{transform:translate(-3px,1px)}40%,60%{transform:translate(3px,-1px)}}
 #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+/* lupa: aumento actual y botón para volver a 1×, en la esquina del panel ampliado */
+.zm{position:absolute;z-index:3;display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--or);border-radius:8px;background:rgba(5,5,5,.86);font:700 11px var(--mono);color:var(--or3)}
+.zm[hidden]{display:none}
+.zm span{padding:0 6px 0 7px;font-variant-numeric:tabular-nums}
+.zm button{min-width:30px;min-height:24px;padding:2px 8px;border:0;border-radius:6px;background:var(--or);color:var(--onor);font:800 11px var(--mono)}
+.zm button:hover{background:var(--or2)}
+@media (max-width:760px){.zm button{min-width:44px;min-height:36px}}
+
 
 /* las etiquetas las coloca el JS sobre el lienzo: hasta entonces no se pintan (sin saltos al cargar) */
 main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
