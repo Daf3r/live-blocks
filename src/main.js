@@ -1113,7 +1113,7 @@ function celebrate(b) {
   const med = kiosk && b.extras?.medianFee > 0 ? `mediana ${fmtRate(b.extras.medianFee)} sat/vB` : '';     // en modo pantalla, el rótulo grande lo cuenta todo
   $('toast-sub').textContent = [pool, b.tx_count ? txsN(b.tx_count) : '', med, b.reorg ? 'sustituye al anterior' : ''].filter(Boolean).join(' · ');
   ticker(`${b.reorg ? '⚠ reorg' : '⛏'} ${nf.format(b.height)}${pool ? ' · ' + pool : ''}`, true);
-  kFoot(9000);
+  if (!scene.vertical) kFoot(9000);                 // en vertical el pie taparía el cubo justo cuando llega el bloque
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
   scene.boom();
@@ -1913,8 +1913,9 @@ let kFootAt = -1e9;                                          // el toque que hac
 document.querySelector('body>footer').addEventListener('click', ev => { if (kiosk && performance.now() - kFootAt < 500) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 let kAttT = 0, kAttEndT = 0, kAttN = 0, kAttOn = null;       // paseo: temporizadores, turno y lo que está enseñando
 const kTick = () => { const d = new Date(); setText(kClock, `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
+const canHover = matchMedia('(hover: hover)');
 const kBusy = () => !kLock && (txv.isOpen || tools.isOpen || cfg.open || shot.isOpen || report.isOpen && kAttOn !== 'rep' || !guide.hidden
-  || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || !!document.querySelector('body>header:hover,body>footer:hover'));
+  || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || canHover.matches && !!document.querySelector('body>header:hover,body>footer:hover'));   // en táctil «:hover» se queda pegado al último toque
 // El pie (leyenda y cadena) sale al acercarse al borde de abajo, con el teclado, al entrar y cuando cae un bloque
 function kFoot(ms = K_IDLE) {
   if (!kiosk) return;
