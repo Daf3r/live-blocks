@@ -1742,7 +1742,24 @@ const narrow = matchMedia('(max-width:760px)');
 $('search').addEventListener('submit', ev => {
   ev.preventDefault();
   find($('q').value);
+  qAct.hidden = true;
 });
+// Con un txid entero en la caja (p. ej. recién pegado) se ofrece «Ver» o «★ Seguir» de una vez.
+// Nada se consulta hasta que eliges.
+const qAct = $('q-act'), qTxid = () => { const v = $('q').value.trim().toLowerCase(); return /^[0-9a-f]{64}$/.test(v) && !/^0{8}/.test(v) ? v : null; };
+$('q').addEventListener('input', () => { qAct.hidden = demo || !qTxid(); });
+qAct.addEventListener('pointerdown', ev => ev.preventDefault());       // el foco sigue en la caja (y esto, a la vista)
+$('q-follow').onclick = () => {
+  const id = qTxid();
+  if (!id || !watch) return;
+  const r = watch.follow(id);
+  if (r === 'full') { note(`Máximo ${watch.max} txs seguidas: quita alguna.`); return; }
+  if (r === 'off') return;
+  if (!toldPriv && !store.get('lb.priv')) { store.set('lb.priv', '1'); note(`${hostTxt()} ve lo que sigues.`); } else if (r === 'on') note('★ La sigues: te aviso aquí cuando se confirme');
+  toldPriv = true;
+  $('q').value = ''; qAct.hidden = true; $('q').blur();
+  follow.open();
+};
 // Un solo buscador: txid, altura o hash de bloque. Solo consulta al enviar (nunca mientras escribes).
 let finding = 0, toldPriv = false;
 async function find(raw) {
