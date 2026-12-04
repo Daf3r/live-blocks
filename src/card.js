@@ -25,7 +25,7 @@ const utc = d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYea
 // costuras ni bordes borrosos), 1 px de separación y el mismo relieve en los cuadrados con sitio.
 // `d`: píxeles de dispositivo por px de la tarjeta. `base`: { pos, cols } con la maqueta que ya
 // tiene el bloque en la escena, para usarla tal cual cuando llena igual de bien el hueco.
-function mosaic(c, items, x, y, w, h, d = 1, base = null) {
+function mosaic(c, items, x, y, w, h, d = 1, base = null, frame = null) {
   if (!items.length) return null;
   const X = Math.round(x * d), Y = Math.round(y * d), Wd = Math.floor(w * d), Hd = Math.floor(h * d);
   const sizes = items.map(it => it.s);
@@ -52,10 +52,17 @@ function mosaic(c, items, x, y, w, h, d = 1, base = null) {
     const p = pack(sizes, seen = n, -1, true);
     tryIt(n, p.pos, p.rows);
   }
-  if (own && own.cell >= best.cell * 0.97) best = own;
+  // Con la celda entera suele sobrar sitio: que sobre de alto y no a los lados. Se estira la maqueta
+  // hasta llenar el ancho y el marco (frame) se ciñe a la altura que de verdad ocupa.
+  if (Number.isInteger(best.cell)) {
+    const n = Math.floor(Wd / best.cell);
+    if (n > best.cols) { const p = pack(sizes, n, -1, true); if (p.rows * best.cell <= Hd) best = { cols: n, pos: p.pos, rows: p.rows, cell: best.cell }; }
+  }
+  if (own && own.cell >= best.cell * 0.97 && own.cols * own.cell >= best.cols * best.cell * 0.97) best = own;
   const { cols, pos, rows, cell } = best;
   const gap = cell >= 3 ? 1 : 0, ox = X + Math.floor((Wd - cols * cell) / 2), oy = Y + Math.max(0, Math.floor((Hd - rows * cell) / 2));
   let hi = null;
+  frame?.(Math.min(h, rows * cell / d));
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
   for (const pass of [true, false]) {                 // primero lo atenuado, luego lo que va a plena luz
     c.globalAlpha = pass ? 0.24 : 1;
@@ -197,14 +204,21 @@ export function drawCard(cv, fmt, m, px = 1) {
     mx = pad; mw = W - 2 * pad; my = sy + 44; mh = sy2 - 46 - my;
   }
   // el mosaico, en su marco
-  c.fillStyle = 'rgba(255,255,255,.022)'; c.fillRect(mx, my, mw, mh);
-  c.strokeStyle = 'rgba(247,147,26,.28)'; c.lineWidth = 1; c.strokeRect(mx + 0.5, my + 0.5, mw - 1, mh - 1);
   const inset = 12;
+  const frame = used => {                              // ceñido a lo que ocupa el mosaico, centrado en su hueco
+    const fh = Math.min(mh, Math.ceil(used) + 2 * inset), y0 = Math.round(my + (mh - fh) / 2);
+    c.fillStyle = 'rgba(255,255,255,.022)'; c.fillRect(mx, y0, mw, fh);
+    c.strokeStyle = 'rgba(247,147,26,.28)'; c.lineWidth = 1; c.strokeRect(mx + 0.5, y0 + 0.5, mw - 1, fh - 1);
+    my = y0; mh = fh;
+  };
   if (m.solo) {                                        // sin contexto (la tx no está a la vista): su cuadrado, solo
+    frame(mh);
     const side = Math.min(mw, mh) * Math.max(0.16, Math.min(0.5, m.solo.s / 48));
     spotlight(c, { x: mx + (mw - side) / 2, y: my + (mh - side) / 2, s: side, col: m.solo.col });
   } else {
-    mos = mosaic(c, m.items, mx + inset, my + inset, mw - 2 * inset, mh - 2 * inset, px, m.base);
+    const y0 = my, h0 = mh;
+    mos = mosaic(c, m.items, mx + inset, my + inset, mw - 2 * inset, mh - 2 * inset, px, m.base, frame);
+    if (!mos) { my = y0; mh = h0; frame(mh); }
     if (mos?.hi) spotlight(c, mos.hi);
   }
   // leyenda mínima bajo el mosaico: de qué fee a qué fee va el degradé
