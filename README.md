@@ -241,6 +241,8 @@ Antes de desplegar tu propia copia:
 - `index.html`, `style.css` – página y estilos
 - `_headers` – cabeceras de seguridad y caché para Cloudflare Pages
 - `favicon.svg`, `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
+- `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app
+  («Añadir a pantalla de inicio»). No hay service worker: no cachea la página ni la API, y sin red no funciona
 - `src/main.js` – interfaz: cabecera, etiquetas, cadena, buscador, diálogo de servidores, teclado
 - `src/api.js` – cliente REST/WebSocket: validación, límites, reconexión, respaldo automático y
   peticiones con cobertura
