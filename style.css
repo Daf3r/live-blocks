@@ -18,6 +18,8 @@ body{display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;grid
              radial-gradient(700px 400px at 8% 100%,rgba(169,63,189,.05),transparent 60%),var(--bg)}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
+/* pulsar se nota en todos los botones por igual (un punto más oscuro mientras dura el toque), sin mover nada */
+button:not(:disabled):active,summary:active{filter:brightness(.8)}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 body,button,input,canvas{font-variant-numeric:tabular-nums}      /* las cifras no bailan al cambiar, tampoco en la fuente de texto */
 kbd{font:600 10px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim);background:var(--panel)}
@@ -853,6 +855,9 @@ button.blk:hover{border-color:var(--or);transform:translateY(-2px);color:var(--f
 
 dialog{margin:auto;max-height:calc(100dvh - 24px);overflow:auto;background:var(--s1);color:var(--fg);border:1px solid var(--line2);border-top:3px solid var(--or);border-radius:12px;padding:20px;width:min(460px,calc(100% - 32px));box-shadow:0 30px 80px #000}
 dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(3px)}
+/* los diálogos entran como el resto de paneles, no de golpe */
+dialog[open]{animation:dlgIn .22s cubic-bezier(.2,.9,.3,1)}dialog[open]::backdrop{animation:bdIn .2s ease-out}
+@keyframes dlgIn{from{opacity:0;transform:translateY(10px) scale(.985)}}@keyframes bdIn{from{opacity:0}}
 dialog h2{font:900 14px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--or)}
 dialog p{color:var(--dim);font-size:13px;margin:6px 0 12px}
 dialog .srv{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;margin:14px 0 12px;min-width:0}
