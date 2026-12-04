@@ -1101,6 +1101,8 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
 /* en columna las acciones van siempre en dos filas ordenadas, también en una ventana estrecha con ratón */
 .blockl.side .acts{display:flex;flex-direction:column;gap:7px;flex-basis:100%}
 .blockl.side .acts .r{display:flex;align-items:center;gap:8px}
+.blockl.side #back .more{display:none}      /* «⟲ volver» a secas: entero llegaba a tocar el bloque */
+.blockl.side .seal:has(~#back:not([hidden])){display:none}      /* «volver» ya dice que es uno antiguo */
 @media (pointer:coarse){
   /* Etiqueta del bloque en columna (móvil): dos filas, ‹ › con el sello (o «volver») y debajo «Informe» e
      «Imagen». Las zonas de la primera crecen hacia arriba, sobre el título; las de la segunda y la del
@@ -1108,14 +1110,12 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .blockl.side .nav{margin:0 16px 0 6px}
   .blockl.side :is(#blk-prev,#blk-next)::after{top:auto;bottom:0;transform:none}
   .blockl.side #back{min-width:44px}
-  .blockl.side #back .more{display:none}      /* «⟲ volver» a secas: entero llegaba a tocar el bloque */
   .blockl.side #back::after{top:auto;bottom:0;transform:translateX(-50%)}
   @media (max-height:600px){      /* muy bajas: filas más juntas; las zonas siguen midiendo 44 px */
     .blockl.side h2{row-gap:4px}.blockl.side .acts{gap:4px}.blockl.side p{margin-top:4px}
     .blockl.side #back{padding-top:4px;padding-bottom:4px}
     .blockl.side :is(#blk-rep,#blk-img)::after{top:-4px}
   }
-  .blockl.side .seal:has(~#back:not([hidden])){display:none}      /* «volver» ya dice que es uno antiguo */
   .blockl.side :is(#blk-rep,#blk-img)::after{top:-7px;height:45px;transform:translateX(-50%)}
   /* con el pool debajo, un poco más de aire arriba y abajo (5 px cada uno) para que quepan las tres zonas */
   .blockl.side:has(.pool) .acts{gap:12px}
