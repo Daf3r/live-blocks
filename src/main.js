@@ -127,7 +127,7 @@ function legendMark(rate) {
   markLabel();
 }
 // La cifra de la marca va sobre la barra, a la altura del rótulo: se corre lo justo para no
-// pisar «FEE · sat/vB» ni «corte» (si entre los dos no cabe, se queda sobre su marca).
+// pisar «FEE · sat/vB» ni «corte» (si entre los dos no cabe, queda solo la marca).
 function markLabel() {
   const m = $('legend-mark'), bar = cssBox($('lbar'));
   if (m.hidden || markRate == null || !bar.width) return;
@@ -137,6 +137,7 @@ function markLabel() {
   if (t.width) lo = Math.max(lo, t.right - bar.left + 5 + w / 2);
   for (const n of [$('lg-x'), $('lg-cut')]) { const b = cssBox(n); if (b.width) hi = Math.min(hi, b.left - bar.left - 5 - w / 2); }
   m.style.setProperty('--dx', (lo <= hi ? Math.max(lo, Math.min(hi, x)) - x : 0).toFixed(1) + 'px');
+  m.classList.toggle('tight', lo > hi);               // con un resaltado el rótulo es largo: si la cifra no cabe a su lado, no se pinta encima
 }
 let lastCut = null;
 function legendCut(rate) {
@@ -203,7 +204,7 @@ function pickView() {
     const kind = pickK && kindOf(pickK), s = scene.pickStats(scene.pick);
     for (const [k, b] of btns) { b.setAttribute('aria-pressed', String(k.k === pickK)); b.disabled = k.group === 'flag' && !s.flags; }
     tipP.textContent = kind ? kind.tip + '.' : s.flags ? 'Elige un rasgo: las demás se atenúan.' : 'Este servidor no manda las marcas de cada tx: solo se puede resaltar por espera.';
-    sum.textContent = kind ? `${nf.format(s.n)} txs (${fmtVsize(s.vs)}) en el mempool que ves · ${nf.format(s.nb)} en el bloque` : '';
+    sum.textContent = kind ? `${txsN(s.n)} (${fmtVsize(s.vs)}) en el mempool que ves · ${nf.format(s.nb)} en el bloque` : '';
     sum.hidden = !kind; off.hidden = !kind && !band;
   }
   box.append(row('Tipo', 'flag'), row('Esperando', 'age'), tipP, sum, el('div', 'fw-acts', null, off, fee));
@@ -216,7 +217,7 @@ function renderBand() {
   $('lg-x').hidden = !bandPinned && !pickK;
   lbar.parentNode.classList.toggle('hl', !!band);
   if (!band && pickK) {
-    const kind = kindOf(pickK), s = scene.pickStats(scene.pick), name = kind.label, txt = `${nf.format(s.n)} txs`;
+    const kind = kindOf(pickK), s = scene.pickStats(scene.pick), name = kind.label, txt = txsN(s.n);
     if (t.dataset.k !== name + txt) { t.dataset.k = name + txt; t.replaceChildren(el('b', '', name), ` · ${txt}`); }
     t.title = `${kind.tip}: ${txt} en el mempool que ves, ${nf.format(s.nb)} en el bloque`;
     lbar.setAttribute('aria-valuetext', 'sin filtro'); return;
