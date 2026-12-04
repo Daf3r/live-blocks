@@ -155,8 +155,9 @@ http.log.error }` lo quita, pero para todos tus sitios.
   `/v1/key` o `/v1/op` y un paquete de 1.638 bytes (respuesta de 540). No ve el txid, ni la suscripción,
   ni el secreto, ni qué operación es: van sellados con una clave que solo tiene el relé. Y no puede
   hacerse pasar por el relé: la app lleva su clave fijada.
-- **La IP**: el relé usa `CF-Connecting-IP` solo para los límites de ritmo, en memoria (se olvida al
-  minuto o a la hora) y solo si la petición llega desde 127.0.0.1 (Caddy). Quien conecte al VPS sin
+- **La IP**: el relé usa `CF-Connecting-IP` solo para los límites de ritmo, y solo si la petición
+  llega desde 127.0.0.1 (Caddy). Guarda un hash con una sal al azar, en memoria, que cambia cada hora
+  (los contadores se vacían al minuto y a la hora). Quien conecte al VPS sin
   pasar por Cloudflare podría inventársela y saltarse el límite *por IP*; los globales siguen. Si
   quieres cerrarlo, limita el 443 del VPS a los rangos de Cloudflare (afecta a todos tus sitios).
 
