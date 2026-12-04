@@ -175,7 +175,7 @@ en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` ce
 - **Colores forzados** (alto contraste de Windows, `forced-colors`): la interfaz sigue los colores
   del sistema. La escena conserva su fondo oscuro y los colores de fee (leyenda, cuadrados, barras),
   porque ahí el color es el dato.
-- Todo se maneja con teclado y los objetivos táctiles miden 44 px como poco.
+- Todo se maneja con teclado y los objetivos táctiles miden 44 px (salvo `›` en tabletas, 30 px).
 
 ## Servidores
 
@@ -373,6 +373,7 @@ Antes de desplegar tu propia copia:
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
+- `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas
