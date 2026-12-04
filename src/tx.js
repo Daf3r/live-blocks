@@ -304,7 +304,8 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     if (c.phase !== 'ok') return body.replaceChildren(problem(c));
     const keep = body.scrollTop, v = demo ? demoTx(c) : view(c);
     if (!v) return body.replaceChildren(problem({ ...c, phase: 'simgone' }));
-    const rest = [!demo && inside(c), !demo && family(c), !demo && privacy(c), !demo && more(c, v),
+    const io = !demo && inside(c);
+    const rest = [io, !demo && family(c), !demo && privacy(c, io), !demo && more(c, v),
       demo && h('p', { class: 'sim-note', text: 'Simulada: con un servidor real (⚙) se ve por dentro.' })].filter(Boolean);
     if (c.pre) { c.pre = false; if (!anim) rest.forEach(n => n.classList.add('late')); }       // lo recién llegado entra con un fundido
     body.replaceChildren(hero(v), life(c, v, anim), ...rest);
@@ -593,6 +594,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
         h('b', { class: 'num', text: amt(r.value) }),
         h('small', { text: label }));
       b.style.setProperty('--d', (left ? 60 : 380) + Math.min(k, 18) * 26 + 'ms');
+      if (r.kind !== 'fee') b.dataset.io = (left ? 'in:' : 'out:') + (r.kind === 'more' ? 'more' : r.kind === 'cb' ? 0 : r.n);
       const see = () => show(r, left);
       b.addEventListener('click', () => { picked?.setAttribute('aria-pressed', 'false'); picked = b; pickedShow = see; b.setAttribute('aria-pressed', 'true'); see(); });
       b.addEventListener('focus', see);
@@ -617,9 +619,37 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
   }
 
   // ---------- privacidad: lo que deja ver esta tx (cálculo local, ver privacy.js) ----------
-  function privacy(c) {
+  // Cada hallazgo señala en el diagrama de arriba las entradas y salidas de las que habla: al
+  // pasar el puntero o enfocarlo, y fijo al pulsarlo (o tocarlo). Lo señalado lleva un cerco y el
+  // resto se atenúa: no depende del color.
+  function privacy(c, io) {
     const r = analyze(c.tx, { spends: c.spends });
     if (!r) return null;
+    const tiles = io ? [...io.querySelectorAll('.io-t[data-io]')] : [], btns = new Map();
+    const hits = f => { const set = new Set(); if (f) for (const [side, l] of [['in', f.ins], ['out', f.outs]]) for (const n of l) set.add(`${side}:${n < MAX_IO ? n : 'more'}`); return set; };
+    const mark = f => { const set = hits(f); io?.classList.toggle('pv-on', set.size > 0); for (const t of tiles) t.classList.toggle('pv-hit', set.has(t.dataset.io)); };
+    const pinned = () => r.findings.find(f => f.id === c.pvPick && btns.has(f)) || null;
+    const where = f => { const part = (l, one, many) => (l.length ? `${l.length === 1 ? one : many} ${l.length > 6 ? `${l.slice(0, 5).map(n => n + 1).join(', ')} y ${l.length - 5} más` : l.map(n => n + 1).join(', ')}` : ''); return [part(f.ins, 'entrada', 'entradas'), part(f.outs, 'salida', 'salidas')].filter(Boolean).join('; '); };
+    const item = f => {
+      if (!io || !(f.ins.length || f.outs.length)) return h('li', { class: 'pv-' + f.sev }, h('span', { class: 'pv-f', text: f.text }));
+      const b = h('button', { type: 'button', class: 'pv-f', 'aria-pressed': String(c.pvPick === f.id), title: 'Señalarlo en el diagrama' }, f.text, h('span', { class: 'sr', text: ` Señala en el diagrama: ${where(f)}.` }));
+      btns.set(f, b);
+      b.addEventListener('mouseenter', () => mark(f));
+      b.addEventListener('mouseleave', () => mark(pinned()));
+      b.addEventListener('focus', () => mark(f));
+      b.addEventListener('blur', () => mark(pinned()));
+      b.addEventListener('click', () => {
+        c.pvPick = c.pvPick === f.id ? null : f.id;
+        for (const [g, x] of btns) x.setAttribute('aria-pressed', String(c.pvPick === g.id));
+        mark(pinned() || (b.matches(':hover') ? f : null));
+        // si el diagrama ha quedado arriba, fuera de la vista, se baja lo que se pueda sin perder el hallazgo
+        const B = body.getBoundingClientRect(), need = B.top + 6 - io.getBoundingClientRect().top, room = B.bottom - 10 - b.getBoundingClientRect().bottom;
+        if (c.pvPick && need > 0 && room > 0) body.scrollBy({ top: -Math.min(need, room), behavior: reduce.matches ? 'auto' : 'smooth' });
+      });
+      return h('li', { class: 'pv-' + f.sev }, b);
+    };
+    const list = r.findings.length ? h('ul', { class: 'pv-l' }, r.findings.map(item)) : null;
+    mark(pinned());
     const how = h('details', { class: 'tx-more pv-how' }, h('summary', { text: 'Cómo mejorarlo' }), h('ul', {}, r.tips.map(t => h('li', { text: t }))));
     how.open = !!c.pvHow;
     how.addEventListener('toggle', () => { c.pvHow = how.open; });
@@ -627,7 +657,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
       h('h3', { class: 'ct' }, 'Privacidad'),
       h('p', { class: 'pv-g' }, h('i', { class: 'pv-i', 'aria-hidden': 'true' }), h('b', { text: r.label }),
         h('span', { text: r.findings.length ? 'lo que deja ver esta tx' : 'nada llamativo en esta tx' })),
-      r.findings.length ? h('ul', { class: 'pv-l' }, r.findings.map(f => h('li', { class: 'pv-' + f.sev, text: f.text }))) : null,
+      list,
       r.tips.length ? how : null,
       h('p', { class: 'pv-note', text: 'Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.' }));
   }
