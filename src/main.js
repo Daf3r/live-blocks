@@ -8,6 +8,7 @@ import { createTools } from './tools.js';
 import { createAdvisor } from './advisor.js';
 import { createAlerts } from './alerts.js';
 import { createTrend } from './trend.js';
+import { createPip } from './pip.js';
 import { createWatch } from './watch.js';
 import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
@@ -593,11 +594,24 @@ function ticker(msg, block) {
   return true;
 }
 
+// Ventana flotante (solo donde existe Document Picture-in-Picture): las mismas cifras, siempre encima
+const pip = createPip({
+  data: () => ({
+    h: chain[0]?.height, height: chain[0] ? '#' + nf.format(chain[0].height) : '#—',
+    ago: chain[0]?.timestamp ? clock(chain[0].timestamp) : '',
+    fee: lastFees?.fastestFee > 0 ? fmtRate(lastFees.fastestFee) : '—', chip: lastFees?.fastestFee > 0 ? feeCss(lastFees.fastestFee) : '',
+    press: connState === 'error' ? 'SIN CONEXIÓN' : pressLvl ? PRESS[pressLvl][0] : '', lvl: connState === 'error' ? 0 : pressLvl,
+  }),
+  onChange: () => tools.refresh(),
+});
+addEventListener('pagehide', () => pip.close());
+
 // Título vivo (pestañas fijadas o en segundo plano): altura y fee; con «⛏» si llegó un bloque sin que miraras.
 let unseen = false;
 function updateTitle() {
   const h = chain[0]?.height;
   document.title = `${unseen ? '⛏ ' : ''}${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
+  pip.sync();
 }
 
 // ---------- llegadas en vivo: ritmo y últimas txs ----------
@@ -1313,6 +1327,7 @@ setInterval(() => {
   document.querySelectorAll('.ago[data-ts]').forEach(el => { el.textContent = ago(+el.dataset.ts); });
   const top = chain[0];
   if (top?.timestamp) $('s-ago').textContent = clock(top.timestamp);
+  pip.sync();
   // media hora sin bloque: el ticker lo comenta (una vez por bloque)
   if (top?.timestamp && gotData && connState === 'ok' && slowFor !== top.id && Date.now() / 1000 - top.timestamp >= 1800 && Date.now() / 1000 - top.timestamp < 7200
     && ticker('30 min sin bloque · paciencia')) slowFor = top.id;
@@ -1792,6 +1807,7 @@ tools = createTools({
     { title: 'Ver', items: [
       { label: kiosk ? 'Salir del modo pantalla' : 'Modo pantalla', note: kiosk ? '' : 'inmersivo', kbd: 'k', run: () => setKiosk(!kiosk) },
       canFull && { label: document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa', kbd: 'f', run: toggleFull },
+      pip.supported && !kLock && { label: pip.open ? 'Cerrar la ventana flotante' : 'Ventana flotante', note: pip.open ? '' : 'siempre encima', run: () => pip.toggle() },
       kiosk && { label: 'Bloquear la pantalla', note: 'solo mirar · Esc sale', run: () => setKiosk(true, true) },
       { label: 'Color', options: [
         { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },

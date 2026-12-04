@@ -1283,3 +1283,16 @@ body>header,body>main,body>footer{transition:opacity .1s ease-out}
 body.kswap>header,body.kswap>main,body.kswap>footer{opacity:0;transition-duration:.07s}
 /* en vertical (tótem) el pie va en dos filas: la escala a lo ancho y debajo la cadena */
 @media (orientation:portrait) and (min-width:761px){body.kiosk>footer{flex-wrap:wrap;row-gap:10px;padding-top:12px}body.kiosk .legend{width:100%}body.kiosk .chain{flex:1 0 100%}body.kiosk #queue,body.kiosk #projected>:nth-last-child(n+3){display:none}}
+
+/* ---------- ventana flotante (Document Picture-in-Picture): altura, fee y reloj; mismo CSS, otra ventana ---------- */
+body.pip{display:flex;flex-direction:column;justify-content:center;gap:2.5vh;height:100vh;padding:0 6vw;overflow:hidden;background:var(--bg);user-select:none;cursor:default}
+.pip-top{display:flex;align-items:center;justify-content:space-between}
+.pip-ago{font:600 max(11px,4.6vw) var(--mono);color:var(--dim)}
+.pip-h{font:800 clamp(24px,14vw,120px)/1 var(--mono);color:var(--or);letter-spacing:-.02em;text-shadow:0 0 22px rgba(247,147,26,.5)}
+.pip-f{display:flex;align-items:baseline;gap:.4em;font:700 max(13px,5.6vw) var(--mono);color:var(--fg);white-space:nowrap}
+.pip-f u{text-decoration:none;font-weight:500;font-size:.78em;color:var(--mute)}
+.pip-f .chip{align-self:center;flex:0 0 auto}
+.pip-p{margin-left:auto;font:800 max(9px,3.3vw) var(--mono);letter-spacing:.1em;color:var(--or);overflow:hidden;text-overflow:ellipsis}
+.pip-p.l0{color:var(--mute)}.pip-p.l3{color:#ff8a5c}
+body.pip.boom{animation:pipBoom 1.6s ease-out}
+@keyframes pipBoom{0%{background:var(--pb,#6a3a06)}}html.light body.pip{--pb:#ffd9a6}
