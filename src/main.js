@@ -1904,7 +1904,7 @@ tools = createTools({
       { label: 'Informe', note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report' } },
       { label: 'Comparar con otro bloque', off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: 'Comparar' } }] },
     { title: 'Mempool y fee', tab: 'acc', items: [
-      { label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open(), quick: { icon: 'trend' } },
+      { label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open(), quick: { icon: 'trend', label: 'Mempool 24 h' } },
       { label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open(), quick: { icon: 'fee' } },
       { label: 'Pulso de la red', note: 'ritmo · halving', keep: true, run: () => pulse.open() },
       alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },

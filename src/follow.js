@@ -56,8 +56,12 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
     c.note = el('input', 'fw-n'); c.note.type = 'text'; c.note.maxLength = NOTE_MAX; c.note.placeholder = 'Añadir una nota…'; c.note.spellcheck = false; c.note.autocomplete = 'off';
     c.note.setAttribute('aria-label', `Nota para ${watch.short(id)} (solo en este navegador)`);
     c.note.onchange = () => { c.note.value = watch.setNote(id, c.note.value); };
+    // la nota vive plegada tras un lápiz: solo ocupa sitio si hay algo escrito o se está escribiendo
+    c.pen = btn('fw-pen', '✎', 'Añadir o cambiar la nota'); c.pen.setAttribute('aria-expanded', 'false');
+    c.pen.onclick = () => { c.note.hidden = false; c.pen.setAttribute('aria-expanded', 'true'); c.note.focus(); };
+    c.note.onblur = () => { if (!c.note.value.trim()) { c.note.hidden = true; c.pen.setAttribute('aria-expanded', 'false'); } };
     c.note.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); c.note.blur(); } };
-    c.root.append(el('header', 'fw-h', null, c.id, c.st, c.x), c.rail, c.line, c.warn, c.help, c.ok, c.note);
+    c.root.append(el('header', 'fw-h', null, c.id, c.st, c.pen, c.x), c.rail, c.line, c.warn, c.help, c.ok, c.note);
     return c;
   }
   const set = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -89,7 +93,7 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
     c.ok.hidden = !d.c;
     if (d.c) set(c.okT, [d.c > 1 ? `Confirmada en #${nf.format(d.c)}` : 'Confirmada', d.took].filter(Boolean).join(' · '));
     if (d.c && watch.fresh(d.id)) { c.root.classList.remove('just'); void c.root.offsetWidth; c.root.classList.add('just'); c.scroll = true; }
-    if (document.activeElement !== c.note && c.note.value !== (d.n || '')) c.note.value = d.n || '';
+    if (document.activeElement !== c.note) { if (c.note.value !== (d.n || '')) c.note.value = d.n || ''; c.note.hidden = !d.n; c.pen.setAttribute('aria-expanded', String(!!d.n)); }
   }
 
   function update() {
