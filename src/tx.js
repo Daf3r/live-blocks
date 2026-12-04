@@ -14,6 +14,7 @@ import { cellsFor } from './pack.js';
 import { analyze, beyondTargets } from './privacy.js';
 import { nf, fix, fmtRate, fmtBTC, fmtUSD, ago, fmtDate, subsidy, pageUrl } from './format.js';
 import { cpfpChild } from './calc.js';
+import { nextStep, nextStepText } from './follow-calc.js';
 const CHILD_VB = 140;      // una hija típica: una entrada y una salida SegWit
 
 const MAX_IO = 17;                    // cuadrados por lado; el resto se agrupa en uno «+N» (18 = 3 filas de 6)
@@ -487,6 +488,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
             [0, 1, 2, 3, 4, 5].map(i => h('i', { class: i < confs ? 'on' : '' }))),
           confs != null && h('span', {}, h('b', { class: 'num', text: confs < 6 ? `${confs}/6` : nf.format(confs) }), ' confirmaciones'),
           st.time ? h('span', { class: 'ago', 'data-ts': String(st.time), title: fmtDate(st.time), text: ago(st.time) }) : null),
+        h('p', { class: 'll-now', text: nextStepText(nextStep({ conf: confs ?? true }), confs) }),
       ];
     } else {
       const { i, n, rest, deep } = position(v.eff), e = scene.pool.get(c.txid), ratio = cut > 0 ? v.eff / cut : null;
@@ -500,6 +502,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       if (cut != null) { const k = h('i', { class: 'cut' }); k.style.left = (feePos(cut) * 100).toFixed(1) + '%'; bar.append(k); }
       // lo que le falta para el próximo bloque (solo informativo)
       const gap = i > 0 && cut > v.eff ? cut - v.eff : 0, more = Math.ceil(gap * v.vsize), u = usd();
+      const step = nextStepText(nextStep({ i, rest, low: gap > 0, rbf: !!v.rbf }));
       const title = i < 0 ? (demo ? '◂ A la cola' : 'En el mempool') : i === 0 ? '▸ Próximo bloque' : rest ? '◂ Al fondo de la cola' : `◂ En cola: bloque +${i + 1}`;
       cap = [
         h('div', { class: 'll-h' }, h('b', { text: title }),
@@ -511,9 +514,10 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
           cut != null && h('span', {}, 'corte ', h('b', { class: 'num', text: fmtRate(cut) })),
           ratio != null && h('span', { class: 'num ' + (ratio >= 1 ? 'up' : 'down'), text: `${ratio >= 10 ? nf.format(Math.round(ratio)) : fix(ratio, ratio < 0.1 ? 2 : 1)}×` })),
         gap > 0 && h('p', { class: 'll-tip' },
-          h('span', {}, 'Próximo bloque: ', h('b', { class: 'num', text: `≥ ${fmtRate(cut)} sat/vB` }), ' · le faltan ', h('b', { class: 'num', text: `${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : ''),
-          !v.pre && h('span', { class: 'how', title: v.rbf ? 'Señaliza RBF: quien la envió puede reemplazarla por otra con más comisión' : 'No señaliza RBF: lo seguro es CPFP, gastar una de sus salidas con una hija que pague por las dos',
-            text: v.rbf ? 'Salida: subir la fee (RBF)' : 'Salida: que una hija pague (CPFP)… o paciencia' })),
+          h('span', {}, 'Próximo bloque: ', h('b', { class: 'num', text: `≥ ${fmtRate(cut)} sat/vB` }), ' · le faltan ', h('b', { class: 'num', text: `${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : '')),
+        // «¿y ahora qué?»: una línea según el estado (follow-calc.js); de una tx que aún no se ha enviado no se aconseja nada
+        !v.pre && !v.cb && step && h('p', { class: 'll-now', text: step,
+          title: !waits ? '' : v.rbf ? 'Señaliza RBF: quien la envió puede reemplazarla por otra con más comisión' : 'No señaliza RBF: lo seguro es CPFP, gastar una de sus salidas con una hija que pague por las dos' }),
       ];
     }
     el.className = 'll ' + (st.confirmed ? 'ok' : p === 50 ? 'next' : 'wait') + (c.boom ? ' boom' : '');

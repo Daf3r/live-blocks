@@ -72,3 +72,29 @@ test('copia de seguridad: solo claves conocidas, texto y tamaño razonable', () 
   assert.equal(pickBackup(null, keys), null);
   assert.equal(pickBackup({ app: 'live-blocks', data: 'x' }, keys), null);
 });
+
+test('nextStep: del estado al consejo, y frases de 14 palabras o menos', async () => {
+  const { nextStep, nextStepText } = await import('../src/follow-calc.js');
+  const { words } = await import('../src/learn-text.js');
+  assert.equal(nextStep(null), null);
+  assert.equal(nextStep({ conf: 1 }), 'conf'); assert.equal(nextStep({ conf: 5 }), 'conf');
+  assert.equal(nextStep({ conf: 6 }), 'done'); assert.equal(nextStep({ conf: 900000 }), 'done');
+  assert.equal(nextStep({ conf: true }), 'mined');                       // confirmada, sin saber cuántas
+  assert.equal(nextStep({ conf: 2, gone: true, i: 3 }), 'conf');         // confirmada manda sobre todo
+  assert.equal(nextStep({ gone: true, i: 0 }), 'gone');
+  assert.equal(nextStep({}), null); assert.equal(nextStep({ i: null }), null); assert.equal(nextStep({ i: -1 }), null);
+  assert.equal(nextStep({ i: 0, low: true, stuck: true }), 'next');      // entra en el próximo: esperar
+  assert.equal(nextStep({ i: 2 }), 'queue');
+  assert.equal(nextStep({ i: 2, low: true, rbf: true }), 'rbf');
+  assert.equal(nextStep({ i: 2, stuck: true, rbf: false }), 'cpfp');
+  assert.equal(nextStep({ i: 7, rest: true }), 'bump');                  // no se sabe si señaliza RBF
+  assert.equal(nextStep({ i: 1, low: true }), 'bump');
+  for (const k of ['mined', 'conf', 'done', 'gone', 'next', 'queue', 'rbf', 'cpfp', 'bump']) {
+    const t = nextStepText(k, k === 'done' ? 123456 : 3);
+    assert.ok(t.length > 10 && words(t) <= 14, `${k}: ${words(t)} palabras`);
+    assert.ok(!/seguro|garantiz|en \d+ min/i.test(t), `${k}: promete`);
+  }
+  assert.match(nextStepText('conf', 1), /1 confirmación\./); assert.match(nextStepText('conf', 3), /3 confirmaciones\./);
+  assert.match(nextStepText('done', 123456), /123\.456 confirmaciones/);
+  assert.equal(nextStepText(null), ''); assert.equal(nextStepText('otra'), '');
+});

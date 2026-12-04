@@ -2,6 +2,8 @@
 // (tests/follow.test.mjs). Aquí «i» son los bloques que una tx tiene por delante: 0 = entra en el
 // próximo; null = aún no se sabe.
 
+import { nf } from './format.js';
+
 export const WATCH_MAX = 20, NOTE_MAX = 40;
 
 // Orden por urgencia: primero lo que pide atención (ya no está en el mempool, lleva mucho
@@ -43,6 +45,34 @@ export function etaText(min) {
 export function stuckInfo({ h0, tip, i, rate, cut }) {
   const waited = h0 > 0 && tip >= h0 ? tip - h0 : 0, out = i == null || i > 0;
   return { waited, stuck: out && waited > 3, low: out && rate > 0 && cut > 0 && rate < cut };
+}
+
+// «¿Y ahora qué?»: del estado de una tx a la clave de un consejo de una línea (o null si aún no hay
+// nada que decir). s: { conf: nº de confirmaciones (0 = sin confirmar; true = confirmada, sin cifra),
+// gone, i, rest, stuck, low, rbf: true | false | undefined (no se sabe) }.
+export function nextStep(s) {
+  if (!s) return null;
+  if (s.conf) return s.conf === true ? 'mined' : s.conf >= 6 ? 'done' : 'conf';
+  if (s.gone) return 'gone';
+  if (!Number.isInteger(s.i) || s.i < 0) return null;            // aún no se sabe dónde está
+  if (s.i === 0) return 'next';
+  if (s.stuck || s.low || s.rest) return s.rbf === true ? 'rbf' : s.rbf === false ? 'cpfp' : 'bump';
+  return 'queue';
+}
+// Las frases: 14 palabras o menos, sin prometer plazos. n: confirmaciones (para 'conf' y 'done').
+export function nextStepText(key, n = 0) {
+  switch (key) {
+    case 'mined': return 'Listo: ya está en un bloque.';
+    case 'conf': return `Listo: ${n} ${n === 1 ? 'confirmación' : 'confirmaciones'}. Con 6 se suele dar por definitiva.`;
+    case 'done': return `Listo: ${nf.format(n)} confirmaciones. No hay nada más que hacer.`;
+    case 'gone': return 'Mira en tu monedero: pudo ser reemplazada o descartada.';
+    case 'next': return 'Espera: entra en el próximo bloque si nada se le adelanta.';
+    case 'queue': return 'Espera: avanza en la cola con cada bloque.';
+    case 'rbf': return 'Si corre prisa, sube la fee desde tu monedero (RBF). Si no, espera.';
+    case 'cpfp': return 'No señaliza RBF. Si corre prisa, una hija puede pagar por ella (CPFP).';
+    case 'bump': return 'Si corre prisa: subir la fee (RBF, si lo permite) o CPFP.';
+    default: return '';
+  }
 }
 
 // La nota de una tx: una línea de texto corta. Fuera saltos de línea y caracteres de control.

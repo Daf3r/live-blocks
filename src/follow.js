@@ -4,7 +4,7 @@
 // su sello, hasta que las quites. Aquí no se pide nada a la red: se pinta lo que watch.js ya sabe.
 import { nf, fix, fmtRate } from './format.js';
 import { cpfpChild } from './calc.js';
-import { etaText, watchCsv, NOTE_MAX } from './follow-calc.js';
+import { etaText, watchCsv, NOTE_MAX, nextStep, nextStepText } from './follow-calc.js';
 import { icon } from './icons.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids); return n; };
@@ -61,7 +61,8 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
     c.pen.onclick = () => { c.note.hidden = false; c.pen.setAttribute('aria-expanded', 'true'); c.note.focus(); };
     c.note.onblur = () => { if (!c.note.value.trim()) { c.note.hidden = true; c.pen.setAttribute('aria-expanded', 'false'); } };
     c.note.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); c.note.blur(); } };
-    c.root.append(el('header', 'fw-h', null, c.id, c.st, c.pen, c.x), c.rail, c.line, c.warn, c.help, c.ok, c.note);
+    c.adv = el('p', 'fw-do');                    // «¿y ahora qué?»: una línea según el estado
+    c.root.append(el('header', 'fw-h', null, c.id, c.st, c.pen, c.x), c.rail, c.line, c.warn, c.ok, c.adv, c.help, c.note);
     return c;
   }
   const set = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -92,6 +93,8 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
     } else c.help.open = false;
     c.ok.hidden = !d.c;
     if (d.c) set(c.okT, [d.c > 1 ? `Confirmada en #${nf.format(d.c)}` : 'Confirmada', d.took].filter(Boolean).join(' · '));
+    const step = nextStepText(nextStep({ conf: d.c ? d.confs || true : 0, gone: d.gone, i: d.i, rest: d.rest, stuck: d.stuck, low: d.low }), d.confs);
+    set(c.adv, step); c.adv.hidden = !step;
     if (d.c && watch.fresh(d.id)) { c.root.classList.remove('just'); void c.root.offsetWidth; c.root.classList.add('just'); c.scroll = true; }
     if (document.activeElement !== c.note) { if (c.note.value !== (d.n || '')) c.note.value = d.n || ''; c.note.hidden = !d.n; c.pen.setAttribute('aria-expanded', String(!!d.n)); }
   }

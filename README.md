@@ -212,6 +212,10 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   esperando, lo dice y explica RBF y CPFP (con la cifra de la hija si se conoce su tamaño), sin
   prometer tiempos. Al confirmarse la tarjeta no desaparece: pasa a «Confirmada en #N · tras X min»
   con su sello. «Exportar CSV» guarda la lista en tu equipo.
+  **¿Y ahora qué?** Cada tarjeta, y la vista de la tx, acaban con una línea de consejo según el
+  estado: esperar si entra pronto o va avanzando; las opciones si paga menos que el corte o lleva
+  mucho (RBF si lo señaliza, CPFP si no); mirar el monedero si ya no está; y «Listo» con sus
+  confirmaciones. Sale de lo que ya se sabe: no pide nada.
   Mientras alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse
   se celebra. «Avisar al confirmarse» (apagado por defecto) pide permiso de notificaciones al
   activarlo y solo avisa si la pestaña no está a la vista.

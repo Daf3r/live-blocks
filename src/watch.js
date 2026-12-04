@@ -57,7 +57,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   }
   // Todo lo que la tarjeta de «Siguiendo» necesita saber de una tx, de una vez.
   function info(w) {
-    if (w.c) return { id: w.id, c: w.c, n: w.n, took: took(w) };
+    if (w.c) return { id: w.id, c: w.c, n: w.n, took: took(w), confs: w.c > 1 && tip?.() >= w.c ? tip() - w.c + 1 : null };
     const gone = w.st === 'gone', a = gone ? null : ahead(w), P = proj(), e = scene.pool.get(w.id), rate = e?.rate ?? w.rate, cut = P[0]?.feeRange?.[0] ?? null;
     const s = stuckInfo({ h0: w.h, tip: tip?.() ?? 0, i: a ? a.i : null, rate, cut });
     return { id: w.id, c: 0, n: w.n, gone, i: a ? a.i : null, rest: !!a?.rest, blocks: Math.max(2, Math.min(8, P.length)), rate, cut, fee: w.fee ?? e?.fee ?? null, vsize: w.vs ?? e?.vsize ?? null,
