@@ -9,7 +9,11 @@ const O = (value, type = 'v0_p2wpkh', address = A(type)) => ({ value, type, addr
 const T = (vin, vout, extra = {}) => ({ version: 2, locktime: 900000, vin, vout, nIn: vin.length, nOut: vout.length, ...extra });
 const rep = I(500000);
 const cases = [
-  ['1 pago simple', T([I(1000000)], [O(300000), O(698765)]), r => r.grade === 'buena' && r.findings.length === 1 && r.findings[0].id === 'change' && r.findings[0].sev === 'baja'],
+  // un pago redondo delata el cambio: falla del 0,6 al 1,2 % (Möser y Narayanan 2022), así que vale
+  // por dos pistas y basta para «probable» (antes de diciembre de 2026 solo daba «posible»)
+  ['1 pago simple con importe redondo', T([I(1000000)], [O(300000), O(698765)]), r => r.grade === 'media' && r.findings.length === 1 && r.findings[0].id === 'change' && r.findings[0].sev === 'media' && /probable/.test(r.findings[0].text) && r.findings[0].clues.join() === 'round'],
+  ['1b solo UIH1: posible, no probable', T([I(400000), I(350000)], [O(512345), O(231234)]), r => r.findings.some(f => f.id === 'change' && f.sev === 'baja' && f.clues.join() === 'uih1')],
+  ['1c redondo contra UIH1: gana el redondo, solo como posible', T([I(400000), I(350000)], [O(300000), O(441234)]), r => r.findings.some(f => f.id === 'change' && f.sev === 'baja' && f.outs.join() === '1' && f.clues.join() === 'round' && f.against.join() === 'uih1')],
   ['2 consolidación', T(Array.from({ length: 12 }, (_, i) => I(100000 + i * 137)), [O(1200000 - 4321)]), r => r.grade === 'debil' && r.findings[0].id === 'join' && /Consolidación/.test(r.findings[0].text)],
   ['3 reutilización', T([rep], [O(123456), O(370000, rep.type, rep.address)]), r => r.grade === 'debil' && r.findings[0].id === 'reuse' && !r.findings.some(f => f.id === 'change')],
   ['4 scripts mezclados', T([I(900000)], [O(412345, 'p2pkh'), O(480123)]), r => r.findings.some(f => f.id === 'mixed') && !r.findings.some(f => f.id === 'change') && r.score === 90],

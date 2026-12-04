@@ -22,6 +22,7 @@ export class Emitter {
 
 import { cutFromVsizes, poolShare } from './calc.js';
 import { T } from './i18n.js';
+import { hints } from './script.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STALE_MS = 60000;             // sin un solo mensaje (ni pong) en este tiempo, el WebSocket se da por colgado
@@ -110,7 +111,8 @@ export function normFullTx(t) {
     nIn: Array.isArray(t.vin) ? t.vin.length : 0, nOut: Array.isArray(t.vout) ? t.vout.length : 0,   // reales, aunque la lista se acote
     vin: cap(t.vin, MAX_IO).map(i => ({ ...normOut(i?.prevout), txid: TXID.test(i?.txid) ? i.txid : null, vout: num(i?.vout),
       coinbase: i?.is_coinbase === true, sequence: opt(i?.sequence) ?? 0xffffffff, witness: Array.isArray(i?.witness) && i.witness.length > 0,
-      scriptsig: str(i?.scriptsig, 600), tap: tapPath(i?.prevout?.scriptpubkey_type, i?.witness) })),
+      scriptsig: str(i?.scriptsig, 600), tap: tapPath(i?.prevout?.scriptpubkey_type, i?.witness),
+      ...hints(str(i?.inner_witnessscript_asm, 20000) || str(i?.inner_redeemscript_asm, 20000)) })),   // multifirma, sobre de datos, HTLC (ver script.js)
     vout: cap(t.vout, MAX_IO).map(normOut),
   };
 }
