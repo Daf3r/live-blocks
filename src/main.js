@@ -2,7 +2,7 @@ import { MempoolSource, parseApi, probeServer, normBlock, normProjected } from '
 import { DemoSource } from './demo.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
-import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks } from './color.js';
+import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks, setPalette } from './color.js';
 import { createTxView } from './tx.js';
 import { createTools } from './tools.js';
 import { createAdvisor } from './advisor.js';
@@ -41,6 +41,11 @@ const subject = base === DEFAULT_API || base === PUBLIC_API ? 'El servidor' : 'T
 const askedColor = params.get('color'), badColor = askedColor != null && askedColor !== 'auto' && askedColor !== 'abs';
 if (badColor) params.delete('color');
 let colorMode = !badColor && askedColor ? askedColor : store.get('lb.color') === 'auto' ? 'auto' : 'abs';
+// Paleta: ?palette=cb|std manda sobre lo guardado (lb.palette). «cb» es la pensada para daltonismo.
+const askedPal = params.get('palette'), badPal = askedPal != null && askedPal !== 'cb' && askedPal !== 'std';
+if (badPal) params.delete('palette');
+let pal = !badPal && askedPal ? askedPal : store.get('lb.palette') === 'cb' ? 'cb' : 'std';
+setPalette(pal);                                          // antes de crear nada que lleve color de fee
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- estado ----------
@@ -68,7 +73,8 @@ serverLabel();
 $('demo-badge').hidden = !demo;
 
 // ---------- leyenda ----------
-$('legend-bar').style.background = legendGradient;
+const paintLegend = () => { $('legend-bar').style.background = legendGradient; document.querySelector('.g-col').style.background = legendGradient; };   // la barra de la leyenda y la de la guía
+paintLegend();
 function legendScale() {
   $('legend-ticks').replaceChildren(...legendTicks().map(([v, label, major]) => {
     const i = document.createElement('i');         // sin estilos en línea en el HTML: la CSP no los permite
@@ -238,6 +244,17 @@ function setColorMode(mode) {
   if (mode === 'abs') scaleTo(FEE_MIN, FEE_MAX);
   else { scaleTarget = null; const m = marketScale(); if (m) { scaleAt = performance.now(); scaleTo(m[0], m[1]); } }
   if (!band) renderBand();                              // el rótulo de la leyenda dice en qué modo está
+}
+// Paleta normal o para daltonismo: cambia el degradé entero (escena, leyenda, tarjetas, vista de tx,
+// imagen para compartir). Se recuerda en este navegador; en la URL solo si ya venía en ella.
+function setPal(name) {
+  const same = name === pal;                            // puede venir de ?palette=: elegirla aquí también la guarda
+  pal = name; setPalette(name);
+  if (name === 'cb') store.set('lb.palette', 'cb'); else store.del('lb.palette');
+  const q = new URLSearchParams(location.search);
+  if (q.has('palette')) { if (name === 'cb') q.set('palette', 'cb'); else q.delete('palette'); try { history.replaceState(history.state, '', pageUrl(q)); } catch { /* p. ej. file:// */ } }
+  if (params.has('palette')) { if (name === 'cb') params.set('palette', 'cb'); else params.delete('palette'); }
+  if (!same) { paintLegend(); scene.recolor(); applyColors(); }
 }
 
 // ---------- diálogo ⚙: principal, respaldo y tu propio mempool ----------
@@ -1460,6 +1477,9 @@ tools = createTools({
       { label: 'Color', options: [
         { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },
         { label: 'Adaptativo', on: colorMode === 'auto', run: () => setColorMode('auto'), title: 'El degradé se reparte entre las fees que hay ahora en el mempool' }] },
+      { label: 'Paleta', options: [
+        { label: 'Normal', on: pal === 'std', run: () => setPal('std'), title: 'Índigo → magenta → naranja → amarillo' },
+        { label: 'Daltonismo', on: pal === 'cb', run: () => setPal('cb'), title: 'Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde' }] },
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ] },
@@ -1540,6 +1560,6 @@ src.start();
 if (params.get('tx') && !txv.open(params.get('tx'), { push: false })) {
   params.delete('tx');                              // txid no válido (o ya no está en la demo): fuera de la URL
   window.history.replaceState(null, '', pageUrl(params));
-} else if (badColor || location.href.split('#')[0].endsWith('?')) {
+} else if (badColor || badPal || location.href.split('#')[0].endsWith('?')) {
   window.history.replaceState(null, '', pageUrl(params));      // un «?» suelto heredado: se limpia
 }

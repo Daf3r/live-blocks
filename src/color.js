@@ -2,14 +2,19 @@
 // Hoy casi todo el tráfico está entre 0,1 y 5 sat/vB, así que la parte baja tiene
 // tantos matices como la alta: índigo (barato) → violeta → magenta → naranja → amarillo (urgente).
 export const FEE_MIN = 0.1, FEE_MAX = 100;
-const STOPS = [
-  [0.1, '#4a3fc6'], [0.2, '#6a3fd2'], [0.5, '#8f3fc9'], [1, '#b13cb0'], [2, '#d3438e'],
-  [5, '#ef5466'], [10, '#f7793a'], [20, '#f99f1c'], [50, '#fcc832'], [100, '#fff0a6'],
-];
+const FEES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
+// Dos paletas sobre los mismos tramos. «cb» (para daltonismo) no cruza rojo con verde y sube de
+// luminosidad de forma continua de principio a fin: azul → verde azulado → verde → amarillo. Se
+// distingue por claridad aunque no se distinga el tono (protanopia, deuteranopia, tritanopia).
+const PALETTES = {
+  std: ['#4a3fc6', '#6a3fd2', '#8f3fc9', '#b13cb0', '#d3438e', '#ef5466', '#f7793a', '#f99f1c', '#fcc832', '#fff0a6'],
+  cb: ['#4551a6', '#3d659f', '#337a97', '#27908f', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725', '#fff8c2'],
+};
+let STOPS = FEES.map((v, i) => [v, PALETTES.std[i]]), paletteName = 'std';
 const L0 = Math.log10(FEE_MIN), L1 = Math.log10(FEE_MAX);
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const POS = STOPS.map(([v]) => (Math.log10(v) - L0) / (L1 - L0));
-const RGB = STOPS.map(([, h]) => hex(h));
+const POS = FEES.map(v => (Math.log10(v) - L0) / (L1 - L0));
+let RGB = STOPS.map(([, h]) => hex(h));
 
 // La escala visible: «absoluta» (fija, 0,1–100) o la que main.js ajusta al mercado («adaptativa»).
 // El degradé no cambia: cambia qué fee cae en cada punto de él.
@@ -36,20 +41,32 @@ function lerpColor(t) {
 // Colores cuantizados en 120 niveles: las cadenas se reutilizan (el canvas apenas
 // cambia de fillStyle al pintar txs ordenadas por fee) y no se crean strings por frame.
 const BINS = 120;
-const TABLE = Array.from({ length: BINS + 1 }, (_, i) => lerpColor(i / BINS));
-const CSS = TABLE.map(c => `rgb(${c[0]},${c[1]},${c[2]})`);
-
-// versión clara del mismo color, para destellos (llegadas, promociones)
-const GLOW = TABLE.map(c => `rgb(${c.map(v => Math.round(v + (255 - v) * 0.55)).join(',')})`);
+let TABLE, CSS, GLOW;
+// los mismos tramos, para pintar el degradé en un canvas ([posición 0..1, color]) y en CSS
+export let legendGradientStops, legendGradient;
+function build() {
+  RGB = STOPS.map(([, h]) => hex(h));
+  TABLE = Array.from({ length: BINS + 1 }, (_, i) => lerpColor(i / BINS));
+  CSS = TABLE.map(c => `rgb(${c[0]},${c[1]},${c[2]})`);
+  // versión clara del mismo color, para destellos (llegadas, promociones)
+  GLOW = TABLE.map(c => `rgb(${c.map(v => Math.round(v + (255 - v) * 0.55)).join(',')})`);
+  legendGradientStops = STOPS.map(([, h], i) => [POS[i], h]);
+  legendGradient = `linear-gradient(90deg, ${STOPS.map(([, h], i) => `${h} ${(POS[i] * 100).toFixed(1)}%`).join(', ')})`;
+}
+build();
+// Cambia de paleta ('std' | 'cb'). Quien pinta con estos colores debe repintar después.
+export function setPalette(name) {
+  paletteName = PALETTES[name] ? name : 'std';
+  STOPS = FEES.map((v, i) => [v, PALETTES[paletteName][i]]);
+  build();
+}
+export const palette = () => paletteName;
 
 export const feeColor = rate => TABLE[Math.round(feePos(rate) * BINS)];
 export const feeCss = rate => CSS[Math.round(feePos(rate) * BINS)];
 export const feeGlow = rate => GLOW[Math.round(feePos(rate) * BINS)];
 export const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 
-// los mismos tramos, para pintar el degradé en un canvas: [posición 0..1, color]
-export const legendGradientStops = STOPS.map(([, h], i) => [POS[i], h]);
-export const legendGradient = `linear-gradient(90deg, ${STOPS.map(([, h], i) => `${h} ${(POS[i] * 100).toFixed(1)}%`).join(', ')})`;
 // Marcas de la leyenda para la escala actual: [valor, etiqueta, principal]. Extremos siempre con
 // cifra («≤0,1», «100+»); dentro, 1-2-5 por década, y se rotulan las que no se pisan (potencias
 // de 10 primero).

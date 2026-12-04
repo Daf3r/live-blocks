@@ -42,6 +42,9 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 
 Solo con datos reales y solo cuando aplica:
 
+  **Paleta para daltonismo** (Herramientas → Paleta, o `?palette=cb`): el mismo degradé en azul → verde
+  → amarillo, que no cruza rojo con verde y sube de claridad de principio a fin; cambia a la vez la
+  escena, la leyenda, las miniaturas, la vista de tx y la imagen para compartir.
 - Junto a «MEMPOOL» aparece **CON COLA / SATURADA / EN LLAMAS** según los bloques de cola
   (vsize ÷ 1 MvB) y la fee de corte del próximo bloque.
 - En el hueco de la cola, bajo «+N txs», la **cola por fee**: una barra con lo que espera fuera del
@@ -98,6 +101,7 @@ consulta al enviar. Enlaces con estado, siempre limpios:
 | `?block=<altura o hash>` | ese bloque |
 | `?api=https://tu-mempool` | otro servidor (ver abajo) |
 | `?color=auto` | escala de color adaptativa |
+| `?palette=cb` | paleta para daltonismo (azul → verde → amarillo) |
 | `?demo=1&every=10` | fuente **simulada** (marcada «DEMO»), un bloque cada 10 s |
 
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · con el foco
@@ -191,7 +195,7 @@ reorgs, timeouts y errores en español.
 - **El servidor ve lo que consultas**: los txid, alturas y hashes que abras o busques, y tu IP, como
   cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.watch` (los txid que sigues, máx.
   10), `lb.notify` (aviso al confirmarse), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
