@@ -5,6 +5,7 @@
 // parar el oscilador: ni al empezar ni al terminar hay salto en la onda (no hay «clic»).
 
 const GAP = 3000;                                    // ms mínimos entre dos sonidos
+const VOL = 0.3;                                     // volumen del aviso: suave, pero que se oiga en unos altavoces de portátil (los graves, 98 Hz, ahí casi no suenan: la campana es lo que se oye)
 // kind → notas: [frecuencia inicial, frecuencia final, inicio (s), ataque (s), duración (s), nivel]
 const VOICES = {
   block: [[98, 62, 0, 0.012, 0.34, 0.9], [523.25, 523.25, 0.03, 0.015, 0.9, 0.3], [783.99, 783.99, 0.05, 0.015, 0.7, 0.14]],   // «toc» grave + campana (do–sol)
@@ -48,15 +49,20 @@ export function createSound({ store, locked }) {
     // encender es un gesto: se crea el contexto y suena la muestra del bloque, para oír cómo es
     set(v) {
       on = !!v && !!AC;
-      if (on) { store.set('lb.sound', '1'); wake(); last = -Infinity; this.play('block'); }
+      if (on) {
+        store.set('lb.sound', '1'); wake(); last = -Infinity;
+        // algunos navegadores arrancan el contexto «suspended» y lo pasan a «running» un momento después: la muestra espera a eso
+        if (ctx && ctx.state !== 'running') ctx.resume().then(() => this.play('block'), () => {}); else this.play('block');
+      }
       else { store.del('lb.sound'); try { ctx?.close(); } catch { /* ya cerrado */ } ctx = null; }
     },
     play(kind) {
+      if (on && ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch { /* sin permiso aún */ } }   // la próxima vez sonará
       if (!on || !ctx || ctx.state !== 'running' || document.hidden || locked?.()) return false;
       const now = performance.now();
       if (now - last < GAP) return false;
       last = now;
-      try { schedule(ctx, ctx.destination, kind, ctx.currentTime + 0.02); return true; } catch { return false; }
+      try { schedule(ctx, ctx.destination, kind, ctx.currentTime + 0.02, VOL); return true; } catch { return false; }
     },
   };
 }

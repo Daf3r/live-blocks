@@ -1,16 +1,91 @@
-# live-blocks
+<h1 align="center">live-blocks</h1>
 
-Bitcoin en vivo: **del mempool al bloque**. Cada cuadrado es una transacción (área = vbytes,
-color = fee en sat/vB). A un lado espera el mempool; cuando se mina un bloque, sus txs saltan en
-arco al bloque, este se sella y el anterior se encadena en el historial. Inspirado en
-[Bitfeed](https://github.com/bitfeed-project/bitfeed), reescrito como web estática: HTML + canvas 2D
-+ ES modules, **sin dependencias ni build**. Naranja sobre negro. Tick tock, next block.
+<p align="center">
+  <strong>Bitcoin en vivo: del mempool al bloque.</strong><br>
+  Cada cuadrado es una transacción. Mira cómo esperan, cómo saltan al bloque cuando se mina y qué significa cada cosa.
+</p>
+
+<p align="center">
+  <a href="https://live-blocks.polarzero.dev"><strong>▶ Probarlo en vivo</strong></a> ·
+  <a href="https://live-blocks.polarzero.dev/?demo=1">Demo sin servidor</a> ·
+  <a href="https://live-blocks.polarzero.dev/?lang=en">English UI</a> ·
+  <a href="docs/tour.mp4">Vídeo (34 s)</a>
+</p>
+
+<p align="center">
+  <a href="docs/tour.mp4"><img src="docs/preview.gif" width="640" alt="Recorrido por live-blocks: pasar por el mempool, acercar con la lupa, la llegada de un bloque real y el informe del bloque"></a><br>
+  <sub>Grabado en producción con datos reales: en mitad del vídeo se minó un bloque de verdad.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/hero.webp" width="900" alt="live-blocks en escritorio: el mempool a la izquierda, el último bloque a la derecha y la cadena abajo">
+</p>
+
+Web estática: HTML + canvas 2D + módulos ES, **sin dependencias ni build**, con licencia MIT.
+Área = vbytes, color = fee en sat/vB; naranja sobre negro. *Tick tock, next block.* Inspirada en
+[Bitfeed](https://github.com/bitfeed-project/bitfeed). Solo habla con el servidor de mempool que tú
+elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, sin terceros.
 
 > **English.** Live Bitcoin, **from mempool to block**: every square is a transaction (area = vbytes,
 > colour = fee in sat/vB). A static site with no dependencies and no build; it only talks to the
-> mempool server you choose. The interface is in **Spanish and English**: it follows your browser's
-> language, and you can switch it in Tools → Settings → Preferences → Language (or with `?lang=en`).
-> This README is in Spanish.
+> mempool server you choose. Zoom into the mempool, replay how a block filled up, verify a block
+> (proof of work + Merkle root) in your own browser, follow a transaction until it confirms. The
+> interface is in **Spanish and English**: it follows your browser's language, and you can switch it in
+> Tools → Settings → Preferences → Language (or with `?lang=en`). This README is in Spanish.
+
+## Por qué existe
+
+- **Se entiende de un vistazo.** Un mosaico en vez de una tabla: lo que va a entrar en el próximo
+  bloque está pegado a él, y lo que espera, detrás. El color dice cuánto se paga.
+- **Explica en vez de listar.** Frases cortas donde hacen falta, un modo *Aprender* con un «?» en cada
+  rótulo y un glosario, y avisos con su porqué («Bloque casi vacío (12 % lleno): a veces el minero incluye pocas txs»).
+- **Es tuyo.** Pensada para funcionar con tu propio nodo (Umbrel, Start9, RaspiBlitz…): la guía está
+  más abajo. Lo que sigues, buscas y ajustas se queda en tu navegador.
+- **No confíes, verifica.** Un botón comprueba un bloque con las cuentas de Bitcoin en tu navegador.
+- **Ligera y rápida.** Sin framework ni build; 60 fps con miles de cuadrados.
+
+## Un vistazo
+
+| | |
+|---|---|
+| <img src="docs/lupa.webp" alt="Lupa sobre el mempool con minimapa"> | <img src="docs/verificar.webp" alt="Informe del bloque con la verificación hecha en el navegador"> |
+| **Lupa.** Rueda, pellizco o `+` `−` `0`, y arrastra. Los cuadrados se repintan nítidos y el minimapa muestra dónde estás. | **Informe y «No confíes, verifica».** Pool, recompensa, cuánto se llenó, OP_RETURN… y cuatro comprobaciones hechas por tu navegador. |
+| <img src="docs/repeticion.webp" alt="Repetición de cómo se llenó el bloque"> | <img src="docs/pulso.webp" alt="Pulso de la red con quién mina, ritmo y ajuste de dificultad"> |
+| **Ver cómo se llenó.** Repite en el cubo la llegada de las txs del bloque, unas 30 veces más deprisa. | **Pulso de la red.** ¿Está barato?, ritmo de bloques, quién mina (24 h), dificultad, halving y el mínimo del nodo. |
+| <img src="docs/tx.webp" alt="Vista de una transacción sin confirmar"> | <img src="docs/siguiendo.webp" alt="Panel Siguiendo con una tx y su aviso al confirmarse"> |
+| **Una tx por dentro.** Su recorrido (mempool → próximo bloque → cadena), cuánto le falta y un consejo según su estado. | **Siguiendo.** Hasta 20 txs, con nota, ETA y aviso al confirmarse (solo si lo activas). |
+| <img src="docs/herramientas.webp" alt="Menú Herramientas con fichas y pestañas"> | <img src="docs/en.webp" alt="La interfaz en inglés"> |
+| **Herramientas.** Fichas rápidas y pestañas Acciones · Ver · Ajustes; `Ctrl+K` abre la paleta. | **Español e inglés.** Sigue el idioma del navegador; se cambia sin recargar. |
+
+<p align="center">
+  <img src="docs/movil.webp" width="300" alt="live-blocks en el móvil: mempool arriba, bloque abajo">
+  &nbsp;&nbsp;
+  <img src="docs/overlay.webp" width="560" alt="Modo fondo transparente (?overlay=1) sobre un degradado">
+</p>
+<p align="center"><sub>En el móvil el mempool va arriba y el bloque abajo · <code>?overlay=1</code>: solo la escena, con fondo transparente, para OBS, un proyector o un fondo de pantalla.</sub></p>
+
+<sub>Las capturas y el vídeo son de la web en producción, con datos reales (4 de diciembre de 2026).
+Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican con el sitio (`.assetsignore`).</sub>
+
+## Probarlo en 10 segundos
+
+| | |
+|---|---|
+| `https://live-blocks.polarzero.dev` | en vivo, con la instancia del autor (y `mempool.space` de respaldo) |
+| `…/?demo=1` | sin servidor: un mempool y bloques simulados |
+| `…/?api=https://tu-nodo` | con tu propio servidor de mempool |
+| `…/?lang=en` | interfaz en inglés (`?lang=es` para español) |
+| `…/?overlay=1` | solo la escena, con fondo transparente |
+| `…/?tx=<txid>` · `…/?block=<altura>` | abre una tx o un bloque |
+
+Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anterior/siguiente · `+` `−` `0` lupa ·
+`Ctrl+K` herramientas · `?` ayuda. En local: `python3 -m http.server 8000` y abre `http://localhost:8000`.
+
+## Qué hay en este README
+
+[Qué ves](#qué-ves) (referencia de cada pieza) · [Servidores](#servidores) (tu nodo, respaldo, qué se pide) ·
+[Privacidad](#privacidad) · [Seguridad](#seguridad) · [Ejecutar y desplegar](#ejecutar-y-desplegar) ·
+[Estructura](#estructura) · [Licencia](#licencia)
 
 ## Qué ves
 
@@ -555,6 +630,7 @@ Antes de desplegar tu propia copia:
 ## Estructura
 
 - `index.html`, `style.css` – página y estilos
+- `docs/` – capturas y vídeo del README (de la web en producción). No se publican con el sitio (`.assetsignore`)
 - `_headers` – cabeceras de seguridad y caché para Cloudflare Pages
 - `favicon.svg` (y `favicon-1…3.svg`, sus versiones según la congestión), `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app
