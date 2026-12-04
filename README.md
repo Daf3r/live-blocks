@@ -39,6 +39,10 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   opción no sale), como mucho 30 fps y 1080p. Depende del navegador: está probado en Chromium; en
   Safari y Firefox el formato y la calidad pueden variar. Cuenta atrás a la vista y botón «Parar». Con la
   pantalla bloqueada no se graba.
+- **Sonido** (Herramientas → Ver → Sonido; apagado por defecto): un aviso corto y suave cuando se
+  mina un bloque, y otro con los hitos y los cometas si están encendidos. Sintetizado en el navegador
+  (Web Audio), sin archivos ni red; como mucho un sonido cada 3 s, nunca con la pestaña oculta ni con
+  la pantalla bloqueada. Al encenderlo suena la muestra.
 - **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
   en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
@@ -316,7 +320,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
   10), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
@@ -410,6 +414,7 @@ Antes de desplegar tu propia copia:
 - `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
+- `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos)
 - `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
 - `src/hitos.js` – hitos de un bloque (altura redonda, ajuste, halving, récord entre los recientes)
 - `src/compare.js` – comparador de dos bloques (cifras, mosaicos y diferencias en palabras)

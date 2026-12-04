@@ -15,6 +15,7 @@ import { createReport } from './report.js';
 import { createCompare } from './compare.js';
 import { milestones } from './hitos.js';
 import { createVideo } from './video.js';
+import { createSound } from './sound.js';
 import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -543,6 +544,7 @@ function setComets(on) { comets = !!on; if (comets) store.del('lb.comets'); else
 syncComets();
 scene.onComet = (e, why, med) => {
   if (kLock || document.hidden) return;
+  sound.play('comet');
   note(why === 'rich' ? `✦ Entra a ${fmtRate(e.rate)} sat/vB: ×${nf.format(Math.round(e.rate / med))} la mediana del próximo bloque` : `✦ Entra una tx de ${fmtSize(e.vsize)}`);
 };
 scene.onArrive = (e, k, quiet) => {
@@ -767,13 +769,14 @@ src.on('block', b => {
 let awayBlock = false, lateBlock = null;
 // Hitos (hitos.js): marca en la tira, línea en el informe y, al llegar el bloque, una nota. Se
 // apagan en Herramientas; con la pantalla bloqueada no salen.
+const sound = createSound({ store, locked: () => kLock });   // apagado por defecto (sound.js)
 let hitos = store.get('lb.hitos') !== '0', hitoT = 0;
 const hitosOf = m => (hitos && !kLock && m ? milestones(m, chain) : []);
 function setHitos(on) { hitos = !!on; if (hitos) store.del('lb.hitos'); else store.set('lb.hitos', '0'); clearTimeout(hitoT); renderHistory(); if (report?.isOpen && viewing) report.render(viewing, hlPool); }
 function arrive(b) {
   clearTimeout(hitoT);
   const hs = hitosOf(b);                                   // la nota espera a que se vaya el rótulo del bloque
-  if (hs.length) hitoT = setTimeout(() => { if (!document.hidden && !kLock && hitos && chain[0]?.id === b.id) note('◆ ' + hs[0]); }, 7600);
+  if (hs.length) hitoT = setTimeout(() => { if (!document.hidden && !kLock && hitos && chain[0]?.id === b.id) { note('◆ ' + hs[0]); sound.play('hito'); } }, 7600);
   holding = true; holdToken = token + 1;           // la plantilla espera a que el bloque esté dibujado
   clearTimeout(holdTimer); holdTimer = setTimeout(release, 25000);
   celebrate(b);
@@ -1011,6 +1014,7 @@ function celebrate(b) {
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
   scene.boom();
+  sound.play('block');
   if (!reduce.matches) {
     const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
     const m = document.querySelector('main'); m.classList.remove('shake'); void m.offsetWidth; m.classList.add('shake');
@@ -1663,6 +1667,9 @@ tools = createTools({
       !demo && { label: 'Cometas', options: [
         { label: 'Sí', on: comets, run: () => setComets(true), title: 'Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto' },
         { label: 'No', on: !comets, run: () => setComets(false) }] },
+      sound.supported && { label: 'Sonido', options: [
+        { label: 'No', on: !sound.on, run: () => sound.set(false) },
+        { label: 'Sí', on: sound.on, run: () => sound.set(true), title: 'Un aviso corto y suave cuando se mina un bloque (y con los hitos y cometas, si están encendidos). Al encenderlo suena la muestra' }] },
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ].filter(Boolean) },
