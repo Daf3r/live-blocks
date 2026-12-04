@@ -941,6 +941,7 @@ body.klock .tools,body.klock #guide,body.klock .rep,body.klock .blockl .nav,body
 body.klock header,body.klock main,body.klock footer{pointer-events:none}
 body.klock header *,body.klock main *,body.klock footer *{pointer-events:none!important}
 body.klock :is(#kexit,#kfull){pointer-events:auto!important}
+@media (min-width:761px){body.kiosk .txv{transition:bottom .3s}body.kiosk.kfoot .txv{bottom:calc(var(--kfoot,0px) + 10px)}}
 body.klock.idle :is(#kexit,#kfull):not(:focus-visible){pointer-events:none!important}
 body.klock.idle :is(#kexit,#kfull):focus-visible{cursor:auto!important}
 @media (max-width:760px){body.klock #kclock{display:block}}

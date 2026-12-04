@@ -1646,6 +1646,7 @@ function kFoot(ms = K_IDLE) {
   if (!document.body.classList.contains('kfoot')) kFootAt = performance.now();
   document.body.classList.add('kfoot'); clearTimeout(kFootT);
   kFootT = setTimeout(function hide() { if (kiosk && kBusy()) { kFootT = setTimeout(hide, 1000); return; } document.body.classList.remove('kfoot'); }, ms);
+  document.documentElement.style.setProperty('--kfoot', document.querySelector('body>footer').offsetHeight + 'px');   // el panel de la tx le deja sitio
 }
 function kWake() {
   document.body.classList.remove('idle'); clearTimeout(kIdleT);
@@ -1728,15 +1729,17 @@ kOut.onclick = () => { if (performance.now() - kShownByTap > 500) setKiosk(false
 kFull.onclick = toggleFull;
 addEventListener('pointermove', ev => {
   if (!kiosk) return;
+// quien está usando el panel de la tx no llama al pie: saldría encima de lo que está leyendo o pulsando
+const kOnTx = t => t instanceof Element && !!t.closest('#txv');
   if (ev.pointerType === 'mouse' || kLock) kWake();
-  if (ev.clientY > innerHeight - 30 * pageZoom) kFoot();
+  if (ev.clientY > innerHeight - 30 * pageZoom && !kOnTx(ev.target)) kFoot();
   if (kHoldT && Math.hypot(ev.clientX - kHx, ev.clientY - kHy) > 12) { clearTimeout(kHoldT); kHoldT = 0; }
 }, { passive: true });
 addEventListener('pointerdown', ev => {
   if (!kiosk) return;
   if (kLock && document.body.classList.contains('idle')) kShownByTap = performance.now();
   kWake();
-  if (ev.clientY > innerHeight - 56 * pageZoom || kLock) kFoot();
+  if ((ev.clientY > innerHeight - 56 * pageZoom && !kOnTx(ev.target)) || kLock) kFoot();
   if (kLock) { kHx = ev.clientX; kHy = ev.clientY; clearTimeout(kHoldT); kHoldT = setTimeout(() => setKiosk(false), 1200); }   // pulsación larga: salir
 }, { passive: true });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { clearTimeout(kHoldT); kHoldT = 0; }, { passive: true });
@@ -1744,7 +1747,7 @@ addEventListener('wheel', () => { if (kiosk) kWake(); }, { passive: true });
 addEventListener('contextmenu', ev => { if (kLock) ev.preventDefault(); });   // la pulsación larga en táctil no abre el menú
 addEventListener('keydown', ev => {
   if (!kiosk) return;
-  kWake(); if (!/^(Shift|Control|Alt|Meta)$/.test(ev.key)) kFoot();
+  kWake(); if (!/^(Shift|Control|Alt|Meta)$/.test(ev.key) && (kLock || !kOnTx(document.activeElement))) kFoot();
   if (!kLock) return;
   // bloqueada, el teclado no abre nada: solo salir, pantalla completa y los atajos del navegador
   if (ev.key === 'Escape' || ev.key === 'k') { ev.preventDefault(); ev.stopImmediatePropagation(); setKiosk(false); return; }
