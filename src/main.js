@@ -25,7 +25,8 @@ import { poolIndex } from './calc.js';
 import { createVideo } from './video.js';
 import { createSound } from './sound.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
-import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
+import { VERSION, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
+import { T, N, tr, getLang, setLang, autoLang, onLang } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 // Nodo con clase y texto. Las cadenas que vienen del servidor o de la URL (pool, errores, host,
@@ -61,8 +62,8 @@ const hostOf = u => u.replace(/^https?:\/\//, '');
 const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
 const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
 let host = demo ? 'demo' : hostOf(base);
-const hostTxt = () => (kLock && !demo ? (src.onBackup ? 'el respaldo' : 'el servidor') : host);   // con la pantalla bloqueada el nombre del servidor no sale
-const subject = base === DEFAULT_API || base === PUBLIC_API ? 'El servidor' : 'Tu nodo';   // de quién se habla en los avisos
+const hostTxt = () => (kLock && !demo ? (src.onBackup ? T`el respaldo` : T`el servidor`) : host);   // con la pantalla bloqueada el nombre del servidor no sale
+const ownNode = !(base === DEFAULT_API || base === PUBLIC_API), subject = () => (ownNode ? T`Tu nodo` : T`El servidor`);   // de quién se habla en los avisos
 // Color: ?color=auto|abs manda sobre lo guardado; cualquier otro valor se ignora (y sale de la URL).
 const askedColor = params.get('color'), badColor = askedColor != null && askedColor !== 'auto' && askedColor !== 'abs';
 if (badColor) params.delete('color');
@@ -99,12 +100,12 @@ document.body.classList.toggle('is-demo', demo);
 // Indicador de servidor de la cabecera: host + (en ámbar) «respaldo» mientras se usa el secundario.
 function serverLabel() {
   const bk = !demo && src.onBackup, b = $('settings');
-  $('api-label').textContent = bk ? `respaldo · ${hostTxt()}` : hostTxt();
+  $('api-label').textContent = bk ? T`respaldo · ${hostTxt()}` : hostTxt();
   b.classList.toggle('bk', bk);
   $('api-label').classList.toggle('keep', bk);
   requestAnimationFrame(() => queueFit());          // el rótulo cambia de ancho: la cabecera se reajusta
-  b.title = bk ? `${kLock ? 'El servidor' : hostOf(base)} ${src.health().why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo y reintentando` : demo ? 'Servidores (ahora: demo)' : `Servidores · ${hostTxt()}`;
-  b.setAttribute('aria-label', demo ? 'Modo demo. Servidores' : bk ? `Usando el respaldo ${hostTxt()}: ${kLock ? 'el servidor' : hostOf(base)} no responde. Servidores` : `Servidor: ${hostTxt()}. Cambiar`);
+  b.title = bk ? T`${kLock ? T`El servidor` : hostOf(base)} ${src.health().why === 'lento' ? T`va lento` : T`no responde`}: usando el respaldo y reintentando` : demo ? T`Servidores (ahora: demo)` : T`Servidores · ${hostTxt()}`;
+  b.setAttribute('aria-label', demo ? T`Modo demo. Servidores` : bk ? T`Usando el respaldo ${hostTxt()}: ${kLock ? T`el servidor` : hostOf(base)} no responde. Servidores` : T`Servidor: ${hostTxt()}. Cambiar`);
   $('dot').classList.toggle('bk', bk);
 }
 serverLabel();
@@ -150,7 +151,7 @@ function legendCut(rate) {
   const m = $('legend-cut');
   if (rate == null) { m.hidden = true; return; }
   m.hidden = false; m.style.left = (feePos(rate) * 100).toFixed(1) + '%';
-  m.title = `Corte estimado del próximo bloque: ${fmtRate(rate)} sat/vB`;
+  m.title = T`Corte estimado del próximo bloque: ${fmtRate(rate)} sat/vB`;
   if (lastCut != null && Math.abs(rate - lastCut) > lastCut * 0.01 && !reduce.matches) { m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
   lastCut = rate;
 }
@@ -202,18 +203,18 @@ function pickView() {
     r.append(el('span', 'tl-l', title), seg);
     return r;
   };
-  const off = el('button', 'fw-a', 'Quitar el resaltado'), fee = el('button', 'fw-a', 'Tramo de fee: en la leyenda');
+  const off = el('button', 'fw-a', T`Quitar el resaltado`), fee = el('button', 'fw-a', T`Tramo de fee: en la leyenda`);
   off.type = fee.type = 'button';
   off.onclick = () => { setBand(null); setPick(null); sync(); };
   fee.onclick = () => { tools.close(false); lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); };
   function sync() {
     const kind = pickK && kindOf(pickK), s = scene.pickStats(scene.pick);
     for (const [k, b] of btns) { b.setAttribute('aria-pressed', String(k.k === pickK)); b.disabled = k.group === 'flag' && !s.flags; }
-    tipP.textContent = kind ? kind.tip + '.' : s.flags ? 'Elige un rasgo: las demás se atenúan.' : 'Este servidor no manda las marcas de cada tx: solo se puede resaltar por espera.';
-    sum.textContent = kind ? `${txsN(s.n)} (${fmtVsize(s.vs)}) en el mempool que ves · ${nf.format(s.nb)} en el bloque` : '';
+    tipP.textContent = kind ? kind.tip + '.' : s.flags ? T`Elige un rasgo: las demás se atenúan.` : T`Este servidor no manda las marcas de cada tx: solo se puede resaltar por espera.`;
+    sum.textContent = kind ? T`${txsN(s.n)} (${fmtVsize(s.vs)}) en el mempool que ves · ${nf.format(s.nb)} en el bloque` : '';
     sum.hidden = !kind; off.hidden = !kind && !band;
   }
-  box.append(row('Tipo', 'flag'), row('Esperando', 'age'), tipP, sum, el('div', 'fw-acts', null, off, fee));
+  box.append(row(T`Tipo`, 'flag'), row(T`Esperando`, 'age'), tipP, sum, el('div', 'fw-acts', null, off, fee));
   sync();
   const t = setInterval(() => { if (box.isConnected) sync(); else clearInterval(t); }, 2000);
   return box;
@@ -225,19 +226,19 @@ function renderBand() {
   if (!band && pickK) {
     const kind = kindOf(pickK), s = scene.pickStats(scene.pick), name = kind.label, txt = txsN(s.n);
     if (t.dataset.k !== name + txt) { t.dataset.k = name + txt; t.replaceChildren(el('b', '', name), ` · ${txt}`); }
-    t.title = `${kind.tip}: ${txt} en el mempool que ves, ${nf.format(s.nb)} en el bloque`;
-    lbar.setAttribute('aria-valuetext', 'sin filtro'); return;
+    t.title = T`${kind.tip}: ${txt} en el mempool que ves, ${nf.format(s.nb)} en el bloque`;
+    lbar.setAttribute('aria-valuetext', T`sin filtro`); return;
   }
   if (!band) {
     delete t.dataset.k; t.removeAttribute('title');
-    if (colorMode === 'auto') t.replaceChildren('FEE · sat/vB · ', el('b', 'auto', 'adaptativo')); else t.textContent = 'FEE · sat/vB';
-    lbar.setAttribute('aria-valuetext', 'sin filtro'); return;
+    if (colorMode === 'auto') t.replaceChildren(T`FEE · sat/vB · `, el('b', 'auto', T`adaptativo`)); else t.textContent = T`FEE · sat/vB`;
+    lbar.setAttribute('aria-valuetext', T`sin filtro`); return;
   }
   const s = scene.bandStats(band.lo, band.hi);
   const range = band.lo === 0 ? `< ${fmtRate(band.hi)}` : band.hi === Infinity ? `≥ ${fmtRate(band.lo)}` : `${fmtRate(band.lo)}–${fmtRate(band.hi)}`;
-  const txt = `${nf.format(s.n)} txs`;
+  const txt = T`${nf.format(s.n)} txs`;
   if (t.dataset.k !== range + txt) { t.dataset.k = range + txt; t.replaceChildren(el('b', 'num', range), ` sat/vB · ${txt}`); }
-  t.title = `${range} sat/vB: ${txt}, ${fmtVsize(s.vs)} en el mempool que ves`;
+  t.title = T`${range} sat/vB: ${txt}, ${fmtVsize(s.vs)} en el mempool que ves`;
   lbar.setAttribute('aria-valuenow', Math.round((band.t0 + band.t1) * 50));
   lbar.setAttribute('aria-valuetext', `${range} sat/vB, ${txt}`);
 }
@@ -336,7 +337,7 @@ function autoColor() {
   if (best < total * 0.7) return;
   colorChosen = true;
   setColorMode('auto', false);
-  note('Color adaptativo: casi todo paga igual · Herramientas → Color');
+  note(T`Color adaptativo: casi todo paga igual · Herramientas → Color`);
 }
 function colorTick(force = false) {
   autoColor();
@@ -407,7 +408,7 @@ let peerInfo, peerAt = 0, peerOn = false, stateTimer = 0;
 // «Qué ve tu servidor»: se pinta al desplegarlo y se pone al día mientras siga abierto
 const sees = createSees($('cfg-seen'), { demo });
 $('cfg-sees').addEventListener('toggle', () => { if ($('cfg-sees').open) sees(); });
-const cmpBtn = el('button', 'cmp', 'Comparar'); cmpBtn.type = 'button'; cmpBtn.title = 'Pregunta la altura al respaldo (una petición a mempool.space)';
+const cmpBtn = el('button', 'cmp', T`Comparar`); cmpBtn.type = 'button'; cmpBtn.title = T`Pregunta la altura al respaldo (una petición a mempool.space)`;
 cmpBtn.onclick = () => { peerOn = true; cfgState(); };
 function cfgState() {
   if ($('cfg-sees').open) sees();
@@ -417,18 +418,18 @@ function cfgState() {
     if (d.dataset.k === key) return;                  // sin cambios: no se rehace (un botón dentro no pierde el clic)
     d.dataset.k = key; d.className = cls; d.replaceChildren(t, more ? el('small', '', more) : '', node || ''); d.title = d.textContent;
   };
-  const what = h.why === 'lento' ? 'va lento' : 'no responde';
-  if (h.state === 'ok' && h.onBackup) set('st-now', 'warn', 'Por el respaldo', h.why === 'a mano' ? '' : `${subject.toLowerCase()} ${what}`);
-  else set('st-now', { ok: 'ok', degraded: 'warn', error: 'ko' }[h.state] || '', { ok: gotData ? '● En vivo' : 'Conectando…', degraded: 'Conexión parcial', error: 'Sin conexión' }[h.state] || 'Conectando…');
+  const what = h.why === 'lento' ? T`va lento` : T`no responde`;
+  if (h.state === 'ok' && h.onBackup) set('st-now', 'warn', T`Por el respaldo`, h.why === 'a mano' ? '' : `${subject().toLowerCase()} ${what}`);
+  else set('st-now', { ok: 'ok', degraded: 'warn', error: 'ko' }[h.state] || '', { ok: gotData ? T`● En vivo` : T`Conectando…`, degraded: T`Conexión parcial`, error: T`Sin conexión` }[h.state] || T`Conectando…`);
   set('st-lat', h.slow || lag ? 'warn' : '', h.restMs == null ? '—' : `${nf.format(h.restMs)} ms`, h.slow || lag ? 'lento' : '');
-  set('st-ws', h.ws ? '' : 'warn', h.ws ? '✓ en vivo' : '✗ reconectando', h.ws && h.wsMs != null ? `${nf.format(h.wsMs)} ms` : '');
+  set('st-ws', h.ws ? '' : 'warn', h.ws ? T`✓ en vivo` : T`✗ reconectando`, h.ws && h.wsMs != null ? `${nf.format(h.wsMs)} ms` : '');
   // Con qué se compara la altura: estando en el respaldo, con el principal (el tuyo: se le pregunta
   // sin más). Con el principal en uso, al respaldo solo se le pregunta si lo pides («Comparar»);
   // con el respaldo apagado, ni eso.
-  const other = h.onBackup ? 'el principal' : 'el respaldo', ask = h.onBackup || (h.auto && peerOn);
+  const other = h.onBackup ? T`el principal` : T`el respaldo`, ask = h.onBackup || (h.auto && peerOn);
   const p = ask ? peerInfo : null, d = p?.height != null && h.height != null ? p.height - h.height : null;
   set('st-h', d > 0 ? 'warn' : '', h.height == null ? '—' : nf.format(h.height),
-    !ask ? (h.auto ? 'respaldo: sin comparar' : 'sin comparar: respaldo apagado') : !p ? 'comparando…' : d == null ? `${other} no contesta` : d === 0 ? `✓ igual que ${other}` : d > 0 ? `${d} por detrás d${other}` : `${-d} por delante`,
+    !ask ? (h.auto ? T`respaldo: sin comparar` : T`sin comparar: respaldo apagado`) : !p ? T`comparando…` : d == null ? T`${other} no contesta` : d === 0 ? T`✓ igual que ${other}` : d > 0 ? T`${d} por detrás d${other}` : T`${-d} por delante`,
     !ask && h.auto ? cmpBtn : null);
   if (ask && (performance.now() - peerAt > 30000 || !peerAt)) { peerAt = performance.now(); src.peer().then(v => { peerInfo = v; if (cfg.open) cfgState(); }); }
 }
@@ -452,12 +453,12 @@ $('cfg-wipe').onclick = () => {
 $('cfg-test').onclick = async () => {
   const res = $('cfg-res'), raw = cfgUrl.value.trim(), url = raw ? parseApi(raw) : DEFAULT_API, my = ++testing;
   if (!url) { cfgBad(true); cfgUrl.focus(); return; }
-  res.className = ''; res.textContent = 'Probando…'; $('cfg-diag').hidden = true;
+  res.className = ''; res.textContent = T`Probando…`; $('cfg-diag').hidden = true;
   const r = await probeServer(url);
   if (my !== testing) return;                          // cambió la URL o se cerró el diálogo mientras tanto
   res.className = r.ok && r.ws ? 'ok' : r.ok ? 'warn' : 'ko';
   res.replaceChildren(...(r.ok
-    ? [el('b', '', r.ws ? '✓' : '!'), ` ${nf.format(r.ms)} ms · bloque ${nf.format(r.height)} · WebSocket ${r.ws ? '✓' : '✗'}`]
+    ? [el('b', '', r.ws ? '✓' : '!'), T` ${nf.format(r.ms)} ms · bloque ${nf.format(r.height)} · WebSocket ${r.ws ? '✓' : '✗'}`]
     : [el('b', '', '✗'), ' ' + r.error]));
   const why = diagnose(r, url, location.origin);       // causa probable y cómo arreglarlo (plegado)
   $('cfg-diag').replaceChildren(why || ''); $('cfg-diag').hidden = !why;
@@ -506,18 +507,18 @@ showGuide(!kiosk && !store.get('lb.guide') && innerWidth >= 760 && !params.has('
 $('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
 // Atajos de teclado: la lista entera, en Herramientas (y desde la guía). Solo donde hay teclado.
 const KEYS = [
-  ['/', 'Buscar una tx o un bloque'], ['Ctrl K', 'Herramientas, con filtro'], ['← →', 'Bloque anterior o siguiente'],
-  ['Tab  ↑ ↓ ← →', 'Recorrer las txs'], ['↵', 'Abrir la tx señalada'], ['P', 'Pausar o volver a lo vivo'],
-  ['+ − 0', 'Lupa: acercar, alejar y volver a 1×'], ['I', 'Informe del bloque'], ['K', 'Modo pantalla'], ['F', 'Pantalla completa'], ['?', 'Cómo leerlo'],
-  ['↓ ↑', 'Recientes, en el buscador'], ['Esc', 'Cerrar o quitar el resaltado'],
+  ['/', N`Buscar una tx o un bloque`], ['Ctrl K', N`Herramientas, con filtro`], ['← →', N`Bloque anterior o siguiente`],
+  ['Tab  ↑ ↓ ← →', N`Recorrer las txs`], ['↵', N`Abrir la tx señalada`], ['P', N`Pausar o volver a lo vivo`],
+  ['+ − 0', N`Lupa: acercar, alejar y volver a 1×`], ['I', N`Informe del bloque`], ['K', N`Modo pantalla`], ['F', N`Pantalla completa`], ['?', N`Cómo leerlo`],
+  ['↓ ↑', N`Recientes, en el buscador`], ['Esc', N`Cerrar o quitar el resaltado`],
 ];
 const hasKeys = matchMedia('(hover:hover) and (pointer:fine)');
 function keysView() {
   const dl = el('dl', 'ks');
-  for (const [k, what] of KEYS) dl.append(el('dt', '', null, ...k.split('  ').map(g => el('span', '', null, ...g.split(' ').map(x => el('kbd', '', x))))), el('dd', '', what));
+  for (const [k, what] of KEYS) dl.append(el('dt', '', null, ...k.split('  ').map(g => el('span', '', null, ...g.split(' ').map(x => el('kbd', '', x))))), el('dd', '', tr(what)));
   return dl;
 }
-$('guide-keys').onclick = () => { showGuide(false); tools.open(); tools.show('Atajos de teclado', keysView()); };
+$('guide-keys').onclick = () => { showGuide(false); tools.open(); tools.show(T`Atajos de teclado`, keysView()); };
 // Modo aprender (learn.js): apagado no deja nada en el DOM; lb.learn solo existe si está encendido
 const stDt = id => $(id)?.closest('.st')?.querySelector('dt') ?? null;
 learn = createLearn({
@@ -529,7 +530,7 @@ learn = createLearn({
   },
   onChange: on => { $('guide-learn').hidden = on; tools?.refresh(); txv?.onLearn?.(); },
 });
-$('guide-learn').onclick = () => { learn.set(true); showGuide(false); note('Modo aprender: toca un «?»'); };
+$('guide-learn').onclick = () => { learn.set(true); showGuide(false); note(T`Modo aprender: toca un «?»`); };
 
 // ---------- etiquetas sobre el canvas ----------
 // Rótulo estrecho: se aprieta por pasos (ver style.css). Los anchos valen para la letra normal; con el
@@ -592,7 +593,7 @@ const onStatus = s => {
   // verde solo con conexión viva Y algún dato real en pantalla; hasta entonces, a la espera
   dot.className = 'dot ' + ({ ok: gotData ? (lag ? 'lag' : 'on') : 'wait', degraded: 'warn', error: 'err' }[s.state] || 'wait') + (src.onBackup ? ' bk' : '');
   lastStatus = s;
-  const txt = lag && s.state === 'ok' && gotData ? `Conectado, pero ${src.onBackup ? 'el respaldo' : subject.toLowerCase()} responde despacio (${nf.format(src.health().restMs)} ms)` : { ok: !gotData ? 'Conectando…' : src.onBackup ? `En vivo por el respaldo (${hostTxt()})` : 'En vivo · tick tock', degraded: 'Conexión a medias: insistiendo…', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
+  const txt = lag && s.state === 'ok' && gotData ? T`Conectado, pero ${src.onBackup ? T`el respaldo` : subject().toLowerCase()} responde despacio (${nf.format(src.health().restMs)} ms)` : { ok: !gotData ? T`Conectando…` : src.onBackup ? T`En vivo por el respaldo (${hostTxt()})` : T`En vivo · tick tock`, degraded: T`Conexión a medias: insistiendo…`, error: T`Sin conexión`, connecting: T`Conectando…` }[s.state];
   dot.title = s.error ? `${txt} · ${s.error}` : txt;
   dot.setAttribute('aria-label', dot.title);
   clearTimeout(errTimer);
@@ -606,7 +607,7 @@ const onStatus = s => {
 // Sin conexión con datos en pantalla: no se vacía nada; una franja dice de cuándo son y que se sigue
 // intentando (el origen reconecta solo). Recargar sin red dejaría la página en blanco: no se ofrece.
 let offAt = 0, offT = 0;
-const offTick = () => $('off-t').replaceChildren(`· datos de ${Date.now() - offAt < 60000 ? 'hace un momento' : ago(offAt / 1000)}`, el('span', 'rt', ' · reintentando…'));   // .rt se quita en 320 px: no cabe
+const offTick = () => $('off-t').replaceChildren(T`· datos de ${Date.now() - offAt < 60000 ? T`hace un momento` : ago(offAt / 1000)}`, el('span', 'rt', T` · reintentando…`));   // .rt se quita en 320 px: no cabe
 function setOff(on) {
   if (on === !!offAt || (on && demo)) return;
   offAt = on ? Date.now() : 0; clearInterval(offT);
@@ -619,9 +620,9 @@ addEventListener('online', () => { if (lastStatus?.state === 'ok') setOff(false)
 function showBanner(s) {
     const b = $('banner'), acts = el('div', 'acts');
     const btn = (t, a) => { const x = el('button', '', t); x.type = 'button'; x.dataset.a = a; return x; };
-    const demoLink = el('a', '', 'Ver la demo'); demoLink.href = '?demo=1';
-    acts.append(btn('Reintentar', 'retry'), src.backup && !src.onBackup ? btn(`Usar ${hostOf(src.backup)}`, 'backup') : '', btn('Cambiar servidor', 'cfg'), demoLink);
-    b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, kLock ? 'El servidor' : el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
+    const demoLink = el('a', '', T`Ver la demo`); demoLink.href = '?demo=1';
+    acts.append(btn(T`Reintentar`, 'retry'), src.backup && !src.onBackup ? btn(T`Usar ${hostOf(src.backup)}`, 'backup') : '', btn(T`Cambiar servidor`, 'cfg'), demoLink);
+    b.replaceChildren(el('b', '', T`Sin conexión`), el('p', '', null, kLock ? T`El servidor` : el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
     b.hidden = false;
     clearTimeout(kioskT);
     if (kLock) kioskT = setTimeout(() => { if (kLock && !b.hidden) src.retryNow(); }, 60000);   // nadie va a pulsar «Reintentar»
@@ -637,7 +638,7 @@ function lagTick() {
   if (on === lag) return;
   lag = on; onStatus(lastStatus);
   if (cfg.open) cfgState();
-  if (on && Date.now() - lagSaid > 600000) { lagSaid = Date.now(); note(`${subject} responde despacio (${nf.format(ms)} ms)`); }
+  if (on && Date.now() - lagSaid > 600000) { lagSaid = Date.now(); note(T`${subject()} responde despacio (${nf.format(ms)} ms)`); }
 }
 setInterval(lagTick, 5000);
 $('banner').addEventListener('click', ev => {
@@ -660,7 +661,7 @@ src.on('server', s => {
   held = []; hist = null; histAsk = performance.now() - 22000;   // el servidor nuevo ya manda sus cifras; si no traen la cola, se pide en 3 s
   serverLabel();
   $('banner').hidden = true; clearTimeout(errTimer);
-  note(!s.backup ? `De vuelta en ${subject === 'Tu nodo' ? 'tu nodo' : host}` : s.why === 'a mano' ? `Respaldo: ${hostTxt()}` : `${subject} ${s.why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo`);
+  note(!s.backup ? T`De vuelta en ${ownNode ? T`tu nodo` : host}` : s.why === 'a mano' ? T`Respaldo: ${hostTxt()}` : T`${subject()} ${s.why === 'lento' ? T`va lento` : T`no responde`}: usando el respaldo`);
 });
 // Pico de entrada (apagado por defecto, lb.spike): si lo que entra (vB/s, la cifra que ya manda el
 // servidor) dobla la media de los últimos 10 minutos, una nota aquí dentro. Como mucho una cada 10
@@ -674,21 +675,21 @@ function spikeFeed(v, t = Date.now()) {
   const s = inflowSpike(spikeS, t);
   if (!s) return;
   spikeAt = t;
-  const msg = `Pico de entrada: ${nf.format(Math.round(s.cur))} vB/s, ${fix(s.ratio, 1)}× la media de 10 min`;
-  note(msg); ticker('↑ entrada ×' + fix(s.ratio, 1));
+  const msg = T`Pico de entrada: ${nf.format(Math.round(s.cur))} vB/s, ${fix(s.ratio, 1)}× la media de 10 min`;
+  note(msg); ticker(T`↑ entrada ×` + fix(s.ratio, 1));
 }
 function spikeRow() {
-  const row = el('div', 'tl-i tl-seg al-spike'), seg = el('span', 'sgc'), no = el('button', '', 'No'), si = el('button', '', 'Sí');
-  row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Pico de entrada');
+  const row = el('div', 'tl-i tl-seg al-spike'), seg = el('span', 'sgc'), no = el('button', '', T`No`), si = el('button', '', T`Sí`);
+  row.setAttribute('role', 'group'); row.setAttribute('aria-label', T`Pico de entrada`);
   const sync = () => { no.setAttribute('aria-pressed', String(!spikeOn)); si.setAttribute('aria-pressed', String(spikeOn)); };
   const set = on => { spikeOn = on; if (on) store.set('lb.spike', '1'); else store.del('lb.spike'); sync(); tools.refresh?.(); };
   no.type = si.type = 'button'; no.onclick = () => set(false); si.onclick = () => set(true);
-  seg.append(no, si); row.append(el('span', 'tl-l', 'Pico de entrada'), seg); sync();
-  return el('div', 'al-x', null, row, el('p', 'adv-n', 'Una nota aquí dentro si lo que entra (vB/s) dobla la media de los últimos 10 minutos. Como mucho, una cada 10 minutos.'));
+  seg.append(no, si); row.append(el('span', 'tl-l', T`Pico de entrada`), seg); sync();
+  return el('div', 'al-x', null, row, el('p', 'adv-n', T`Una nota aquí dentro si lo que entra (vB/s) dobla la media de los últimos 10 minutos. Como mucho, una cada 10 minutos.`));
 }
 window.__spike = spikeFeed;                              // depuración (como __scene)
 // Lento y sin respaldo automático: se dice (una vez cada tanto) y se deja a mano el remedio.
-src.on('slow', () => note(`${subject} va lento. Puedes activar el respaldo en ⚙`));
+src.on('slow', () => note(T`${subject()} va lento. Puedes activar el respaldo en ⚙`));
 // La vuelta al principal espera a un momento tranquilo: nunca a mitad de la animación de un bloque.
 setInterval(() => { if (src.returnReady && !holding && !scene.flight && !document.hidden) src.restore(); }, 1000);
 
@@ -704,7 +705,7 @@ src.on('da', d => { daInfo = d; pulse?.update(); });
 src.on('meminfo', m => {
   memInfo = m;
   const p = m.relayFee != null && m.minFee > m.relayFee * 1.001;
-  if (p !== purging) { purging = p; if (gotData) ticker(p ? `purga: mínimo ${fmtRate(m.minFee)} sat/vB` : 'el mempool ya no purga'); }
+  if (p !== purging) { purging = p; if (gotData) ticker(p ? T`purga: mínimo ${fmtRate(m.minFee)} sat/vB` : T`el mempool ya no purga`); }
   pulse?.update();
 });
 src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; spikeFeed(v); $('s-inflow').textContent = nf.format(Math.round(v)); });
@@ -715,7 +716,7 @@ src.on('fees', f => {
   // ticker: un salto de fee de verdad (≥ 25 %), como mucho uno cada 20 s
   if (tickFee == null) tickFee = f.fastestFee;
   else if (f.fastestFee > 0 && Math.abs(f.fastestFee - tickFee) / tickFee >= 0.25 && performance.now() - tickFeeT > 20000
-    && ticker(`fee ${f.fastestFee > tickFee ? '↑' : '↓'} ${fmtRate(f.fastestFee)} sat/vB`)) { tickFee = f.fastestFee; tickFeeT = performance.now(); }
+    && ticker(T`fee ${f.fastestFee > tickFee ? '↑' : '↓'} ${fmtRate(f.fastestFee)} sat/vB`)) { tickFee = f.fastestFee; tickFeeT = performance.now(); }
   updateTitle(); advisor?.update(); if (!kLock) alerts?.feed();
 });
 src.on('price', p => {
@@ -725,7 +726,7 @@ src.on('price', p => {
   const sats = Math.round(1e8 / usd);
   $('st-moscow').hidden = false;
   $('s-moscow').textContent = nf.format(sats);
-  $('st-moscow').title = `«Moscow time»: 1 $ = ${nf.format(sats)} sats (precio de ${hostTxt()})`;
+  $('st-moscow').title = T`«Moscow time»: 1 $ = ${nf.format(sats)} sats (precio de ${hostTxt()})`;
   if (first && viewing?.thumb && !scene.flight) blockLabel(viewing);   // añade el ≈ USD a la cabecera
   advisor?.update();
 });
@@ -746,7 +747,7 @@ function feeTrend(v) {
   arr.hidden = !dir;
   if (dir) {
     arr.className = 'arr ' + dir; arr.textContent = dir === 'up' ? '▲' : '▼';
-    arr.title = `${dir === 'up' ? 'Subiendo' : 'Bajando'}: hace ${Math.max(1, Math.round((now - ref.t) / 60000))} min eran ${fmtRate(ref.v)} sat/vB`;
+    arr.title = T`${dir === 'up' ? T`Subiendo` : T`Bajando`}: hace ${Math.max(1, Math.round((now - ref.t) / 60000))} min eran ${fmtRate(ref.v)} sat/vB`;
     arr.setAttribute('aria-label', arr.title);
   }
   cv.hidden = span < 240e3;
@@ -798,7 +799,7 @@ const pip = createPip({
     h: chain[0]?.height, height: chain[0] ? '#' + nf.format(chain[0].height) : '#—',
     ago: chain[0]?.timestamp ? clock(chain[0].timestamp) : '',
     fee: lastFees?.fastestFee > 0 ? fmtRate(lastFees.fastestFee) : '—', chip: lastFees?.fastestFee > 0 ? feeCss(lastFees.fastestFee) : '',
-    press: connState === 'error' ? 'SIN CONEXIÓN' : pressLvl ? PRESS[pressLvl][0] : '', lvl: connState === 'error' ? 0 : pressLvl,
+    press: connState === 'error' ? T`SIN CONEXIÓN` : pressLvl ? PRESS[pressLvl][0] : '', lvl: connState === 'error' ? 0 : pressLvl,
   }),
   onChange: () => tools.refresh(),
 });
@@ -831,7 +832,7 @@ const ecoAuto = navigator.connection?.saveData === true || matchMedia('(prefers-
 let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') === '1', cine = store.get('lb.cine') === '1';
 setUtc(store.get('lb.utc') === '1');
 const applyPrefs = () => { scene.eco = eco; scene.setOutline(hc); document.documentElement.classList.toggle('hc', hc); };
-function setEco(on) { if (!on && ecoAuto) { note('Tu navegador pide ahorrar datos: se queda encendido.'); return; } eco = !!on; if (eco) store.set('lb.eco', '1'); else store.del('lb.eco'); applyPrefs(); syncComets(); }
+function setEco(on) { if (!on && ecoAuto) { note(T`Tu navegador pide ahorrar datos: se queda encendido.`); return; } eco = !!on; if (eco) store.set('lb.eco', '1'); else store.del('lb.eco'); applyPrefs(); syncComets(); }
 function setHc(on) { hc = !!on; if (hc) store.set('lb.contrast', '1'); else store.del('lb.contrast'); applyPrefs(); }
 function setCine(on) { cine = !!on; if (cine) store.set('lb.cine', '1'); else store.del('lb.cine'); if (!cine) cineStop(); }
 // La cámara usa la lupa (scene.setZoom, sin minimapa): se acerca al bloque recién sellado, espera y
@@ -873,34 +874,44 @@ async function installApp() {
 }
 // la subvista: las mismas tres elecciones, con una línea que dice qué hace cada una
 function prefsView() {
-  const box = el('div', 'pf'), diag = el('button', 'fw-a', 'Copiar diagnóstico');
-  diag.type = 'button'; diag.title = 'Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda'; diag.onclick = copyDiag;
-  const inst = installEv && !kLock ? el('button', 'fw-a', 'Instalar app') : null;
-  if (inst) { inst.type = 'button'; inst.title = 'Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)'; inst.onclick = async () => { await installApp(); inst.remove(); }; }
-  const draw = () => box.replaceChildren(...prefItems().flatMap(it => {
+  const box = el('div', 'pf'), diag = el('button', 'fw-a', T`Copiar diagnóstico`);
+  diag.type = 'button'; diag.title = T`Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda`; diag.onclick = copyDiag;
+  const inst = installEv && !kLock ? el('button', 'fw-a', T`Instalar app`) : null;
+  if (inst) { inst.type = 'button'; inst.title = T`Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)`; inst.onclick = async () => { await installApp(); inst.remove(); }; }
+  const draw = () => box.replaceChildren(...prefItems().flatMap((it, n) => {
     const row = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
     row.setAttribute('role', 'group'); row.setAttribute('aria-label', it.label);
-    it.options.forEach((o, k) => { const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on)); b.dataset.k = it.label + k;
-      b.onclick = () => { o.run(); draw(); box.querySelector(`[data-k="${it.label + k}"]`)?.focus(); }; seg.append(b); });
+    it.options.forEach((o, k) => { const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on)); b.dataset.k = n + '-' + k; if (o.lang) b.lang = o.lang;
+      b.onclick = async () => { await o.run(); draw(); box.querySelector(`[data-k="${n}-${k}"]`)?.focus(); }; seg.append(b); });
     row.append(el('span', 'tl-l', it.label), seg);
     return [row, el('p', 'pf-n', it.options[1].title + '.')];
   }), el('div', 'fw-acts', null, diag, inst));
   draw();
   return box;
 }
+// Idioma: el del navegador salvo que se elija otro aquí (lb.lang); el cambio no recarga la página.
+async function setLanguage(l) {
+  if (l === getLang()) return;
+  if (await setLang(l) !== l) { note(T`No se pudo cargar el idioma.`); return; }
+  if (l === autoLang()) store.del('lb.lang'); else store.set('lb.lang', l);
+  if (params.has('lang')) { params.delete('lang'); const q = new URLSearchParams(location.search); q.delete('lang'); history.replaceState(history.state, '', pageUrl(q)); }
+}
 const prefItems = () => [
-  { label: 'Ahorro de energía', options: [
-    { label: 'No', on: !eco, run: () => setEco(false) },
-    { label: 'Sí', on: eco, run: () => setEco(true), title: 'La escena a 30 fotogramas por segundo, sin la luz del corte ni cometas' + (ecoAuto ? '. Encendido porque tu navegador pide ahorrar datos' : '') }] },
-  { label: 'Hora', options: [
-    { label: 'Local', on: !isUtc(), run: () => setZone(false) },
-    { label: 'UTC', on: isUtc(), run: () => setZone(true), title: 'Fechas y horas en UTC. Las imágenes para compartir van siempre en UTC' }] },
-  { label: 'Contraste', options: [
-    { label: 'Normal', on: !hc, run: () => setHc(false) },
-    { label: 'Alto', on: hc, run: () => setHc(true), title: 'Textos y bordes más marcados y cada tx con su contorno' }] },
-  { label: 'Cámara', options: [
-    { label: 'Quieta', on: !cine, run: () => setCine(false) },
-    { label: 'Se acerca', on: cine, run: () => setCine(true), title: 'Al sellarse un bloque nuevo, la escena se acerca a él un momento y vuelve. No actúa con «reducir movimiento» ni en modo pantalla' }] },
+  { label: T`Idioma`, options: [
+    { label: 'Español', lang: 'es', on: getLang() === 'es', run: () => setLanguage('es') },
+    { label: 'English', lang: 'en', on: getLang() === 'en', run: () => setLanguage('en'), title: T`Por defecto, el idioma de tu navegador. Cambia al momento, sin recargar` }] },
+  { label: T`Ahorro de energía`, options: [
+    { label: T`No`, on: !eco, run: () => setEco(false) },
+    { label: T`Sí`, on: eco, run: () => setEco(true), title: T`La escena a 30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '') }] },
+  { label: T`Hora`, options: [
+    { label: T`Local`, on: !isUtc(), run: () => setZone(false) },
+    { label: 'UTC', on: isUtc(), run: () => setZone(true), title: T`Fechas y horas en UTC. Las imágenes para compartir van siempre en UTC` }] },
+  { label: T`Contraste`, options: [
+    { label: T`Normal`, on: !hc, run: () => setHc(false) },
+    { label: T`Alto`, on: hc, run: () => setHc(true), title: T`Textos y bordes más marcados y cada tx con su contorno` }] },
+  { label: T`Cámara`, options: [
+    { label: T`Quieta`, on: !cine, run: () => setCine(false) },
+    { label: T`Se acerca`, on: cine, run: () => setCine(true), title: T`Al sellarse un bloque nuevo, la escena se acerca a él un momento y vuelve. No actúa con «reducir movimiento» ni en modo pantalla` }] },
 ];
 let comets = store.get('lb.comets') !== '0';
 const syncComets = () => { scene.comets = comets && !demo && !kLock && !eco; };
@@ -909,7 +920,7 @@ syncComets(); applyPrefs();
 scene.onComet = (e, why, med) => {
   if (kLock || document.hidden) return;
   sound.play('comet');
-  note(why === 'rich' ? `✦ Entra a ${fmtRate(e.rate)} sat/vB: ×${nf.format(Math.round(e.rate / med))} la mediana del próximo bloque` : `✦ Entra una tx de ${fmtSize(e.vsize)}`);
+  note(why === 'rich' ? T`✦ Entra a ${fmtRate(e.rate)} sat/vB: ×${nf.format(Math.round(e.rate / med))} la mediana del próximo bloque` : T`✦ Entra una tx de ${fmtSize(e.vsize)}`);
 };
 scene.onArrive = (e, k, quiet) => {
   recentVs.push(e.vsize || 0); if (recentVs.length > 300) recentVs.shift();
@@ -921,7 +932,7 @@ function feedRow(e, k) {
   li.className = 'in' + (k > 0.8 ? ' hot' : '');
   li.style.setProperty('--c', e.col); li.dataset.r = e.rate;
   li.append(el('i'), el('b', '', fmtRate(e.rate)), el('span', 'v', e.value != null ? fmtBTC(e.value) : ''));
-  li.title = `${fmtRate(e.rate)} sat/vB · ${fmtSize(e.vsize)}${k > 0.8 ? ' · con prisa' : ''}`;
+  li.title = `${fmtRate(e.rate)} sat/vB · ${fmtSize(e.vsize)}${k > 0.8 ? T` · con prisa` : ''}`;
   return li;
 }
 function flushFeed() {
@@ -947,7 +958,7 @@ function flushFeed() {
     grp.li.style.setProperty('--g', `linear-gradient(90deg,${feeCss(grp.lo)},${feeCss(grp.hi)})`);
     grp.li.style.setProperty('--c', feeCss(grp.hi));
     grp.li.replaceChildren(el('i'), el('b', '', '+' + nf.format(grp.n)), el('span', 'v', `${lo === hi ? lo : lo + '–' + hi} sat/vB`));
-    grp.li.title = `Ráfaga: ${nf.format(grp.n)} txs, ${fmtSize(grp.vs)}, de ${lo} a ${hi} sat/vB`;
+    grp.li.title = T`Ráfaga: ${nf.format(grp.n)} txs, ${fmtSize(grp.vs)}, de ${lo} a ${hi} sat/vB`;
     if (!reduce.matches && live) { grp.li.classList.remove('bump'); void grp.li.offsetWidth; grp.li.classList.add('bump'); }
   }
   // durante una ráfaga la fila de grupo se queda arriba y las sueltas entran debajo
@@ -963,11 +974,11 @@ function feedRate() {
   const box = $('feed-rate');
   const avg = recentVs.length >= 5 ? recentVs.reduce((a, b) => a + b, 0) / recentVs.length : 0;
   if (inflow != null && avg) {
-    setKids(box, [el('em', '', fix(inflow / avg, 1)), ' tx/s']);
-    box.title = `${nf.format(Math.round(inflow))} vB/s según ${hostTxt()}; tx/s estimado con el tamaño medio (${nf.format(Math.round(avg))} vB) de las txs que ves llegar. La lista es una muestra.`;
+    setKids(box, [el('em', '', fix(inflow / avg, 1)), T` tx/s`]);
+    box.title = T`${nf.format(Math.round(inflow))} vB/s según ${hostTxt()}; tx/s estimado con el tamaño medio (${nf.format(Math.round(avg))} vB) de las txs que ves llegar. La lista es una muestra.`;
   } else {
     setKids(box, [el('em', '', '+' + nf.format(scene.arrivalsPerMin())), '/min']);
-    box.title = 'Txs que has visto llegar en el último minuto (una muestra).';
+    box.title = T`Txs que has visto llegar en el último minuto (una muestra).`;
   }
 }
 
@@ -985,10 +996,10 @@ function renderTpl() {
   const box = $('tpl'), d = tplAcc;
   const chip = (n, cls, sign, title) => n ? Object.assign(el('b', cls, sign + nf.format(n)), { title }) : null;
   box.replaceChildren(
-    Object.assign(el('span', 'k', '↻'), { title: `La plantilla del próximo bloque cambia${demo ? ' (simulado)' : ''}` }),
-    ...[chip(d.in, 'in', '+', 'Entran en el próximo bloque estimado'),
-      chip(d.out, 'out', '−', 'Vuelven a la cola: otras pagan más'),
-      chip(d.gone, 'gone', '✕', 'Fuera del mempool: minadas, sustituidas (RBF) o en conflicto')].filter(Boolean));
+    Object.assign(el('span', 'k', '↻'), { title: T`La plantilla del próximo bloque cambia${demo ? ' (simulado)' : ''}` }),
+    ...[chip(d.in, 'in', '+', T`Entran en el próximo bloque estimado`),
+      chip(d.out, 'out', '−', T`Vuelven a la cola: otras pagan más`),
+      chip(d.gone, 'gone', '✕', T`Fuera del mempool: minadas, sustituidas (RBF) o en conflicto`)].filter(Boolean));
   fitPoolLbl();
   if (!reduce.matches) { box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); }
 }
@@ -1016,7 +1027,7 @@ function mergeHistory(list) {
 // ---------- arranque: mosaico fantasma y últimas cifras conocidas ----------
 // Mientras no hay datos, el sitio del mempool y el del bloque enseñan un mosaico fantasma y a quién
 // se espera. El nombre de un servidor propio no se escribe en pantalla (una captura no lo delata).
-const connName = () => (demo ? 'la demo' : kLock ? 'el servidor' : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : 'tu servidor');
+const connName = () => (demo ? T`la demo` : kLock ? T`el servidor` : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : T`tu servidor`);
 function ghosts() {
   for (const [id, on] of [['ghost-pool', !scene.pool.size], ['ghost-block', !scene.block.ents.length && !scene.flight]]) {
     const g = $(id);
@@ -1159,12 +1170,12 @@ function release() { holding = false; clearTimeout(holdTimer); if (paused) retur
 // queda como está; las cifras de la cabecera y la tira de bloques siguen al día. Al volver se pone
 // al día de golpe: primero lo anterior al último bloque, luego ese bloque con su animación.
 // Como mucho 10 minutos: más allá, lo guardado crecería sin fin.
-const pz = $('pz'), pzN = el('span', 'pz-n'), pzGo = el('button', 'primary', 'Volver a lo vivo');
+const pz = $('pz'), pzN = el('span', 'pz-n'), pzGo = el('button', 'primary', T`Volver a lo vivo`);
 pzGo.type = 'button'; pzGo.onclick = () => setPause(false);
-pz.append(el('i', 'pz-i'), el('span', 'rec-t', 'En pausa'), pzN, pzGo);
+pz.append(el('i', 'pz-i'), el('span', 'rec-t', T`En pausa`), pzN, pzGo);
 function pauseUI() {
   pz.hidden = !paused;
-  pzN.textContent = pauseN ? `+${pauseN} bloque${pauseN > 1 ? 's' : ''}` : '';
+  pzN.textContent = pauseN ? T`+${pauseN} bloque${pauseN > 1 ? 's' : ''}` : '';
   pzN.hidden = !pauseN;
   document.body.classList.toggle('paused', paused);
 }
@@ -1172,12 +1183,12 @@ function setPause(on) {
   on = !!on;
   if (on === paused) return;
   if (on && (kLock || !viewing)) return;
-  if (on && !$('rec').hidden) { note('Termina antes el vídeo'); return; }
+  if (on && !$('rec').hidden) { note(T`Termina antes el vídeo`); return; }
   paused = on; clearTimeout(pauseT);
   if (on) {
     pauseN = 0; pauseCut = 0;
-    pauseT = setTimeout(() => { setPause(false); note('10 min en pausa: de vuelta a lo vivo'); }, 600000);
-    pauseUI(); $('sr').textContent = 'Escena en pausa. Pulsa P para volver a lo vivo.';
+    pauseT = setTimeout(() => { setPause(false); note(T`10 min en pausa: de vuelta a lo vivo`); }, 600000);
+    pauseUI(); $('sr').textContent = T`Escena en pausa. Pulsa P para volver a lo vivo.`;
     return;
   }
   const late = lateBlock && (chain.find(h => h.id === lateBlock.id) || chain[0]);
@@ -1185,7 +1196,7 @@ function setPause(on) {
   const tx = pauseTx; pauseTx = [];
   if (late) held.splice(0, pauseCut).forEach(p => scene.applyProjection(p));
   tx.forEach(t => scene.addTx(t));
-  pauseN = 0; pauseUI(); $('sr').textContent = 'De vuelta a lo vivo.';
+  pauseN = 0; pauseUI(); $('sr').textContent = T`De vuelta a lo vivo.`;
   if (late) arrive(late); else if (!holding) release();
 }
 
@@ -1193,7 +1204,7 @@ function setPause(on) {
 // mucho) no se tira: un mismo bloque no se pide dos veces a la vez, lo que llega cuando ya se
 // mira otro se guarda (en su bloque si está en la cadena; si no, los 3 últimos), y la maqueta
 // de los últimos que no están en la cadena, también.
-const txsN = n => nf.format(n) + (n === 1 ? ' tx' : ' txs');
+const txsN = n => nf.format(n) + (n === 1 ? T` tx` : T` txs`);
 const fetching = new Map(), fetched = new Map(), kept = new Map();
 const cap = (m, n) => { while (m.size > n) m.delete(m.keys().next().value); };
 const stash = (meta, txs) => { if (chain.includes(meta)) meta.raw = txs; else { fetched.set(meta.id, txs); cap(fetched, 3); } };
@@ -1215,7 +1226,7 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
   const slow = setTimeout(() => {
     if (my !== token) return;
     scene.setLoading(true);
-    blkMsg(`Descargando ${meta.tx_count ? txsN(meta.tx_count) : 'el bloque'}…`);
+    blkMsg(T`Descargando ${meta.tx_count ? txsN(meta.tx_count) : T`el bloque`}…`);
   }, animate ? 0 : 400);
   try {
     // un bloque ya maquetado (está en la cadena con su miniatura) ni se vuelve a pedir ni se
@@ -1226,7 +1237,7 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
       if (!lay && txs?.length) stash(meta, txs);              // …pero no se tira
       return;
     }
-    if (!txs?.length) throw new Error('respuesta vacía');
+    if (!txs?.length) throw new Error(T`respuesta vacía`);
     if (txs[0].unknown) {                                   // instancia sin /summary: solo sabemos txids
       txs.forEach(t => {
         const e = scene.pool.get(t.txid);
@@ -1258,9 +1269,9 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
     if (my !== token) return;
     console.warn('bloque', meta.height, e);
     // corto: qué pasa y el botón; la ruta y el hash se quedan en la consola
-    const why = navigator.onLine === false ? 'Parece que no hay conexión.' : e?.late ? 'El nodo tarda demasiado en contestar.'
-      : e?.status ? `El nodo contesta con un error (HTTP ${e.status}).` : e?.kind === 'network' ? 'No se pudo conectar.' : 'La respuesta no se entiende.';
-    blkMsg('No se pudo descargar el bloque', why, () => showBlock(meta, { animate: false }));
+    const why = navigator.onLine === false ? T`Parece que no hay conexión.` : e?.late ? T`El nodo tarda demasiado en contestar.`
+      : e?.status ? T`El nodo contesta con un error (HTTP ${e.status}).` : e?.kind === 'network' ? T`No se pudo conectar.` : T`La respuesta no se entiende.`;
+    blkMsg(T`No se pudo descargar el bloque`, why, () => showBlock(meta, { animate: false }));
     blockLabel(meta, { error: true });
   } finally {
     clearTimeout(slow);
@@ -1273,7 +1284,7 @@ function blkMsg(text, detail, retry) {
   const m = $('blk-msg');
   m.hidden = !text;
   if (!text) return;
-  const btn = retry && el('button', '', 'Reintentar');
+  const btn = retry && el('button', '', T`Reintentar`);
   if (btn) { btn.type = 'button'; btn.onclick = retry; }
   m.querySelector('div').replaceChildren(text, detail ? el('small', '', detail) : '', btn || '');
 }
@@ -1288,20 +1299,20 @@ function blockLabel(meta, o = {}) {
   if (report?.isOpen) report.render(meta, hlPool);
   const seal = $('seal');
   if (!o.keep) seal.hidden = !!(o.loading || o.error || o.flying);   // el sello se estampa al asentarse (onSettle)
-  seal.textContent = latest ? '✓ SELLADO' : 'HISTÓRICO';
+  seal.textContent = latest ? T`✓ SELLADO` : T`HISTÓRICO`;
   seal.classList.toggle('old', !latest);
   if (o.sealed) seal.classList.remove('stamp');
   const fees = meta.extras?.totalFees ?? meta.fees;
   const n = meta.txs ?? meta.tx_count;
   // a la vista: pool · txs · hace cuánto; fees y mediana, en el tooltip (y si no cabe, sin pool)
   const sub = $('blk-sub'), pool = meta.extras?.pool?.name;
-  sub.title = [fees != null ? `Fees: ${fmtBTC(fees)}${usd ? ` (≈ ${fmtUSD(fees / 1e8 * usd)})` : ''}` : '',
-    meta.extras?.medianFee != null ? `mediana ~${fmtRate(meta.extras.medianFee)} sat/vB` : ''].filter(Boolean).join(' · ');
+  sub.title = [fees != null ? T`Fees: ${fmtBTC(fees)}${usd ? ` (≈ ${fmtUSD(fees / 1e8 * usd)})` : ''}` : '',
+    meta.extras?.medianFee != null ? T`mediana ~${fmtRate(meta.extras.medianFee)} sat/vB` : ''].filter(Boolean).join(' · ');
   let drop = 0, num = null;
   const render = k => {
     const bits = [];
-    if (pool && drop < 1) { const b = el('button', 'pool', pool); b.type = 'button'; b.title = 'Resaltar sus bloques recientes'; b.setAttribute('aria-pressed', String(hlPool === pool)); b.onclick = () => setPool(pool); b.dataset.p = poolIndex(pool); bits.push(b); }
-    if (n) bits.push(el('span', '', null, num = el('span', 'num', nf.format(Math.round(n * k))), n === 1 ? ' tx' : ' txs'));
+    if (pool && drop < 1) { const b = el('button', 'pool', pool); b.type = 'button'; b.title = T`Resaltar sus bloques recientes`; b.setAttribute('aria-pressed', String(hlPool === pool)); b.onclick = () => setPool(pool); b.dataset.p = poolIndex(pool); bits.push(b); }
+    if (n) bits.push(el('span', '', null, num = el('span', 'num', nf.format(Math.round(n * k))), n === 1 ? T` tx` : T` txs`));
     if (meta.timestamp) { const a = el('span', 'ago', ago(meta.timestamp)); a.dataset.ts = +meta.timestamp || 0; a.title = fmtDate(meta.timestamp); bits.push(a); }
     if (o.loading) bits.push(el('span', 'loading', '…'));
     sub.replaceChildren(...bits.flatMap((b, i) => { b.classList.add('bit'); return i ? [el('i', 'sep', '·'), b] : [b]; }));
@@ -1330,7 +1341,7 @@ function stepBlock(d) {
   const cur = navH ?? viewing?.height;
   if (cur == null || !chain[0]) return;
   const h = cur + d;
-  if (h > chain[0].height) { note('Es el último bloque'); return; }
+  if (h > chain[0].height) { note(T`Es el último bloque`); return; }
   if (h < 0) return;
   navH = h; setText($('blk-h'), '#' + nf.format(h));
   clearTimeout(navT);
@@ -1338,7 +1349,7 @@ function stepBlock(d) {
     const q = String(navH); navH = null;
     if (await openBlock(q)) return;
     if (viewing) blockLabel(viewing, { sealed: true });
-    note(demo ? 'La demo no guarda bloques más antiguos' : `No se pudo abrir el bloque ${nf.format(+q)}`);
+    note(demo ? T`La demo no guarda bloques más antiguos` : T`No se pudo abrir el bloque ${nf.format(+q)}`);
   }, 170);
 }
 $('blk-prev').onclick = () => stepBlock(1);
@@ -1352,7 +1363,7 @@ function setPool(name) {
   hlPool = name && name !== hlPool ? name : null;
   renderHistory();
   if (viewing) { blockLabel(viewing, { sealed: true, keep: true }); }
-  if (hlPool) { const [n, all] = poolCount(hlPool); note(`${hlPool}: ${n} de los últimos ${all} bloques`); $('history').querySelector('.hl')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  if (hlPool) { const [n, all] = poolCount(hlPool); note(T`${hlPool}: ${n} de los últimos ${all} bloques`); $('history').querySelector('.hl')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
 // Comparador: el otro bloque sale de la cadena o de los pocos que se han pedido para comparar.
 // El mosaico de un bloque que aún no se ha abierto: se pide (una petición, la misma que al abrirlo) y se maqueta.
@@ -1374,7 +1385,7 @@ compare = createCompare({
   draw: drawThumb, tip: () => chain[0]?.height ?? null,
   // el enlace lleva solo las dos alturas: ni el servidor ni nada más
   link: (a, b) => (demo ? null : `${location.origin}${location.pathname}?block=${a.height}&vs=${b.height}`),
-  copy: async url => { try { await navigator.clipboard.writeText(url); note('Enlace copiado ✓'); } catch { note('No se pudo copiar el enlace.'); } },
+  copy: async url => { try { await navigator.clipboard.writeText(url); note(T`Enlace copiado ✓`); } catch { note(T`No se pudo copiar el enlace.`); } },
   show: (b, a) => { vsMem.set(a.height, a); cap(vsMem, 4); compare.set(a.height); showBlock(chain.find(m => m.id === b.id) || b); },
   onChange: () => { if (viewing && !askedBlock) blockUrl(viewing); },
 });
@@ -1394,10 +1405,10 @@ function rpSync(force = true) {
   const n = scene.setReplay(rp.p), N = rp.plan.order.length, end = rp.p >= 1, now = performance.now();
   if (!force && !end && now - (rp.shownAt || 0) < 100) return;      // la barra y la cuenta, 10 veces por segundo: el cubo, cada fotograma
   rp.shownAt = now;
-  const txt = `${nf.format(n)} / ${nf.format(N)} txs · ${rp.plan.mode === 'time' ? '×30, por hora de llegada' : 'orden por fee'}`;
+  const txt = T`${nf.format(n)} / ${nf.format(N)} txs · ${rp.plan.mode === 'time' ? T`×30, por hora de llegada` : T`orden por fee`}`;
   rpBar.value = String(Math.round(rp.p * 1000)); rpBar.setAttribute('aria-valuetext', txt);
   $('rp-t').textContent = txt;
-  const lbl = end ? 'Repetir desde el principio' : rp.playing ? 'Pausar la repetición' : rp.p ? 'Seguir la repetición' : 'Reproducir';
+  const lbl = end ? T`Repetir desde el principio` : rp.playing ? T`Pausar la repetición` : rp.p ? T`Seguir la repetición` : T`Reproducir`;
   if (rpPlay.title !== lbl) { rpPlay.textContent = end ? '↻' : rp.playing ? '❚❚' : '▶'; rpPlay.title = lbl; rpPlay.setAttribute('aria-label', lbl); }
 }
 function rpTick(now) {
@@ -1407,9 +1418,9 @@ function rpTick(now) {
 }
 function startReplay() {
   if (kLock || rp) return;
-  if (!scene.block.ents.slice(1).some(e => e.vsize > 0)) { note('Este servidor no da el detalle del bloque: no hay qué repetir.'); return; }   // solo txids (instancia antigua)
+  if (!scene.block.ents.slice(1).some(e => e.vsize > 0)) { note(T`Este servidor no da el detalle del bloque: no hay qué repetir.`); return; }   // solo txids (instancia antigua)
   const plan = replayPlan(scene.block.ents);
-  if (!plan || !scene.startReplay(plan)) { note('Espera a que el bloque termine de llegar.'); return; }
+  if (!plan || !scene.startReplay(plan)) { note(T`Espera a que el bloque termine de llegar.`); return; }
   if (report.isOpen) report.close();
   unpin();
   rp = { plan, p: 0, playing: !reduce.matches, last: 0 };      // con «reducir movimiento» no arranca sola: la barra o ▶
@@ -1428,7 +1439,7 @@ function startReplay() {
   }
   rpSync(); requestAnimationFrame(rpTick);
   rpPlay.focus({ preventScroll: true });
-  if (plan.mode === 'fee') note('Este servidor no da horas de llegada fiables: orden por fee.');
+  if (plan.mode === 'fee') note(T`Este servidor no da horas de llegada fiables: orden por fee.`);
 }
 scene.onReplay = () => { const had = rpBox.contains(document.activeElement); rp = null; rpBox.hidden = true; if (had) $('blk-rep').focus({ preventScroll: true }); };
 rpPlay.onclick = () => { if (!rp) return; if (rp.p >= 1) rp.p = 0; rp.playing = rp.p < 1 && !rp.playing; rp.last = 0; rpSync(); };
@@ -1467,7 +1478,7 @@ scene.onSettle = kind => {
   seal.hidden = false; seal.classList.remove('stamp'); void seal.offsetWidth; seal.classList.add('stamp');
   const m = viewing;
   if (m?.fromPool != null && m.txs) {
-    $('toast-sub').textContent = `${nf.format(m.fromPool)} de ${nf.format(m.txs - 1)} txs estaban en tu mempool`;
+    $('toast-sub').textContent = T`${nf.format(m.fromPool)} de ${nf.format(m.txs - 1)} txs estaban en tu mempool`;
   }
 };
 
@@ -1477,18 +1488,18 @@ function celebrate(b) {
   if (document.hidden) { pendingCelebrate = b; unseen = true; updateHeight(false); return; }   // la altura sí se actualiza (título de la pestaña)
   pendingCelebrate = null;
   const t = $('toast');
-  $('toast-kicker').textContent = b.reorg ? '⚠ REORG' : demo ? '⛏ BLOQUE · SIMULADO' : '⛏ BLOQUE MINADO';
+  $('toast-kicker').textContent = b.reorg ? '⚠ REORG' : demo ? T`⛏ BLOQUE · SIMULADO` : T`⛏ BLOQUE MINADO`;
   $('toast-main').textContent = '#' + nf.format(b.height);
   const pool = b.extras?.pool?.name;
-  const med = kiosk && b.extras?.medianFee > 0 ? `mediana ${fmtRate(b.extras.medianFee)} sat/vB` : '';     // en modo pantalla, el rótulo grande lo cuenta todo
-  $('toast-sub').textContent = [pool, b.tx_count ? txsN(b.tx_count) : '', med, b.reorg ? 'sustituye al anterior' : ''].filter(Boolean).join(' · ');
+  const med = kiosk && b.extras?.medianFee > 0 ? T`mediana ${fmtRate(b.extras.medianFee)} sat/vB` : '';     // en modo pantalla, el rótulo grande lo cuenta todo
+  $('toast-sub').textContent = [pool, b.tx_count ? txsN(b.tx_count) : '', med, b.reorg ? T`sustituye al anterior` : ''].filter(Boolean).join(' · ');
   ticker(`${b.reorg ? '⚠ reorg' : '⛏'} ${nf.format(b.height)}${pool ? ' · ' + pool : ''}`, true);
   // para lectores de pantalla: una frase por bloque, una sola vez (el rótulo grande es solo visual)
   if (spoken !== b.id) {
     spoken = b.id;
     const mf = b.extras?.medianFee;
-    $('sr').textContent = [`${b.reorg ? 'Reorganización: bloque' : demo ? 'Bloque simulado' : 'Bloque'} ${nf.format(b.height)}${b.reorg ? ' sustituye al anterior' : pool ? ` minado por ${pool}` : ' minado'}`,
-      b.tx_count ? txsN(b.tx_count) : '', mf > 0 ? `fee mediana ${fmtRate(mf)} sat/vB` : ''].filter(Boolean).join(', ') + '.';
+    $('sr').textContent = [`${b.reorg ? T`Reorganización: bloque` : demo ? T`Bloque simulado` : T`Bloque`} ${nf.format(b.height)}${b.reorg ? T` sustituye al anterior` : pool ? T` minado por ${pool}` : T` minado`}`,
+      b.tx_count ? txsN(b.tx_count) : '', mf > 0 ? T`fee mediana ${fmtRate(mf)} sat/vB` : ''].filter(Boolean).join(', ') + '.';
   }
   if (!scene.vertical) kFoot(9000);                 // en vertical el pie taparía el cubo justo cuando llega el bloque
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
@@ -1519,10 +1530,10 @@ function updateHeight(fx) {
   if (!top) return;
   const n = $('s-height');
   n.textContent = nf.format(top.height);
-  const h = top.height, next = (Math.floor(h / HALVING) + 1) * HALVING, left = next - h, btc = v => fix(v / 1e8, 4).replace(/0+$/, '').replace(/,$/, '');
+  const h = top.height, next = (Math.floor(h / HALVING) + 1) * HALVING, left = next - h, btc = v => trim0(fix(v / 1e8, 4));
   $('s-halving').textContent = nf.format(left);
   $('halv-ring').style.setProperty('--p', ((1 - left / HALVING) * 100).toFixed(1));
-  $('st-halving').title = `Halving en el bloque ${nf.format(next)} (≈ ${nf.format(Math.round(left / 144))} días; llevamos el ${nf.format(Math.round((1 - left / HALVING) * 100))} % de la época): el subsidio pasa de ${btc(subsidy(h))} a ${btc(subsidy(next))} ₿`;
+  $('st-halving').title = T`Halving en el bloque ${nf.format(next)} (≈ ${nf.format(Math.round(left / 144))} días; llevamos el ${nf.format(Math.round((1 - left / HALVING) * 100))} % de la época): el subsidio pasa de ${btc(subsidy(h))} a ${btc(subsidy(next))} ₿`;
   updateTitle(); pulse?.update();
   if (fx && !reduce.matches) {
     n.classList.remove('roll'); void n.offsetWidth; n.classList.add('roll');
@@ -1621,10 +1632,10 @@ function renderHistory() {
     const full = m.weight > 0 ? Math.min(100, m.weight / 4e4) : null;
     c.l2.hidden = full == null;
     if (full != null) { setText(c.pct, `${full >= 99.5 ? '100' : fix(full, full >= 10 ? 0 : 1)} %`); c.dot.hidden = !pool; if (pool) c.dot.dataset.p = poolIndex(pool); c.l2.classList.toggle('low', full < 50); }
-    const more = [pool, m.tx_count ? txsN(m.tx_count) : '', mf != null ? `~${fmtRate(mf)} sat/vB` : '', full != null ? `lleno al ${fix(full, 1)} %` : ''].filter(Boolean).join(' · ');
-    c.el.setAttribute('aria-label', `Bloque ${nf.format(m.height)}${pool ? ', ' + pool : ''}${active ? ' (en pantalla)' : ''}${hs.length ? '. ' + hs.join('. ') : ''}`);
-    c.el.title = `${active ? 'En pantalla' : 'Ver el bloque'}: ${more}${hs.length ? '\n◆ ' + hs.join('\n◆ ') : ''}`;
-    const key = m.thumb || 'perfil';                       // la miniatura solo se repinta si cambia
+    const more = [pool, m.tx_count ? txsN(m.tx_count) : '', mf != null ? `~${fmtRate(mf)} sat/vB` : '', full != null ? T`lleno al ${fix(full, 1)} %` : ''].filter(Boolean).join(' · ');
+    c.el.setAttribute('aria-label', T`Bloque ${nf.format(m.height)}${pool ? ', ' + pool : ''}${active ? T` (en pantalla)` : ''}${hs.length ? '. ' + hs.join('. ') : ''}`);
+    c.el.title = `${active ? T`En pantalla` : T`Ver el bloque`}: ${more}${hs.length ? '\n◆ ' + hs.join('\n◆ ') : ''}`;
+    const key = m.thumb || T`perfil`;                       // la miniatura solo se repinta si cambia
     if (c.drawn !== key) { c.drawn = key; drawThumb(c.cv, m); }
     return c.el;
   });
@@ -1670,7 +1681,7 @@ function renderProjected() {
     const c = projCards[i], min = p.feeRange?.[0], range = p.feeRange?.length ? p.feeRange : [p.medianFee];
     setText(c.head, `+${i + 1}`);
     setText(c.l1, `≥ ${fmtRate(min ?? p.medianFee)} sat/vB`);
-    c.el.title = `Bloque estimado +${i + 1} (≈ ${(i + 1) * 10} min): ${nf.format(p.nTx)} txs, ${fmtVsize(Math.min(p.blockVSize, 1e6))}, mediana ~${fmtRate(p.medianFee)} sat/vB`;
+    c.el.title = T`Bloque estimado +${i + 1} (≈ ${(i + 1) * 10} min): ${nf.format(p.nTx)} txs, ${fmtVsize(Math.min(p.blockVSize, 1e6))}, mediana ~${fmtRate(p.medianFee)} sat/vB`;
     const fill = Math.min(1, p.blockVSize / 1e6);
     const key = `${Math.round(fill * 48)}|${range.map(feeCss).join()}`;       // solo se repinta si cambia lo que se ve
     if (c.drawn !== key) {
@@ -1702,13 +1713,13 @@ function renderQueue() {
     b.style.setProperty('--h', Math.round(7 + feePosAbs(p.medianFee) * 30) + 'px');   // la altura no baila con la escala adaptativa
     b.style.setProperty('--c', feeCss(p.medianFee));
     const range = p.feeRange.length ? `${fmtRate(p.feeRange[0])}–${fmtRate(p.feeRange[p.feeRange.length - 1])}` : fmtRate(p.medianFee);
-    b.title = big ? `El resto de la cola: ${nf.format(p.nTx)} txs · ≈ ${nf.format(nb)} bloques · ${range} sat/vB. Sin hora: paciencia.`
-      : `Bloque +${i + 1} (≈ ${(i + 1) * 10} min): ${nf.format(p.nTx)} txs · ${range} sat/vB`;
+    b.title = big ? T`El resto de la cola: ${nf.format(p.nTx)} txs · ≈ ${nf.format(nb)} bloques · ${range} sat/vB. Sin hora: paciencia.`
+      : T`Bloque +${i + 1} (≈ ${(i + 1) * 10} min): ${nf.format(p.nTx)} txs · ${range} sat/vB`;
     return b;
   });
   box.replaceChildren(...bars.reverse());                    // el más lejano, a la izquierda
   const all = rest.reduce((a, p) => a + Math.max(1, Math.round(p.blockVSize / 1e6)), 0);
-  box.setAttribute('aria-label', `Más allá de +3: ≈ ${nf.format(all)} bloques de cola, hasta ${fmtRate(rest[rest.length - 1]?.medianFee)} sat/vB`);
+  box.setAttribute('aria-label', T`Más allá de +3: ≈ ${nf.format(all)} bloques de cola, hasta ${fmtRate(rest[rest.length - 1]?.medianFee)} sat/vB`);
 }
 
 // relojes: "hace X" en etiquetas y tarjetas, y el tic-tac desde el último bloque
@@ -1719,7 +1730,7 @@ setInterval(() => {
   pip.sync();
   // media hora sin bloque: el ticker lo comenta (una vez por bloque)
   if (top?.timestamp && gotData && connState === 'ok' && slowFor !== top.id && Date.now() / 1000 - top.timestamp >= 1800 && Date.now() / 1000 - top.timestamp < 7200
-    && ticker('30 min sin bloque · paciencia')) slowFor = top.id;
+    && ticker(T`30 min sin bloque · paciencia`)) slowFor = top.id;
   if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
   txv.tick(); watch?.update(); follow?.update();
   $('blk-img').hidden = !viewing?.thumb || !!scene.flight;   // «Imagen» del bloque: cuando ya está montado
@@ -1739,7 +1750,8 @@ const num = n => el('span', 'num', nf.format(n));
 
 // Presión del mempool con datos reales: bloques de cola (vsize ÷ 1 MvB) y lo que cuesta entrar
 // en el próximo bloque. 0 = en calma (no se muestra nada).
-const PRESS = [null, ['CON COLA', 'Paciencia.'], ['SATURADA', 'Stack sats, paga fee.'], ['EN LLAMAS', 'Fee market en llamas.']];
+const PRESS_ES = [null, [N`CON COLA`, N`Paciencia.`], [N`SATURADA`, N`Stack sats, paga fee.`], [N`EN LLAMAS`, N`Fee market en llamas.`]];
+const PRESS = new Proxy(PRESS_ES, { get: (o, k) => (o[k] ? o[k].map(tr) : o[k]) });   // en el idioma de ahora
 function pressure() {
   if (!mem) return null;
   const q = mem.vsize / 1e6, cut = proj[0]?.feeRange?.[0] ?? lastFees?.fastestFee ?? 0;
@@ -1749,21 +1761,21 @@ let pressLvl = 0, pressSeen = false;
 function poolLabel() {
   const st = scene.stats, P = pressure(), nq = P ? Math.round(P.q) : 0;
   const bits = [];
-  if (scene.projMode) bits.push(num(st.band), ' txs → próximo bloque');
-  else if (st.total) bits.push(num(st.total), ' txs vistas');
-  if (nq >= 2) bits.push(...(bits.length ? [el('i', 'sep', '·')] : []), 'cola ', num(nq), ' bloques');
+  if (scene.projMode) bits.push(num(st.band), T` txs → próximo bloque`);
+  else if (st.total) bits.push(num(st.total), T` txs vistas`);
+  if (nq >= 2) bits.push(...(bits.length ? [el('i', 'sep', '·')] : []), T`cola `, num(nq), T` bloques`);
   setKids($('pool-sub'), bits);
   const press = $('press'), lvl = P?.lvl || 0;
   press.hidden = !lvl;
   if (lvl) {
     press.className = 'press l' + lvl + (lvl > pressLvl && !reduce.matches ? ' up' : '');
     press.lastElementChild.textContent = PRESS[lvl][0];
-    press.title = `${nf.format(nq)} bloques de cola (${fmtVsize(mem.vsize)}, ${nf.format(mem.count)} txs) · próximo bloque desde ${fmtRate(P.cut)} sat/vB. ${PRESS[lvl][1]}`;
-    press.setAttribute('aria-label', `Mempool ${PRESS[lvl][0].toLowerCase()}: ${press.title}`);
+    press.title = T`${nf.format(nq)} bloques de cola (${fmtVsize(mem.vsize)}, ${nf.format(mem.count)} txs) · próximo bloque desde ${fmtRate(P.cut)} sat/vB. ${PRESS[lvl][1]}`;
+    press.setAttribute('aria-label', T`Mempool ${PRESS[lvl][0].toLowerCase()}: ${press.title}`);
   }
   // favicon vivo: el icono de la pestaña se calienta con el mempool (cuatro SVG estáticos del propio sitio)
   if (P && lvl !== pressLvl) $('icon').href = lvl ? `favicon-${lvl}.svg` : 'favicon.svg';
-  if (P && pressSeen && lvl !== pressLvl) ticker('mempool ' + (lvl ? PRESS[lvl][0].toLowerCase() : 'en calma'));
+  if (P && pressSeen && lvl !== pressLvl) ticker(T`mempool ` + (lvl ? PRESS[lvl][0].toLowerCase() : T`en calma`));
   if (P) pressSeen = true;
   pressLvl = lvl;
   const th = $('thermo');
@@ -1771,7 +1783,7 @@ function poolLabel() {
   if (P) {
     th.className = 'thermo l' + lvl;
     th.style.setProperty('--f', Math.max(3, Math.min(100, Math.log1p(P.q) / Math.log(61) * 100)).toFixed(1) + '%');
-    th.title = `Congestión: ${nf.format(nq)} ${nq === 1 ? 'bloque' : 'bloques'} de cola · ${lvl ? PRESS[lvl][0].toLowerCase() : 'en calma'}`;
+    th.title = T`Congestión: ${nf.format(nq)} ${nq === 1 ? T`bloque` : T`bloques`} de cola · ${lvl ? PRESS[lvl][0].toLowerCase() : T`en calma`}`;
     th.setAttribute('aria-label', th.title);
   }
   feedRate();
@@ -1797,17 +1809,17 @@ function poolLabel() {
     const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
     const arrow = scene.vertical ? '↑' : '←', nb = Math.round(restVs / 1e6);
     setKids(deep.querySelector('div'), !scene.projMode
-      ? [el('b', '', arrow + ' ', num(mem.count), ' txs'), el('span', '', `el mempool entero · ${fmtVsize(mem.vsize)}`)]
+      ? [el('b', '', arrow + ' ', num(mem.count), T` txs`), el('span', '', T`el mempool entero · ${fmtVsize(mem.vsize)}`)]
       : rest < 50 || restVs < 50_000        // casi vacío: todo lo que espera cabe en el próximo bloque
-      ? [el('b', '', '✓ MEMPOOL LIMPIO'), el('span', '', 'todo cabe en el próximo bloque: fees de saldo')]
-      : [el('b', '', arrow + ' +', num(rest), ' txs'),
-        nb < 1 ? el('span', '', slim ? '< 1 bloque' : 'menos de 1 bloque de cola') : el('span', '', '≈ ', num(nb), ` ${nb === 1 ? 'bloque' : 'bloques'}${slim ? '' : ' de cola'}`)]);
+      ? [el('b', '', T`✓ MEMPOOL LIMPIO`), el('span', '', T`todo cabe en el próximo bloque: fees de saldo`)]
+      : [el('b', '', arrow + ' +', num(rest), T` txs`),
+        nb < 1 ? el('span', '', slim ? T`< 1 bloque` : T`menos de 1 bloque de cola`) : el('span', '', '≈ ', num(nb), ` ${nb === 1 ? T`bloque` : T`bloques`}${slim ? '' : T` de cola`}`)]);
   }
   if (!show) { $('qh').hidden = true; $('trm').hidden = true; }
   const empty = !scene.pool.size;
   $('pool-empty').hidden = !empty;
-  if (empty) setKids($('pool-empty').querySelector('div'), scene.block.ents.length ? ['Silencio en la red… esperando txs']
-    : [`Conectando con ${connName()}…`, stale ? el('small', 'old', `últimas cifras: ${ago(stale / 1000)}`) : '']);
+  if (empty) setKids($('pool-empty').querySelector('div'), scene.block.ents.length ? [T`Silencio en la red… esperando txs`]
+    : [T`Conectando con ${connName()}…`, stale ? el('small', 'old', T`últimas cifras: ${ago(stale / 1000)}`) : '']);
   ghosts();
 }
 
@@ -1816,7 +1828,7 @@ function poolLabel() {
 // se pide cuando hay sitio para dibujarla, cada 25 s como mucho, y si falta o caduca no se pinta nada.
 const QH_CUTS = [1, 1.5, 2, 3, 5, 7];
 let qhDom = { hist: null, skip: -1, dom: null };
-const cutLab = c => String(c).replace('.', ',');
+const cutLab = c => numStr(c);
 function renderQh(w, skip) {
   const box = $('qh'), now = performance.now();
   if (now - histAsk > 25000 && !document.hidden && !scene.flight) {
@@ -1831,16 +1843,16 @@ function renderQh(w, skip) {
   if (dom) {
     // Casi toda la cola en un mismo tramo: no hay reparto que enseñar, pero sí se dice cuál es
     // (una barra fina con su color y, si la hay, la parte que paga más en el suyo).
-    const pct = dom.share >= 0.9995 ? '> 99,9' : fix(dom.share * 100, 1);
-    const range = dom.a == null ? `menos de ${cutLab(dom.b)}` : `entre ${cutLab(dom.a)} y ${cutLab(dom.b)}`;
+    const pct = dom.share >= 0.9995 ? '> ' + numStr(99.9) : fix(dom.share * 100, 1);
+    const range = dom.a == null ? T`menos de ${cutLab(dom.b)}` : T`entre ${cutLab(dom.a)} y ${cutLab(dom.b)}`;
     const sig = `dom|${pct}|${range}|${fmtVsize(dom.hi?.vs || 0)}|${dom.parts.map(p => feeCss(p.mid) + Math.round(p.vs / dom.total * 200)).join()}`;
     if (sig !== qhSig) {
       qhSig = sig;
       box.style.setProperty('--w', '330px');
       const bar = el('div', 'qh-1', null, ...dom.parts.map(p => { const i = el('i'); i.style.setProperty('--g', Math.max(1, Math.round(p.vs / 1e3))); i.style.setProperty('--c', feeCss(p.mid)); if (p !== dom.main) i.className = 't'; return i; }));
-      const tail = dom.hi ? `solo ${fmtVsize(dom.hi.vs)} paga ${cutLab(dom.b)} o más` : '';
-      box.replaceChildren(el('small', '', 'cola por fee · sat/vB'), bar, el('p', '', 'casi toda la cola (', el('b', '', pct + '\u00a0%'), `) paga ${range}`), tail ? el('p', 't', tail) : '');
-      box.setAttribute('aria-label', `Cola por fee: casi toda (${pct} %) paga ${range} sat/vB` + (tail ? `; ${tail}` : ''));
+      const tail = dom.hi ? T`solo ${fmtVsize(dom.hi.vs)} paga ${cutLab(dom.b)} o más` : '';
+      box.replaceChildren(el('small', '', T`cola por fee · sat/vB`), bar, el('p', '', T`casi toda la cola (`, el('b', '', pct + '\u00a0%'), T`) paga ${range}`), tail ? el('p', 't', tail) : '');
+      box.setAttribute('aria-label', T`Cola por fee: casi toda (${pct} %) paga ${range} sat/vB` + (tail ? `; ${tail}` : ''));
     }
     return true;
   }
@@ -1855,8 +1867,8 @@ function renderQh(w, skip) {
       bit.style.setProperty('--c', feeCss(s.mid));
       return col;
     }));
-    box.replaceChildren(el('small', '', 'cola por fee · sat/vB'), bar);
-    box.setAttribute('aria-label', 'Cola por fee: ' + segs.map((s, i) => `${i ? 'desde ' + cutLab(s.lo) : 'menos de ' + cutLab(s.hi)} sat/vB, ${fmtVsize(s.vs)}`).join('; '));
+    box.replaceChildren(el('small', '', T`cola por fee · sat/vB`), bar);
+    box.setAttribute('aria-label', T`Cola por fee: ` + segs.map((s, i) => `${i ? T`desde ` + cutLab(s.lo) : T`menos de ` + cutLab(s.hi)} sat/vB, ${fmtVsize(s.vs)}`).join('; '));
   }
   return true;
 }
@@ -1959,29 +1971,29 @@ let pinned = null;
 function status(e) {                                // [clase, texto]: en qué punto del camino está la tx
   switch (scene.where(e)) {
     case 'coinbase': return ['ok', '⛏ Coinbase'];
-    case 'block': return ['ok', `✓ Bloque #${nf.format(scene.block.meta?.height)}`];
-    case 'next': return ['next', '▸ Próximo bloque'];
-    case 'likely': return ['next', '▸ Próximo bloque (probable)'];
-    case 'wait': return ['wait', '◂ En cola'];
-    default: return ['wait', 'Sin confirmar'];
+    case 'block': return ['ok', T`✓ Bloque #${nf.format(scene.block.meta?.height)}`];
+    case 'next': return ['next', T`▸ Próximo bloque`];
+    case 'likely': return ['next', T`▸ Próximo bloque (probable)`];
+    case 'wait': return ['wait', T`◂ En cola`];
+    default: return ['wait', T`Sin confirmar`];
   }
 }
 function tipNodes(e) {
   if (e.ghost) {                                    // la tx fantasma del asesor: no existe, solo marca el sitio
     const chip = el('i'); chip.style.background = e.col;
-    return [el('div', 't-rate', null, chip, el('b', '', fmtRate(e.rate), el('small', '', ' sat/vB')), el('em', '', 'tu tx')),
-      el('p', 't-fig', `${nf.format(Math.round(e.vsize))} vB · ${nf.format(e.fee)} sats`), el('span', 'st wait', 'Simulada: aquí caería')];
+    return [el('div', 't-rate', null, chip, el('b', '', fmtRate(e.rate), el('small', '', ' sat/vB')), el('em', '', T`tu tx`)),
+      el('p', 't-fig', `${nf.format(Math.round(e.vsize))} vB · ${nf.format(e.fee)} sats`), el('span', 'st wait', T`Simulada: aquí caería`)];
   }
-  const r = e.rate, tag = e.coinbase ? '' : Math.round(r) === 21 ? '21 · respect' : r >= 50 ? '🔥 con prisa' : r > 0 && r <= 0.2 ? '🐢 hodler' : '';
+  const r = e.rate, tag = e.coinbase ? '' : Math.round(r) === 21 ? '21 · respect' : r >= 50 ? T`🔥 con prisa` : r > 0 && r <= 0.2 ? '🐢 hodler' : '';
   const [cls, txt] = status(e), chip = el('i'), eta = etaFor(e), tags = flagTags(e.flags);
   chip.style.background = e.col;
   return [
     el('div', 't-rate', null, chip, el('b', '', e.coinbase ? 'coinbase' : fmtRate(r), e.coinbase ? '' : el('small', '', ' sat/vB')), tag ? el('em', '', tag) : ''),
     el('p', 't-fig', [`${nf.format(Math.round(e.vsize))} vB`, e.value != null ? fmtBTC(e.value) : ''].filter(Boolean).join(' · ')),
-    !e.coinbase && e.fee > 0 ? el('p', 't-fig', [`fee ${nf.format(e.fee)} sats`, usd ? `≈ ${fmtUSD(e.fee / 1e8 * usd)}` : ''].filter(Boolean).join(' · ')) : '',
+    !e.coinbase && e.fee > 0 ? el('p', 't-fig', [T`fee ${nf.format(e.fee)} sats`, usd ? `≈ ${fmtUSD(e.fee / 1e8 * usd)}` : ''].filter(Boolean).join(' · ')) : '',
     tags.length ? el('p', 't-fig', tags.join(' · ')) : '',
     el('span', 'st ' + cls, txt),
-    eta ? el('span', 't-eta', null, el('b', '', eta[0]), ` ${eta[1]} · `, el('i', '', 'estimado')) : '',
+    eta ? el('span', 't-eta', null, el('b', '', eta[0]), ` ${eta[1]} · `, el('i', '', T`estimado`)) : '',
   ].filter(Boolean);
 }
 // Cuándo podría confirmarse una tx del mempool, con lo que la página ya sabe (la plantilla del
@@ -1991,14 +2003,14 @@ function etaFor(e) {
   if (e.where === 'block' || e.coinbase || e.ghost) return null;
   const w = scene.where(e), n = proj.length;
   const mins = k => { const m = k * 10; return m < 60 ? `≈ ${m} min` : `≈ ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
-  if (w === 'next' || w === 'likely') return [mins(1), 'de media'];
+  if (w === 'next' || w === 'likely') return [mins(1), T`de media`];
   if (w !== 'wait' || !n || demo) return null;       // la demo no simula la cola más allá del próximo bloque
   let i = proj.findIndex(p => e.rate >= (p.feeRange?.[0] ?? p.medianFee));
   if (i === 0) i = 1;                                // por fee entraría, pero no está en la plantilla: como pronto, el siguiente
   if (i < 0) i = n - 1;                              // paga menos que todo lo estimado: al fondo
   const last = proj[n - 1];
-  if (i >= n - 1 && n > 1 && last.blockVSize > 1.5e6) return [`+${nf.format(n - 1 + Math.ceil(last.blockVSize / 1e6))} bloques`, 'sin hora'];
-  return [mins(i + 1), `bloque +${i + 1}`];
+  if (i >= n - 1 && n > 1 && last.blockVSize > 1.5e6) return [T`+${nf.format(n - 1 + Math.ceil(last.blockVSize / 1e6))} bloques`, T`sin hora`];
+  return [mins(i + 1), T`bloque +${i + 1}`];
 }
 function placeTip(x, y) {
   const w = tip.offsetWidth, h = tip.offsetHeight;
@@ -2021,7 +2033,7 @@ function entScreen(e) { const r = cssBox(cv), p = scene.screenOf(e); return [r.l
 function pin(e) {
   pinned = e; scene.select(e); scene.zoomReveal(e);
   showTip(e, ...entScreen(e));
-  $('sr').textContent = `${e.coinbase ? 'Coinbase' : fmtRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}. Enter para abrirla.`;
+  $('sr').textContent = T`${e.coinbase ? T`Coinbase` : fmtRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}. Enter para abrirla.`;
 }
 function unpin() { pinned = null; scene.select(null); hideTip(); }
 let kbd = false, kbEnt = null;                      // ¿se maneja con el teclado? · la tx abierta desde él
@@ -2183,14 +2195,14 @@ function recShow() {
   const list = $('q').value ? [] : recList();
   if (!list.length) {                                  // sin recientes: una línea que dice qué se puede buscar (no en la demo, que no las guarda)
     qRec.hidden = demo || kLock || !!$('q').value;
-    qRec.replaceChildren(el('p', 'q-rec-0', 'Sin búsquedas aún: prueba un txid o una altura.'));
+    qRec.replaceChildren(el('p', 'q-rec-0', T`Sin búsquedas aún: prueba un txid o una altura.`));
     return;
   }
   qRec.hidden = false;
-  const wipe = el('button', 'q-rec-x', 'Borrar'); wipe.type = 'button'; wipe.title = 'Borrar las búsquedas recientes de este navegador';
+  const wipe = el('button', 'q-rec-x', T`Borrar`); wipe.type = 'button'; wipe.title = T`Borrar las búsquedas recientes de este navegador`;
   wipe.onclick = () => { store.del('lb.recent'); recShow(); $('q').focus(); };
-  qRec.replaceChildren(el('div', 'q-rec-h', null, el('span', '', 'Recientes'), wipe), ...list.map(v => {
-    const b = el('button', 'q-rec-i num', v.length === 64 ? `${v.slice(0, 10)}…${v.slice(-8)}` : '#' + nf.format(+v), el('small', '', v.length === 64 ? 'tx' : 'bloque'));
+  qRec.replaceChildren(el('div', 'q-rec-h', null, el('span', '', T`Recientes`), wipe), ...list.map(v => {
+    const b = el('button', 'q-rec-i num', v.length === 64 ? `${v.slice(0, 10)}…${v.slice(-8)}` : '#' + nf.format(+v), el('small', '', v.length === 64 ? 'tx' : T`bloque`));
     b.type = 'button'; b.onclick = () => { $('q').value = v; qRec.hidden = true; find(v); };
     return b;
   }));
@@ -2208,9 +2220,9 @@ $('q-follow').onclick = () => {
   const id = qTxid();
   if (!id || !watch) return;
   const r = watch.follow(id);
-  if (r === 'full') { note(`Máximo ${watch.max} txs seguidas: quita alguna.`); return; }
+  if (r === 'full') { note(T`Máximo ${watch.max} txs seguidas: quita alguna.`); return; }
   if (r === 'off') return;
-  if (!toldPriv && !store.get('lb.priv')) { store.set('lb.priv', '1'); note(`${hostTxt()} ve lo que sigues.`); } else if (r === 'on') note('★ La sigues: te aviso aquí cuando se confirme');
+  if (!toldPriv && !store.get('lb.priv')) { store.set('lb.priv', '1'); note(T`${hostTxt()} ve lo que sigues.`); } else if (r === 'on') note(T`★ La sigues: te aviso aquí cuando se confirme`);
   toldPriv = true;
   $('q').value = ''; qAct.hidden = true; $('q').blur();
   follow.open();
@@ -2222,11 +2234,11 @@ async function find(raw) {
   const isId = /^[0-9a-f]{64}$/.test(q), isH = /^\d{1,8}$/.test(q);
   if (!isId && !isH) {
     input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad');
-    note('Busca un txid, una altura o un hash de bloque.');
+    note(T`Busca un txid, una altura o un hash de bloque.`);
     return;
   }
   // primera búsqueda: una línea, una vez. Lo que buscas lo ve el servidor al que preguntas.
-  if (!demo && !toldPriv && !store.get('lb.priv')) { store.set('lb.priv', '1'); note(`${hostTxt()} ve lo que buscas.`); }
+  if (!demo && !toldPriv && !store.get('lb.priv')) { store.set('lb.priv', '1'); note(T`${hostTxt()} ve lo que buscas.`); }
   toldPriv = true;
   if (isH || /^0{8}/.test(q)) {                     // altura, o hash con pinta de bloque
     const my = ++finding, form = $('search');
@@ -2234,10 +2246,10 @@ async function find(raw) {
     const ok = await openBlock(q);
     if (my === finding) form.classList.remove('busy');
     if (ok) { input.value = ''; input.blur(); document.activeElement?.closest?.('#q-rec')?.blur(); if (viewing?.height != null) recAdd(String(viewing.height)); if (txv.isOpen) txv.close(); return; }
-    if (isH) { note(demo ? 'Ese bloque no está en la simulación.' : 'No encuentro ese bloque.'); return; }
+    if (isH) { note(demo ? T`Ese bloque no está en la simulación.` : T`No encuentro ese bloque.`); return; }
   }
   if (txv.open(q)) { input.value = ''; recAdd(q); } // la vista dice dónde está (y la señala si está en pantalla)
-  else note('No está en la simulación.');          // modo demo: solo existen las txs dibujadas
+  else note(T`No está en la simulación.`);          // modo demo: solo existen las txs dibujadas
 }
 
 // ---------- cabecera que se adapta ----------
@@ -2313,97 +2325,97 @@ function viewUrl(tx = txv.txid) {
 // ni txs seguidas, ni búsquedas, ni idioma o zona horaria.
 function diagText() {
   const h = src.health?.() || {}, ua = String(navigator.userAgent || '').replace(/[\u0000-\u001f]/g, '').slice(0, 200);
-  const server = demo ? 'demo (sin servidor)' : base === DEFAULT_API ? `por defecto (${hostOf(base)})` : base === PUBLIC_API ? `público (${hostOf(base)})` : 'propio (su dirección no se incluye)';
+  const server = demo ? T`demo (sin servidor)` : base === DEFAULT_API ? T`por defecto (${hostOf(base)})` : base === PUBLIC_API ? T`público (${hostOf(base)})` : T`propio (su dirección no se incluye)`;
   const ms = v => (v == null ? '—' : Math.round(v) + ' ms');
   return [
     `live-blocks ${VERSION}`,
-    `Servidor: ${server}${h.onBackup ? ' · ahora en el respaldo' : ''}`,
-    `Estado: ${demo ? 'demo' : ({ ok: 'conectado', degraded: 'con problemas', error: 'sin conexión', connecting: 'conectando' })[connState] || connState}${demo ? '' : ` · WebSocket ${h.ws ? 'sí' : 'no'}${h.wsMs != null ? ` (${ms(h.wsMs)})` : ''} · REST ${ms(h.restMs)}${h.slow ? ' (lento)' : ''} · respaldo ${h.auto ? 'activado' : 'apagado'}`}`,
-    `Altura: ${chain[0] ? nf.format(chain[0].height) : '—'} · mempool en pantalla: ${nf.format(scene.pool.size)} txs`,
-    `Pantalla: ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}x · ${Math.round(1000 / Math.max(1, scene.lag))} fps · tema ${theme === 'light' ? 'claro' : 'oscuro'} · paleta ${pal === 'cb' ? 'daltonismo' : 'normal'} · color ${colorMode === 'auto' ? 'adaptativo' : 'absoluto'}`,
-    `Preferencias del sistema: movimiento reducido ${reduce.matches ? 'sí' : 'no'} · más contraste ${matchMedia('(prefers-contrast:more)').matches ? 'sí' : 'no'} · táctil ${matchMedia('(pointer:coarse)').matches ? 'sí' : 'no'}`,
-    `Opciones: hitos ${hitos ? 'sí' : 'no'} · cometas ${comets ? 'sí' : 'no'} · sonido ${sound.on ? 'sí' : 'no'}${kiosk ? ' · modo pantalla' : ''}`,
-    `Navegador: ${ua}`,
+    T`Servidor: ${server}${h.onBackup ? T` · ahora en el respaldo` : ''}`,
+    T`Estado: ${demo ? 'demo' : ({ ok: T`conectado`, degraded: T`con problemas`, error: T`sin conexión`, connecting: T`conectando` })[connState] || connState}${demo ? '' : T` · WebSocket ${h.ws ? T`sí` : 'no'}${h.wsMs != null ? ` (${ms(h.wsMs)})` : ''} · REST ${ms(h.restMs)}${h.slow ? ' (lento)' : ''} · respaldo ${h.auto ? T`activado` : T`apagado`}`}`,
+    T`Altura: ${chain[0] ? nf.format(chain[0].height) : '—'} · mempool en pantalla: ${nf.format(scene.pool.size)} txs`,
+    T`Pantalla: ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}x · ${Math.round(1000 / Math.max(1, scene.lag))} fps · tema ${theme === 'light' ? 'claro' : T`oscuro`} · paleta ${pal === 'cb' ? T`daltonismo` : 'normal'} · color ${colorMode === 'auto' ? T`adaptativo` : T`absoluto`}`,
+    T`Preferencias del sistema: movimiento reducido ${reduce.matches ? T`sí` : 'no'} · más contraste ${matchMedia('(prefers-contrast:more)').matches ? T`sí` : 'no'} · táctil ${matchMedia('(pointer:coarse)').matches ? T`sí` : 'no'}`,
+    T`Opciones: hitos ${hitos ? T`sí` : 'no'} · cometas ${comets ? T`sí` : 'no'} · sonido ${sound.on ? T`sí` : 'no'}${kiosk ? T` · modo pantalla` : ''}`,
+    T`Navegador: ${ua}`,
   ].join('\n');
 }
 async function copyDiag() {
-  try { await navigator.clipboard.writeText(diagText()); note('Diagnóstico copiado ✓'); } catch { note('No se pudo copiar el diagnóstico.'); }
+  try { await navigator.clipboard.writeText(diagText()); note(T`Diagnóstico copiado ✓`); } catch { note(T`No se pudo copiar el diagnóstico.`); }
 }
 async function copyLink() {
-  try { await navigator.clipboard.writeText(viewUrl()); note('Enlace copiado ✓'); } catch { note('No se pudo copiar el enlace.'); }
+  try { await navigator.clipboard.writeText(viewUrl()); note(T`Enlace copiado ✓`); } catch { note(T`No se pudo copiar el enlace.`); }
 }
 tools = createTools({
   btn: $('tools-btn'),
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },
   tab: { get: () => store.get('lb.tab'), set: v => { if (v === 'acc') store.del('lb.tab'); else store.set('lb.tab', v); } },
   groups: () => [
-    { title: 'Pantalla', tab: 'ver', items: [
-      { label: kiosk ? 'Salir del modo pantalla' : 'Modo pantalla', note: kiosk ? '' : 'inmersivo', kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? 'Salir de pantalla' : 'Modo pantalla', on: kiosk } },
-      canFull && { label: document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa', kbd: 'f', run: toggleFull },
-      pip.supported && !kLock && { label: pip.open ? 'Cerrar la ventana flotante' : 'Ventana flotante', note: pip.open ? '' : 'siempre encima', run: () => pip.toggle() },
-      kiosk && { label: 'Bloquear la pantalla', note: 'solo mirar · Esc sale', run: () => setKiosk(true, true) },
-      { label: 'Color', options: [
-        { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },
-        { label: 'Adaptativo', on: colorMode === 'auto', run: () => setColorMode('auto'), title: 'El degradé se reparte entre las fees que hay ahora en el mempool' }] },
-      { label: 'Tema', options: [
-        { label: 'Oscuro', on: theme === 'dark', run: () => setTheme('dark') },
-        { label: 'Claro', on: theme === 'light', run: () => setTheme('light'), title: 'Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee' }] },
-      { label: 'Paleta', options: [
-        { label: 'Normal', on: pal === 'std', run: () => setPal('std'), title: 'Índigo → magenta → naranja → amarillo' },
-        { label: 'Daltonismo', on: pal === 'cb', run: () => setPal('cb'), title: 'Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde' }] },
-      { label: 'Resaltar…', note: pickK ? kindOf(pickK).label : band ? 'tramo de fee' : 'RBF · CPFP · espera', keep: true, run: () => tools.show('Resaltar', pickView()) },
+    { title: T`Pantalla`, tab: 'ver', items: [
+      { label: kiosk ? T`Salir del modo pantalla` : T`Modo pantalla`, note: kiosk ? '' : T`inmersivo`, kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? T`Salir de pantalla` : T`Modo pantalla`, on: kiosk } },
+      canFull && { label: document.fullscreenElement ? T`Salir de pantalla completa` : T`Pantalla completa`, kbd: 'f', run: toggleFull },
+      pip.supported && !kLock && { label: pip.open ? T`Cerrar la ventana flotante` : T`Ventana flotante`, note: pip.open ? '' : T`siempre encima`, run: () => pip.toggle() },
+      kiosk && { label: T`Bloquear la pantalla`, note: T`solo mirar · Esc sale`, run: () => setKiosk(true, true) },
+      { label: T`Color`, options: [
+        { label: T`Absoluto`, on: colorMode === 'abs', run: () => setColorMode('abs'), title: T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo` },
+        { label: T`Adaptativo`, on: colorMode === 'auto', run: () => setColorMode('auto'), title: T`El degradé se reparte entre las fees que hay ahora en el mempool` }] },
+      { label: T`Tema`, options: [
+        { label: T`Oscuro`, on: theme === 'dark', run: () => setTheme('dark') },
+        { label: T`Claro`, on: theme === 'light', run: () => setTheme('light'), title: T`Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee` }] },
+      { label: T`Paleta`, options: [
+        { label: T`Normal`, on: pal === 'std', run: () => setPal('std'), title: T`Índigo → magenta → naranja → amarillo` },
+        { label: T`Daltonismo`, on: pal === 'cb', run: () => setPal('cb'), title: T`Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde` }] },
+      { label: T`Resaltar…`, note: pickK ? kindOf(pickK).label : band ? T`tramo de fee` : T`RBF · CPFP · espera`, keep: true, run: () => tools.show(T`Resaltar`, pickView()) },
     ].filter(Boolean) },
-    { title: 'Aprender', tab: 'ver', items: [
-      { label: 'Modo aprender', options: [
-        { label: 'No', on: !learn.on, run: () => learn.set(false) },
-        { label: 'Sí', on: learn.on, run: () => learn.set(true), title: 'Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica' }] },
-      { label: 'Glosario', note: 'los términos, en una frase', keep: true, run: () => tools.show('Glosario', learn.glossary()) }] },
-    !kLock && { title: 'En vivo', tab: 'acc', items: [
-      { label: paused ? 'Volver a lo vivo' : 'Pausar la escena', note: paused ? 'en pausa' : 'para mirar con calma', kbd: 'p', run: () => setPause(!paused) }] },
-    { title: 'Bloque', tab: 'acc', items: [
-      { label: 'Informe', note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report' } },
-      { label: 'Comparar con otro bloque', off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: 'Comparar' } }] },
-    { title: 'Mempool y fee', tab: 'acc', items: [
-      { label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open(), quick: { icon: 'trend', label: 'Mempool 24 h' } },
-      { label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open(), quick: { icon: 'fee' } },
-      { label: 'Pulso de la red', note: 'ritmo · halving', keep: true, run: () => pulse.open() },
-      alerts && { label: 'Alertas', note: [alerts.on && alerts.summary, spikeOn && 'pico'].filter(Boolean).join(' · ') || 'fee · pico de entrada', keep: true, run: () => alerts.open() }].filter(Boolean) },
-    { title: 'Transacciones', tab: 'acc', items: [
-      { label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() },
-      !demo && { label: 'Siguiendo', note: watch.list.length ? `★ ${watch.list.length} de ${watch.max}` : 'ninguna todavía', keep: true, run: () => follow.open() }].filter(Boolean) },
-    { title: 'Compartir', tab: 'acc', items: [
-      { label: 'Imagen…', note: 'PNG para redes', run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: 'Imagen' } },
-      video && !kLock && (video.isOn ? { label: 'Parar la grabación', run: () => video.stop() }
-        : { label: 'La escena', options: [
-          { label: 'Captura PNG', act: true, run: () => { video.photo(); }, title: 'Una imagen de la escena entera, con sus rótulos y el dominio. Se guarda en tu equipo' },
-          video.supported && { label: 'Vídeo 10 s', act: true, run: () => { setPause(false); tools.close(false); video.start(); }, title: `10 segundos de la escena en ${video.ext.toUpperCase()}. Se graba en tu equipo` }].filter(Boolean) }),
-      { label: 'Copiar enlace de esta vista', run: copyLink }].filter(Boolean) },
-    { title: 'Escena', tab: 'aj', items: [
-      { label: 'Hitos', options: [
-        { label: 'No', on: !hitos, run: () => setHitos(false) },
-        { label: 'Sí', on: hitos, run: () => setHitos(true), title: 'Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes' }] },
-      !demo && { label: 'Cometas', options: [
-        { label: 'No', on: !comets, run: () => setComets(false) },
-        { label: 'Sí', on: comets, run: () => setComets(true), title: 'Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto' }] },
-      sound.supported && { label: 'Sonido', options: [
-        { label: 'No', on: !sound.on, run: () => sound.set(false) },
-        { label: 'Sí', on: sound.on, run: () => sound.set(true), title: 'Un aviso corto y suave cuando se mina un bloque (y con los hitos y cometas, si están encendidos). Al encenderlo suena la muestra' }] },
+    { title: T`Aprender`, tab: 'ver', items: [
+      { label: T`Modo aprender`, options: [
+        { label: T`No`, on: !learn.on, run: () => learn.set(false) },
+        { label: T`Sí`, on: learn.on, run: () => learn.set(true), title: T`Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica` }] },
+      { label: T`Glosario`, note: T`los términos, en una frase`, keep: true, run: () => tools.show(T`Glosario`, learn.glossary()) }] },
+    !kLock && { title: T`En vivo`, tab: 'acc', items: [
+      { label: paused ? T`Volver a lo vivo` : T`Pausar la escena`, note: paused ? T`en pausa` : T`para mirar con calma`, kbd: 'p', run: () => setPause(!paused) }] },
+    { title: T`Bloque`, tab: 'acc', items: [
+      { label: T`Informe`, note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report' } },
+      { label: T`Comparar con otro bloque`, off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: T`Comparar` } }] },
+    { title: T`Mempool y fee`, tab: 'acc', items: [
+      { label: T`Mempool en el tiempo`, note: '2 h · 24 h', keep: true, run: () => trend.open(), quick: { icon: 'trend', label: T`Mempool 24 h` } },
+      { label: T`¿Cuánto pago?`, note: lastFees?.fastestFee > 0 ? T`ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open(), quick: { icon: 'fee' } },
+      { label: T`Pulso de la red`, note: T`ritmo · halving`, keep: true, run: () => pulse.open() },
+      alerts && { label: T`Alertas`, note: [alerts.on && alerts.summary, spikeOn && T`pico`].filter(Boolean).join(' · ') || T`fee · pico de entrada`, keep: true, run: () => alerts.open() }].filter(Boolean) },
+    { title: T`Transacciones`, tab: 'acc', items: [
+      { label: T`Buscar tx o bloque`, kbd: '/', run: () => $('q').focus() },
+      !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, run: () => follow.open() }].filter(Boolean) },
+    { title: T`Compartir`, tab: 'acc', items: [
+      { label: T`Imagen…`, note: T`PNG para redes`, run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen` } },
+      video && !kLock && (video.isOn ? { label: T`Parar la grabación`, run: () => video.stop() }
+        : { label: T`La escena`, options: [
+          { label: T`Captura PNG`, act: true, run: () => { video.photo(); }, title: T`Una imagen de la escena entera, con sus rótulos y el dominio. Se guarda en tu equipo` },
+          video.supported && { label: T`Vídeo 10 s`, act: true, run: () => { setPause(false); tools.close(false); video.start(); }, title: T`10 segundos de la escena en ${video.ext.toUpperCase()}. Se graba en tu equipo` }].filter(Boolean) }),
+      { label: T`Copiar enlace de esta vista`, run: copyLink }].filter(Boolean) },
+    { title: T`Escena`, tab: 'aj', items: [
+      { label: T`Hitos`, options: [
+        { label: T`No`, on: !hitos, run: () => setHitos(false) },
+        { label: T`Sí`, on: hitos, run: () => setHitos(true), title: T`Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes` }] },
+      !demo && { label: T`Cometas`, options: [
+        { label: T`No`, on: !comets, run: () => setComets(false) },
+        { label: T`Sí`, on: comets, run: () => setComets(true), title: T`Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto` }] },
+      sound.supported && { label: T`Sonido`, options: [
+        { label: T`No`, on: !sound.on, run: () => sound.set(false) },
+        { label: T`Sí`, on: sound.on, run: () => sound.set(true), title: T`Un aviso corto y suave cuando se mina un bloque (y con los hitos y cometas, si están encendidos). Al encenderlo suena la muestra` }] },
     ].filter(Boolean) },
-    { title: 'Ajustes', tab: 'aj', items: [
-      !demo && watch.notify.supported && { label: 'Avisar al confirmarse', deep: true, options: [
-        { label: 'No', on: !watch.notify.on, run: () => watch.notify.set(false) },
-        { label: 'Sí', on: watch.notify.on, title: 'Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista',
-          run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.blocked ? 'El navegador tiene bloqueadas las notificaciones de esta página.' : 'Sin permiso, sin aviso.'); }) }] },
-      { label: 'Preferencias', note: 'energía · hora · contraste', keep: true, run: () => tools.show('Preferencias', prefsView()) },
+    { title: T`Ajustes`, tab: 'aj', items: [
+      !demo && watch.notify.supported && { label: T`Avisar al confirmarse`, deep: true, options: [
+        { label: T`No`, on: !watch.notify.on, run: () => watch.notify.set(false) },
+        { label: T`Sí`, on: watch.notify.on, title: T`Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista`,
+          run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.blocked ? T`El navegador tiene bloqueadas las notificaciones de esta página.` : T`Sin permiso, sin aviso.`); }) }] },
+      { label: T`Preferencias`, note: T`idioma · energía`, keep: true, run: () => tools.show(T`Preferencias`, prefsView()) },
       ...prefItems().map(it => ({ ...it, deep: true })),
-      { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
-      { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
-      hasKeys.matches && { label: 'Atajos de teclado', keep: true, run: () => tools.show('Atajos de teclado', keysView()) },
-      { label: 'Copiar diagnóstico', note: 'sin datos personales', deep: true, run: copyDiag },
-      installEv && !kLock && { label: 'Instalar app', note: 'en tu equipo', deep: true, run: installApp },      // en Preferencias (y en el filtro)
-      !demo && !kLock && { label: 'Copia de seguridad', options: [
-        { label: 'Guardar', act: true, run: backupSave, title: 'Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)' },
-        { label: 'Restaurar…', act: true, run: backupLoad, title: 'Elige un archivo de copia de live-blocks' }] },
+      { label: T`Servidores`, note: demo ? 'demo' : host, run: () => $('settings').click() },
+      { label: T`Cómo leerlo`, kbd: '?', run: () => showGuide(true) },
+      hasKeys.matches && { label: T`Atajos de teclado`, keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) },
+      { label: T`Copiar diagnóstico`, note: T`sin datos personales`, deep: true, run: copyDiag },
+      installEv && !kLock && { label: T`Instalar app`, note: T`en tu equipo`, deep: true, run: installApp },      // en Preferencias (y en el filtro)
+      !demo && !kLock && { label: T`Copia de seguridad`, options: [
+        { label: T`Guardar`, act: true, run: backupSave, title: T`Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)` },
+        { label: T`Restaurar…`, act: true, run: backupLoad, title: T`Elige un archivo de copia de live-blocks` }] },
     ].filter(Boolean) },
   ].filter(Boolean),
 });
@@ -2419,12 +2431,12 @@ watch = createWatch({
   tip: () => chain[0]?.height ?? 0, blockMs: () => (daInfo?.timeAvg > 0 ? daInfo.timeAvg : null),
   openTx: id => txv.open(id), openMenu: () => follow.open(),
   celebrate: (id, h, took) => {
-    note(`★ Tu tx: confirmada${h ? ` en #${nf.format(h)}` : ''}${took ? ` · ${took}` : ''}`);
+    note(T`★ Tu tx: confirmada${h ? T` en #${nf.format(h)}` : ''}${took ? ` · ${took}` : ''}`);
     const ring = () => { if (scene.flight) return setTimeout(ring, 800); if (scene.blockIds.has(id) && scene.find(id, true)) scene.burst(60); };
     setTimeout(ring, 600);                            // si su bloque está en pantalla: un anillo sobre ella y chispas
   },
   hop: id => {                                        // acaba de entrar en el próximo bloque: se dice y se la señala
-    note('★ Tu tx entra en el próximo bloque');
+    note(T`★ Tu tx entra en el próximo bloque`);
     if (!reduce.matches && !document.hidden) scene.find(id, true);
   },
   onChange: () => { tools.refresh(); txv.onWatch(); follow?.update(); },
@@ -2438,12 +2450,12 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
   saveFile(`live-blocks-copia-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'live-blocks', version: VERSION, date: new Date().toISOString(), data }, null, 2), 'application/json');
-  note('Copia guardada en tu equipo ✓ (sin la dirección de tu servidor)');
+  note(T`Copia guardada en tu equipo ✓ (sin la dirección de tu servidor)`);
 }
 function backupLoad() {
   const inp = document.createElement('input');
@@ -2454,11 +2466,11 @@ function backupLoad() {
     try {
       if (f.size > 200000) throw new Error('grande');
       const got = pickBackup(JSON.parse(await f.text()), BACKUP_KEYS), n = got ? Object.keys(got).length : 0;
-      if (!n) throw new Error('vacía');
+      if (!n) throw new Error(T`vacía`);
       for (const k of Object.keys(got)) store.set(k, got[k]);    // lo que la copia no trae se queda como está
-      note(`Copia restaurada ✓ (${n} ${n === 1 ? 'ajuste' : 'ajustes'}). Recargando…`);
+      note(T`Copia restaurada ✓ (${n} ${n === 1 ? T`ajuste` : T`ajustes`}). Recargando…`);
       setTimeout(() => location.reload(), 1200);       // lo guardado se valida al leerlo, como siempre
-    } catch { note('Ese archivo no es una copia de live-blocks.'); }
+    } catch { note(T`Ese archivo no es una copia de live-blocks.`); }
   };
   inp.click();
 }
@@ -2521,8 +2533,8 @@ function kAttract() {
   kAttT = setTimeout(kAttract, K_STEP);
   if (document.hidden || scene.flight || kBusy() || pinned || report.isOpen) return;
   const R = cv.getBoundingClientRect(), z = pageZoom, inView = e => !e.dead && !e.gone && !e.ghost && e.s >= 4 && e.x > 4 && e.y > 4 && e.x < R.width / z - 4 && e.y < R.height / z - 4;
-  const big = () => { let m = null; for (const e of scene.block.ents) if (!e.coinbase && inView(e) && (!m || e.vsize > m.vsize)) m = e; return m && [m, 'La transacción más grande de este bloque']; };
-  const top = () => { let m = null; for (const e of scene.pool.values()) if (e.placed && inView(e) && e.rate > 0 && (!m || e.rate > m.rate)) m = e; return m && [m, 'La que más paga de las que esperan']; };
+  const big = () => { let m = null; for (const e of scene.block.ents) if (!e.coinbase && inView(e) && (!m || e.vsize > m.vsize)) m = e; return m && [m, T`La transacción más grande de este bloque`]; };
+  const top = () => { let m = null; for (const e of scene.pool.values()) if (e.placed && inView(e) && e.rate > 0 && (!m || e.rate > m.rate)) m = e; return m && [m, T`La que más paga de las que esperan`]; };
   const wide = !scene.vertical && innerWidth / z >= 900;        // el informe tapa medio móvil: ahí no se enseña solo
   const turns = [big, top, wide && viewing && !kLock ? 'rep' : null].filter(Boolean);
   for (let k = 0; k < turns.length; k++) {
@@ -2534,9 +2546,9 @@ function kAttract() {
   }
 }
 function toggleFull() {
-  if (!canFull) { note('Este navegador no tiene pantalla completa para páginas.'); return; }
+  if (!canFull) { note(T`Este navegador no tiene pantalla completa para páginas.`); return; }
   const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  p?.catch?.(() => note('No se pudo pasar a pantalla completa.'));
+  p?.catch?.(() => note(T`No se pudo pasar a pantalla completa.`));
 }
 document.addEventListener('fullscreenchange', () => { kFull.setAttribute('aria-pressed', String(!!document.fullscreenElement)); tools?.refresh(); });
 function applyKiosk() {
@@ -2554,7 +2566,7 @@ function applyKiosk() {
       if (document.activeElement && document.activeElement !== B) document.activeElement.blur();
     } else tools?.close(false);
     kTick(); kTickT = setInterval(kTick, 1000); kWake(); kFoot(6000);
-    kNoteT = setTimeout(() => note(kLock ? 'Pantalla bloqueada · Esc o «✕ Salir» para salir' : matchMedia('(pointer:coarse)').matches ? 'Modo pantalla · toca abajo para ver el pie · «✕» para salir' : 'Modo pantalla · el pie sale al acercarte al borde de abajo · k o Esc para salir'), 1200);
+    kNoteT = setTimeout(() => note(kLock ? T`Pantalla bloqueada · Esc o «✕ Salir» para salir` : matchMedia('(pointer:coarse)').matches ? T`Modo pantalla · toca abajo para ver el pie · «✕» para salir` : T`Modo pantalla · el pie sale al acercarte al borde de abajo · k o Esc para salir`), 1200);
   } else {
     clearTimeout(kioskT); $('note').hidden = true;
   }
@@ -2655,12 +2667,12 @@ document.addEventListener('keydown', ev => {
   }
   else if (lastKey === '2' && ev.key === '1') {           // 21
     scene.burst(210); scene.pulse = 1;
-    note('21 000 000. Ni uno más. 🔒');
+    note(T`21 000 000. Ni uno más. 🔒`);
   }
   lastKey = ev.key;
 });
 
-if (badApi) note(`?api= no válida: usando ${hostTxt()}.`);
+if (badApi) note(T`?api= no válida: usando ${hostTxt()}.`);
 loadLast();
 src.start();
 // enlace directo a una transacción: ?tx=<txid>
@@ -2670,3 +2682,19 @@ if (kLock) { /* pantalla bloqueada: no se abre nada, ni la tx de la URL */ } els
 } else if (badColor || badPal || location.href.split('#')[0].endsWith('?')) {
   window.history.replaceState(null, '', pageUrl(params));      // un «?» suelto heredado: se limpia
 }
+
+// Cambio de idioma sin recargar: i18n.js ya ha repintado lo que coincide tal cual con una frase;
+// aquí se rehace lo que se compone a trozos (cifras, rótulos, tarjetas) y lo que está abierto.
+window.__lang = setLanguage;                              // depuración (como __scene)
+onLang(() => {
+  const run = f => { try { f(); } catch (e) { console.error(e); } };
+  projSig = null;                                         // lo que se pinta solo si cambia: ahora cambia
+  [applyColors, updateTitle, serverLabel, () => updateHeight(false), renderBand, renderTpl,
+    () => { if (mem) { $('s-count').textContent = nf.format(mem.count); $('s-vsize').textContent = fmtVsize(mem.vsize); } if (isFinite(inflow)) $('s-inflow').textContent = nf.format(Math.round(inflow)); poolLabel(); },
+    () => { $('sr').textContent = ''; if (lastCut != null) legendCut(lastCut); },
+    () => $('feed-list').replaceChildren(),               // la lista de llegadas se vuelve a llenar sola en segundos
+    () => tools.refresh(), () => watch?.update(), () => follow?.update(), () => pulse?.update(), () => advisor?.update(),
+    () => { if (viewing?.thumb && !scene.flight) blockLabel(viewing, { sealed: true, keep: true }); else if (report?.isOpen && viewing) report.render(viewing, hlPool); },
+    () => document.querySelectorAll('.ago[data-ts]').forEach(n => { n.textContent = ago(+n.dataset.ts); if (n.title) n.title = fmtDate(+n.dataset.ts); }),
+    () => dispatchEvent(new Event('resize'))].forEach(run);
+});
