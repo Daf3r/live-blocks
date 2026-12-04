@@ -298,8 +298,8 @@ El archivo `_headers` (Cloudflare Pages) envía:
 su propio servidor mempool, así que no se puede limitar a un host. A cambio, el resto de la política
 es estricta: aunque un servidor hostil devolviera HTML, no hay forma de ejecutarlo.
 
-`script-src` admite además `static.cloudflareinsights.com` por si se activa Cloudflare Web Analytics
-en Pages; la página no lo carga por sí misma. Si no lo usas, quítalo.
+`script-src` es solo `'self'`: ni analítica ni scripts de terceros. Si activas Cloudflare Web Analytics
+en Pages, tendrías que permitir `static.cloudflareinsights.com` aquí (y dejaría de ser «sin rastreo»).
 
 En el código: ni un `innerHTML` (todo dato del servidor entra como texto), txids y hashes validados
 con `/^[0-9a-f]{64}$/`, respuestas con tamaño máximo y listas acotadas (un servidor elegido con

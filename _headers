@@ -3,8 +3,9 @@
 #
 # Content-Security-Policy, directiva a directiva:
 #   default-src 'none'   nada que no se permita aquí abajo.
-#   script-src           solo los módulos del sitio, sin scripts en línea ni eval. Se admite además el
-#                        beacon de Cloudflare Web Analytics (Cloudflare lo inyecta si se activa en Pages).
+#   script-src 'self'    solo los módulos del sitio, sin scripts en línea ni eval y sin analítica de
+#                        terceros. Si algún día activas Cloudflare Web Analytics en Pages, añade aquí
+#                        https://static.cloudflareinsights.com (si no, el navegador bloqueará su beacon).
 #   style-src 'self'     solo style.css; el JS cambia estilos por CSSOM (permitido), nunca con atributos style.
 #   img-src 'self'       favicon e iconos del sitio.
 #   manifest-src 'self'  el manifest de la app instalable (manifest.webmanifest); no hay service worker.
@@ -15,7 +16,7 @@
 #   frame-ancestors      'none': la página no se puede incrustar en un iframe. Si quieres incrustarla en
 #                        otro sitio tuyo, cambia 'none' por su origen y quita X-Frame-Options.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
