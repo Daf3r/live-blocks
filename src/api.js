@@ -22,6 +22,7 @@ export class Emitter {
 
 import { cutFromVsizes, poolShare } from './calc.js';
 import { T } from './i18n.js';
+import { hints } from './script.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STALE_MS = 60000;             // sin un solo mensaje (ni pong) en este tiempo, el WebSocket se da por colgado
@@ -59,7 +60,7 @@ export const TXID = /^[0-9a-f]{64}$/;
 // Qué se ha pedido en esta sesión y a quién (para «Qué ve tu servidor» en ⚙). Solo en memoria, y
 // solo la forma de la ruta: los txids, hashes, direcciones y números se sustituyen al apuntar, así
 // que aquí nunca queda ninguno. quién: 'main' (principal), 'backup' (respaldo), 'beyond' («Mirar
-// más allá») o 'test' («Probar conexión»).
+// más allá»), 'review' («Revisar mi tx») o 'test' («Probar conexión»).
 const asked = new Map();
 const shape = p => String(p).split('?')[0].replace(/\/address\/[^/]+/, T`/address/:dirección`).replace(/[0-9a-f]{64}/gi, ':id').replace(/\/\d+(?=\/|$)/g, '/:n').slice(0, 60);
 function noted(who, path) { const k = who + ' ' + shape(path); if (asked.size < 200 || asked.has(k)) asked.set(k, (asked.get(k) || 0) + 1); }
@@ -110,7 +111,8 @@ export function normFullTx(t) {
     nIn: Array.isArray(t.vin) ? t.vin.length : 0, nOut: Array.isArray(t.vout) ? t.vout.length : 0,   // reales, aunque la lista se acote
     vin: cap(t.vin, MAX_IO).map(i => ({ ...normOut(i?.prevout), txid: TXID.test(i?.txid) ? i.txid : null, vout: num(i?.vout),
       coinbase: i?.is_coinbase === true, sequence: opt(i?.sequence) ?? 0xffffffff, witness: Array.isArray(i?.witness) && i.witness.length > 0,
-      scriptsig: str(i?.scriptsig, 600), tap: tapPath(i?.prevout?.scriptpubkey_type, i?.witness) })),
+      scriptsig: str(i?.scriptsig, 600), tap: tapPath(i?.prevout?.scriptpubkey_type, i?.witness),
+      ...hints(str(i?.inner_witnessscript_asm, 20000) || str(i?.inner_redeemscript_asm, 20000)) })),   // multifirma, sobre de datos, HTLC (ver script.js)
     vout: cap(t.vout, MAX_IO).map(normOut),
   };
 }
@@ -182,7 +184,7 @@ export class MempoolSource extends Emitter {
 
   // fetch (JSON, o texto con as = 'text') con timeout, tamaño máximo y errores legibles
   // `stop` (AbortSignal, opcional) la cancela desde fuera: el error lleva `stopped`.
-  async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http, stop = null) {
+  async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http, stop = null, who = null) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
     const late = () => Object.assign(new Error(T`sin respuesta en ${ms / 1000} s (${path})`), stop?.aborted ? { kind: 'network', stopped: true } : { kind: 'network', late: true });
@@ -191,7 +193,7 @@ export class MempoolSource extends Emitter {
     const t0 = performance.now();
     try {
       let r;
-      noted(path.startsWith('/api/address/') ? 'beyond' : base === this.primary ? 'main' : 'backup', path);
+      noted(who || (path.startsWith('/api/address/') ? 'beyond' : base === this.primary ? 'main' : 'backup'), path);
       try { r = await fetch(base + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' }); }
       catch {
         if (ctl.signal.aborted) throw late();
@@ -733,6 +735,16 @@ export class MempoolSource extends Emitter {
       const funded = sum('funded_txo_count'), txs = sum('tx_count');
       const n = Math.max(Number.isFinite(funded) ? funded : 0, Number.isFinite(txs) ? txs - 1 : 0);
       return Number.isFinite(funded) || Number.isFinite(txs) ? n : null;
+    } catch { return null; }
+  }
+  // Una tx anterior, en hex, para completar las entradas de una tx o PSBT que alguien revisa antes de
+  // enviarla («Revisar mi tx» en Herramientas; review.js comprueba que su hash es el txid pedido). Como
+  // fetchAddrUses: solo tras confirmarlo, solo al servidor principal, sin cobertura ni caché. null si no.
+  async fetchPrevTx(txid) {
+    if (this.onBackup || !TXID.test(txid)) return null;
+    try {
+      const t = (await this.json(`/api/tx/${txid}/hex`, TX_MS, 'text', MAX_BIG, this.http, null, 'review')).trim().toLowerCase();
+      return /^([0-9a-f]{2})+$/.test(t) ? t : null;
     } catch { return null; }
   }
   async fetchOutspends(txid, { via = null } = {}) {

@@ -11,7 +11,8 @@ import { TXID } from './api.js';
 import { feeCss, feePos, posFee, legendGradient } from './color.js';
 import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
-import { analyze, beyondTargets } from './privacy.js';
+import { analyze, beyondTargets, clueText } from './privacy.js';
+import { confText } from './txtype.js';
 import { nf, fix, fmtRate, fmtBTC, fmtUSD, ago, fmtDate, subsidy, pageUrl } from './format.js';
 import { cpfpChild } from './calc.js';
 import { nextStep, nextStepText } from './follow-calc.js';
@@ -20,6 +21,7 @@ const CHILD_VB = 140;      // una hija típica: una entrada y una salida SegWit
 
 const MAX_IO = 17;                    // cuadrados por lado; el resto se agrupa en uno «+N» (18 = 3 filas de 6)
 const SQ = 50;                        // lado en px del cuadrado de mayor valor
+let pvMore = null;                     // privacy-more.js, una vez cargado («Análisis completo»)
 const POLL_MS = 10000;                // una tx sin confirmar se vuelve a consultar cada 10 s
 
 // ---------- utilidades de DOM (sin HTML en cadenas) ----------
@@ -698,8 +700,14 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const item = (f, k) => {
       // con el modo aprender encendido, el porqué de cada hallazgo está a la vista sin tener que pulsarlo
       const refs = !!io && (f.ins.length || f.outs.length) > 0, open = c.pvPick === f.id || !!learn?.();
-      const why = h('p', { class: 'pv-why', id: 'pv-why-' + k, hidden: !open }, h('b', { text: T`Qué significa: ` }), f.why,
-        f.tip && h('span', {}, h('b', { text: T`Qué puedes hacer: ` }), f.tip));
+      // «Ver evidencia»: cuánto fiarse, en qué se apoya, cuándo falla y de dónde sale (privacy.js)
+      const ev = f.conf && h('details', { class: 'pv-ev' }, h('summary', { text: T`Ver evidencia` }),
+        h('span', { text: confText(f.conf).replace(/^./, x => x.toUpperCase()) + '.' }),
+        f.clues?.length ? h('span', {}, h('b', { text: T`Pistas: ` }), f.clues.map(clueText).join(', ') + (f.against?.length ? T` (en contra: ${f.against.map(clueText).join(', ')})` : '') + '.') : null,
+        f.fp && h('span', {}, h('b', { text: T`Cuándo falla: ` }), f.fp),
+        f.src && h('span', {}, h('b', { text: T`Fuente: ` }), f.src + '.'));
+      const why = h('div', { class: 'pv-why', id: 'pv-why-' + k, hidden: !open }, h('p', {}, h('b', { text: T`Qué significa: ` }), f.why),
+        f.tip && h('p', {}, h('b', { text: T`Qué puedes hacer: ` }), f.tip), ev);
       const b = h('button', { type: 'button', class: 'pv-f', 'aria-expanded': String(open), 'aria-controls': why.id, title: refs ? T`Por qué, y señalarlo en el diagrama` : T`Por qué` },
         f.text, refs && h('span', { class: 'sr', text: T` Señala en el diagrama: ${where(f)}.` }));
       btns.set(f, { b, why });
@@ -725,12 +733,27 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const how = h('details', { class: 'tx-more pv-how' }, h('summary', { text: T`Cómo mejorarlo` }), h('ul', {}, r.tips.map(t => h('li', { text: t }))));
     how.open = !!c.pvHow;
     how.addEventListener('toggle', () => { c.pvHow = how.open; });
+    // «Análisis completo»: la nota paso a paso, el mapa de enlaces, la entropía, «qué cambiaría si…»…
+    // (privacy-more.js, que solo se descarga al abrirlo; todo se calcula aquí, sin red)
+    // Ya cargado, se pinta en el acto (al repintar la vista no salta nada); la primera vez, al llegar.
+    const mb = h('div', { class: 'pv-mb' }), more = h('details', { class: 'tx-more pv-more' }, h('summary', { text: T`Análisis completo` }), mb);
+    const put = m => { if (cur === c) { m.fill(mb, { c, tx: c.tx, r, spends: c.spends, uses: c.beyond?.uses, io }); if (!more.open) m.paint(io, null); } };
+    const fill = () => (pvMore ? put(pvMore) : import('./privacy-more.js').then(m => { pvMore = m; put(m); })
+      .catch(() => mb.replaceChildren(h('p', { class: 'pv-note', text: T`No se han podido cargar los detalles.` }))));
+    more.open = !!c.pvMore;
+    more.addEventListener('toggle', () => {
+      c.pvMore = more.open;
+      if (more.open) fill(); else pvMore?.paint(io, null);
+    });
+    if (more.open) fill();
     return h('section', { class: 'pv-c pv-' + r.grade },
       h('h3', { class: 'ct' }, T`Privacidad`),
       h('p', { class: 'pv-g' }, h('i', { class: 'pv-i', 'aria-hidden': 'true' }), h('b', { text: r.label }),
         h('span', { text: r.findings.length ? T`lo que deja ver esta tx` : T`nada llamativo en esta tx` })),
+      r.type && h('p', { class: 'pv-type' }, h('span', { text: T`Parece: ` }), h('b', { text: r.type.label }), h('span', { text: ` · ${confText(r.type.conf)}` })),
       list,
       r.tips.length ? how : null,
+      more,
       h('p', { class: 'pv-note', text: c.beyond?.uses ? T`Indicios estadísticos, no pruebas.` : T`Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.` }),
       beyond(c));
   }
