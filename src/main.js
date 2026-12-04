@@ -2235,7 +2235,10 @@ async function find(raw) {
   const isId = /^[0-9a-f]{64}$/.test(q), isH = /^\d{1,8}$/.test(q);
   if (!isId && !isH) {
     input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad');
-    note(T`Busca un txid, una altura o un hash de bloque.`);
+    // el porqué, pegado a la caja (si el foco está en ella) y no en mitad de la escena; a un id casi entero se le dice cuánto le falta
+    const why = /^[0-9a-f]{9,}$/.test(q) ? T`Un txid tiene 64 caracteres: ese tiene ${q.length}.` : T`Busca un txid, una altura o un hash de bloque.`;
+    if (document.activeElement === input) { const m = el('p', 'q-rec-0 bad', why); m.setAttribute('role', 'alert'); qRec.replaceChildren(m); qRec.hidden = false; }
+    else note(why);
     return;
   }
   // primera búsqueda: una línea, una vez. Lo que buscas lo ve el servidor al que preguntas.

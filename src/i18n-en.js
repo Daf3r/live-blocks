@@ -1141,6 +1141,7 @@ export default {
   'Máximo {} txs seguidas: quita alguna.': 'Maximum {0} followed txs: remove one.',
   '{} ve lo que sigues.': '{0} sees what you follow.',
   '★ La sigues: te aviso aquí cuando se confirme': '★ You follow it: I will tell you here when it confirms',
+  'Un txid tiene 64 caracteres: ese tiene {}.': 'A txid has 64 characters: that one has {0}.',
   'Busca un txid, una altura o un hash de bloque.': 'Search for a txid, a height or a block hash.',
   '{} ve lo que buscas.': '{0} sees what you search.',
   'Ese bloque no está en la simulación.': 'That block is not in the simulation.',
