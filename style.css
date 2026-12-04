@@ -986,7 +986,7 @@ body.kiosk header .tools{margin-left:12px}
 /* el pie flota sobre el lienzo (que llega hasta abajo) y solo sale cuando se le llama */
 body.kiosk>footer{position:fixed;left:0;right:0;bottom:0;z-index:9;opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .3s,transform .3s;background:rgba(7,7,8,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 body.kiosk.kfoot>footer{opacity:1;pointer-events:auto;transform:none}
-@media (min-width:761px){body.kiosk .txv{transition:bottom .3s}body.kiosk.kfoot .txv{bottom:calc(var(--kfoot,0px) + 10px)}}
+@media (min-width:761px){body.kiosk .txv,body.kiosk .rep{transition:bottom .3s}body.kiosk.kfoot .txv{bottom:calc(var(--kfoot,0px) + 10px)}body.kiosk.kfoot .rep{bottom:calc(var(--kfoot,0px) + 14px);max-height:calc(100% - var(--kfoot,0px) - 28px)}}
 body.kiosk #toast .k{font-size:12px}body.kiosk #toast .m{font-size:52px}body.kiosk #toast .s{font-size:14px;color:var(--fg)}
 @media (max-width:760px){body.kiosk #kclock{display:none}body.kiosk:not(.klock) #kexit b{display:none}body.kiosk:not(.klock) #kexit{padding:0;width:30px;margin-left:6px}body.kiosk header .tools{margin-left:6px;flex:0 0 auto}
   body.kiosk #toast .m{font-size:38px}body.kiosk #toast .s{font-size:12px}}

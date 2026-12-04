@@ -1646,7 +1646,7 @@ const kBusy = () => !kLock && (txv.isOpen || tools.isOpen || cfg.open || shot.is
 function kFoot(ms = K_IDLE) {
   if (!kiosk) return;
   if (!document.body.classList.contains('kfoot')) kFootAt = performance.now();
-  document.documentElement.style.setProperty('--kfoot', document.querySelector('body>footer').offsetHeight + 'px');   // el panel de la tx le deja sitio
+  document.documentElement.style.setProperty('--kfoot', document.querySelector('body>footer').offsetHeight + 'px');   // el panel de la tx y el informe le dejan sitio
   document.body.classList.add('kfoot'); clearTimeout(kFootT);
   kFootT = setTimeout(function hide() { if (kiosk && kBusy()) { kFootT = setTimeout(hide, 1000); return; } document.body.classList.remove('kfoot'); }, ms);
 }
@@ -1729,8 +1729,8 @@ function setKiosk(on, lock = false) {
 window.__kiosk = setKiosk;                                // depuración (como __scene)
 kOut.onclick = () => { if (performance.now() - kShownByTap > 500) setKiosk(false); };   // (bloqueada) el toque que lo enseña no lo pulsa
 kFull.onclick = toggleFull;
-// quien está usando el panel de la tx no llama al pie: saldría encima de lo que está leyendo o pulsando
-const kOnTx = t => t instanceof Element && !!t.closest('#txv');
+// quien está usando el panel de la tx o el informe no llama al pie: saldría encima de lo que está leyendo o pulsando
+const kOnTx = t => t instanceof Element && !!t.closest('#txv,#rep');
 addEventListener('pointermove', ev => {
   if (!kiosk) return;
   if (ev.pointerType === 'mouse' || kLock) kWake();
