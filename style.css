@@ -481,15 +481,19 @@ body.klock .rec{display:none}
 #banner .acts>[aria-busy]{animation:blink 1s steps(2) infinite;cursor:progress}
 
 /* ---------- modo aprender: puntitos «?», su globo y el glosario (learn.js) ---------- */
-.lq-l{position:fixed;inset:0;z-index:4;pointer-events:none}.lq-l[hidden],.lq[hidden],.lq-pop[hidden],.lq-m[hidden],.lq-more[hidden]{display:none}
-.lq{position:absolute;pointer-events:auto;width:13px;height:13px;padding:0;border:1px solid var(--line2);border-radius:50%;background:var(--bg2);color:var(--dim);font:700 8.5px/11px var(--sans);text-align:center;transition:background .15s,color .15s,border-color .15s}
-.lq::after{content:"";position:absolute;inset:-5px}                /* el dedo acierta aunque el punto sea pequeño */
+.lq[hidden],.lq-pop[hidden],.lq-m[hidden],.lq-more[hidden]{display:none}
+.lq{position:fixed;z-index:1;width:15px;height:15px;margin:0;padding:0;border:1px solid var(--line2);border-radius:50%;background:var(--bg2);color:var(--dim);font:700 9.5px/13px var(--sans);letter-spacing:0;text-transform:none;text-align:center;transition:background .15s,color .15s,border-color .15s}
+.lq::after{content:"";position:absolute;inset:-5px}                /* 25 px de diana; con el dedo, 43 */
+@media (pointer:coarse){.lq::after{inset:-14px}}
+@media (min-width:1800px){.lq{width:16px;height:16px;font-size:10.5px;line-height:14px}}
 .lq:hover,.lq:focus-visible,.lq[aria-expanded="true"]{background:var(--or);border-color:var(--or);color:var(--onor);outline:none}
 .lq:focus-visible{box-shadow:0 0 0 3px rgba(247,147,26,.3)}
 .lq-pop{position:fixed;z-index:30;width:min(250px,calc(100vw - 16px));padding:9px 11px 10px;border:1px solid var(--or);border-radius:10px;background:var(--bg2);box-shadow:0 14px 40px rgba(0,0,0,.6);font:12.5px/1.4 var(--sans);color:var(--fg)}
 .lq-pop b{display:block;margin-bottom:3px;font:800 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--or)}
 .lq-pop .lq-m{margin-top:5px;color:var(--dim)}
 .lq-more{margin-top:5px;padding:2px 0;border:0;background:none;color:var(--or);font:600 11.5px var(--sans)}.lq-more:hover{text-decoration:underline}
+.gl-q{display:block;width:calc(100% - 16px);margin:0 8px 8px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:13px var(--sans);color:var(--fg);outline:none}.gl-q:focus{border-color:var(--or)}
+.gl dt[hidden],.gl dd[hidden]{display:none}@media (max-width:760px){.gl-q{font-size:16px}}
 .gl{padding:0 8px 10px}.gl dt{margin-top:11px;font:700 12.5px var(--sans);color:var(--fg)}.gl dt:first-child{margin-top:2px}
 .gl dd{margin:2px 0 0;font:12.5px/1.4 var(--sans);color:var(--dim)}.gl dd small{display:block;margin-top:1px;font-size:11.5px;color:var(--mute)}
 .g-learn{display:block;width:100%;margin-top:10px;padding:7px 10px;border:1px solid var(--or);border-radius:8px;background:none;color:var(--or);font:600 12px var(--sans)}.g-learn[hidden]{display:none}

@@ -1,15 +1,17 @@
 // «Modo aprender»: puntitos «?» junto a los rótulos clave. Al tocar o enfocar uno sale UNA frase
-// (y un «Más» opcional con otra). Apagado no existe: ni capa, ni puntos, ni globo en el DOM. Los
-// puntos viven en una capa aparte y se colocan midiendo el final del texto de su rótulo, así no
-// mueven nada de sitio ni dependen de cómo se repinte cada cifra. Sin red: todo son cadenas cortas.
+// (y un «Más» opcional con otra). Apagado no existe: ni puntos ni globo en el DOM. Cada punto va
+// en el DOM justo detrás de su rótulo (así el tabulador y el lector de pantalla lo encuentran en
+// su sitio), pero con posición fija: no ocupa hueco ni mueve nada, y se coloca midiendo el final
+// del texto del rótulo. Sin red: todo son cadenas cortas.
 import { LEARN, SPOTS } from './learn-text.js';
 
+const GAP = 21;                                                  // el punto (≤16 px) y su aire
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
 // anchors: { clave: () => elemento del rótulo (o null) } · hidden(): ¿no toca enseñarlos ahora? ·
 // before: el nodo ante el que se inserta la capa (orden de tabulación)
 export function createLearn({ store, anchors, hidden, before, onChange }) {
-  let on = false, layer = null, pop = null, timer = 0, cur = null;
+  let on = false, pop = null, timer = 0, cur = null;
   const dots = new Map();
 
   // el final del texto del rótulo (su último trozo pintado), en coordenadas de la ventana
@@ -20,24 +22,23 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
     if (!rects.length) { const b = node.getBoundingClientRect(); if (b.width > 0 && b.height > 0) rects = [b]; }   // p. ej. un lienzo
     if (!rects.length) return null;
     const last = rects.reduce((a, b) => (b.right > a.right && b.top < a.bottom ? b : a), rects[rects.length - 1]);
-    if (last.right > innerWidth - 17 || last.bottom < 0 || last.top > innerHeight) return null;
+    if (last.right > innerWidth - GAP || last.bottom < 0 || last.top > innerHeight) return null;
     // en la cabecera, sin invadir la cifra de al lado
     let nx = node.closest('.st')?.nextElementSibling;
     while (nx && !nx.getClientRects().length) nx = nx.nextElementSibling;
-    return nx && nx.getBoundingClientRect().top < last.bottom && last.right + 17 > nx.getBoundingClientRect().left ? null : last;
+    return nx && nx.getBoundingClientRect().top < last.bottom && last.right + GAP > nx.getBoundingClientRect().left ? null : last;
   }
   // un ancla puede dar varios sitios, por orden de preferencia: se usa el primero donde cabe
   const spot = k => { for (const n of [anchors[k]?.()].flat()) { const t = tail(n); if (t) return t; } return null; };
   function place() {
     if (!on) return;
     const off = !!hidden?.();
-    layer.hidden = off;
-    if (off) { close(); return; }
+    if (off) close();
     for (const [k, d] of dots) {
-      const t = spot(k);
+      const t = off ? null : spot(k);
       d.hidden = !t;
       if (!t) { if (cur === d) close(); continue; }
-      const x = Math.round(t.right + 3) + 'px', y = Math.round(t.top + t.height / 2 - 6.5) + 'px';
+      const x = Math.round(t.right + 3) + 'px', y = Math.round(t.top + t.height / 2 - d.offsetHeight / 2 || t.top) + 'px';
       if (d.style.left !== x) d.style.left = x;
       if (d.style.top !== y) d.style.top = y;
     }
@@ -66,22 +67,36 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
     pop.hidden = true; pop.replaceChildren();
   }
   const onKey = ev => { if (ev.key === 'Escape' && cur) { ev.stopPropagation(); ev.preventDefault(); close(); } };
-  const onDown = ev => { if (cur && !pop.contains(ev.target) && !layer.contains(ev.target)) close(); };
+  const onDown = ev => { if (cur && !pop.contains(ev.target) && !ev.target.closest?.('.lq')) close(); };
 
+  // La diana del punto es mayor que el punto (para el dedo). Si el toque cae en ese margen y debajo
+  // hay un control de verdad, o está más cerca otro «?», manda el otro: el punto no roba toques.
+  function yieldTo(d, ev) {
+    if (!ev.detail || ev.clientX == null) return false;                   // teclado
+    const r = d.getBoundingClientRect(), x = ev.clientX, y = ev.clientY;
+    if (x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2) return false;
+    const dist = n => { const q = n.getBoundingClientRect(); return Math.hypot(x - (q.left + q.width / 2), y - (q.top + q.height / 2)); };
+    const under = document.elementsFromPoint(x, y).filter(n => n !== d);
+    const dot = under.filter(n => n.classList?.contains('lq')).sort((a, b) => dist(a) - dist(b))[0];
+    const other = dot && dist(dot) < dist(d) ? dot : under.find(n => n.matches?.('button:not(.lq),input,a[href],select,summary'));
+    if (!other) return false;
+    if (other.classList.contains('lq')) { if (cur === other) close(); else open(other); } else { other.focus?.({ preventScroll: true }); other.click(); }
+    return true;
+  }
   function build() {
-    layer = el('div', 'lq-l'); layer.setAttribute('role', 'group'); layer.setAttribute('aria-label', 'Modo aprender: explicaciones');
     pop = el('div', 'lq-pop'); pop.id = 'lq-pop'; pop.setAttribute('role', 'status'); pop.hidden = true;
     for (const k of SPOTS) {
-      if (!anchors[k]) continue;
+      const home = [anchors[k]?.()].flat()[0];
+      if (!home?.isConnected) continue;
       const d = el('button', 'lq', '?'); d.type = 'button'; d.dataset.k = k; d.hidden = true;
       d.setAttribute('aria-label', `¿Qué es «${LEARN[k][0]}»?`); d.setAttribute('aria-expanded', 'false'); d.setAttribute('aria-controls', 'lq-pop');
       // un toque abre y otro cierra; si llegaste con teclado (ya está abierto), Enter enseña el «Más»
-      d.onclick = () => { const more = cur === d && pop.querySelector('.lq-more:not([hidden])'); if (more && d.matches(':focus-visible')) more.click(); else if (cur === d) close(); else open(d); };
+      d.onclick = ev => { if (yieldTo(d, ev)) return; const more = cur === d && pop.querySelector('.lq-more:not([hidden])'); if (more && d.matches(':focus-visible')) more.click(); else if (cur === d) close(); else open(d); };
       d.onfocus = () => { if (d.matches(':focus-visible')) open(d); };           // con teclado, al llegar
       d.onblur = ev => { if (cur === d && !pop.contains(ev.relatedTarget)) close(); };
-      dots.set(k, d); layer.append(d);
+      dots.set(k, d); home.after(d);
     }
-    before.before(layer, pop);                                   // el globo, fuera de la capa: va por encima de todo
+    before.before(pop);                                          // el globo, aparte: va por encima de todo
     document.addEventListener('keydown', onKey, true); document.addEventListener('pointerdown', onDown, true);
     addEventListener('resize', place); addEventListener('scroll', place, true);
     timer = setInterval(place, 700);
@@ -89,7 +104,8 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
   function destroy() {
     clearInterval(timer); removeEventListener('resize', place); removeEventListener('scroll', place, true);
     document.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', onDown, true);
-    layer.remove(); pop.remove(); layer = pop = cur = null; dots.clear();
+    for (const d of dots.values()) d.remove();
+    pop.remove(); pop = cur = null; dots.clear();
   }
 
   function set(v, save = true) {
@@ -104,13 +120,18 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
 
   // El glosario: todos los términos, cada uno con su frase (y la segunda, si la tiene)
   function glossary() {
-    const dl = el('dl', 'gl');
+    const box = el('div', 'gl-w'), dl = el('dl', 'gl'), q = el('input', 'gl-q'), none = el('p', 'tl-empty', 'Ningún término con ese nombre.'), rows = [];
+    q.type = 'search'; q.placeholder = 'Filtrar términos…'; q.setAttribute('aria-label', 'Filtrar el glosario'); q.spellcheck = false; q.autocomplete = 'off';
+    const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     for (const [term, short, more] of Object.values(LEARN)) {
-      const dd = el('dd', '', short);
+      const dt = el('dt', '', term), dd = el('dd', '', short);
       if (more) dd.append(el('small', '', more));
-      dl.append(el('dt', '', term), dd);
+      rows.push([plain(`${term} ${short} ${more || ''}`), dt, dd]); dl.append(dt, dd);
     }
-    return dl;
+    none.hidden = true;
+    q.oninput = () => { const v = plain(q.value.trim()); let n = 0; for (const [t, dt, dd] of rows) { const ok = !v || t.includes(v); dt.hidden = dd.hidden = !ok; n += ok; } none.hidden = n > 0; };
+    box.append(q, dl, none);
+    return box;
   }
 
   return { get on() { return on; }, set, place, glossary };
