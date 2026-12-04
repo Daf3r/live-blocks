@@ -62,7 +62,7 @@ export class Scene {
     this.pulse = 0; this.shine = 0; this.loading = false;
     this.wave = 0; this.sparks = [];       // onda de choque y chispas del bloque minado
     this.faces = ['#3a2306', '#24170a'];   // caras 3D del bloque (tintadas con sus fees)
-    this.hoverEnt = null; this.selEnt = null; this.ring = null; this.mark = null; this.ghostEnt = null; this.ghostN = 0;
+    this.hoverEnt = null; this.hv = 0; this.hovAt = 0; this.selEnt = null; this.ring = null; this.mark = null; this.ghostEnt = null; this.ghostN = 0;
     this.stars = []; this.starEnts = new Map();
     this.frontier = null;
     this.stats = { band: 0, bandVsize: 0, out: 0, hidden: 0 };
@@ -1095,7 +1095,11 @@ export class Scene {
     if (this.fLight) { if (now - this.fLight > 2600 || !this.frontier) { this.fLight = 0; this.fRest = now; } }
     else if (this.frontier && !this.flight && !reduceMotion.matches && now - (this.fRest || 0) > 6500) this.fLight = now;
 
-    const busy = this.dirty || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
+    // velo del resaltado: entra tras una pausa corta sobre la misma zona y sale al apartar el puntero
+    const hT = this.hoverEnt && !this.flight && (this.hv > 0 || now - this.hovAt > 260) ? 1 : 0;
+    if (this.hv !== hT) this.hv = reduceMotion.matches ? hT : hT ? Math.min(1, this.hv + dt * 7) : Math.max(0, this.hv - dt * 5);
+    const hMoving = this.hv !== hT || (this.hoverEnt && !this.hv);
+    const busy = this.dirty || hMoving || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
       || fMoving || this.fGlow > 0 || this.fLight || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet;
     if (busy) { this.draw(now); this.dirty = false; }
@@ -1515,6 +1519,14 @@ export class Scene {
       c.lineWidth = w + 2; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r);
       c.lineWidth = w; c.strokeStyle = col; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r);
     };
+    const hv = this.hv, he = this.hoverEnt;
+    if (hv > 0.01) {                                     // el resto, atenuado: un velo y la tx señalada otra vez encima
+      const P = this.poolRect, S = this.box;
+      c.fillStyle = `rgba(5,5,5,${0.45 * hv})`;
+      if (P) c.fillRect(P.x - 1, P.y - 1, P.w + 2, P.h + 2);
+      if (S) c.fillRect(S.x, S.y, S.w, S.h);
+      if (he && he.vis && !he.dead && he.a > 0.05) { const h = he.s / 2; c.fillStyle = he.col; c.fillRect(he.x - h, he.y - h, he.s, he.s); }
+    }
     if (this.ring) {
       const e = this.ring.e, k = reduceMotion.matches ? 0.5 : 0.5 + 0.5 * Math.sin((now - this.ring.t) / 140);   // con movimiento reducido no late: se queda quieto
       c.save(); c.shadowColor = '#fff'; c.shadowBlur = 10 + 14 * k;
@@ -1632,7 +1644,8 @@ export class Scene {
   }
 
   // ---------- interacción ----------
-  setHover(e) { if (e !== this.hoverEnt) { this.hoverEnt = e; this.dirty = true; } }
+  // Al pararse sobre una tx (un instante, para que cruzar la escena no la apague) el resto se atenúa.
+  setHover(e) { if (e !== this.hoverEnt) { if (e && !this.hoverEnt) this.hovAt = performance.now(); this.hoverEnt = e; this.dirty = true; } }
   select(e) { if (e !== this.selEnt) { this.selEnt = e; this.dirty = true; } }
 
   all(fn) {
