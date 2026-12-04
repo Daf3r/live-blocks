@@ -15,6 +15,7 @@ import { createCard } from './card.js';
 import { createReport } from './report.js';
 import { createCompare } from './compare.js';
 import { milestones } from './hitos.js';
+import { poolIndex } from './calc.js';
 import { createVideo } from './video.js';
 import { createSound } from './sound.js';
 import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
@@ -1022,7 +1023,7 @@ function blockLabel(meta, o = {}) {
   let drop = 0, num = null;
   const render = k => {
     const bits = [];
-    if (pool && drop < 1) { const b = el('button', 'pool', pool); b.type = 'button'; b.title = 'Resaltar sus bloques recientes'; b.setAttribute('aria-pressed', String(hlPool === pool)); b.onclick = () => setPool(pool); bits.push(b); }
+    if (pool && drop < 1) { const b = el('button', 'pool', pool); b.type = 'button'; b.title = 'Resaltar sus bloques recientes'; b.setAttribute('aria-pressed', String(hlPool === pool)); b.onclick = () => setPool(pool); b.dataset.p = poolIndex(pool); bits.push(b); }
     if (n) bits.push(el('span', '', null, num = el('span', 'num', nf.format(Math.round(n * k))), n === 1 ? ' tx' : ' txs'));
     if (meta.timestamp) { const a = el('span', 'ago', ago(meta.timestamp)); a.dataset.ts = +meta.timestamp || 0; bits.push(a); }
     if (o.loading) bits.push(el('span', 'loading', '…'));
@@ -1262,6 +1263,7 @@ function renderHistory() {
       c.el.addEventListener('pointerleave', () => clearTimeout(thumbT));
       c.l1.className = 'ago';
       c.mark = el('i', 'hm'); c.mark.hidden = true; c.el.append(c.mark);
+      c.dot = el('i', 'pd'); c.pct = el('span', 'num'); c.l2.className = 'fl'; c.l2.append(c.dot, c.pct);     // pool (color estable) y cuánto se llenó
       cards.set(m.id, c);
     }
     const active = m.id === viewing?.id, mf = m.extras?.medianFee, pool = m.extras?.pool?.name, hs = hitosOf(m);
@@ -1274,7 +1276,10 @@ function renderHistory() {
     setText(c.head, '#' + nf.format(m.height));
     if (m.timestamp) c.l1.dataset.ts = m.timestamp; else delete c.l1.dataset.ts;
     setText(c.l1, m.timestamp ? ago(m.timestamp) : '');
-    const more = [pool, m.tx_count ? txsN(m.tx_count) : '', mf != null ? `~${fmtRate(mf)} sat/vB` : ''].filter(Boolean).join(' · ');
+    const full = m.weight > 0 ? Math.min(100, m.weight / 4e4) : null;
+    c.l2.hidden = full == null;
+    if (full != null) { setText(c.pct, `${full >= 99.5 ? '100' : fix(full, full >= 10 ? 0 : 1)} %`); c.dot.hidden = !pool; if (pool) c.dot.dataset.p = poolIndex(pool); c.l2.classList.toggle('low', full < 50); }
+    const more = [pool, m.tx_count ? txsN(m.tx_count) : '', mf != null ? `~${fmtRate(mf)} sat/vB` : '', full != null ? `lleno al ${fix(full, 1)} %` : ''].filter(Boolean).join(' · ');
     c.el.setAttribute('aria-label', `Bloque ${nf.format(m.height)}${pool ? ', ' + pool : ''}${active ? ' (en pantalla)' : ''}${hs.length ? '. ' + hs.join('. ') : ''}`);
     c.el.title = `${active ? 'En pantalla' : 'Ver el bloque'}: ${more}${hs.length ? '\n◆ ' + hs.join('\n◆ ') : ''}`;
     const key = m.thumb || 'perfil';                       // la miniatura solo se repinta si cambia

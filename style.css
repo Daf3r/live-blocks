@@ -645,6 +645,14 @@ body>footer{display:flex;gap:22px;align-items:stretch;padding:8px 18px 10px;bord
 .blk .txt{display:flex;flex-direction:column;line-height:1.35;white-space:nowrap}
 .blk .txt b{font:800 13px var(--mono);color:var(--fg);letter-spacing:-.02em}
 .blk .txt span{font:10.5px var(--mono)}.blk .txt span:empty{display:none}
+/* tercera línea de un bloque confirmado: punto del pool (color estable por nombre, de una paleta que
+   se distingue con daltonismo; el nombre está en el tooltip y en el rótulo) y cuánto se llenó */
+.blk .txt .fl{display:flex;align-items:center;gap:5px;color:var(--mute)}.blk .txt .fl[hidden]{display:none}
+.blk .txt .fl.low{color:var(--or2)}      /* un bloque a medio llenar llama la atención */
+.pd,.plabel p .pool::before{width:7px;height:7px;border-radius:50%;background:var(--pc,var(--mute));flex:0 0 auto}.pd[hidden]{display:none}
+.plabel p .pool::before{content:"";display:inline-block;margin-right:5px;vertical-align:1px}
+[data-p="0"]{--pc:#e69f00}[data-p="1"]{--pc:#56b4e9}[data-p="2"]{--pc:#2fbf98}[data-p="3"]{--pc:#f0e442}
+[data-p="4"]{--pc:#7aa8ff}[data-p="5"]{--pc:#ff7a3d}[data-p="6"]{--pc:#e58fc0}[data-p="7"]{--pc:#b8b8b8}
 button.blk:hover{border-color:var(--or);transform:translateY(-2px);color:var(--fg)}
 .blk.active{border-color:var(--or);box-shadow:0 0 0 1px var(--or) inset,0 0 18px rgba(247,147,26,.25)}
 .blk.active .txt b{color:var(--or)}
