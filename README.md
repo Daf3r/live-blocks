@@ -38,6 +38,11 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   los recientes («el más caro de los últimos 15 bloques»: solo se compara con los que hay en memoria,
   y así se dice). Sale de la altura y de cifras que ya se tienen: no pide ni guarda nada. Se apagan
   en Herramientas → Ver → Hitos; con la pantalla bloqueada no salen.
+- **Cometas**: cuando entra una tx que se sale de lo normal —paga 20 veces la mediana del próximo
+  bloque (y al menos 10 sat/vB) o pesa 100 kvB o más— cruza el mempool una estela fina hasta su
+  hueco y una nota lo dice («Entra a 311 sat/vB: ×31 la mediana del próximo bloque»). Como mucho una
+  por minuto y solo con txs reales: en la demo no hay. Con «reducir movimiento» no hay estela, solo
+  la nota. Se apagan en Herramientas → Ver → Cometas; con la pantalla bloqueada no salen.
 - **Comparar dos bloques** (en el informe, «Comparar con otro bloque…», o en Herramientas): el que
   miras frente a otro, con sus dos mosaicos en la misma escala de color, sus cifras y lo que cambia
   escrito en palabras («6.103 txs menos», «2,5 sat/vB más cara»), no solo con color. Abrirlo no pide
@@ -304,7 +309,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` (hitos apagados), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.watch` (los txid que sigues, máx.
   10), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al

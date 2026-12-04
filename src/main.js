@@ -534,6 +534,16 @@ function updateTitle() {
 // las que más pagan y el resto se agrupa en una fila «+N txs» que se va actualizando.
 const recentVs = [], feedQ = [];
 let feedTimer = 0, grp = null;
+// Cometas (scene.maybeComet): una tx real que entra pagando muchísimo o enorme cruza el mempool con
+// una estela y una nota. En la demo no hay (no son txs reales); con la pantalla bloqueada, tampoco.
+let comets = store.get('lb.comets') !== '0';
+const syncComets = () => { scene.comets = comets && !demo && !kLock; };
+function setComets(on) { comets = !!on; if (comets) store.del('lb.comets'); else store.set('lb.comets', '0'); syncComets(); }
+syncComets();
+scene.onComet = (e, why, med) => {
+  if (kLock || document.hidden) return;
+  note(why === 'rich' ? `✦ Entra a ${fmtRate(e.rate)} sat/vB: ×${nf.format(Math.round(e.rate / med))} la mediana del próximo bloque` : `✦ Entra una tx de ${fmtSize(e.vsize)}`);
+};
 scene.onArrive = (e, k, quiet) => {
   recentVs.push(e.vsize || 0); if (recentVs.length > 300) recentVs.shift();
   feedQ.push({ e, k, quiet });
@@ -1648,6 +1658,9 @@ tools = createTools({
       { label: 'Hitos', options: [
         { label: 'Sí', on: hitos, run: () => setHitos(true), title: 'Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes' },
         { label: 'No', on: !hitos, run: () => setHitos(false) }] },
+      !demo && { label: 'Cometas', options: [
+        { label: 'Sí', on: comets, run: () => setComets(true), title: 'Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto' },
+        { label: 'No', on: !comets, run: () => setComets(false) }] },
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ].filter(Boolean) },
@@ -1803,7 +1816,7 @@ function setKiosk(on, lock = false) {
   if (lock && shot.isOpen) return;
   const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
   if (!on) kAlias = false;
-  kiosk = on; kLock = lock;
+  kiosk = on; kLock = lock; syncComets();
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
   B.classList.add('kswap');

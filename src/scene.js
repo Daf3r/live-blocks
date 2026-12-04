@@ -52,6 +52,7 @@ export class Scene {
     this.gB = null; this.gQ = null;             // rejillas: franja del próximo bloque y cola
     this.F = 0; this.Fq = 0; this.M = 2; this.slack = 0;   // fondo de la franja, corte (profundidad) y pasillo
     this.frontD = 0; this.needCompact = false; this.depthTab = null; this.bandMed = 0; this.calm = false; this.urgent = false;
+    this.comets = false; this.comet = null; this.cometAt = -Infinity; this.onComet = null;
     this.diff = { in: 0, out: 0, gone: 0 }; this.quietUntil = 0;
     this.fEdge = null; this.fV = 0; this.fGlow = 0;          // frontera animada
     this.dust = [];                             // fragmentos de las txs que se disuelven
@@ -762,8 +763,49 @@ export class Scene {
       A.push(now);
       while (A.length && A[0] < now - 60000) A.shift();          // solo el último minuto
       this.onArrive?.(e, this.heat(e.rate), e.quiet || kind !== 'fresh');
+      if (kind === 'fresh') this.maybeComet(e, now);
     }
     this.wake(e);
+  }
+
+  // Cometa: una tx recién llegada que se sale de lo normal —paga 20 veces la mediana del próximo
+  // bloque (y al menos 10 sat/vB: con el mempool vacío casi todo sería «20 veces») o pesa 100 kvB—
+  // cruza el mempool con una estela breve hasta su hueco. Como mucho uno por minuto; con movimiento
+  // reducido no hay estela, solo el aviso (onComet).
+  maybeComet(e, now) {
+    if (!this.comets || !e.vis || now - this.cometAt < 60000 || now < this.t0 + 8000) return;
+    const med = this.bandMed, rich = med > 0 && e.rate >= 20 * med && e.rate >= 10, big = e.vsize >= 100000;
+    if (!rich && !big) return;
+    this.cometAt = now;
+    if (!reduceMotion.matches && !document.hidden) this.comet = { e, t: now + 60, col: feeGlow(e.rate) };
+    this.onComet?.(e, rich ? 'rich' : 'big', med);
+  }
+
+  // La estela: una línea fina que se afila hacia atrás, del borde por el que entra el mempool al
+  // hueco de la tx; la cabeza llega en ~0,65 s y la cola la alcanza y se apaga.
+  drawComet(c, now) {
+    const f = this.comet, k = (now - f.t) / 650, TAIL = 0.36;
+    if (k < 0) return;
+    if (k >= 1 + TAIL || f.e.dead) { this.comet = null; return; }
+    const P = this.poolRect, e = f.e, tx = e.tx, ty = e.ty;
+    const d = this.vertical ? Math.max(60, ty - P.y) : Math.max(60, tx - P.x);
+    const sx = this.vertical ? tx - d * 0.3 : P.x, sy = this.vertical ? P.y : ty - d * 0.22;   // entra algo en diagonal
+    const at = u => { const q = easeOut(Math.max(0, Math.min(1, u))); return [sx + (tx - sx) * q, sy + (ty - sy) * q]; };
+    const [hx, hy] = at(k), [qx, qy] = at(k - TAIL), end = k > 1 ? 1 - (k - 1) / TAIL : 1;
+    c.save();
+    c.beginPath(); c.rect(P.x, P.y, P.w, P.h); c.clip();
+    c.globalCompositeOperation = 'lighter';
+    const g = c.createLinearGradient(qx, qy, hx, hy);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, f.col);
+    c.globalAlpha = 0.85 * end; c.strokeStyle = g; c.lineCap = 'round'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(qx, qy); c.lineTo(hx, hy); c.stroke();
+    if (k < 1) {                                             // la cabeza: un punto claro con un halo corto
+      const R = 7, rg = c.createRadialGradient(hx, hy, 0, hx, hy, R);
+      rg.addColorStop(0, '#fff'); rg.addColorStop(0.25, f.col); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      c.globalAlpha = 0.9; c.fillStyle = rg; c.fillRect(hx - R, hy - R, 2 * R, 2 * R);
+    }
+    c.restore();
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   }
 
   target(e, x, y, s, a, mode, now, depth) {
@@ -1041,7 +1083,7 @@ export class Scene {
 
     const busy = this.dirty || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
-      || fMoving || this.fGlow > 0 || this.mark || this.ghostEnt || this.reveal || this.landed.length;
+      || fMoving || this.fGlow > 0 || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet;
     if (busy) { this.draw(now); this.dirty = false; }
   }
 
@@ -1192,6 +1234,7 @@ export class Scene {
     if (this.sparks.length) this.drawSparks(c);
     if (this.wave) this.drawWave(c, now);
     if (this.fx.length) this.drawFx(c, now);
+    if (this.comet) this.drawComet(c, now);
     this.drawMarks(c, now);
   }
 
