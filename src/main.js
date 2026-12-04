@@ -12,6 +12,7 @@ import { createPip } from './pip.js';
 import { createPulse } from './pulse.js';
 import { createWatch } from './watch.js';
 import { createFollow } from './follow.js';
+import { createLearn } from './learn.js';
 import { pickBackup } from './follow-calc.js';
 import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
@@ -434,7 +435,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, shot = null, report = null, compare = null, video = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
@@ -442,6 +443,18 @@ function showGuide(open, remember = !open) {
 }
 showGuide(!kiosk && !store.get('lb.guide') && innerWidth >= 760 && !params.has('tx'), false);   // nunca a la vez que una tx
 $('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
+// Modo aprender (learn.js): apagado no deja nada en el DOM; lb.learn solo existe si está encendido
+const stDt = id => $(id)?.closest('.st')?.querySelector('dt') ?? null;
+learn = createLearn({
+  store, before: document.querySelector('main'), hidden: () => kiosk,
+  anchors: {
+    altura: () => stDt('s-height'), mempool: () => stDt('s-count'), vb: () => stDt('s-inflow'), proximo: () => [stDt('s-fast'), [...$('s-fast').children].reverse().find(n => n.getClientRects().length)], halving: () => stDt('s-halving'),
+    cola: () => $('pool-sub'), bloque: () => $('blk-sub'), satvb: () => $('lg-t'), corte: () => $('lg-cut'),
+    estimados: () => document.querySelector('.chain .future h3'), confirmados: () => document.querySelector('.chain .past h3'),
+  },
+  onChange: on => { $('guide-learn').hidden = on; tools?.refresh(); txv?.onLearn?.(); },
+});
+$('guide-learn').onclick = () => { learn.set(true); showGuide(false); note('Modo aprender: toca un «?»'); };
 
 // ---------- etiquetas sobre el canvas ----------
 scene.onLayout = L => {
@@ -1611,6 +1624,7 @@ const txv = createTxView({
   keyboard: () => kbd,
   onImage: () => shot.open('tx'),
   watch: { has: id => !!watch?.has(id), toggle: (id, info) => watch.toggle(id, info) },
+  learn: () => !!learn?.on,
   // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
   shareUrl: txid => viewUrl(txid),
   usd: () => usd, proj: () => proj, tip: () => chain[0]?.height, viewing: () => viewing,
@@ -1900,6 +1914,11 @@ tools = createTools({
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ].filter(Boolean) },
+    { title: 'Aprender', tab: 'ver', items: [
+      { label: 'Modo aprender', options: [
+        { label: 'No', on: !learn.on, run: () => learn.set(false) },
+        { label: 'Sí', on: learn.on, run: () => learn.set(true), title: 'Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica' }] },
+      { label: 'Glosario', note: 'los términos, en una frase', keep: true, run: () => tools.show('Glosario', learn.glossary()) }] },
     { title: 'Bloque', tab: 'acc', items: [
       { label: 'Informe', note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report' } },
       { label: 'Comparar con otro bloque', off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: 'Comparar' } }] },
@@ -1963,6 +1982,7 @@ watch = createWatch({
   },
   onChange: () => { tools.refresh(); txv.onWatch(); follow?.update(); },
 });
+if (store.get('lb.learn') === '1') learn.set(true, false);     // el modo aprender, si lo dejaste encendido
 // «Siguiendo»: el panel con una tarjeta por tx seguida (follow.js); el CSV se queda en tu equipo
 function saveFile(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` })), a = document.createElement('a');
@@ -1971,7 +1991,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }

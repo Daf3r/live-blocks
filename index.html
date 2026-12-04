@@ -152,11 +152,12 @@
   <aside id="guide" hidden aria-labelledby="guide-t">
     <button class="x" id="guide-x" type="button" aria-label="Cerrar la guía">×</button>
     <h2 id="guide-t">Cómo leerlo</h2>
-    <ul>
-      <li><span class="g-sz" aria-hidden="true"><i></i><i></i><i></i></span><span><b>1 cuadrado = 1 tx.</b> Más grande, más vbytes.</span></li>
-      <li><span class="g-col" aria-hidden="true"></span><span><b>Color = fee.</b> De barato a con prisa.</span></li>
-      <li><span class="g-flow" aria-hidden="true"><i></i><u></u><i></i></span><span><b>Mempool → bloque.</b> Clic en una tx para abrirla.</span></li>
-    </ul>
+    <ol>
+      <li><span class="g-sz" aria-hidden="true"><i></i><i></i><i></i></span><span><b>Mempool:</b> las txs que esperan. 1 cuadrado = 1 tx; más grande, más vB.</span></li>
+      <li><span class="g-flow" aria-hidden="true"><i></i><u></u><i></i></span><span><b>Bloque:</b> cada ~10 min, un grupo de txs pasa a la cadena.</span></li>
+      <li><span class="g-col" aria-hidden="true"></span><span><b>Fee:</b> el color. Lo que más paga suele entrar antes. Clic en una tx para abrirla.</span></li>
+    </ol>
+    <button id="guide-learn" class="g-learn" type="button">Activar modo aprender <span aria-hidden="true">?</span></button>
     <p class="keys"><kbd>/</kbd> buscar <kbd>←→</kbd> bloques <kbd>↵</kbd> abrir <kbd>?</kbd> ayuda <kbd>Ctrl K</kbd> todo</p>
   </aside>
   <aside id="rep" class="rep" hidden></aside>
