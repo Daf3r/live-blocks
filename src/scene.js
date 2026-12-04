@@ -162,7 +162,12 @@ export class Scene {
     // el bloque se pega al lado del mempool (horizontal) o se centra (vertical); el marco 3D lo abraza
     const bx = v ? this.slot.x + (this.slot.w - bw) / 2 : this.slot.x;
     this.blockRect = { x: bx, y: this.slot.y, w: bw, h: bh };
-    this.box = { x: bx, y: this.slot.y, w: bw, h: this.slot.h };
+    // El cubo mide lo que el bloque llena de verdad: lleno (por peso) se ciñe al mosaico, sin banda
+    // negra debajo; a medias, el alto entero es el bloque completo y lo que sobra se rotula «libre N %».
+    const wt = this.block.ents.length ? this.block.meta?.weight : 0, fill = wt > 0 ? Math.min(1, wt / 4e6) : 0;
+    const boxH = fill ? Math.min(this.slot.h, Math.max(bh, bh / fill)) : this.slot.h;
+    this.box = { x: bx, y: this.slot.y, w: bw, h: boxH };
+    this.freeBand = fill && boxH - bh >= 24 ? { y: this.slot.y + bh, h: boxH - bh, pct: Math.round((1 - fill) * 100) } : null;
     this.sizeLayer(this.layers.pool, this.poolRect, 2);
     this.sizeLayer(this.layers.block, this.slot, 2);
     this.onLayout?.({ pool: this.poolRect, block: this.slot, labels: this.labels, vertical: v, depth: D });
@@ -1262,6 +1267,17 @@ export class Scene {
     face([x1, y0, x1 + D, y0 - D, x1 + D, y1 - D, x1, y1], '#0f0a05', this.faces[1], 0.24);
     c.fillStyle = '#0a0907';
     c.fillRect(x0, y0, S.w, S.h);
+    const fb = this.freeBand;
+    if (fb && !this.flight && !this.loading) {       // lo que el bloque dejó sin usar: trama tenue y su porcentaje
+      c.save(); c.beginPath(); c.rect(x0, fb.y + 3, S.w, fb.h - 3); c.clip();
+      c.strokeStyle = 'rgba(247,147,26,.07)'; c.lineWidth = 1; c.beginPath();
+      for (let k = -fb.h; k < S.w; k += 9) { c.moveTo(x0 + k, fb.y + fb.h); c.lineTo(x0 + k + fb.h, fb.y); }
+      c.stroke(); c.restore();
+      if (fb.pct >= 1 && S.w >= 70) {
+        c.font = '600 10px ui-sans-serif, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = '#938d83'; c.fillText(`libre ${fb.pct} %`, x0 + S.w / 2, fb.y + fb.h / 2 + 1); c.textAlign = 'start';
+      }
+    }
     // aristas
     c.lineWidth = 1;
     c.strokeStyle = `rgba(247,147,26,${0.28 + 0.6 * hot})`;
