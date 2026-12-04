@@ -149,10 +149,21 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
 - **Copia de seguridad** (Herramientas → Ajustes): «Guardar» descarga un JSON con tus ajustes y las
   txs que sigues; «Restaurar…» lo vuelve a cargar (solo claves conocidas, validadas al leerlas). No
   incluye la dirección de tu servidor, la caché ni tus búsquedas recientes, y no sale de tu equipo.
-- **Sonido** (Herramientas → Ajustes → Sonido; apagado por defecto): un aviso corto y suave cuando se
-  mina un bloque, y otro con los hitos y los cometas si están encendidos. Sintetizado en el navegador
-  (Web Audio), sin archivos ni red; como mucho un sonido cada 3 s, nunca con la pestaña oculta ni con
-  la pantalla bloqueada. Al encenderlo suena la muestra.
+- **Sonido** (Herramientas → Ajustes → Sonido; apagado por defecto): un aviso corto cuando se mina un
+  bloque, otro con los hitos y los cometas si están encendidos, y un acorde propio cuando se confirma
+  una tx que sigues. Sintetizado en el navegador (Web Audio), sin archivos ni red, en la franja que
+  se oye bien en el altavoz de un móvil (700 Hz–2,6 kHz); como mucho un sonido cada 3 s y nunca con
+  la pestaña oculta (salvo el de tu tx confirmada, si no salió notificación). Al encenderlo suena la
+  muestra y se comprueba que de verdad sale señal. Los navegadores no dejan sonar a una página hasta
+  que la tocas: tras recargar, si el sonido está encendido pero bloqueado, una pastilla «🔇 Toca para
+  activar el sonido» lo dice (y cualquier toque o tecla lo activa).
+- **Sonido y avisos** (Herramientas → Ajustes, o «Probar sonido y avisos…» en *Siguiendo*): un panel
+  para comprobarlo todo con un resultado explícito. «Probar sonido» mide la señal que sale («✓ Ha
+  sonado (−8 dB)» o por qué no); «Probar notificación» y «Probar en 10 s» (para salir de la pestaña o
+  bloquear la pantalla y ver si llega, y cuánto se retrasó el temporizador); en iPhone, «Con el iPhone
+  en silencio: Calla / Suena» (`lb.ring`, donde Safari lo permite); y **Pantalla encendida** (`lb.wake`,
+  apagado por defecto): mientras esperas una tx y la página está a la vista, la pantalla no se apaga
+  (gasta batería). Explica también qué puede llegar en cada plataforma y por qué no hay push.
 - **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
   en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
@@ -299,12 +310,18 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   confirmaciones. Sale de lo que ya se sabe: no pide nada.
   Mientras alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse
   se celebra. «Avisar al confirmarse» (apagado por defecto) pide permiso de notificaciones al
-  activarlo y solo avisa si la pestaña no está a la vista. La primera vez que se concede sale una de
-  prueba. Si el navegador no enseña la petición: candado junto a la dirección → Notificaciones →
-  Permitir; y si no suena, revisa «No molestar». **Móvil**: en Android funciona con la pestaña abierta
-  (la notificación la muestra `sw.js`); en iPhone y iPad solo con la app añadida a la pantalla de
-  inicio (Compartir → Añadir a pantalla de inicio, y abrirla desde ahí). No hay servidor de avisos
-  (push): llega mientras el sistema mantenga la app viva en segundo plano; si la cierra, lo ves al volver.
+  activarlo y avisa si no estás mirando la página (pestaña oculta u otra ventana delante); si la
+  miras, o la notificación no sale, suena el acorde de confirmación (con el sonido encendido) y, si la
+  miras en Android, vibra. La primera vez que se concede sale una de prueba. Si el navegador no
+  enseña la petición (Chrome y Brave a veces solo ponen una campana en la barra), lo que pediste se
+  recuerda y avisa en cuanto lo permitas: candado junto a la dirección → Notificaciones → Permitir; y
+  si no suena, revisa «No molestar». Con la pestaña oculta, el título pasa a «★ Confirmada · …» y,
+  con la app instalada, el icono lleva una marca. Tocar la notificación abre esa tx. **Móvil**: en
+  Android funciona con la pestaña abierta (la notificación la muestra `sw.js`); en iPhone y iPad
+  solo con la app añadida a la pantalla de inicio (Compartir → Añadir a pantalla de inicio, y
+  abrirla desde ahí). No hay servidor de avisos (push): llega mientras el sistema mantenga la página
+  viva; con la pantalla bloqueada el móvil la congela en un rato y lo ves al volver (se comprueba en
+  cuanto vuelves). «Pantalla encendida» (ver *Sonido y avisos*) ayuda mientras esperas.
   **Verla viajar**: cada tx que sigues lleva un banderín ★ sobre su cuadrado, en la cola y luego en su
   bloque, y un punto en el raíl de la banda (un tramo por bloque estimado; el próximo, a la derecha).
   El punto y el cuadrado solo se mueven cuando cambia algo de verdad (la cola del servidor o un bloque
@@ -338,7 +355,8 @@ menos» y/o «si sube a Y o más» (entre 0,1 y 2.000). **Solo funciona con esta
 comprueba tu navegador con las fees que ya recibe (la misma cifra «Próximo bloque» de la cabecera),
 sin servidores, sin push y sin una petición más. El permiso de notificaciones se pide al pulsar
 «Activar», nunca antes; sin permiso (o en un iPhone sin la app instalada) el aviso sale solo dentro
-de la página, y el panel lo dice. Hay un aviso por cruce: para
+de la página, y el panel lo dice. Con la página a la vista, o si la notificación no sale, suena el
+aviso de hito (si el sonido está encendido). Hay un aviso por cruce: para
 volver a avisar, la fee tiene que alejarse antes un 10 % del umbral. La primera cifra tras abrir la
 página solo sitúa, no avisa. No hay alertas en la demo ni con la pantalla bloqueada.
 
@@ -534,7 +552,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Mempool en el tiempo | `GET /api/v1/statistics/2h` o `/24h`, solo al abrir la gráfica (opcional: sin él se dibuja lo visto en la sesión) |
 | Pulso de la red · ¿está barato? | `GET /api/v1/statistics/1w` (~0,6 MB), una vez por carga y solo al abrir la vista (opcional: sin él esa sección no aparece) |
 | Pulso de la red · Quién mina | `GET /api/v1/mining/pools/24h` (~2 KB), una vez por carga y solo al abrir la vista, al servidor principal (opcional: sin él esa sección no aparece) |
-| Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso |
+| Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso; al volver a la pestaña (o a la red), una ronda enseguida, como mucho una cada 5 s |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y
 el corte de `mempool-blocks`. Reconexión con backoff, relleno de bloques perdidos, detección de
@@ -553,14 +571,16 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
   20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.
 - **Seguir una tx** solo añade consultas de su estado al servidor que ya usas; la lista no sale de
   tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
-  ese momento, nunca al cargar.
+  ese momento, nunca al cargar. Las crea tu propio navegador (con `sw.js`, que se registra al
+  activarlas o al probarlas): no hay servidor de avisos ni push, así que ningún tercero —ni el autor,
+  ni Apple, Google o Mozilla— sabe qué txs sigues.
 - **El asesor de fee** no envía nada: calcula con las fees que ya tiene la página.
 - **«Quién mina»** (Pulso de la red) pide al servidor principal una cifra pública y general (bloques
   por pool en 24 h), solo al abrir esa vista: no lleva nada tuyo.
@@ -576,7 +596,7 @@ reorgs, timeouts y errores en español.
   reutiliza una dirección dentro de la propia tx), el 32 % «Sin indicios», el 17 % «Buena» y el 5 %
   «Media». Versión, locktime 0 y nSequence final no cuentan como huella: los llevan entre el 20 % y
   el 90 % de las txs.
-  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node tests/hitos.test.mjs`, `node tests/sound.test.mjs` y `node --test tests/calc.test.mjs`.
+  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node tests/hitos.test.mjs`, `node tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño: pico, energía por encima de 500 Hz, sin chasquidos), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
@@ -640,9 +660,10 @@ Antes de desplegar tu propia copia:
 - `favicon.svg` (y `favicon-1…3.svg`, sus versiones según la congestión), `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app
   («Añadir a pantalla de inicio»). Sin red no se abre: no cachea la página ni la API.
-- `sw.js` – service worker mínimo, solo para notificaciones en móvil (donde una página no puede crearlas
-  ella sola). No cachea, no intercepta peticiones (sin `fetch`) y no recibe push; solo muestra la
-  notificación que la página le pide y abre la app al tocarla. Se registra únicamente al activar avisos
+- `sw.js` – service worker mínimo, solo para notificaciones (en móvil una página no puede crearlas
+  ella sola, y en ordenador también se usa). No cachea, no intercepta peticiones (sin `fetch`) y no
+  recibe push; solo muestra la notificación que la página le pide y, al tocarla, abre la app en esa tx
+  (txid validado). Se registra únicamente al activar o probar los avisos, con tu clic.
   Si la red cae con la página abierta, lo que hay en pantalla se queda y una franja dice «Sin conexión ·
   datos de hace N min» hasta que vuelve sola (y el «Reintentar» del arranque sin datos reintenta sin recargar)
 - `src/main.js` – interfaz: cabecera, etiquetas, cadena, buscador, diálogo de servidores, teclado
@@ -652,7 +673,10 @@ Antes de desplegar tu propia copia:
 - `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)
-- `src/notify.js` – permiso de notificaciones, notificación de prueba y `show()` (directa o vía `sw.js`)
+- `src/notify.js` – permiso de notificaciones, notificación de prueba, `show()` (primero vía `sw.js`,
+  si no directa, con un resultado comprobado) y qué puede llegar en cada plataforma, con tests
+- `src/avisos.js` – panel «Sonido y avisos» (probar sonido y notificación, «Probar en 10 s», iPhone en
+  silencio) y «Pantalla encendida» (Wake Lock, opcional)
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
 - `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, avisos y CSV
 - `src/follow-calc.js` – cálculos puros de ese panel (urgencia, ETA, atasco, nota, CSV, copia), con tests
@@ -665,7 +689,8 @@ Antes de desplegar tu propia copia:
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes) y «Verificar este bloque»
 - `src/replay.js` – el plan de «Ver cómo se llenó» (orden por hora de llegada o por fee); puro, con tests
 - `src/verify.js` – las cuentas de la verificación (encabezado, objetivo de `bits`, raíz de Merkle, SHA-256 de reserva); puro, con tests sobre bloques reales
-- `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos)
+- `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos): desbloqueo con el gesto,
+  reanudación al volver, estado honesto («listo», «bloqueado») y prueba con la señal medida; con test
 - `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
 - `src/pulse.js` – «Pulso de la red»: ¿está barato?, ritmo, ajuste de dificultad, halving y mínimo del mempool
 - `src/calc.js` – cálculos puros de esas piezas (percentil, ritmo, épocas, hija CPFP, color por pool), con tests
