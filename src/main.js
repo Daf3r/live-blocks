@@ -1370,8 +1370,10 @@ const verifyMeta = demo ? null : async (meta, onStep) => {
 // horas de fiar, por fee (replay.js). Solo cambia qué se pinta en el cubo; nada se pide ni se mueve.
 let rp = null;                                       // { plan, p (0–1), playing, last }
 const rpBox = $('rp'), rpBar = $('rp-bar'), rpPlay = $('rp-play');
-function rpSync() {
-  const n = scene.setReplay(rp.p), N = rp.plan.order.length, end = rp.p >= 1;
+function rpSync(force = true) {
+  const n = scene.setReplay(rp.p), N = rp.plan.order.length, end = rp.p >= 1, now = performance.now();
+  if (!force && !end && now - (rp.shownAt || 0) < 100) return;      // la barra y la cuenta, 10 veces por segundo: el cubo, cada fotograma
+  rp.shownAt = now;
   const txt = `${nf.format(n)} / ${nf.format(N)} txs · ${rp.plan.mode === 'time' ? '×30, por hora de llegada' : 'orden por fee'}`;
   rpBar.value = String(Math.round(rp.p * 1000)); rpBar.setAttribute('aria-valuetext', txt);
   $('rp-t').textContent = txt;
@@ -1380,7 +1382,7 @@ function rpSync() {
 }
 function rpTick(now) {
   if (!rp) return;
-  if (rp.playing) { rp.p = Math.min(1, rp.p + (rp.last ? Math.min(0.1, (now - rp.last) / 1000) : 0) / rp.plan.secs); if (rp.p >= 1) rp.playing = false; rpSync(); }
+  if (rp.playing) { rp.p = Math.min(1, rp.p + (rp.last ? Math.min(0.1, (now - rp.last) / 1000) : 0) / rp.plan.secs); if (rp.p >= 1) rp.playing = false; rpSync(false); }
   rp.last = now; requestAnimationFrame(rpTick);
 }
 function startReplay() {

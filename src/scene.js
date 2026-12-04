@@ -1231,7 +1231,7 @@ export class Scene {
       L.ctx.clearRect(0, 0, L.c.width, L.c.height);
       L.ctx.translate(-L.ox, -L.oy);
       render(L.ctx);
-      L.valid = true;
+      L.valid = true; L.ver = (L.ver || 0) + 1;       // (la lupa guarda su propia capa: así sabe cuándo rehacerla)
     }
     if (blit) this.ctx.drawImage(L.c, L.ox, L.oy);
   }
@@ -1258,8 +1258,20 @@ export class Scene {
   }
   stopReplay() { if (!this.replay) return; this.replay = null; this.dirty = true; this.onReplay?.(); }
   drawReplay(c) {
-    const R = this.replay, d = this.dpr;
-    this.renderEnts(c, R.shown, null, 2);
+    const R = this.replay, d = this.dpr, B = this.layers.block;
+    // capa propia que solo crece: al avanzar se le suman las que entran; si se retrocede (o cambia el resaltado), se rehace
+    const RL = this.replayLayer ||= makeLayer(), sig = `${B.c.width}|${B.c.height}|${B.ox}|${B.oy}|${B.ver}`;      // (B.ver cambia con el resaltado o el contorno)
+    if (RL.sig !== sig || RL.n > R.n || RL.of !== R) {
+      if (RL.c.width !== B.c.width || RL.c.height !== B.c.height) { RL.c.width = B.c.width; RL.c.height = B.c.height; }
+      RL.ctx.setTransform(1, 0, 0, 1, 0, 0); RL.ctx.clearRect(0, 0, RL.c.width, RL.c.height);
+      RL.sig = sig; RL.n = 0; RL.of = R;
+    }
+    if (RL.n < R.n) {
+      RL.ctx.setTransform(1, 0, 0, 1, -B.ox, -B.oy);
+      this.renderEnts(RL.ctx, RL.n ? R.shown.slice(RL.n, R.n) : R.shown, null, 2, false, true);
+      RL.n = R.n;
+    }
+    c.drawImage(RL.c, B.ox, B.oy);
     // las recién llegadas, con un destello blanco que se apaga
     c.fillStyle = '#fff';
     for (let k = R.n - 1; k >= 0 && k > R.n - 400; k--) {
@@ -1326,16 +1338,13 @@ export class Scene {
     const R = this.zoomRect(), x = R.x + R.w / 2 + (e.x - Z.cx) * Z.z, y = R.y + R.h / 2 + (e.y - Z.cy) * Z.z, h = e.s * Z.z / 2;
     return { x, y, s: e.s * Z.z, out: x + h < R.x || x - h > R.x + R.w || y + h < R.y || y - h > R.y + R.h };
   }
-  drawZoom(c) {
-    const Z = this.zoom, R = this.zoomRect(), d = this.dpr, k = Z.z * d, B = this.band, K = this.pick, O = this.outline;
-    const ox = (R.x + R.w / 2) * d - Z.cx * k, oy = (R.y + R.h / 2) * d - Z.cy * k;
-    const L = Math.floor(R.x * d), T = Math.floor(R.y * d), Rt = Math.ceil((R.x + R.w) * d), Bt = Math.ceil((R.y + R.h) * d);
-    const arr = Z.which === 'block' ? (this.replay ? this.replay.shown : this.block.ents) : this.poolArr, pool = Z.which === 'pool', gap = Math.max(1, Math.round(Z.z * 0.5));
-    c.save(); c.beginPath(); c.rect(L, T, Rt - L, Bt - T); c.clip();
+  // Los cuadrados de `arr` a la escala de la lupa, con sus bordes en píxeles enteros. keep(e): cuáles.
+  zoomEnts(c, arr, keep, k, ox, oy, L, T, Rt, Bt) {
+    const Z = this.zoom, B = this.band, K = this.pick, O = this.outline, gap = Math.max(1, Math.round(Z.z * 0.5));
     let col = null, alpha = -1, bevels = null, lines = null;
     for (let i = 0; i < arr.length; i++) {
       const e = arr[i];
-      if ((pool && e.where !== 'pool') || !e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || e.fl) continue;
+      if (!e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || e.fl || !keep(e)) continue;
       const h = e.s / 2, x0 = Math.round((e.x - h) * k + ox), y0 = Math.round((e.y - h) * k + oy), w = Math.round((e.x + h) * k + ox) - x0;
       if (x0 > Rt || y0 > Bt || x0 + w < L || y0 + w < T) continue;
       const off = (B && !(e.rate >= B.lo && e.rate < B.hi)) || (K && !K(e));
@@ -1358,6 +1367,27 @@ export class Scene {
       for (let i = 0; i < lines.length; i += 3) c.rect(lines[i] + 0.5, lines[i + 1] + 0.5, lines[i + 2] - 1, lines[i + 2] - 1);
       c.stroke();
     }
+    c.globalAlpha = 1;
+  }
+  drawZoom(c) {
+    const Z = this.zoom, R = this.zoomRect(), d = this.dpr, k = Z.z * d, pool = Z.which === 'pool';
+    const ox = (R.x + R.w / 2) * d - Z.cx * k, oy = (R.y + R.h / 2) * d - Z.cy * k;
+    const L = Math.floor(R.x * d), T = Math.floor(R.y * d), Rt = Math.ceil((R.x + R.w) * d), Bt = Math.ceil((R.y + R.h) * d);
+    const arr = pool ? this.poolArr : this.replay ? this.replay.shown : this.block.ents;
+    // Lo que está quieto se guarda en una capa propia (mientras no cambie la vista ni el panel);
+    // encima, cada fotograma, solo lo que se mueve: igual que el dibujo sin lupa.
+    const ZL = this.zoomLayer ||= makeLayer(), w = Rt - L, h = Bt - T;
+    const key = `${Z.which}|${Z.z}|${Z.cx}|${Z.cy}|${this.layers[Z.which].ver}|${this.replay ? this.replay.n : ''}|${L}|${T}|${w}|${h}`;
+    if (ZL.key !== key) {
+      if (ZL.c.width !== w || ZL.c.height !== h) { ZL.c.width = w; ZL.c.height = h; }
+      ZL.ctx.setTransform(1, 0, 0, 1, 0, 0); ZL.ctx.clearRect(0, 0, w, h); ZL.ctx.translate(-L, -T);
+      this.zoomEnts(ZL.ctx, arr, pool ? e => e.where === 'pool' && !e.mov : () => true, k, ox, oy, L, T, Rt, Bt);
+      ZL.key = key;
+    }
+    c.save(); c.beginPath(); c.rect(L, T, w, h); c.clip();
+    c.drawImage(ZL.c, L, T);
+    if (pool) { if (this.fading.length) this.zoomEnts(c, this.fading, () => true, k, ox, oy, L, T, Rt, Bt); if (this.poolMovers.length) this.zoomEnts(c, this.poolMovers, e => e.where === 'pool', k, ox, oy, L, T, Rt, Bt); }
+    else if (this.blockMovers.length) this.zoomEnts(c, this.blockMovers, () => true, k, ox, oy, L, T, Rt, Bt);
     c.globalAlpha = 1;
     if (Z.quiet) { c.restore(); return; }
     // minimapa: el panel entero en pequeño (su capa en caché) y, en naranja, lo que se está viendo
@@ -1421,8 +1451,9 @@ export class Scene {
       B.ctx.clearRect(0, 0, B.c.width, B.c.height);
       B.ctx.translate(-B.ox, -B.oy);
       this.renderEnts(B.ctx, this.block.ents, null, 2);
-      B.valid = true; this.landed.length = 0;
+      B.valid = true; B.ver = (B.ver || 0) + 1; this.landed.length = 0;
     } else if (this.landed.length) {
+      B.ver = (B.ver || 0) + 1;
       B.ctx.setTransform(1, 0, 0, 1, -B.ox, -B.oy);
       this.renderEnts(B.ctx, this.landed, 'block', 2, false, true);
       this.landed.length = 0;
