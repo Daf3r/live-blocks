@@ -177,6 +177,7 @@ body.offline :is(.stats dd,#projected){opacity:.5}
   .watch[data-n]:not(.ok)::after{content:"◂ bloque +" attr(data-n) "  ·  ·  ·  próximo bloque ▸ cadena";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
     color:var(--dim);font:600 9.5px var(--mono);letter-spacing:.06em;white-space:pre;pointer-events:none;opacity:0;transition:opacity .15s}
   .watch[data-n]:not(.ok):hover::after,.watch[data-n]:not(.ok):focus-visible::after{opacity:1}
+  html[lang="en"] .watch[data-n]:not(.ok)::after{content:"◂ block +" attr(data-n) "  ·  ·  ·  next block ▸ chain"}
 }
 @keyframes w-hop{0%,30%{background-color:rgba(247,147,26,.34)}100%{background-color:transparent}}
 .watch:hover{background:linear-gradient(90deg,rgba(247,147,26,.2),rgba(247,147,26,.05) 60%)}
