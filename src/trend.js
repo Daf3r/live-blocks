@@ -62,15 +62,18 @@ export function createTrend({ tools, src, demo }) {
     if (!ok) { ui.now.replaceChildren(); ui.read.textContent = ''; cv.setAttribute('aria-label', 'Mempool en el tiempo: sin datos todavía'); return; }
     let lo = Infinity, hi = -Infinity;
     for (const p of pts) { if (p.vsize < lo) lo = p.vsize; if (p.vsize > hi) hi = p.vsize; }
-    const pad = Math.max((hi - lo) * 0.12, hi * 0.01, 1), y0 = Math.max(0, lo - pad), y1 = hi + pad;
-    const [t0, t1] = axis(), L = 4, R = W - 4, T = 8, B = H - 18;
+    // tramo vertical: con aire, y nunca menor que el 8 % del valor medio (lo plano se ve plano)
+    const mid = (hi + lo) / 2, half = Math.max((hi - lo) * 0.62, mid * 0.04, 1), y0 = Math.max(0, mid - half), y1 = y0 + half * 2;
+    g.font = '10px ui-monospace,Menlo,Consolas,monospace';
+    // la escala va en un margen propio a la izquierda: los rótulos nunca pisan el trazo
+    const [t0, t1] = axis(), L = Math.ceil(Math.max(g.measureText(mvb(hi)).width, g.measureText(mvb(lo)).width)) + 10, R = W - 4, T = 8, B = H - 18;
     const X = t => L + (t - t0) / (t1 - t0) * (R - L), Y = v => B - (v - y0) / (y1 - y0) * (B - T);
     // rejilla: tres líneas de tiempo, rotuladas abajo
-    g.font = '10px ui-monospace,Menlo,Consolas,monospace'; g.fillStyle = dim; g.strokeStyle = line; g.lineWidth = 1; g.textBaseline = 'alphabetic';
+    g.fillStyle = dim; g.strokeStyle = line; g.lineWidth = 1; g.textBaseline = 'alphabetic';
     for (let i = 0; i <= 4; i++) {
       const t = t0 + (t1 - t0) * i / 4, x = Math.round(X(t)) + 0.5;
       g.globalAlpha = 0.6; g.beginPath(); g.moveTo(x, T); g.lineTo(x, B); g.stroke(); g.globalAlpha = 1;
-      g.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center'; g.fillText(i === 4 ? 'ahora' : hhmm(t), x, H - 4);
+      g.textAlign = i === 4 ? 'right' : 'center'; g.fillText(i === 4 ? 'ahora' : hhmm(t), x, H - 4);
     }
     // la serie: línea y relleno suave; los huecos largos (página en segundo plano) no se unen
     const gap = ((t1 - t0) / 60) * 4;
@@ -97,18 +100,15 @@ export function createTrend({ tools, src, demo }) {
       g.lineTo(X(b.t), B); g.closePath(); g.fill();
     }
     g.globalAlpha = 1;
-    // la escala: el máximo y el mínimo, rotulados a su altura
-    if (hi > lo) {
-      g.textAlign = 'left'; g.fillStyle = dim;
-      for (const [v, base] of [[hi, 'top'], [lo, 'bottom']]) { g.textBaseline = base; const y = Y(v) + (base === 'top' ? 3 : -3), tx = mvb(v), wd = g.measureText(tx).width;
-        g.globalAlpha = 0.78; g.fillStyle = '#0f0f11'; g.fillRect(L + 3, base === 'top' ? y - 1 : y - 11, wd + 6, 12); g.globalAlpha = 1; g.fillStyle = dim; g.fillText(tx, L + 6, y); }
-      g.textBaseline = 'alphabetic';
-    }
+    // la escala: el máximo y el mínimo, a su altura, en el margen
+    g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = dim; g.strokeStyle = line;
+    for (const v of Y(lo) - Y(hi) >= 13 ? [hi, lo] : [hi]) { const y = Math.round(Y(v)) + 0.5; g.fillText(mvb(v), L - 6, y); g.beginPath(); g.moveTo(L - 3, y); g.lineTo(L, y); g.stroke(); }
+    g.textBaseline = 'alphabetic';
     const last = pts[pts.length - 1], sel = pick >= 0 ? pts[pick] : null, dot = sel || last;
     if (sel) { g.strokeStyle = dim; g.beginPath(); const x = Math.round(X(sel.t)) + 0.5; g.moveTo(x, T); g.lineTo(x, B); g.stroke(); }
     g.fillStyle = or; g.beginPath(); g.arc(X(dot.t), Y(dot.vsize), 3.2, 0, Math.PI * 2); g.fill();
-    ui.now.replaceChildren(el('b', 'num', mvb(last.vsize)), ' MvB en cola', el('span', '', ` · entre ${mvb(lo)} y ${mvb(hi)}`));
-    ui.read.textContent = sel ? `${hhmm(sel.t)} · ${mvb(sel.vsize)} MvB${sel.count ? ` · ${nf.format(Math.round(sel.count))} txs` : ''}${sel.rate ? ` · entran ${nf.format(Math.round(sel.rate))} vB/s` : ''}` : (matchMedia('(pointer:coarse)').matches ? 'Toca la gráfica para ver un momento.' : 'Pasa por la gráfica para ver un momento.');
+    ui.now.replaceChildren(el('b', 'num', mvb(last.vsize)), ' MvB en cola', el('span', '', mvb(lo) === mvb(hi) ? ' · estable' : ` · entre ${mvb(lo)} y ${mvb(hi)}`));
+    ui.read.textContent = sel ? `${hhmm(sel.t)} · ${mvb(sel.vsize)} MvB${sel.count ? ` · ${nf.format(Math.round(sel.count))} txs` : ''}${sel.rate ? ` · +${nf.format(Math.round(sel.rate))} vB/s` : ''}` : (matchMedia('(pointer:coarse)').matches ? 'Toca la gráfica para ver un momento.' : 'Pasa por la gráfica para ver un momento.');
     cv.setAttribute('aria-label', `Mempool en las últimas ${range === '2h' ? '2 horas' : '24 horas'}: ahora ${mvb(last.vsize)} MvB; mínimo ${mvb(lo)}, máximo ${mvb(hi)}. Flechas para recorrerla.`);
   }
 
