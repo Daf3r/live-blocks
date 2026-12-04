@@ -8,6 +8,7 @@ const POOL_MAX = 9000;          // txs sin confirmar que guardamos como máximo
 const MAX_PIXELS = 16e6;        // tope del lienzo (px físicos): pantallas enormes en HiDPI bajan de densidad antes que de fps
 const COINBASE = '#ffffff';
 const OUT_ALPHA = 0.34;         // txs fuera del próximo bloque estimado: atenuadas (las grandes, más: dimOf)
+const THREAD = 9000;           // ms que dura el hilo de una tx seguida al entrar en su bloque
 const BEAT = 800;               // ms mínimos entre dos lotes de cambios del mempool: entre uno y otro, quieto
 const TRAIL = [[0.045, 0.30, 0.86], [0.10, 0.16, 0.72], [0.17, 0.07, 0.58]];  // [retraso, alfa, escala]
 const SPARK_COLS = ['#f7931a', '#ffb347', '#ffd27a', '#fff2c4', '#ff7a1a'];
@@ -63,7 +64,7 @@ export class Scene {
     this.wave = 0; this.sparks = [];       // onda de choque y chispas del bloque minado
     this.faces = ['#3a2306', '#24170a'];   // caras 3D del bloque (tintadas con sus fees)
     this.hoverEnt = null; this.hv = 0; this.hovAt = 0; this.selEnt = null; this.ring = null; this.mark = null; this.ghostEnt = null; this.ghostN = 0;
-    this.stars = []; this.starEnts = new Map();
+    this.stars = []; this.starEnts = new Map(); this.threads = [];
     this.frontier = null;
     this.stats = { band: 0, bandVsize: 0, out: 0, hidden: 0 };
     this.layers = { pool: makeLayer(), block: makeLayer() };
@@ -93,6 +94,7 @@ export class Scene {
     this.cv.width = Math.round(r.width * dpr);
     this.cv.height = Math.round(r.height * dpr);
     const cut = this.endFlight();
+    this.threads.length = 0;
     this.old = null;
     this.computeRects();
     this.applyBlockTargets('instant');
@@ -911,7 +913,7 @@ export class Scene {
     this.endFlight();
     this.old = this.block.ents.length ? { img: this.snapshot(), r: { ...this.blockRect }, t0: null, kind: animate && motion ? 'drop' : 'fade', id: this.block.meta?.id } : null;
     for (const e of this.block.ents) this.active.delete(e);
-    this.landed.length = 0; this.reveal = null;
+    this.landed.length = 0; this.reveal = null; this.threads.length = 0;
 
     const lay = layout || this.layout(txs);
     const { ordered, pos, rows } = lay;
@@ -927,6 +929,8 @@ export class Scene {
         if (e.mov) { e.mov = false; this.layers.pool.valid = false; }
         e.fee = t.fee; e.vsize = t.vsize; e.value = t.value; e.rate = t.rate; e.col = feeCss(t.rate);
         e.fromPool = true; fromPool++;
+        // una tx que sigues entra en el bloque: un hilo une unos segundos su sitio en la cola con el del bloque
+        if (this.stars.includes(t.txid) && e.vis) this.threads.push({ e, x0: e.x, y0: e.y, t: performance.now() });
       } else {
         // bloque que no se anima (arranque, historial, reintento): si alguna de sus txs seguía
         // dibujada en el mempool, ya está confirmada y se va de él
@@ -1081,6 +1085,7 @@ export class Scene {
     }
     if (this.pulse > 0) this.pulse = Math.max(0, this.pulse - dt * 0.8);
     if (this.ring && now - this.ring.t > 6000) this.ring = null;
+    if (this.threads.length && now - this.threads[0].t > THREAD) this.threads.length = 0;
     if (this.sparks.length) this.stepSparks(dt);
     if (this.dust.length) this.stepDust(dt);
     let fMoving = false;
@@ -1101,7 +1106,7 @@ export class Scene {
     const hMoving = this.hv !== hT || (this.hoverEnt && !this.hv);
     const busy = this.dirty || hMoving || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
-      || fMoving || this.fGlow > 0 || this.fLight || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet;
+      || fMoving || this.fGlow > 0 || this.fLight || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet || this.threads.length;
     if (busy) { this.draw(now); this.dirty = false; }
   }
 
@@ -1565,6 +1570,17 @@ export class Scene {
           c.moveTo(m.x + sx * r, m.y + sy * (r - L)); c.lineTo(m.x + sx * r, m.y + sy * r); c.lineTo(m.x + sx * (r - L), m.y + sy * r);
         }
         c.stroke();
+      }
+      c.restore();
+    }
+    for (const th of this.threads) {                     // el hilo de una tx seguida que acaba de minarse
+      const e = th.e, k = Math.min(1, (THREAD - (now - th.t)) / 1500);
+      if (k <= 0 || e.dead || Math.hypot(e.x - th.x0, e.y - th.y0) < 6) continue;
+      c.save(); c.globalAlpha = k; c.lineCap = 'round';
+      for (const [w, col] of [[3.5, 'rgba(0,0,0,0.7)'], [1.25, '#f7931a']]) {
+        c.lineWidth = w; c.strokeStyle = col;
+        c.beginPath(); c.moveTo(th.x0, th.y0); c.lineTo(e.x, e.y); c.stroke();
+        c.beginPath(); c.arc(th.x0, th.y0, 4, 0, 6.2832); c.stroke();
       }
       c.restore();
     }
