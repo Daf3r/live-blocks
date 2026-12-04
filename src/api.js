@@ -775,6 +775,17 @@ export class MempoolSource extends Emitter {
     try { return normBlock(await this.json(`/api/v1/block/${hash}`, 10000)); } catch { return null; }
   }
 
+  // «Verificar este bloque» (verify.js): el encabezado (80 bytes en hex) y los txids en orden, del
+  // servidor activo y solo cuando alguien pulsa el botón. null si la respuesta no tiene esa forma.
+  async fetchHeader(hash) {
+    const t = (await this.json(`/api/block/${hash}/header`, 10000, 'text', 512)).trim().toLowerCase();
+    return /^[0-9a-f]{160}$/.test(t) ? t : null;
+  }
+  async fetchTxids(hash) {
+    const ids = await this.json(`/api/block/${hash}/txids`, 30000);
+    return Array.isArray(ids) && ids.length && ids.length <= MAX_TXS && ids.every(id => TXID.test(id)) ? ids : null;
+  }
+
   // Todas las txs de un bloque: [{txid, fee, vsize, value, rate}]; la primera es la coinbase.
   async fetchBlockSummary(hash, meta) {
     const path = `/api/v1/block/${hash}/summary`, alt = this.auto && !this.onBackup ? this.backup : null;

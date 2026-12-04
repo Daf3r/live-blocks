@@ -312,6 +312,18 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 /* comparador de dos bloques, en el mismo panel: apilado (A, B y lo que cambia); en ancho, una tabla de tres columnas */
 .rep .vs-go{display:block;width:100%;margin-top:10px;padding:9px 0 0;border:0;border-top:1px solid var(--line);background:none;color:var(--or2);font:600 12px var(--sans);text-align:left}
 .rep .vs-go:hover{color:var(--or3)}
+/* «Verificar este bloque»: cuatro comprobaciones hechas en el navegador (verify.js) */
+.rep .vf-go{display:block;width:100%;padding:8px 10px;border:1px solid var(--or);border-radius:8px;background:rgba(247,147,26,.1);color:var(--or3);font:700 12px var(--sans);text-align:center}
+.rep .vf-go:hover:not(:disabled),.rep .vf-go:focus-visible{background:rgba(247,147,26,.2)}
+.rep .vf-go:disabled{opacity:.7;cursor:progress}
+.rep .vf-h,.rep .vf-s{font:11.5px/1.45 var(--sans);color:var(--dim);margin-top:7px}
+.rep .vf-s b{display:block;color:var(--fg);font-weight:700}.rep .vf-s.bad b{color:var(--err)}
+.rep .vf-l{list-style:none;padding:0;margin:0;display:grid;gap:5px}.rep .vf-go:not([hidden])+.vf-h[hidden]+.vf-l{margin-top:9px}
+.rep .vf-l li{position:relative;display:grid;grid-template-columns:16px 1fr;gap:7px;font:12px/1.35 var(--sans);color:var(--fg)}
+.rep .vf-l li>:last-child{grid-column:2}
+.rep .vf-l i{font:800 13px/1.25 var(--mono);font-style:normal;text-align:center}
+.rep .vf-l .ok i{color:var(--ok)}.rep .vf-l .bad i{color:var(--err)}.rep .vf-l .na{color:var(--dim)}.rep .vf-l .na i{color:var(--mute)}
+.rep .vf-l li.na:only-child{grid-template-columns:1fr}
 .vs-g{display:grid;gap:12px}
 .vs-c,.vs-d{min-width:0}
 .vs-c{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start}

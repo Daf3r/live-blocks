@@ -17,6 +17,7 @@ import { pickBackup } from './follow-calc.js';
 import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
 import { createReport } from './report.js';
+import { verifyBlock } from './verify.js';
 import { createCompare } from './compare.js';
 import { milestones } from './hitos.js';
 import { poolIndex } from './calc.js';
@@ -1330,7 +1331,14 @@ compare = createCompare({
   show: (b, a) => { vsMem.set(a.height, a); cap(vsMem, 4); compare.set(a.height); showBlock(chain.find(m => m.id === b.id) || b); },
   onChange: () => { if (viewing && !askedBlock) blockUrl(viewing); },
 });
-report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id), compare, hitos: hitosOf,
+// «Verificar este bloque»: las dos únicas peticiones (encabezado y txids) salen al pulsar, al servidor
+// activo; las cuentas, en verify.js. En demo los bloques son inventados: no hay nada que verificar.
+const verifyMeta = demo ? null : async (meta, onStep) => {
+  const [header, txids] = await Promise.all([src.fetchHeader(meta.id).catch(() => null), src.fetchTxids(meta.id).catch(() => null)]);
+  if (header == null && txids == null) return null;
+  return verifyBlock({ id: meta.id, header, txids, prevId: chain.find(b => b.height === meta.height - 1)?.id ?? null, isGenesis: meta.height === 0, onStep });
+};
+report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id), compare, hitos: hitosOf, verify: verifyMeta,
   onClose: had => {
     $('blk-rep').setAttribute('aria-expanded', 'false');
     // el foco vuelve a donde estaba al abrir (o al botón Informe) si seguía dentro del panel

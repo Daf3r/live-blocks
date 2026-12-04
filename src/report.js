@@ -12,7 +12,9 @@ const short = id => id.slice(0, 6) + '…' + id.slice(-6);
 // box: el <aside>. onTx(txid): abrir una tx. onPool(nombre): resaltar los bloques de ese pool.
 // pools(nombre): [cuántos de los recientes son suyos, cuántos recientes hay]. compare: el comparador
 // (compare.js), que pinta en este mismo panel cuando se le elige un segundo bloque.
-export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos }) {
+// verify(meta, onStep): pide el encabezado y los txids y devuelve las cuatro comprobaciones de
+// verify.js (o null si aquí no se puede: modo demo). Solo se llama al pulsar «Verificar este bloque».
+export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos, verify }) {
   const body = el('div', 'rep-b'), title = el('h2', '', 'Informe'), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', 'Cerrar el informe'); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
@@ -20,6 +22,46 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
   box.replaceChildren(x, title, body);
   x.onclick = () => api.close();
   const row = (label, ...kids) => el('div', 'r', null, el('dt', '', label), el('dd', '', null, ...kids));
+
+  // ---- «Verificar este bloque»: un nodo por bloque, que sobrevive a los repintados del informe ----
+  const checks = new Map();                            // id → { node } (los últimos 6)
+  const MARK = { true: ['✓', 'ok', 'Correcto: '], false: ['✗', 'bad', 'No cuadra: '], null: ['–', 'na', 'Sin comprobar: '] };
+  const WHY = { 'sin encabezado': 'el servidor no dio el encabezado', 'encabezado no válido': 'el encabezado que dio el servidor no mide 80 bytes',
+    'sin lista de txs': 'el servidor no dio la lista de txs', 'lista de txs no válida': 'la lista de txs no es válida', 'bits no válidos': 'el objetivo del encabezado no es válido',
+    'anterior no cargado': 'el bloque anterior no está cargado aquí' };
+  function verifyNode(meta) {
+    let c = checks.get(meta.id);
+    if (c) return c.node;
+    const go = el('button', 'vf-go', 'Verificar este bloque'), hint = el('p', 'vf-h', 'Pide el encabezado y la lista de txs, y hace las cuentas en tu navegador.');
+    const list = el('ul', 'vf-l'), say = el('p', 'vf-s'), node = el('section', 'vf', null, el('h3', '', 'No confíes, verifica'), go, hint, list, say);
+    go.type = 'button'; list.hidden = say.hidden = true; say.setAttribute('role', 'status');
+    const line = (ok, text) => { const [m, cls, sr] = MARK[String(ok)]; const i = el('i', '', m); i.setAttribute('aria-hidden', 'true'); return el('li', cls, null, i, el('span', 'sr', sr), el('span', '', text)); };
+    const prevN = meta.height > 0 ? '#' + nf.format(meta.height - 1) : '';
+    go.onclick = async () => {
+      go.disabled = true; go.textContent = 'Verificando…'; hint.hidden = true; list.hidden = false;
+      const wait = el('li', 'na', 'Pidiendo el encabezado y las txs…');
+      list.replaceChildren(wait);
+      let r = null;
+      try { r = await verify(meta, (d, t) => { wait.textContent = `Calculando la raíz de Merkle… ${Math.round(d / t * 100)} %`; }); } catch { /* r queda en null */ }
+      if (!r) { list.replaceChildren(line(null, 'No se pudo: el servidor no respondió.')); go.disabled = false; go.textContent = 'Reintentar'; return; }
+      const why = k => (r[k].why ? ` (${WHY[r[k].why] || 'no se pudo'})` : '');
+      list.replaceChildren(
+        line(r.hash.ok, r.hash.ok ? 'El hash del encabezado es el id del bloque' : r.hash.ok === false ? 'El hash del encabezado no es el id del bloque' : 'Hash del encabezado' + why('hash')),
+        line(r.pow.ok, r.pow.ok ? 'Prueba de trabajo: el hash no supera el objetivo' : r.pow.ok === false ? 'Prueba de trabajo: el hash supera el objetivo' + why('pow') : 'Prueba de trabajo' + why('pow')),
+        line(r.merkle.ok, r.merkle.ok ? `Raíz de Merkle: sale de ${r.merkle.n === 1 ? 'su única tx' : 'sus ' + nf.format(r.merkle.n) + ' txs'}` : r.merkle.ok === false ? 'Raíz de Merkle: no sale de la lista de txs' + why('merkle') : 'Raíz de Merkle' + why('merkle')),
+        line(r.prev.ok, r.prev.genesis ? (r.prev.ok ? 'Es el primero: no apunta a ningún bloque anterior' : 'Dice tener un bloque anterior, y es el primero')
+          : r.prev.ok ? `Apunta al bloque anterior, ${prevN}` : r.prev.ok === false ? `No apunta al ${prevN} que tienes cargado` : 'Enlace con el anterior' + why('prev')));
+      const all = [r.hash.ok, r.pow.ok, r.merkle.ok, r.prev.ok], bad = all.includes(false), part = all.includes(null);
+      say.className = 'vf-s' + (bad ? ' bad' : '');
+      say.replaceChildren(el('b', '', bad ? 'Algo no cuadra con lo que da este servidor.' : part ? 'Lo comprobado lo has comprobado tú, no tu servidor.' : 'Lo has comprobado tú, no tu servidor.'),
+        ' No valida las firmas ni los scripts: eso lo hace tu nodo.');
+      say.hidden = false;
+      if (part && !bad) { go.disabled = false; go.textContent = 'Reintentar'; } else go.hidden = true;
+    };
+    checks.set(meta.id, { node });
+    if (checks.size > 6) checks.delete(checks.keys().next().value);
+    return node;
+  }
 
   function render(meta, hl) {
     if (!meta) return;
@@ -61,7 +103,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     } else list.append(el('li', 'none', 'Cargando el bloque…'));
     const vs = compare && el('button', 'vs-go', 'Comparar con otro bloque…');
     if (vs) { vs.type = 'button'; vs.onclick = () => { compare.set(meta.height > 0 ? meta.height - 1 : 1); render(meta, hl); box.scrollTop = 0; body.querySelector('[data-k="p"]:not(:disabled),[data-k="b"]')?.focus({ preventScroll: true }); }; }
-    body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', 'Las 3 más grandes'), list, vs || '');
+    body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', 'Las 3 más grandes'), list, verify ? verifyNode(meta) : '', vs || '');
   }
 
   const api = {
