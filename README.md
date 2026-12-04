@@ -174,7 +174,9 @@ reorgs, timeouts y errores en español.
   cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.watch` (los txid que sigues, máx.
-  10), `lb.notify` (aviso al confirmarse), `lb.guide` y `lb.priv` (avisos ya vistos). Se validan al
+  10), `lb.notify` (aviso al confirmarse), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
+  últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
+  mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.
 - **Seguir una tx** solo añade consultas de su estado al servidor que ya usas; la lista no sale de
   tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en

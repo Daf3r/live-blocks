@@ -96,7 +96,7 @@ const normRel = list => (Array.isArray(list) ? list : []).filter(a => TXID.test(
   .map(a => ({ txid: a.txid, fee: num(a.fee), weight: num(a.weight) }));
 
 // Próximos bloques estimados (mempool-blocks).
-const normProjected = list => (Array.isArray(list) ? cap(list, 16).filter(p => p && typeof p === 'object').map(p => ({
+export const normProjected = list => (Array.isArray(list) ? cap(list, 16).filter(p => p && typeof p === 'object').map(p => ({
   blockVSize: num(p.blockVSize), nTx: num(p.nTx), medianFee: num(p.medianFee), totalFees: num(p.totalFees),
   feeRange: cap(p.feeRange, 16).map(Number).filter(n => Number.isFinite(n) && n >= 0),
 })).filter(p => p.blockVSize > 0) : null);

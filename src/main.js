@@ -1,4 +1,4 @@
-import { MempoolSource, parseApi, probeServer } from './api.js';
+import { MempoolSource, parseApi, probeServer, normBlock, normProjected } from './api.js';
 import { DemoSource } from './demo.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
@@ -325,6 +325,7 @@ scene.onLayout = L => {
   const box = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   box($('pool-empty'), L.pool);
   box($('blk-msg'), L.block);
+  box($('ghost-pool'), L.pool); box($('ghost-block'), scene.box || L.block);
   const t = $('toast');
   t.style.left = (L.vertical ? innerWidth / 2 : L.pool.x + L.pool.w / 2) + 'px';
   t.style.top = L.pool.y + (L.vertical ? 6 : 10) + 'px';      // sobre el mosaico: no tapa el rótulo ni las cifras del mempool
@@ -531,8 +532,64 @@ function mergeHistory(list) {
   chain.length = Math.min(chain.length, 15);
 }
 
+// ---------- arranque: mosaico fantasma y últimas cifras conocidas ----------
+// Mientras no hay datos, el sitio del mempool y el del bloque enseñan un mosaico fantasma y a quién
+// se espera. El nombre de un servidor propio no se escribe en pantalla (una captura no lo delata).
+const connName = demo ? 'la demo' : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : 'tu servidor';
+function ghosts() {
+  for (const [id, on] of [['ghost-pool', !scene.pool.size], ['ghost-block', !scene.block.ents.length && !scene.flight]]) {
+    const g = $(id);
+    if (on || g.hidden || g.classList.contains('off')) continue;
+    g.classList.add('off'); setTimeout(() => { g.hidden = true; }, 500);      // se va con un fundido y deja de animarse
+  }
+}
+// lb.last: las cifras de la última visita a ESTE servidor (altura, últimos bloques, fees, cola). Se
+// pintan al instante, atenuadas y con su antigüedad, y el primer dato real las sustituye. Caducan a
+// las 6 h; al leerlas se sanean como si vinieran de la red. Nunca txs ni nada que identifique.
+const LAST_KEY = 'lb.last', LAST_AGE = 6 * 3600e3, FEE_KEYS = ['fastestFee', 'halfHourFee', 'hourFee', 'economyFee', 'minimumFee'];
+const blockLite = b => ({ id: b.id, height: b.height, timestamp: b.timestamp, tx_count: b.tx_count, weight: b.weight, size: b.size,
+  extras: b.extras ? { medianFee: b.extras.medianFee, totalFees: b.extras.totalFees, reward: b.extras.reward, pool: b.extras.pool?.name != null ? { name: b.extras.pool.name } : undefined } : undefined });
+const fin = (v, max = 1e12) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
+let stale = 0;                                             // ms de la captura que se está enseñando (0 = datos reales)
+function saveLast() {
+  if (demo || stale || !chain.length || connState !== 'ok' || !mem) return;
+  store.set(LAST_KEY, JSON.stringify({ v: 1, t: Date.now(), api: base, chain: chain.slice(0, 8).map(blockLite),
+    fees: lastFees, mem: { count: mem.count, vsize: mem.vsize }, proj: proj.slice(0, 8) }));
+}
+function loadLast() {
+  if (demo) return;
+  let d = null;
+  try { d = JSON.parse(store.get(LAST_KEY) || 'null'); } catch { d = null; }
+  const age = d && typeof d === 'object' ? Date.now() - d.t : NaN;
+  if (!d || d.v !== 1 || d.api !== base || !(age >= 0 && age < LAST_AGE)) { if (d != null || store.get(LAST_KEY)) store.del(LAST_KEY); return; }
+  const blocks = (Array.isArray(d.chain) ? d.chain.slice(0, 8) : []).map(b => normBlock(b && typeof b === 'object' ? blockLite(b) : null)).filter(Boolean)
+    .filter(b => b.height < 1e8 && b.timestamp > 1e9 && b.timestamp * 1000 <= d.t + 7200e3);
+  if (!blocks.length) return;
+  stale = d.t;
+  document.body.classList.add('stale');
+  blocks.forEach(b => { b.stale = true; });
+  mergeHistory(blocks); renderHistory(); updateHeight(false);
+  const count = fin(d.mem?.count, 1e8), vsize = fin(d.mem?.vsize);
+  if (count != null && vsize != null) { $('s-count').textContent = nf.format(Math.round(count)); $('s-vsize').textContent = fmtVsize(vsize); }
+  const f = d.fees && typeof d.fees === 'object' ? Object.fromEntries(FEE_KEYS.map(k => [k, fin(d.fees[k], 1e6)]).filter(([, v]) => v != null)) : {};
+  if (f.fastestFee != null) setFee('s-fast', f.fastestFee);
+  if (f.hourFee != null) setFee('s-hour', f.hourFee);
+  const p = normProjected(d.proj);
+  if (p?.length) { proj = p.slice(0, 8); renderProjected(); }
+}
+// llega el primer dato real: fuera la captura
+function fresh() {
+  if (!stale) return;
+  stale = 0;
+  document.body.classList.remove('stale');
+  for (let i = chain.length - 1; i >= 0; i--) if (chain[i].stale) chain.splice(i, 1);
+}
+setInterval(saveLast, 20000);
+addEventListener('pagehide', saveLast);
+
 let askedBlock = /^(\d{1,8}|[0-9a-f]{64})$/.test(params.get('block') || '') ? params.get('block') : null;
 src.on('blocks', list => {
+  fresh();
   mergeHistory(list);
   renderHistory();
   if (!viewing && chain.length) {
@@ -564,6 +621,7 @@ function blockUrl(meta) {
 
 const bootUntil = performance.now() + 9000;
 src.on('block', b => {
+  fresh();
   txv.onBlock(); watch?.onBlock();
   if (histAsk < performance.now()) histAsk = Math.min(histAsk, performance.now() - 19000);   // la cola cambia con el bloque: se vuelve a pedir en unos segundos
   // al arrancar, la lista REST puede venir un bloque por detrás del WebSocket: no es un
@@ -1014,7 +1072,9 @@ function poolLabel() {
   if (!show) $('qh').hidden = true;
   const empty = !scene.pool.size;
   $('pool-empty').hidden = !empty;
-  if (empty) setKids($('pool-empty').querySelector('div'), [scene.block.ents.length ? 'Esperando transacciones…' : 'Conectando…']);
+  if (empty) setKids($('pool-empty').querySelector('div'), scene.block.ents.length ? ['Esperando transacciones…']
+    : [`Conectando con ${connName}…`, stale ? el('small', 'old', `últimas cifras: ${ago(stale / 1000)}`) : '']);
+  ghosts();
 }
 
 // La cola por tramos de fee: una barra apilada con los colores de la leyenda y hasta 3 cortes «redondos»
@@ -1377,6 +1437,7 @@ document.addEventListener('keydown', ev => {
 });
 
 if (badApi) note(`?api= no válida: usando ${host}.`);
+loadLast();
 src.start();
 // enlace directo a una transacción: ?tx=<txid>
 if (params.get('tx') && !txv.open(params.get('tx'), { push: false })) {
