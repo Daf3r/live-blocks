@@ -3,3 +3,4 @@ tests/
 .github/
 CONTRIBUTING.md
 docs/
+relay/
