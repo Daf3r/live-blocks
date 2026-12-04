@@ -92,7 +92,7 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
   // entrar de verdad en el próximo (lo dice la plantilla o la cola del servidor) se avisa una vez.
   function travel(pend) {
     const n = Math.max(2, Math.min(8, proj().length)), live = new Set(), same = new Map();
-    rail.style.setProperty('--n', String(n));
+    rail.style.setProperty('--n', String(n)); band.dataset.n = String(n);
     rail.classList.toggle('one', pend.length === 1 && !party);
     for (const w of party ? [party] : pend) {
       const a = w.c ? { i: -1 } : w.st === 'gone' ? null : ahead(w);
