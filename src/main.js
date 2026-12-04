@@ -8,6 +8,7 @@ import { createTools } from './tools.js';
 import { createAdvisor } from './advisor.js';
 import { createWatch } from './watch.js';
 import { createCard } from './card.js';
+import { createReport } from './report.js';
 import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -342,9 +343,9 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, watch = null, shot = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, watch = null, shot = null, report = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
-  if (open) { closeTx?.(); tools?.close(false); }   // la guía, una tx y el menú: nunca a la vez
+  if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
   if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
 }
@@ -791,8 +792,10 @@ function blockLabel(meta, o = {}) {
   const latest = meta.id === chain[0]?.id;
   $('blk-h').textContent = '#' + nf.format(meta.height);
   $('back').hidden = latest;
+  $('blk-prev').disabled = latest; $('blk-next').disabled = meta.height <= 0;
+  if (report?.isOpen) report.render(meta, hlPool);
   const seal = $('seal');
-  seal.hidden = !!(o.loading || o.error || o.flying);   // el sello se estampa al asentarse (onSettle)
+  if (!o.keep) seal.hidden = !!(o.loading || o.error || o.flying);   // el sello se estampa al asentarse (onSettle)
   seal.textContent = latest ? '✓ SELLADO' : 'HISTÓRICO';
   seal.classList.toggle('old', !latest);
   if (o.sealed) seal.classList.remove('stamp');
@@ -805,7 +808,7 @@ function blockLabel(meta, o = {}) {
   let drop = 0, num = null;
   const render = k => {
     const bits = [];
-    if (pool && drop < 1) bits.push(el('b', '', pool));
+    if (pool && drop < 1) { const b = el('button', 'pool', pool); b.type = 'button'; b.title = 'Resaltar sus bloques recientes'; b.setAttribute('aria-pressed', String(hlPool === pool)); b.onclick = () => setPool(pool); bits.push(b); }
     if (n) bits.push(el('span', '', null, num = el('span', 'num', nf.format(Math.round(n * k))), n === 1 ? ' tx' : ' txs'));
     if (meta.timestamp) { const a = el('span', 'ago', ago(meta.timestamp)); a.dataset.ts = +meta.timestamp || 0; bits.push(a); }
     if (o.loading) bits.push(el('span', 'loading', '…'));
@@ -826,6 +829,49 @@ function blockLabel(meta, o = {}) {
   } else render(1);
 }
 $('back').onclick = () => chain[0] && showBlock(chain[0]);
+
+// ---------- de bloque en bloque (←/→ y ‹ ›), informe y pool resaltado ----------
+// Como en la tira de «Confirmados»: a la derecha, el anterior; a la izquierda, el más nuevo. Varias
+// pulsaciones seguidas solo descargan el bloque en el que te paras.
+let navT = 0, navH = null;
+function stepBlock(d) {
+  const cur = navH ?? viewing?.height;
+  if (cur == null || !chain[0]) return;
+  const h = cur + d;
+  if (h > chain[0].height) { note('Es el último bloque'); return; }
+  if (h < 0) return;
+  navH = h; setText($('blk-h'), '#' + nf.format(h));
+  clearTimeout(navT);
+  navT = setTimeout(async () => {
+    const q = String(navH); navH = null;
+    if (await openBlock(q)) return;
+    if (viewing) blockLabel(viewing, { sealed: true });
+    note(demo ? 'La demo no guarda bloques más antiguos' : `No se pudo abrir el bloque ${nf.format(+q)}`);
+  }, 170);
+}
+$('blk-prev').onclick = () => stepBlock(1);
+$('blk-next').onclick = () => stepBlock(-1);
+
+// Pool resaltado: sus bloques entre los recientes de la tira; otro clic (o Esc) lo quita.
+let hlPool = null;
+const poolName = m => m.extras?.pool?.name || null;
+const poolCount = name => [chain.filter(m => poolName(m) === name).length, chain.length];
+function setPool(name) {
+  hlPool = name && name !== hlPool ? name : null;
+  renderHistory();
+  if (viewing) { blockLabel(viewing, { sealed: true, keep: true }); }
+  if (hlPool) { const [n, all] = poolCount(hlPool); note(`${hlPool}: ${n} de los últimos ${all} bloques`); $('history').querySelector('.hl')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+}
+report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id),
+  onClose: () => $('blk-rep').setAttribute('aria-expanded', 'false') });
+function toggleReport(open = !report.isOpen) {
+  if (!open || !viewing) { report.close(); return; }
+  if (!guide.hidden) showGuide(false);
+  closeTx?.(); tools?.close(false);                 // el informe, la guía, una tx y el menú: nunca a la vez
+  report.open(viewing, hlPool);
+  $('blk-rep').setAttribute('aria-expanded', 'true');
+}
+$('blk-rep').onclick = () => toggleReport();
 
 scene.onSettle = kind => {
   if (kind !== 'fly') return;
@@ -946,6 +992,7 @@ function renderHistory() {
     const active = m.id === viewing?.id, mf = m.extras?.medianFee, pool = m.extras?.pool?.name;
     c.el.classList.toggle('active', active);
     c.el.classList.toggle('tip', i === 0);
+    c.el.classList.toggle('hl', !!hlPool && pool === hlPool);
     c.el.classList.toggle('old', !!m.stale);             // de la última visita: rejilla fantasma hasta que llegue el bloque real
     if (active) c.el.setAttribute('aria-current', 'true'); else c.el.removeAttribute('aria-current');
     setText(c.head, '#' + nf.format(m.height));
@@ -958,6 +1005,7 @@ function renderHistory() {
     if (c.drawn !== key) { c.drawn = key; drawThumb(c.cv, m); }
     return c.el;
   });
+  box.classList.toggle('pooling', !!hlPool && chain.some(m => poolName(m) === hlPool));
   els.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });
   while (box.children.length > els.length) box.lastChild.remove();
   for (const [id, c] of cards) if (!c.el.isConnected) cards.delete(id);
@@ -1196,7 +1244,7 @@ function queueSegs(skip, max) {
 // ---------- vista de transacción (panel propio, ver tx.js) ----------
 const txv = createTxView({
   src, scene, demo,
-  onOpen: () => { if (!guide.hidden) showGuide(false); },      // la guía y una tx nunca a la vez
+  onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },      // la guía y una tx nunca a la vez
   onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
   keyboard: () => kbd,
   onImage: () => shot.open('tx'),
@@ -1301,6 +1349,7 @@ cv.addEventListener('blur', () => unpin());
 cv.addEventListener('keydown', ev => {
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
   if (dir) {
+    if (!pinned && !dir[1]) return;                 // sin una tx señalada, ←/→ pasan de bloque (lo lleva el documento)
     ev.preventDefault();
     const cur = pinned || scene.block.ents[1];
     const n = cur && scene.neighbor(cur, ...dir);
@@ -1405,7 +1454,7 @@ async function copyLink() {
 }
 tools = createTools({
   btn: $('tools-btn'),
-  onOpen: () => { if (!guide.hidden) showGuide(false); },
+  onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },
   groups: () => [
     { title: 'Ver', items: [
       { label: 'Color', options: [
@@ -1466,12 +1515,17 @@ document.addEventListener('keydown', ev => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.isContentEditable;
   if (ev.key === 'Escape') {
     if (txv.isOpen) { txv.close(); return; }
-    if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null);
+    if (report.isOpen) { report.close(); return; }
+    if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (hlPool) setPool(null);
     return;
   }
   if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.key === '/') { ev.preventDefault(); $('q').focus(); }
   else if (ev.key === '?') showGuide(guide.hidden);
+  else if (ev.key === 'i' && !txv.isOpen) toggleReport();
+  else if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.shiftKey && !ev.defaultPrevented && !pinned && !txv.isOpen && !tools.isOpen && ev.target !== lbar && !ev.target.closest?.('dialog,[role="menu"],[role="listbox"],.adv')) {
+    ev.preventDefault(); stepBlock(ev.key === 'ArrowRight' ? -1 : 1);
+  }
   else if (lastKey === '2' && ev.key === '1') {           // 21
     scene.burst(210); scene.pulse = 1;
     note('21 000 000. Ni uno más. 🔒');

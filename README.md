@@ -22,7 +22,11 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   (fees y mediana, en el tooltip). Al llegar uno nuevo: destello, vuelo de las txs que estabas viendo
   y sello «✓ SELLADO».
 - **Cadena** (pie): próximos bloques estimados (+3 +2 +1) → ahora → bloques confirmados. Clic en uno
-  confirmado para verlo; «⟲ volver al último» para regresar.
+  confirmado para verlo; «⟲» para regresar al último. Con `←` `→` (o ‹ › junto a la altura) pasas de
+  bloque en bloque, también más atrás de los que hay en la tira.
+- **Informe del bloque** («Informe» o `i`): pool, recompensa (subsidio + fees), cuánto se llenó, fee
+  mediana y sus tres txs más grandes (clic para abrirlas). Sale de lo que ya se tiene del bloque: no
+  pide nada. Un clic en el **pool** resalta sus bloques entre los recientes de la tira.
 - **Cabecera**: altura y tiempo desde el último bloque, mempool, ritmo de entrada, fee para el próximo
   bloque y para ~1 h, bloques hasta el halving y *Moscow time* si el servidor da precio. Los detalles
   están en los tooltips.
@@ -96,8 +100,8 @@ consulta al enviar. Enlaces con estado, siempre limpios:
 | `?color=auto` | escala de color adaptativa |
 | `?demo=1&every=10` | fuente **simulada** (marcada «DEMO»), un bloque cada 10 s |
 
-Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · flechas para recorrer txs en el lienzo ·
-`Enter` abrir la tx · `Esc` cerrar.
+Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · con el foco
+en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` cerrar.
 
 ## Servidores
 
@@ -262,6 +266,7 @@ Antes de desplegar tu propia copia:
 - `src/tools.js` – menú Herramientas y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
+- `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas
 - `src/scene.js` – lienzo: maquetado del mempool por lotes y animaciones
 - `src/grid.js` – rejilla de huecos del mempool (franja del próximo bloque y cola)

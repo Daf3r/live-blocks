@@ -86,7 +86,7 @@
     <p id="pool-sub" aria-live="off"></p>
   </div>
   <div id="lbl-block" class="plabel blockl">
-    <h2>BLOQUE <b id="blk-h" class="num">#—</b> <span id="seal" class="seal" hidden>✓ SELLADO</span> <button id="back" type="button" title="Volver al último bloque" hidden>⟲<span> volver al último</span></button> <button id="blk-img" type="button" title="Imagen de este bloque para compartir" hidden>Imagen</button></h2>
+    <h2><span class="w">BLOQUE</span> <b id="blk-h" class="num">#—</b> <span class="nav"><button id="blk-prev" type="button" title="Bloque más nuevo (←)" aria-label="Bloque más nuevo">‹</button><button id="blk-next" type="button" title="Bloque anterior (→)" aria-label="Bloque anterior">›</button></span> <span id="seal" class="seal" hidden>✓ SELLADO</span> <button id="back" type="button" title="Volver al último bloque" hidden>⟲<span> volver al último</span></button> <button id="blk-rep" type="button" title="Informe del bloque: pool, recompensa, lleno, fee mediana y las txs más grandes (i)" aria-expanded="false" aria-controls="rep">Informe</button> <button id="blk-img" type="button" title="Imagen de este bloque para compartir" hidden>Imagen</button></h2>
     <p id="blk-sub"></p>
   </div>
 
@@ -142,8 +142,9 @@
       <li><span class="g-col" aria-hidden="true"></span><span><b>Color = fee.</b> De barato a con prisa.</span></li>
       <li><span class="g-flow" aria-hidden="true"><i></i><u></u><i></i></span><span><b>Mempool → bloque.</b> Clic en una tx para abrirla.</span></li>
     </ul>
-    <p class="keys"><kbd>/</kbd> buscar <kbd>←→</kbd> recorrer <kbd>↵</kbd> abrir <kbd>?</kbd> ayuda <kbd>Ctrl K</kbd> todo</p>
+    <p class="keys"><kbd>/</kbd> buscar <kbd>←→</kbd> bloques <kbd>↵</kbd> abrir <kbd>?</kbd> ayuda <kbd>Ctrl K</kbd> todo</p>
   </aside>
+  <aside id="rep" class="rep" hidden></aside>
 </main>
 
 <footer>

@@ -177,10 +177,51 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 @keyframes stamp{0%{transform:scale(2.6) rotate(-14deg);opacity:0}100%{transform:rotate(-4deg);opacity:1}}
 #back{pointer-events:auto;font:700 10px var(--mono);letter-spacing:.04em;color:#120800;background:var(--or);border:0;border-radius:4px;padding:3px 8px}
 #back:hover{background:var(--or2)}
-@media (max-width:1100px){.blockl:not(.side) #back span{display:none}}      /* etiqueta estrecha: «⟲» e «Imagen» caben en la línea */
+.blockl:not(.side) #back span{display:none}      /* en línea solo «⟲»: con ‹ ›, «Informe» e «Imagen» no cabe el texto */
 #blk-img{pointer-events:auto;margin-left:auto;font:700 10px var(--mono);letter-spacing:.04em;color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:2px 8px;transition:color .15s,border-color .15s}
 #blk-img:hover,#blk-img:focus-visible{color:var(--or);border-color:var(--or)}
 #blk-img[hidden]{display:none}
+@media (max-width:1100px){.blockl:not(.side) .seal.old{display:none}}      /* «⟲» ya dice que es uno antiguo */
+@media (max-width:1000px){.blockl:not(.side) h2 .w{display:none}}
+@media (max-width:800px){.blockl:not(.side) .seal{display:none}}
+/* de bloque en bloque y su informe */
+.blockl .nav{display:inline-flex;gap:2px;pointer-events:auto}
+.blockl .nav button{width:20px;height:20px;display:grid;place-items:center;font:700 15px/1 var(--mono);color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:0 0 2px;transition:color .15s,border-color .15s}
+.blockl .nav button:hover:not(:disabled),.blockl .nav button:focus-visible{color:var(--or);border-color:var(--or)}
+.blockl .nav button:disabled{opacity:.3;cursor:default}
+#blk-rep{pointer-events:auto;margin-left:auto;font:700 10px var(--mono);letter-spacing:.04em;color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:2px 8px;transition:color .15s,border-color .15s}
+#blk-rep:hover,#blk-rep:focus-visible,#blk-rep[aria-expanded="true"]{color:var(--or);border-color:var(--or)}
+#blk-rep+#blk-img{margin-left:0}
+.blockl.side #blk-rep{margin-left:0}
+.plabel p .pool{font:inherit;font-weight:700;color:var(--fg);background:none;border:0;padding:0;border-bottom:1px dotted var(--mute);cursor:pointer}
+.plabel p .pool:hover,.plabel p .pool[aria-pressed="true"]{color:var(--or3);border-bottom-color:var(--or3)}
+.rep{position:absolute;right:14px;bottom:14px;z-index:5;width:300px;max-width:calc(100% - 28px);background:rgba(10,10,11,.96);
+  border:1px solid var(--line2);border-top:2px solid var(--or);border-radius:12px;padding:12px 14px 12px;backdrop-filter:blur(8px);box-shadow:0 18px 50px #000c;animation:tipIn .2s ease-out}
+.rep{max-height:calc(100% - 28px);overflow-y:auto;overscroll-behavior:contain}
+.rep h2{font:800 10.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+.rep h2 b{font:800 13px var(--mono);letter-spacing:-.02em;color:var(--or);margin-left:4px}
+.rep .x{position:absolute;right:6px;top:4px;background:none;border:0;color:var(--dim);font-size:20px;line-height:1;width:30px;height:30px;border-radius:7px}
+.rep .x:hover{color:var(--or)}
+.rep dl{display:grid;gap:8px;margin:0}
+.rep .r{display:grid;grid-template-columns:86px 1fr;gap:10px;align-items:baseline}
+.rep dt{font:700 9.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.rep dd{margin:0;font:700 13px var(--mono);color:var(--fg);min-width:0}
+.rep dd small{display:block;font:500 11px var(--sans);color:var(--dim);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rep .pool{font:700 13px var(--sans);color:var(--fg);background:none;border:0;border-bottom:1px dotted var(--mute);padding:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rep .pool:hover,.rep .pool[aria-pressed="true"]{color:var(--or3);border-bottom-color:var(--or3)}
+.rep .bar{display:block;height:5px;border-radius:3px;background:var(--line2);margin:5px 0 3px;overflow:hidden}
+.rep .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--or),var(--or3));border-radius:3px}
+.rep h3{font:700 9.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:12px 0 5px;padding-top:10px;border-top:1px solid var(--line)}
+.rep .big{list-style:none;padding:0;margin:0;display:grid;gap:2px}
+.rep .big button{width:100%;display:grid;grid-template-columns:12px 1fr auto auto;gap:9px;align-items:center;background:none;border:0;border-radius:6px;padding:5px 6px;margin:0 -6px;color:var(--dim);font:11.5px var(--mono);text-align:left;box-sizing:content-box}
+.rep .big button:hover,.rep .big button:focus-visible{background:var(--panel2);color:var(--fg)}
+.rep .big .sq{width:11px;height:11px;border-radius:2px}
+.rep .big code{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rep .big .none{font:11.5px var(--sans);color:var(--mute);padding:4px 0}
+/* pool resaltado en la tira de confirmados */
+#history.pooling .blk:not(.hl){opacity:.36}
+.blk.hl{border-color:var(--or3)}
+.blk.hl::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;border-radius:2px;background:var(--or3)}
 .blockl.side #blk-img{margin-left:0}
 /* móvil: la etiqueta del bloque va a su izquierda, en columna */
 .blockl.side h2{flex-wrap:wrap;height:auto;gap:7px 8px}
@@ -766,6 +807,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .row{gap:18px}
   /* móvil: la guía va sobre el mosaico del mempool, bajo sus rótulos; ni la cabecera del bloque ni un botón quedan debajo */
   #guide{left:10px;right:10px;top:78px;bottom:auto;width:auto}#guide .keys{display:none}
+  .rep{left:10px;right:10px;top:78px;bottom:auto;width:auto;max-height:calc(100% - 88px)}.rep .x{width:40px;height:40px}
   @media (max-height:600px){#guide{top:46px;padding-top:9px;padding-bottom:8px}#guide ul{gap:6px}}      /* pantalla muy baja: sube sobre la fila «ENTRANDO» */
   .queue{display:none}
   /* la vista de transacción es una hoja que sube desde abajo; lo de detrás se atenúa */
