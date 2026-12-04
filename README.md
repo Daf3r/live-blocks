@@ -99,8 +99,9 @@ ni se sube a ningún sitio (ver *Privacidad*).
 
 `?kiosk=1` (o Herramientas → Ver → Modo kiosco) deja la pantalla limpia para una tele o un tótem: sin
 menús, guía ni diálogos, con un reloj discreto y el cursor escondido a los 3 s. En pantallas grandes
-todo crece a la vez (1080p ≈ ×1,25, 4K ≈ ×2,45) y en vertical el pie va en dos filas. Se sale con
-**Esc** o **manteniendo pulsado** algo más de un segundo. Mientras dura no se escribe nada en el
+todo crece a la vez (1080p ≈ ×1,25, 4K ≈ ×2,45) y en vertical el pie va en dos filas. Para salir: al
+mover el ratón o tocar la pantalla aparece el botón **✕ Salir del kiosco** (se esconde solo a los 3 s);
+también valen **Esc** y **mantener pulsado** algo más de un segundo. Mientras dura no se escribe nada en el
 navegador (lo ya guardado, como tu servidor o la paleta, sí se usa), el nombre del servidor no sale
 en pantalla y, si se queda sin conexión, reintenta sola cada minuto.
 

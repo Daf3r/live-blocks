@@ -1561,23 +1561,32 @@ advisor = createAdvisor({
 // Sin menús, guía ni diálogos; reloj discreto; el cursor se esconde a los 3 s. Se sale con Esc o
 // manteniendo pulsado ~1,2 s (vuelve a la misma página sin ?kiosk).
 if (kiosk) {
-  document.body.classList.add('kiosk', 'idle');
+  document.body.classList.add('kiosk');
   const exit = () => { const q = new URLSearchParams(location.search); q.delete('kiosk'); location.assign(pageUrl(q)); };
   const ck = $('kclock'), tick = () => { const d = new Date(); setText(ck, `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
   ck.hidden = false; tick(); setInterval(tick, 1000);
-  let idleT = 0, holdT = 0, hx = 0, hy = 0;
+  // Salida a la vista: un botón que aparece al mover el ratón o tocar y se va a los 3 s. Va fijo
+  // sobre la página (no mueve nada) y mientras está escondido no se puede pulsar: el primer toque
+  // solo lo enseña.
+  const out = el('button', '', '✕ Salir del kiosco'); out.id = 'kexit'; out.type = 'button';
+  let idleT = 0, holdT = 0, hx = 0, hy = 0, shownByTap = -1e9;
+  out.onclick = () => { if (performance.now() - shownByTap > 500) exit(); };   // el toque que lo enseña no lo pulsa
+  document.body.append(out);
   const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); };
   addEventListener('pointermove', ev => { wake(); if (holdT && Math.hypot(ev.clientX - hx, ev.clientY - hy) > 12) { clearTimeout(holdT); holdT = 0; } }, { passive: true });
-  addEventListener('pointerdown', ev => { wake(); hx = ev.clientX; hy = ev.clientY; clearTimeout(holdT); holdT = setTimeout(exit, 1200); }, { passive: true });
+  addEventListener('pointerdown', ev => { if (document.body.classList.contains('idle')) shownByTap = performance.now(); wake(); hx = ev.clientX; hy = ev.clientY; clearTimeout(holdT); holdT = setTimeout(exit, 1200); }, { passive: true });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { clearTimeout(holdT); holdT = 0; }, { passive: true });
   addEventListener('contextmenu', ev => ev.preventDefault());           // la pulsación larga en táctil no abre el menú
   // el teclado no abre nada: solo Esc (y los atajos del navegador: recargar, pantalla completa…)
   addEventListener('keydown', ev => {
     if (ev.key === 'Escape') { exit(); return; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey || /^F\d+$/.test(ev.key)) return;
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === out) return;      // el botón de salir sí se pulsa
     ev.preventDefault(); ev.stopImmediatePropagation();
+    if (ev.key === 'Tab') { wake(); out.focus(); }                                // el foco solo puede ir ahí
   }, true);
-  setTimeout(() => note('Modo kiosco · Esc o mantén pulsado para salir'), 1200);
+  wake();
+  setTimeout(() => note('Modo kiosco · para salir: mueve el ratón o toca y pulsa «✕ Salir», o Esc'), 1200);
 }
 
 document.addEventListener('keydown', ev => {
