@@ -21,7 +21,7 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
   function build() {
     const u = { root: el('div', 'fw') };
     u.top = el('p', 'fw-top'); u.list = el('div', 'fw-list'); u.list.setAttribute('role', 'list');
-    u.empty = el('p', 'fw-empty', 'Abre una tx y pulsa «☆ Seguir», o pega su txid en el buscador.');
+    u.empty = el('p', 'fw-empty', 'Nada que vigilar todavía: abre una tx y pulsa «☆ Seguir», o pega su txid en el buscador.');
     u.csv = btn('fw-a', 'Exportar CSV'); u.done = btn('fw-a', 'Quitar confirmadas'); u.wipe = btn('fw-a', 'Vaciar');
     u.acts = el('div', 'fw-acts', null, u.csv, u.done, u.wipe);
     u.csv.onclick = () => { save(`live-blocks-seguidas-${new Date().toISOString().slice(0, 10)}.csv`, watchCsv(watch.list.map(w => ({ ...w, gone: w.st === 'gone' }))), 'text/csv'); say('CSV guardado en tu equipo ✓'); };

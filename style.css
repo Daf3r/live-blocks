@@ -139,6 +139,7 @@ body>header:has(.q-rec:not([hidden])):focus-within{z-index:4}      /* en móvil 
 .q-rec-h span{font:10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
 .q-rec-x{border:0;background:none;color:var(--dim);font:600 11.5px var(--sans);padding:4px 8px;min-height:28px;border-radius:6px;text-decoration:underline;text-underline-offset:3px}
 .q-rec-i{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:32px;padding:5px 8px;border:0;border-radius:7px;background:none;color:var(--fg);font:12.5px var(--mono);text-align:left;white-space:nowrap}
+.q-rec-0{padding:5px 8px;font:12px var(--sans);color:var(--mute)}
 .q-rec-i small{font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .q-rec-i:hover,.q-rec-i:focus-visible,.q-rec-x:hover,.q-rec-x:focus-visible{background:var(--panel2);color:var(--or);outline:none}
 @media (pointer:coarse){.q-rec-i{min-height:44px;font-size:14px}.q-rec-x{min-height:40px;padding:4px 12px}}

@@ -1983,8 +1983,12 @@ function recList() { try { const a = JSON.parse(store.get('lb.recent') || '[]');
 function recAdd(v) { if (demo || !recOk(v)) return; store.set('lb.recent', JSON.stringify([v, ...recList().filter(x => x !== v)].slice(0, REC_MAX))); }
 function recShow() {
   const list = $('q').value ? [] : recList();
-  qRec.hidden = !list.length;
-  if (!list.length) { qRec.replaceChildren(); return; }
+  if (!list.length) {                                  // sin recientes: una línea que dice qué se puede buscar (no en la demo, que no las guarda)
+    qRec.hidden = demo || kLock || !!$('q').value;
+    qRec.replaceChildren(el('p', 'q-rec-0', 'Sin búsquedas aún: prueba un txid o una altura.'));
+    return;
+  }
+  qRec.hidden = false;
   const wipe = el('button', 'q-rec-x', 'Borrar'); wipe.type = 'button'; wipe.title = 'Borrar las búsquedas recientes de este navegador';
   wipe.onclick = () => { store.del('lb.recent'); recShow(); $('q').focus(); };
   qRec.replaceChildren(el('div', 'q-rec-h', null, el('span', '', 'Recientes'), wipe), ...list.map(v => {
