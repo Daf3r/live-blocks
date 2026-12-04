@@ -993,20 +993,22 @@ function setPool(name) {
   if (hlPool) { const [n, all] = poolCount(hlPool); note(`${hlPool}: ${n} de los últimos ${all} bloques`); $('history').querySelector('.hl')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
 // Comparador: el otro bloque sale de la cadena o de los pocos que se han pedido para comparar.
+// El mosaico de un bloque que aún no se ha abierto: se pide (una petición, la misma que al abrirlo) y se maqueta.
+async function loadThumb(meta) {
+  try {
+    const txs = await summary(meta);
+    if (!txs?.length || txs[0].unknown) return false;
+    await new Promise(r => setTimeout(r));
+    if (!meta.thumb) { meta.thumb = scene.layout(txs); fetched.delete(meta.id); delete meta.raw; }
+    return true;
+  } catch { return false; }
+}
 const vsMem = new Map();
 compare = createCompare({
   find: h => (h == null ? null : chain.find(b => b.height === h) || vsMem.get(h) || null),
   canFetch: !demo,
   fetch: async h => { const m = await src.fetchBlockAt(h); if (m) { vsMem.delete(h); vsMem.set(h, m); cap(vsMem, 4); } return m; },
-  mosaic: async meta => {
-    try {
-      const txs = await summary(meta);
-      if (!txs?.length || txs[0].unknown) return false;
-      await new Promise(r => setTimeout(r));
-      meta.thumb = scene.layout(txs); fetched.delete(meta.id); delete meta.raw;
-      return true;
-    } catch { return false; }
-  },
+  mosaic: meta => loadThumb(meta),
   draw: drawThumb, tip: () => chain[0]?.height ?? null,
   // el enlace lleva solo las dos alturas: ni el servidor ni nada más
   link: (a, b) => (demo ? null : `${location.origin}${location.pathname}?block=${a.height}&vs=${b.height}`),
@@ -1119,14 +1121,15 @@ function drawThumb(cv, meta) {
 function feeProfile(c, W, H, range, fill, alpha) {
   const h = H * Math.max(0.05, Math.min(1, fill));
   if (!range?.length) { c.fillStyle = '#2a1a08'; c.fillRect(0, 0, W, h); return; }
-  const stops = [1, 0.9, 0.75, 0.5, 0.25, 0.1, 0];
-  const g = c.createLinearGradient(0, 0, 0, h);
-  const r = [...range].sort((a, b) => b - a);
-  stops.forEach((s, i) => g.addColorStop(1 - s, rgb(feeColor(r[Math.min(r.length - 1, Math.round((1 - s) * (r.length - 1)))]))));
-  c.globalAlpha = alpha; c.fillStyle = g; c.fillRect(0, 0, W, h); c.globalAlpha = 1;
-  c.fillStyle = 'rgba(0,0,0,0.25)';                 // textura de rejilla
-  for (let x = W / 10; x < W; x += W / 10) c.fillRect(Math.round(x), 0, 1, h);
-  for (let y = H / 10; y < h; y += H / 10) c.fillRect(0, Math.round(y), W, 1);
+  // franjas, no cuadrados: es un resumen (percentiles de fee), no el mosaico del bloque
+  const r = [...range].sort((a, b) => b - a), n = Math.min(7, r.length), bh = h / n;
+  c.globalAlpha = alpha;
+  for (let i = 0; i < n; i++) {
+    c.fillStyle = rgb(feeColor(r[Math.round(i * (r.length - 1) / Math.max(1, n - 1))]));
+    const y0 = Math.round(i * bh), y1 = Math.round((i + 1) * bh);
+    c.fillRect(0, y0, W, Math.max(1, y1 - y0 - (i < n - 1 ? 1 : 0)));
+  }
+  c.globalAlpha = 1;
 }
 
 // Tarjeta de bloque (miniatura + 2 líneas; lo demás, en su tooltip). Las tarjetas se crean una vez y se actualizan en
@@ -1145,7 +1148,7 @@ const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 const flipEase = 'cubic-bezier(.2,.9,.25,1)';
 
 const cards = new Map();                                   // id del bloque → tarjeta
-let lastTop = null, lastActive = null;
+let lastTop = null, lastActive = null, thumbT = 0, thumbBusy = false;
 function renderHistory() {
   const box = $('history');
   const was = !reduce.matches && box.children.length ? [...box.children].map(el => [el, cssBox(el).left]) : null;
@@ -1156,6 +1159,19 @@ function renderHistory() {
       c.el.dataset.id = m.id;
       c.el.onclick = () => { const cur = chain.find(h => h.id === m.id); if (cur && cur.id !== viewing?.id) showBlock(cur); };
       c.el.addEventListener('animationend', () => c.el.classList.remove('new'));
+      // Los bloques sin abrir enseñan su perfil de fees (franjas). Al detener el ratón encima se trae
+      // su mosaico de verdad: de uno en uno y con la misma petición que haría el clic.
+      c.el.addEventListener('pointerenter', ev => {
+        if (ev.pointerType !== 'mouse' || kLock) return;
+        clearTimeout(thumbT);
+        thumbT = setTimeout(() => {
+          const cur = chain.find(h => h.id === m.id);
+          if (!cur || cur.thumb || cur.stale || thumbBusy) return;
+          thumbBusy = true;
+          loadThumb(cur).then(ok => { thumbBusy = false; if (ok) renderHistory(); });
+        }, 350);
+      });
+      c.el.addEventListener('pointerleave', () => clearTimeout(thumbT));
       c.l1.className = 'ago';
       c.mark = el('i', 'hm'); c.mark.hidden = true; c.el.append(c.mark);
       cards.set(m.id, c);
