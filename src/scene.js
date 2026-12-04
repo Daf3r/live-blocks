@@ -1334,11 +1334,12 @@ export class Scene {
       const lg = F.v ? c.createLinearGradient(o - r, 0, o + r, 0) : c.createLinearGradient(0, o - r, 0, o + r), a = Math.sin(Math.PI * p);
       lg.addColorStop(0, 'rgba(255,214,150,0)'); lg.addColorStop(0.5, `rgba(255,232,190,${0.9 * a})`); lg.addColorStop(1, 'rgba(255,214,150,0)');
       c.save();
-      c.globalCompositeOperation = 'lighter'; c.shadowColor = '#ffb347'; c.shadowBlur = 10 * a;
-      c.strokeStyle = lg; c.lineWidth = 2;
+      c.strokeStyle = lg;                          // sin shadowBlur ni mezcla: a 4K costaban tres fotogramas de cada cuatro
       c.beginPath();
       if (F.v) { c.moveTo(Math.max(P.x, o - r), e); c.lineTo(Math.min(P.x + P.w, o + r), e); } else { c.moveTo(e, Math.max(P.y - 4, o - r)); c.lineTo(e, Math.min(P.y + P.h + 4, o + r)); }
-      c.stroke(); c.restore();
+      c.globalAlpha = 0.25; c.lineWidth = 7; c.stroke();       // halo
+      c.globalAlpha = 1; c.lineWidth = 2; c.stroke();
+      c.restore();
     }
     c.font = '600 10px ui-sans-serif, system-ui, sans-serif';
     c.textBaseline = 'middle';
