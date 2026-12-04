@@ -113,7 +113,12 @@ export class Scene {
     if (!v) {
       const top = LABEL + D, availH = H - top - PAD - 4;
       const maxW = Math.min(W * 0.46, W - 2 * PAD - GAP - D - 160);
-      cell = Math.max(0.5, Math.min(maxW, availH) / BLOCK_COLS);      // móvil apaisado: pequeño, pero entero
+      // El bloque cede algo de ancho (como mucho un 12 %) para que, con el próximo bloque lleno, a la
+      // izquierda quede hueco (~220 px) donde contar la cola: la franja ocupa ≈ lado²/alto y ~55 px
+      // más de pasillo y muestra; lado² / alto + lado ≤ ancho − lo fijo.
+      const a0 = Math.min(maxW, availH), room = W - 2 * PAD - GAP - D - 275;
+      const fit = room > 0 ? availH / 2 * (Math.sqrt(1 + 4 * room / availH) - 1) : 0;
+      cell = Math.max(0.5, (flat ? a0 : Math.max(a0 * 0.88, Math.min(a0, fit))) / BLOCK_COLS);      // móvil apaisado: pequeño, pero entero
       const area = cell * BLOCK_COLS;
       this.slot = { x: W - PAD - D - area, y: top, w: area, h: area };
       this.poolRect = { x: PAD, y: top, w: this.slot.x - GAP - PAD, h: availH };

@@ -1179,13 +1179,15 @@ function poolLabel() {
   // «EN ESPERA» asoma por encima de una cola fina
   const fh = !F ? 0 : !scene.vertical ? $('feed').offsetHeight
     : scene.frontier && st.out ? Math.max(0, F.y + F.h - (scene.frontier.edge - 18)) : 0;
-  const show = mem && F && st.total && (scene.vertical ? F.h - fh >= 32 && F.w > 200 : F.w > 170 && F.h - fh > 110);
+  // escritorio con el hueco estrecho: versión mínima (dos líneas cortas, sin barra) antes que nada
+  const slim = !scene.vertical && !!F && F.w <= 170;
+  const show = mem && F && st.total && (scene.vertical ? F.h - fh >= 32 && F.w > 200 : F.w > 84 && F.h - fh > (slim ? 60 : 110));
   deep.hidden = !show;
   if (show) {
     Object.assign(deep.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h - fh + 'px' });
-    deep.classList.toggle('vert', scene.vertical);
+    deep.classList.toggle('vert', scene.vertical); deep.classList.toggle('slim', slim);
     const H = F.h - fh, clean = scene.projMode && (Math.max(0, mem.count - st.total) < 50 || Math.max(0, mem.vsize - st.bandVsize) < 50_000);
-    const qh = !clean && (!scene.vertical || H >= 78) && renderQh(F.w, scene.projMode ? st.bandVsize : 0);
+    const qh = !clean && !slim && (!scene.vertical || H >= 78) && renderQh(F.w, scene.projMode ? st.bandVsize : 0);
     if (!qh) $('qh').hidden = true;
     deep.classList.toggle('one', scene.vertical && H < (qh ? 126 : 96));       // poco alto: una sola línea
     const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
@@ -1195,7 +1197,7 @@ function poolLabel() {
       : rest < 50 || restVs < 50_000        // casi vacío: todo lo que espera cabe en el próximo bloque
       ? [el('b', '', '✓ MEMPOOL LIMPIO'), el('span', '', 'todo cabe en el próximo bloque')]
       : [el('b', '', arrow + ' +', num(rest), ' txs'),
-        nb < 1 ? el('span', '', 'menos de 1 bloque de cola') : el('span', '', '≈ ', num(nb), ` ${nb === 1 ? 'bloque' : 'bloques'} de cola`)]);
+        nb < 1 ? el('span', '', slim ? '< 1 bloque' : 'menos de 1 bloque de cola') : el('span', '', '≈ ', num(nb), ` ${nb === 1 ? 'bloque' : 'bloques'}${slim ? '' : ' de cola'}`)]);
   }
   if (!show) $('qh').hidden = true;
   const empty = !scene.pool.size;

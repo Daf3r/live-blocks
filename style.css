@@ -275,6 +275,7 @@ body.stale :is(.stats dd,#projected,#history){opacity:.5}
 .qh.dom p.t{color:var(--mute);margin-top:-2px}
 #deep.one>div:not(.qh){flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 10px;padding:2px 8px}
 #deep.one>.qh{margin-top:2px;padding-bottom:2px}
+#deep.slim>div:not(.qh){padding:0 4px}#deep.slim>div:not(.qh) b{font-size:11px;letter-spacing:0;white-space:nowrap}#deep.slim>div:not(.qh) span{font-size:10.5px;white-space:nowrap}
 #deep>div:not(.qh) b{font:800 13px var(--sans);letter-spacing:.02em;color:var(--or)}
 #deep b .num{font-size:14px}
 #deep span .num{color:var(--fg);font-weight:700}
