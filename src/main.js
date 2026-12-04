@@ -526,8 +526,8 @@ src.on('price', p => {
   usd = p.USD;
   const sats = Math.round(1e8 / usd);
   $('st-moscow').hidden = false;
-  $('s-moscow').textContent = sats >= 10000 ? nf.format(sats) : `${Math.floor(sats / 100)}:${String(sats % 100).padStart(2, '0')}`;
-  $('st-moscow').title = `Sats por dólar: 1 $ = ${nf.format(sats)} sats (precio de ${hostTxt()})`;
+  $('s-moscow').textContent = nf.format(sats);
+  $('st-moscow').title = `«Moscow time»: 1 $ = ${nf.format(sats)} sats (precio de ${hostTxt()})`;
   if (first && viewing?.thumb && !scene.flight) blockLabel(viewing);   // añade el ≈ USD a la cabecera
   advisor?.update();
 });

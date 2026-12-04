@@ -66,7 +66,7 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   si pulsas «↓ Mosaico». «Copiar enlace» da `?block=A&vs=B`: las dos alturas y nada más, nunca el
   servidor. En móvil va apilado; con la pantalla bloqueada no se abre.
 - **Cabecera**: altura y tiempo desde el último bloque, mempool, ritmo de entrada, fee para el próximo
-  bloque y para ~1 h, bloques hasta el halving y *Moscow time* si el servidor da precio. Los detalles
+  bloque y para ~1 h, bloques hasta el halving y sats por dólar (*Moscow time*) si el servidor da precio. Los detalles
   están en los tooltips.
 - **Color**: escala logarítmica de 0,1 a 100+ sat/vB (índigo → magenta → naranja → amarillo). La
   leyenda marca el corte del próximo bloque y la fee de la tx bajo el cursor, y es **interactiva**:
