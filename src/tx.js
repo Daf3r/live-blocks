@@ -13,6 +13,8 @@ import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
 import { analyze, beyondTargets } from './privacy.js';
 import { nf, fix, fmtRate, fmtBTC, fmtUSD, ago, fmtDate, subsidy, pageUrl } from './format.js';
+import { cpfpChild } from './calc.js';
+const CHILD_VB = 140;      // una hija típica: una entrada y una salida SegWit
 
 const MAX_IO = 17;                    // cuadrados por lado; el resto se agrupa en uno «+N» (18 = 3 filas de 6)
 const SQ = 50;                        // lado en px del cuadrado de mayor valor
@@ -541,8 +543,9 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       const inp = h('input', { type: 'range', min: '0', max: '1000', step: '1', value: '0', 'aria-label': 'Fee hipotética, en sat/vB' });
       const out = h('p', { class: 'wi-o', 'aria-live': 'polite' }), cost = h('p', { class: 'wi-c' });
       const next = h('button', { type: 'button', class: 'pv-bb', text: 'Lo justo para el próximo bloque' });
+      const cp = h('p', { class: 'wi-c wi-k' });
       const note = h('p', { class: 'pv-note' });
-      const w = c.wi = { inp, out, cost, next, note, rate: null, root: h('details', { class: 'tx-more wi' }, h('summary', { text: '¿Y si sube la fee?' }), h('div', { class: 'wi-b' }, inp, out, cost, next, note)) };
+      const w = c.wi = { inp, out, cost, cp, next, note, rate: null, root: h('details', { class: 'tx-more wi' }, h('summary', { text: '¿Y si sube la fee?' }), h('div', { class: 'wi-b' }, inp, out, cost, cp, next, note)) };
       inp.oninput = () => { if (cur === c) { w.rate = Math.max(w.v.eff, posFee(+inp.value / 1000)); paintIf(c); } };
       next.onclick = () => { if (cur === c) { w.rate = w.just; paintIf(c); inp.focus({ preventScroll: true }); } };
       w.root.ontoggle = () => { if (cur !== c) return; if (w.root.open && w.rate == null) w.rate = w.just ?? w.v.eff; paintIf(c); if (w.root.open) w.root.scrollIntoView({ block: 'nearest' }); };
@@ -555,7 +558,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const w = c.wi, v = w.v, P = proj(), cut = P[0]?.feeRange[0], u = usd();
     w.just = cut > v.eff ? Math.ceil(cut * 100) / 100 : null;                       // lo mínimo que hoy entra en el próximo
     w.next.hidden = w.just == null;
-    w.note.textContent = 'Solo es un cálculo: aquí no se firma ni se envía nada.' + (v.rbf ? '' : ' Sin RBF, la subida la pagaría una hija (CPFP), que también ocupa.');
+    w.note.textContent = 'Solo es un cálculo: aquí no se firma ni se envía nada.' + (v.rbf ? '' : ' Sin RBF, la subida la pagaría una hija (CPFP).');
     if (!w.root.open) { onRate?.(null); return; }
     const rate = Math.max(v.eff, w.rate ?? v.eff), same = rate <= v.eff * 1.0005;
     const { i, n, rest, deep } = place(rate, P);
@@ -569,6 +572,14 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     w.out.replaceChildren(same ? 'Lo que paga ahora, ' : 'Con ', h('b', { class: 'num', text: fmtRate(rate) }), ' sat/vB: ', h('b', { text: where }));
     w.cost.hidden = same;
     w.cost.replaceChildren(h('b', { class: 'num', text: `+${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : '', ' de más · ', h('span', { class: 'num', text: `${nf.format(total)} sats` }), ' en total');
+    // Asistente CPFP: si no puedes (o no quieres) reemplazarla, lo que debería pagar una hija que gaste
+    // una de sus salidas para que el conjunto llegue a esa fee. Cuenta también los padres que aún esperan.
+    const anc = (c.cpfp?.ancestors || []).filter(a => a.fee >= 0 && a.weight > 0);
+    const pack = { fee: v.fee + anc.reduce((t, a) => t + a.fee, 0), vsize: v.vsize + anc.reduce((t, a) => t + Math.ceil(a.weight / 4), 0) };
+    const kid = same ? null : cpfpChild(pack, rate, CHILD_VB);
+    w.cp.hidden = !kid;
+    if (kid) w.cp.replaceChildren('Con una hija (CPFP) de ~', h('span', { class: 'num', text: String(CHILD_VB) }), ' vB: debería pagar ≈ ', h('b', { class: 'num', text: `${fmtRate(kid.rate)} sat/vB` }),
+      ' (', h('span', { class: 'num', text: `${nf.format(kid.fee)} sats` }), u ? `, ${fmtUSD(kid.fee / 1e8 * u)}` : '', ')', anc.length ? `, contando ${anc.length === 1 ? 'su padre' : `sus ${anc.length} padres`} sin confirmar.` : '.');
     onRate?.(same ? null : rate);
   }
 
