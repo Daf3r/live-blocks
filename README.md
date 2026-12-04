@@ -78,6 +78,11 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   los recientes («el más caro de los últimos 15 bloques»: solo se compara con los que hay en memoria,
   y así se dice). Sale de la altura y de cifras que ya se tienen: no pide ni guarda nada. Se apagan
   en Herramientas → Ajustes → Hitos; con la pantalla bloqueada no salen.
+  Con el mismo interruptor, y solo cuando el bloque llega **en vivo** (nunca al abrir la página ni en
+  la demo), una nota si viene **casi vacío** (menos del 35 % del peso máximo), **muy tarde** (más de
+  60 min tras el anterior) o **muy pronto** (menos de 60 s), con una frase que explica por qué es
+  normal. Una por bloque; si el bloque ya tiene un hito, manda el hito. Los tiempos son los que
+  declaran los propios bloques.
 - **Cometas**: cuando entra una tx que se sale de lo normal —paga 20 veces la mediana del próximo
   bloque (y al menos 10 sat/vB) o pesa 100 kvB o más— cruza el mempool una estela fina hasta su
   hueco y una nota lo dice («Entra a 311 sat/vB: ×31 la mediana del próximo bloque»). Como mucho una

@@ -20,7 +20,7 @@ import { createReport } from './report.js';
 import { verifyBlock } from './verify.js';
 import { replayPlan } from './replay.js';
 import { createCompare } from './compare.js';
-import { milestones } from './hitos.js';
+import { milestones, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { createVideo } from './video.js';
 import { createSound } from './sound.js';
@@ -1142,7 +1142,10 @@ function setHitos(on) { hitos = !!on; if (hitos) store.del('lb.hitos'); else sto
 function arrive(b) {
   clearTimeout(hitoT);
   const hs = hitosOf(b);                                   // la nota espera a que se vaya el rótulo del bloque
+  // sin hito, y solo en vivo: una nota si el bloque llega casi vacío, muy tarde o muy pronto (hitos.js)
+  const odd = hs.length || !hitos || kLock ? null : oddBlock(b, chain.find(h => h.height === b.height - 1 && !h.stale), { demo });
   if (hs.length) hitoT = setTimeout(() => { if (!document.hidden && !kLock && hitos && chain[0]?.id === b.id) { note('◆ ' + hs[0]); sound.play('hito'); } }, 7600);
+  else if (odd) hitoT = setTimeout(() => { if (!document.hidden && !kLock && hitos && chain[0]?.id === b.id) note(oddText(odd), 7000); }, 7600);
   holding = true; holdToken = token + 1;           // la plantilla espera a que el bloque esté dibujado
   clearTimeout(holdTimer); holdTimer = setTimeout(release, 25000);
   celebrate(b);
@@ -2281,14 +2284,14 @@ narrow.addEventListener('change', queueFit);
 queueFit();
 
 let noteTimer;
-function note(msg) {
+function note(msg, ms = 4200) {
   const n = $('note');
   n.textContent = msg; n.hidden = false;
   // en vertical va al pie del mosaico del mempool: ahí solo tapa cuadrados, ni la etiqueta del bloque ni la escala de fees
   const P = scene.vertical && !kiosk && scene.poolRect, C = P && $('scene').getBoundingClientRect();
   n.classList.toggle('low', !!P); if (P) n.style.setProperty('--y', Math.round(C.top + P.y + P.h - 8) + 'px');
   n.classList.remove('go'); void n.offsetWidth; n.classList.add('go');
-  clearTimeout(noteTimer); noteTimer = setTimeout(() => { n.hidden = true; }, 4200);
+  clearTimeout(noteTimer); noteTimer = setTimeout(() => { n.hidden = true; }, ms);
 }
 
 // ---------- atajos ----------

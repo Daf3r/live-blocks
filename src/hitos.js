@@ -26,3 +26,26 @@ export function milestones(meta, recent = []) {
   }
   return out;
 }
+
+// Bloque fuera de lo corriente al llegar en vivo: casi vacío (< 35 % del peso máximo), muy lento
+// (> 60 min desde el anterior) o muy rápido (< 60 s). → { kind, pct, gap } o null. Uno por bloque:
+// casi vacío gana a lento, y lento a rápido. Nunca con el bloque del arranque (live = false), en la
+// demo, en un reorg o sin el bloque justo anterior. Los tiempos son los que declaran los bloques.
+export const ODD = { low: 35, slow: 3600, fast: 60 };
+export function oddBlock(b, prev, { live = true, demo = false } = {}) {
+  if (!live || demo || !b || b.stale || b.reorg || !Number.isInteger(b.height)) return null;
+  const pct = num(b.weight) != null && b.weight > 0 ? Math.min(100, b.weight / 4e4) : null;
+  const near = prev && !prev.stale && prev.height === b.height - 1 && num(prev.timestamp) && num(b.timestamp);
+  const gap = near ? b.timestamp - prev.timestamp : null;                   // puede salir negativo: la hora la pone el minero
+  if (pct != null && pct < ODD.low) return { kind: 'vacio', pct, gap };
+  if (gap != null && gap > ODD.slow) return { kind: 'lento', pct, gap };
+  if (gap != null && gap >= 0 && gap < ODD.fast) return { kind: 'rapido', pct, gap };
+  return null;
+}
+// La frase (14 palabras o menos, sin dramatizar): qué ha pasado y por qué es normal.
+export function oddText(o) {
+  if (!o) return '';
+  if (o.kind === 'vacio') return `Bloque casi vacío (${o.pct < 1 ? '<1' : Math.round(o.pct)} % lleno): a veces el minero incluye pocas txs.`;
+  if (o.kind === 'lento') return `${Math.round(o.gap / 60)} min desde el bloque anterior. Es normal: minar es cuestión de azar.`;
+  return `${Math.round(o.gap)} s tras el bloque anterior. Es azar: la media son 10 min.`;
+}
