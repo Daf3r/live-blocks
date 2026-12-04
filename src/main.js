@@ -802,10 +802,23 @@ function setZone(on) {
   renderHistory(); kTick();
   document.querySelectorAll('.ago[data-ts]').forEach(n => { if (n.title) n.title = fmtDate(+n.dataset.ts); });
 }
+// «Instalar app»: solo si el navegador lo ofrece (beforeinstallprompt); el diálogo es el suyo.
+let installEv = null;
+addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installEv = ev; tools?.refresh(); });
+addEventListener('appinstalled', () => { installEv = null; tools?.refresh(); });
+async function installApp() {
+  const ev = installEv;
+  if (!ev || kLock) return;
+  installEv = null;
+  try { await ev.prompt(); } catch { /* el navegador ya no lo ofrece */ }
+  tools?.refresh();
+}
 // la subvista: las mismas tres elecciones, con una línea que dice qué hace cada una
 function prefsView() {
   const box = el('div', 'pf'), diag = el('button', 'fw-a', 'Copiar diagnóstico');
   diag.type = 'button'; diag.title = 'Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda'; diag.onclick = copyDiag;
+  const inst = installEv && !kLock ? el('button', 'fw-a', 'Instalar app') : null;
+  if (inst) { inst.type = 'button'; inst.title = 'Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)'; inst.onclick = async () => { await installApp(); inst.remove(); }; }
   const draw = () => box.replaceChildren(...prefItems().flatMap(it => {
     const row = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
     row.setAttribute('role', 'group'); row.setAttribute('aria-label', it.label);
@@ -813,7 +826,7 @@ function prefsView() {
       b.onclick = () => { o.run(); draw(); box.querySelector(`[data-k="${it.label + k}"]`)?.focus(); }; seg.append(b); });
     row.append(el('span', 'tl-l', it.label), seg);
     return [row, el('p', 'pf-n', it.options[1].title + '.')];
-  }), el('div', 'fw-acts', null, diag));
+  }), el('div', 'fw-acts', null, diag, inst));
   draw();
   return box;
 }
@@ -2182,7 +2195,8 @@ tools = createTools({
       { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
       hasKeys.matches && { label: 'Atajos de teclado', keep: true, run: () => tools.show('Atajos de teclado', keysView()) },
-      { label: 'Copiar diagnóstico', note: 'sin datos personales', deep: true, run: copyDiag },      // en Preferencias (y en el filtro)
+      { label: 'Copiar diagnóstico', note: 'sin datos personales', deep: true, run: copyDiag },
+      installEv && !kLock && { label: 'Instalar app', note: 'en tu equipo', deep: true, run: installApp },      // en Preferencias (y en el filtro)
       !demo && !kLock && { label: 'Copia de seguridad', options: [
         { label: 'Guardar', act: true, run: backupSave, title: 'Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)' },
         { label: 'Restaurar…', act: true, run: backupLoad, title: 'Elige un archivo de copia de live-blocks' }] },
