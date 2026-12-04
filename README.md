@@ -266,6 +266,7 @@ reorgs, timeouts y errores en español.
   reutiliza una dirección dentro de la propia tx), el 32 % «Sin indicios», el 17 % «Buena» y el 5 %
   «Media». Versión, locktime 0 y nSequence final no cuentan como huella: los llevan entre el 20 % y
   el 90 % de las txs.
+  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
