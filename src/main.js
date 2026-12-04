@@ -275,6 +275,18 @@ function setPal(name) {
   if (!same) { paintLegend(); scene.recolor(); applyColors(); }
 }
 
+// Tema: oscuro (por defecto) o claro. La clase la pone src/theme.js antes de pintar; aquí se cambia
+// y se recuerda. La escena y la imagen para compartir no cambian: siguen oscuras.
+let theme = document.documentElement.classList.contains('light') ? 'light' : 'dark';
+const themeMeta = () => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f3f0e9' : '#050505'); document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme); };
+function setTheme(name) {
+  theme = name === 'light' ? 'light' : 'dark';
+  document.documentElement.classList.toggle('light', theme === 'light');
+  if (theme === 'light') store.set('lb.theme', 'light'); else store.del('lb.theme');
+  themeMeta();
+}
+themeMeta();
+
 // ---------- diálogo ⚙: principal, respaldo y tu propio mempool ----------
 const cfg = $('cfg'), cfgForm = cfg.querySelector('form'), cfgUrl = $('cfg-url'), cfgBk = $('cfg-backup');
 let bkTouched = false, testing = 0;
@@ -1582,6 +1594,9 @@ tools = createTools({
       { label: 'Color', options: [
         { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },
         { label: 'Adaptativo', on: colorMode === 'auto', run: () => setColorMode('auto'), title: 'El degradé se reparte entre las fees que hay ahora en el mempool' }] },
+      { label: 'Tema', options: [
+        { label: 'Oscuro', on: theme === 'dark', run: () => setTheme('dark') },
+        { label: 'Claro', on: theme === 'light', run: () => setTheme('light'), title: 'Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee' }] },
       { label: 'Paleta', options: [
         { label: 'Normal', on: pal === 'std', run: () => setPal('std'), title: 'Índigo → magenta → naranja → amarillo' },
         { label: 'Daltonismo', on: pal === 'cb', run: () => setPal('cb'), title: 'Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde' }] },

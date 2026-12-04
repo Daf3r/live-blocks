@@ -165,6 +165,14 @@ consulta al enviar. Enlaces con estado, siempre limpios:
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · con el foco
 en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` cerrar.
 
+### Tema
+
+Herramientas → **Tema**: Oscuro (por defecto) o Claro. En claro cambian la cabecera, el pie, los
+paneles y los diálogos; **la escena sigue oscura a propósito**: los colores de fee y la paleta para
+daltonismo están afinados sobre negro y ahí es donde se leen. La imagen para compartir tampoco
+cambia. El naranja y el verde se oscurecen en claro para que el texto cumpla AA. Se recuerda en
+este navegador y se aplica antes de pintar, sin parpadeo.
+
 ### Accesibilidad
 
 - **Reducir movimiento** (`prefers-reduced-motion`): sin vuelos, temblor, destellos, chispas ni
@@ -282,7 +290,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.watch` (los txid que sigues, máx.
   10), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al

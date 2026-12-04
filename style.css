@@ -8,7 +8,7 @@
   /* superficies y neutros con nombre, para que un tema pueda cambiarlos (ver «tema claro») */
   --s1:#0c0c0d;--s2:#0c0b0a;--s3:#070707;--s4:#060606;--s5:#0b0b0c;--s6:#111;--s7:#0e0e10;--s8:#080809;--sb:#2a2a2e;
   --r1:10,10,11;--r2:9,9,10;--r3:8,8,9;--r4:7,7,8;--r5:5,5,5;--hi:255,255,255;
-  --faint:#6d685f;--cool:#a7aec2;--cool2:#3a3f4d;--err2:#ff9a8c;
+  --faint:#6d685f;--cool:#a7aec2;--cool2:#3a3f4d;--err2:#ff9a8c;--onor:#120800;--w1:24,15,6;--or4:#c2793a;
 }
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
@@ -75,7 +75,7 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .dot.err{background:var(--err);box-shadow:0 0 0 3px rgba(255,90,79,.22)}
 .dot.bk.on,.dot.bk.warn{background:var(--amb)}
 @keyframes beat{0%{box-shadow:0 0 0 0 rgba(70,212,131,.5)}70%,100%{box-shadow:0 0 0 8px rgba(70,212,131,0)}}
-.badge{font:800 10px var(--sans);letter-spacing:.08em;color:#120800;background:var(--or);padding:3px 7px;border-radius:4px;white-space:nowrap}
+.badge{font:800 10px var(--sans);letter-spacing:.08em;color:var(--onor);background:var(--or);padding:3px 7px;border-radius:4px;white-space:nowrap}
 
 .stats{display:flex;gap:22px;flex:1;min-width:0;overflow:hidden}
 .st{display:flex;flex-direction:column;flex:0 0 auto;white-space:nowrap}
@@ -196,7 +196,7 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .seal.old{color:var(--dim);border-color:var(--line2);box-shadow:none}
 .seal.stamp{animation:stamp .55s cubic-bezier(.2,1.5,.4,1)}
 @keyframes stamp{0%{transform:scale(2.6) rotate(-14deg);opacity:0}100%{transform:rotate(-4deg);opacity:1}}
-#back{pointer-events:auto;font:700 10px var(--mono);letter-spacing:.04em;color:#120800;background:var(--or);border:0;border-radius:4px;padding:3px 8px}
+#back{pointer-events:auto;font:700 10px var(--mono);letter-spacing:.04em;color:var(--onor);background:var(--or);border:0;border-radius:4px;padding:3px 8px}
 #back:hover{background:var(--or2)}
 .blockl:not(.side) #back span{display:none}      /* en línea solo «⟲»: con ‹ ›, «Informe» e «Imagen» no cabe el texto */
 #blk-img{pointer-events:auto;margin-left:auto;font:700 10px var(--mono);letter-spacing:.04em;color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:2px 8px;transition:color .15s,border-color .15s}
@@ -261,7 +261,7 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .overlay{position:absolute;z-index:2;display:grid;place-items:center;pointer-events:none;text-align:center}
 .overlay>div{font:600 13px var(--sans);color:var(--dim);background:rgba(var(--r5),.75);border:1px solid var(--line2);border-radius:10px;padding:12px 16px;max-width:92%}
 .overlay small{display:block;font:11px var(--sans);color:var(--mute);margin-top:4px;overflow-wrap:anywhere}
-.overlay button{pointer-events:auto;margin-top:8px;background:var(--or);color:#120800;border:0;border-radius:6px;padding:5px 12px;font:700 12px var(--sans)}
+.overlay button{pointer-events:auto;margin-top:8px;background:var(--or);color:var(--onor);border:0;border-radius:6px;padding:5px 12px;font:700 12px var(--sans)}
 #pool-empty>div{animation:blink 2.4s ease-in-out infinite}
 /* mientras no hay datos: un mosaico fantasma donde irán el mempool y el bloque (rejilla de celdas,
    unas cuantas grandes y un brillo que lo recorre) */
@@ -331,7 +331,7 @@ body.stale :is(.stats dd,#projected,#history){opacity:.5}
 #banner code{color:var(--fg);font:12px var(--mono)}
 #banner .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 #banner .acts>*{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:6px 12px;font:600 12px var(--sans);color:var(--fg);text-decoration:none}
-#banner .acts>:first-child{background:var(--or);border-color:var(--or);color:#120800}
+#banner .acts>:first-child{background:var(--or);border-color:var(--or);color:var(--onor)}
 
 /* ---------- Herramientas / paleta (Ctrl+K): mismo lenguaje que el panel de tx ---------- */
 .tlp{position:absolute;right:10px;top:8px;z-index:9;width:min(330px,calc(100% - 20px));max-height:calc(100% - 16px);display:flex;flex-direction:column;outline:none;overflow:hidden;
@@ -409,7 +409,7 @@ button.tl-i:focus-visible{box-shadow:inset 0 0 0 1.5px var(--or)}
 .sgc{display:inline-flex;flex:0 0 auto;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--panel)}
 .sgc button{border:0;background:none;color:var(--dim);font:600 11.5px var(--sans);padding:6px 10px;min-height:28px;transition:background .15s,color .15s}
 .sgc button+button{border-left:1px solid var(--line2)}
-.sgc button[aria-pressed="true"]{background:var(--or);color:#120800}
+.sgc button[aria-pressed="true"]{background:var(--or);color:var(--onor)}
 .sgc button:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
 .sgc button:hover:not([aria-pressed="true"]){color:var(--fg)}
 #guide{position:absolute;right:14px;bottom:14px;z-index:5;width:286px;max-width:calc(100% - 28px);background:rgba(var(--r1),.95);
@@ -453,7 +453,7 @@ main:has(#toast:not([hidden])) #guide{opacity:.1}     /* cae un bloque: el aviso
 body>footer{display:flex;gap:22px;align-items:stretch;padding:8px 18px 10px;border-top:1px solid var(--line);background:linear-gradient(0deg,var(--bg2),var(--s4));position:relative;z-index:3}
 .legend{width:230px;flex:0 0 auto;align-self:center;font:10px var(--mono);color:var(--mute)}
 .lt{display:flex;justify-content:space-between;letter-spacing:.08em;margin-bottom:5px}
-.cut-l{display:flex;align-items:center;gap:4px;color:#c2793a}
+.cut-l{display:flex;align-items:center;gap:4px;color:var(--or4)}
 .cut-l i{width:2px;height:9px;background:var(--or);box-shadow:0 0 6px var(--or)}
 .lbar{position:relative;height:10px;cursor:crosshair;touch-action:none;outline:none}
 .lbar::before{content:"";position:absolute;inset:-8px 0}                      /* zona táctil más alta que la barra */
@@ -564,7 +564,7 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-
 dialog .acts>:first-child{margin-right:auto}
 dialog button{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:7px 12px;font:600 12px var(--sans)}
 dialog button:hover{border-color:var(--or)}
-dialog .primary{background:var(--or);border-color:var(--or);color:#120800}
+dialog .primary{background:var(--or);border-color:var(--or);color:var(--onor)}
 /* ⚙: lo plegado («Conecta tu nodo», «Qué ve tu servidor») y el diagnóstico de «Probar conexión» */
 dialog .more{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 dialog .more+.more{margin-top:12px}
@@ -623,7 +623,7 @@ dialog .about a{color:var(--dim);text-decoration:underline;text-underline-offset
 /* Panel propio: la tx como su cuadrado, su línea de vida y sus sats por dentro.
    Tipografía: mono solo para cifras y txid; rótulos y frases, en sans. */
 .txv{position:absolute;top:10px;bottom:10px;right:10px;width:min(420px,calc(100% - 20px));z-index:6;display:flex;flex-direction:column;outline:none;overflow:hidden;
-  font-family:var(--sans);background:linear-gradient(180deg,rgba(24,15,6,.97),rgba(var(--r2),.975) 30%);border:1px solid var(--line2);border-radius:14px;
+  font-family:var(--sans);background:linear-gradient(180deg,rgba(var(--w1),.97),rgba(var(--r2),.975) 30%);border:1px solid var(--line2);border-radius:14px;
   box-shadow:0 0 0 1px rgba(247,147,26,.14),0 30px 80px rgba(0,0,0,.8),0 0 70px rgba(247,147,26,.1);backdrop-filter:blur(12px)}
 .txv::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--or) 25%,var(--or3) 50%,var(--or) 75%,transparent)}
 .txv.left{right:auto;left:10px}
@@ -674,7 +674,7 @@ main.txl :is(#lbl-pool,#feed,#deep,#pool-empty),main.txr :is(#lbl-block,#blk-msg
 .txv-live i{width:6px;height:6px;border-radius:50%;background:var(--ok);animation:beat 2.4s infinite}
 .txv .ct{display:flex;align-items:center;gap:10px;font:800 9.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
 .txv .ct::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
-.txv .btn{font:700 11px var(--sans);color:#120800;background:var(--or);border:0;border-radius:6px;padding:7px 13px;white-space:nowrap;transition:background .15s,transform .15s}
+.txv .btn{font:700 11px var(--sans);color:var(--onor);background:var(--or);border:0;border-radius:6px;padding:7px 13px;white-space:nowrap;transition:background .15s,transform .15s}
 .txv .btn:hover{background:var(--or2);transform:translateY(-1px)}
 .txv .btn.sm{padding:5px 10px;font-size:10.5px}
 .tchip{font:700 9.5px var(--sans);font-style:normal;letter-spacing:.03em;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--dim);white-space:nowrap}
@@ -682,7 +682,7 @@ main.txl :is(#lbl-pool,#feed,#deep,#pool-empty),main.txr :is(#lbl-block,#blk-msg
 .tchip.utxo{color:var(--ok);border-color:rgba(70,212,131,.5);background:rgba(70,212,131,.06)}
 .tchip.spent{color:var(--or3);border-color:rgba(247,147,26,.4)}
 .tchip.op{color:#dfa9f0;border-color:rgba(169,63,189,.65);background:rgba(169,63,189,.1)}
-.tchip.sim{color:#120800;background:var(--or);border-color:var(--or)}
+.tchip.sim{color:var(--onor);background:var(--or);border-color:var(--or)}
 
 /* la tx: su cuadrado (como en el mempool), lo que paga y tres cifras */
 .tx-hero{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center}
@@ -1045,6 +1045,37 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* …salvo lo que usa una animación solo para esperar: el aviso de «va lento» sigue saliendo a los 5 s, sin moverse */
 @media (prefers-reduced-motion:reduce){.sk-t.slow{animation:skSlow .01s 5s forwards!important}}
+
+/* ---------- tema claro ----------
+   Cabecera, pie, paneles y diálogos en claro. La escena sigue siendo un escenario oscuro: los
+   colores de fee (y la paleta para daltonismo) están afinados sobre negro y ahí se quedan, así
+   que dentro de <main> vuelven los valores oscuros y solo los paneles que flotan sobre ella
+   (tx, herramientas, informe, avisos) retoman los claros. Naranja y verde se oscurecen para
+   que el texto cumpla AA sobre claro. */
+html.light,html.light main :is(.txv,.tlp,.rep,#tip,#note,#guide){
+  color-scheme:light;
+  --bg:#f3f0e9;--bg2:#ebe7de;--panel:#fff;--panel2:#f1ede5;--line:#ddd6c9;--line2:#b9b1a2;
+  --fg:#1b1813;--dim:#554f46;--mute:#6c655a;--or:#a04b00;--or2:#8c4200;--or3:#733600;--ok:#14734a;--err:#c0281d;--amb:#7d5800;
+  --s1:#fbf9f5;--s2:#f3efe8;--s3:#efebe3;--s4:#ebe7de;--s5:#f6f3ed;--s6:#fff;--s7:#f6f3ed;--s8:#f3efe8;--sb:#c7c0b2;
+  --r1:251,249,245;--r2:251,249,245;--r3:251,249,245;--r4:243,240,233;--r5:251,249,245;--hi:0,0,0;
+  --faint:#766f63;--cool:#47506b;--cool2:#b2b8c9;--err2:#b0241a;--onor:#fff;--w1:251,249,245;--or4:#8c4200;--glow:none;
+  color:var(--fg);
+}
+html.light main{
+  color-scheme:dark;
+  --bg:#050505;--bg2:#0a0a0b;--panel:#0f0f11;--panel2:#151518;--line:#1d1d21;--line2:#2b2b31;
+  --fg:#f5f1e8;--dim:#a29c91;--mute:#837e75;--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;--ok:#46d483;--err:#ff5a4f;--amb:#ffc43d;
+  --s1:#0c0c0d;--s2:#0c0b0a;--s3:#070707;--s4:#060606;--s5:#0b0b0c;--s6:#111;--s7:#0e0e10;--s8:#080809;--sb:#2a2a2e;
+  --r1:10,10,11;--r2:9,9,10;--r3:8,8,9;--r4:7,7,8;--r5:5,5,5;--hi:255,255,255;
+  --faint:#6d685f;--cool:#a7aec2;--cool2:#3a3f4d;--err2:#ff9a8c;--onor:#120800;--w1:24,15,6;--or4:#c2793a;--glow:0 0 18px rgba(247,147,26,.45);
+  background:#050505;color:var(--fg);
+}
+/* lo que en claro necesita algo más que cambiar variables */
+html.light .logo{--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;filter:none}                 /* la marca no se oscurece */
+html.light .tx-sqw{background:#0c0c0d;border-color:#0c0c0d}                              /* el cuadrado de la tx, sobre su placa oscura: su color es el dato */
+html.light :is(.ll-run,.feebar .me,.mo-tx,.fam-q,.mq){outline:1px solid rgba(0,0,0,.28);outline-offset:0}   /* una fee amarilla no se pierde sobre claro */
+html.light :is(#legend-bar,.feebar-g){box-shadow:0 0 0 1px rgba(0,0,0,.22)}
+html.light main :is(.ll-run,.feebar .me,.mo-tx,.fam-q,.mq):not(.txv *,.rep *,.tlp *){outline:0}
 
 /* ---------- más contraste (prefers-contrast: more): textos secundarios y líneas más claros, foco más grueso ---------- */
 @media (prefers-contrast:more){
