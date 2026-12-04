@@ -107,18 +107,29 @@ sin servidores, sin push y sin una petición más. El permiso de notificaciones 
 «Activar», nunca antes; sin permiso (o en iPhone, iPad y Android, donde una página no puede
 notificar) el aviso sale solo dentro de la página, y el panel lo dice. Hay un aviso por cruce: para
 volver a avisar, la fee tiene que alejarse antes un 10 % del umbral. La primera cifra tras abrir la
-página solo sitúa, no avisa. No hay alertas en la demo ni en modo kiosco.
+página solo sitúa, no avisa. No hay alertas en la demo ni con la pantalla bloqueada.
 
-### Modo kiosco
+### Modo pantalla
 
-`?kiosk=1` (o Herramientas → Ver → Modo kiosco) deja la pantalla limpia para una tele o un tótem: sin
-menús, guía ni diálogos, con un reloj discreto y el cursor escondido a los 3 s. En pantallas grandes
-todo crece a la vez (1080p ≈ ×1,25, 4K ≈ ×2,45) y en vertical el pie va en dos filas. Para salir: al
-mover el ratón o tocar la pantalla aparece el botón **✕ Salir** junto al reloj (se esconde solo a
-los 3 s); también valen **Esc** y **mantener pulsado** algo más de un segundo. Entrar y salir no
-recarga la página: la conexión sigue y el cambio es un fundido corto. Mientras dura no se escribe nada en el
-navegador (lo ya guardado, como tu servidor o la paleta, sí se usa), el nombre del servidor no sale
-en pantalla y, si se queda sin conexión, reintenta sola cada minuto.
+`?screen=1` (o Herramientas → Ver → **Modo pantalla**, tecla `k`) es la vista inmersiva: el lienzo
+llega hasta abajo, el pie (leyenda y cadena) flota encima y solo sale al acercarte al borde inferior,
+con el teclado o cuando cae un bloque; los botones de la cabecera se apagan a los 4 s sin actividad
+y las cifras se quedan, con un reloj discreto. **Todo sigue funcionando**: tooltip, clic en una tx,
+`←` `→`, informe, búsqueda, menú y alertas. En pantallas grandes todo crece a la vez (1080p ≈ ×1,25,
+4K ≈ ×2,45) y en vertical el pie va en dos filas. `f` (o el botón ⛶) pasa a **pantalla completa**.
+
+A los 30 s sin tocar nada empieza un **paseo**: cada 20 s señala algo real que ya está cargado (la
+transacción más grande del bloque, la que más paga de las que esperan, el informe del bloque) y, al
+caer un bloque, el rótulo grande dice altura, pool, txs y fee mediana. No pide nada a la red y
+cualquier gesto lo corta.
+
+Se sale con **✕ Salir**, `k` o `Esc` (si no hay nada abierto que cerrar). Entrar y salir no recarga
+la página. El modo no se guarda: vive en la URL (`?kiosk=1` sigue valiendo como alias).
+
+Con `&lock=1` (o «Bloquear la pantalla» en el menú) es **solo para mirar**, pensado para una tele: ni
+clics ni teclas salvo salir (✕, `Esc`, `k` o mantener pulsado un segundo largo) y `f`; no se abre
+nada, no se escribe nada en el navegador, no hay alertas, el nombre del servidor no sale en pantalla
+y, si se queda sin conexión, reintenta sola cada minuto.
 
 ### Buscar y enlazar
 
@@ -132,7 +143,8 @@ consulta al enviar. Enlaces con estado, siempre limpios:
 | `?api=https://tu-mempool` | otro servidor (ver abajo) |
 | `?color=auto` | escala de color adaptativa |
 | `?palette=cb` | paleta para daltonismo (azul → verde → amarillo) |
-| `?kiosk=1` | modo kiosco: pantalla limpia para dejarla puesta |
+| `?screen=1` | modo pantalla (inmersivo e interactivo); `?kiosk=1` es un alias |
+| `&lock=1` | con el modo pantalla: solo mirar (para una tele) |
 | `?demo=1&every=10` | fuente **simulada** (marcada «DEMO»), un bloque cada 10 s |
 
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · con el foco

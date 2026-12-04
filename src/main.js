@@ -21,14 +21,15 @@ const DEFAULT_API = 'https://mempool.polarzero.dev';   // instancia propia por d
 const PUBLIC_API = 'https://mempool.space';
 const demo = params.has('demo');
 // localStorage puede faltar o estar bloqueado (cookies desactivadas, iframe aislado): nunca debe tumbar la página
-// Modo kiosco (?kiosk=1): pantalla limpia para dejarla puesta. Se entra y se sale en caliente
-// (setKiosk, más abajo), sin recargar. Solo vive en la URL y, mientras dura,
-// no se escribe nada en este navegador (lo guardado antes sí se lee: tu servidor, la paleta).
-let kiosk = params.get('kiosk') === '1';
+// Modo pantalla (?screen=1, o el antiguo ?kiosk=1): inmersivo y con todo funcionando; la interfaz se
+// aparta sola. Con &lock=1 es pasivo (para dejarlo en una tele): no se toca nada, no se escribe nada
+// en este navegador y el nombre del servidor no sale. Se entra y se sale en caliente (setKiosk, abajo).
+let kiosk = params.get('kiosk') === '1' || params.get('screen') === '1';
+let kLock = kiosk && params.get('lock') === '1';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { if (kiosk) return false; try { localStorage.setItem(k, v); return true; } catch { return false; } },
-  del(k) { if (kiosk) return; try { localStorage.removeItem(k); } catch { /* sin almacenamiento */ } },
+  set(k, v) { if (kLock) return false; try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { if (kLock) return; try { localStorage.removeItem(k); } catch { /* sin almacenamiento */ } },
 };
 // El servidor: ?api= manda sobre lo guardado con ⚙; ambos se validan (solo http/https) y se
 // normalizan sin barras finales ni sufijo /api. Si ?api= no vale, se ignora y se avisa.
@@ -41,7 +42,7 @@ const hostOf = u => u.replace(/^https?:\/\//, '');
 const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
 const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
 let host = demo ? 'demo' : hostOf(base);
-const hostTxt = () => (kiosk && !demo ? (src.onBackup ? 'el respaldo' : 'el servidor') : host);   // en kiosco el nombre del servidor no sale en pantalla
+const hostTxt = () => (kLock && !demo ? (src.onBackup ? 'el respaldo' : 'el servidor') : host);   // con la pantalla bloqueada el nombre del servidor no sale
 const subject = base === DEFAULT_API || base === PUBLIC_API ? 'El servidor' : 'Tu nodo';   // de quién se habla en los avisos
 // Color: ?color=auto|abs manda sobre lo guardado; cualquier otro valor se ignora (y sale de la URL).
 const askedColor = params.get('color'), badColor = askedColor != null && askedColor !== 'auto' && askedColor !== 'abs';
@@ -80,8 +81,8 @@ function serverLabel() {
   b.classList.toggle('bk', bk);
   $('api-label').classList.toggle('keep', bk);
   requestAnimationFrame(() => queueFit());          // el rótulo cambia de ancho: la cabecera se reajusta
-  b.title = bk ? `${kiosk ? 'El servidor' : hostOf(base)} ${src.health().why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo y reintentando` : demo ? 'Servidores (ahora: demo)' : `Servidores · ${hostTxt()}`;
-  b.setAttribute('aria-label', demo ? 'Modo demo. Servidores' : bk ? `Usando el respaldo ${hostTxt()}: ${kiosk ? 'el servidor' : hostOf(base)} no responde. Servidores` : `Servidor: ${hostTxt()}. Cambiar`);
+  b.title = bk ? `${kLock ? 'El servidor' : hostOf(base)} ${src.health().why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo y reintentando` : demo ? 'Servidores (ahora: demo)' : `Servidores · ${hostTxt()}`;
+  b.setAttribute('aria-label', demo ? 'Modo demo. Servidores' : bk ? `Usando el respaldo ${hostTxt()}: ${kLock ? 'el servidor' : hostOf(base)} no responde. Servidores` : `Servidor: ${hostTxt()}. Cambiar`);
   $('dot').classList.toggle('bk', bk);
 }
 serverLabel();
@@ -396,7 +397,7 @@ scene.onLayout = L => {
   box($('blk-msg'), L.block);
   box($('ghost-pool'), L.pool); box($('ghost-block'), scene.box || L.block);
   const t = $('toast');
-  t.style.left = (L.vertical ? innerWidth / 2 : L.pool.x + L.pool.w / 2) + 'px';
+  t.style.left = (L.vertical ? innerWidth / pageZoom / 2 : L.pool.x + L.pool.w / 2) + 'px';
   t.style.top = L.pool.y + (L.vertical ? 6 : 10) + 'px';      // sobre el mosaico: no tapa el rótulo ni las cifras del mempool
   t.classList.toggle('mini', L.vertical && L.pool.h < 160);   // mosaico muy bajo (móvil pequeño): solo la altura
   const fd = $('feed'), FL = L.labels.feed;
@@ -442,10 +443,10 @@ function showBanner(s) {
     const btn = (t, a) => { const x = el('button', '', t); x.type = 'button'; x.dataset.a = a; return x; };
     const demoLink = el('a', '', 'Ver la demo'); demoLink.href = '?demo=1';
     acts.append(btn('Reintentar', 'retry'), src.backup && !src.onBackup ? btn(`Usar ${hostOf(src.backup)}`, 'backup') : '', btn('Cambiar servidor', 'cfg'), demoLink);
-    b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, kiosk ? 'El servidor' : el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
+    b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, kLock ? 'El servidor' : el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
     b.hidden = false;
     clearTimeout(kioskT);
-    if (kiosk) kioskT = setTimeout(() => { if (kiosk && !b.hidden) location.reload(); }, 60000);   // nadie va a pulsar «Reintentar»
+    if (kLock) kioskT = setTimeout(() => { if (kLock && !b.hidden) location.reload(); }, 60000);   // nadie va a pulsar «Reintentar»
 }
 src.on('status', onStatus);
 $('banner').addEventListener('click', ev => {
@@ -478,7 +479,7 @@ src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').text
 src.on('fees', f => {
   lastFees = f;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
-  updateTitle(); advisor?.update(); if (!kiosk) alerts?.feed();
+  updateTitle(); advisor?.update(); if (!kLock) alerts?.feed();
 });
 src.on('price', p => {
   if (!(p?.USD > 0)) return;
@@ -614,7 +615,7 @@ function mergeHistory(list) {
 // ---------- arranque: mosaico fantasma y últimas cifras conocidas ----------
 // Mientras no hay datos, el sitio del mempool y el del bloque enseñan un mosaico fantasma y a quién
 // se espera. El nombre de un servidor propio no se escribe en pantalla (una captura no lo delata).
-const connName = () => (demo ? 'la demo' : kiosk ? 'el servidor' : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : 'tu servidor');
+const connName = () => (demo ? 'la demo' : kLock ? 'el servidor' : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : 'tu servidor');
 function ghosts() {
   for (const [id, on] of [['ghost-pool', !scene.pool.size], ['ghost-block', !scene.block.ents.length && !scene.flight]]) {
     const g = $(id);
@@ -929,7 +930,9 @@ function celebrate(b) {
   $('toast-kicker').textContent = b.reorg ? '⚠ REORG' : demo ? '⛏ BLOQUE · SIMULADO' : '⛏ BLOQUE MINADO';
   $('toast-main').textContent = '#' + nf.format(b.height);
   const pool = b.extras?.pool?.name;
-  $('toast-sub').textContent = [pool, b.tx_count ? txsN(b.tx_count) : '', b.reorg ? 'sustituye al anterior' : ''].filter(Boolean).join(' · ');
+  const med = kiosk && b.extras?.medianFee > 0 ? `mediana ${fmtRate(b.extras.medianFee)} sat/vB` : '';     // en modo pantalla, el rótulo grande lo cuenta todo
+  $('toast-sub').textContent = [pool, b.tx_count ? txsN(b.tx_count) : '', med, b.reorg ? 'sustituye al anterior' : ''].filter(Boolean).join(' · ');
+  kFoot(9000);
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
   scene.boom();
@@ -1391,8 +1394,9 @@ function etaFor(e) {
 }
 function placeTip(x, y) {
   const w = tip.offsetWidth, h = tip.offsetHeight;
-  tip.style.left = Math.max(8, Math.min(x + 16, innerWidth - w - 8)) + 'px';
-  tip.style.top = (y + 16 + h > innerHeight - 8 ? Math.max(8, y - h - 12) : y + 16) + 'px';
+  const W = innerWidth / pageZoom, H = innerHeight / pageZoom;      // todo en px de CSS (con zoom de página, la ventana mide menos)
+  tip.style.left = Math.max(8, Math.min(x + 16, W - w - 8)) + 'px';
+  tip.style.top = (y + 16 + h > H - 8 ? Math.max(8, y - h - 12) : y + 16) + 'px';
 }
 function showTip(e, x, y) {
   const fresh = tip.hidden;
@@ -1413,8 +1417,8 @@ function pin(e) {
 }
 function unpin() { pinned = null; scene.select(null); hideTip(); }
 let kbd = false, kbEnt = null;                      // ¿se maneja con el teclado? · la tx abierta desde él
-function entAt(ev, tol) { const r = cv.getBoundingClientRect(); return scene.hit(ev.clientX - r.left, ev.clientY - r.top, tol); }
-function openTx(e) { if (kiosk) return; kbEnt = kbd ? e : null; unpin(); if (!e.ghost) txv.open(e.id); }
+function entAt(ev, tol) { const r = cv.getBoundingClientRect(), z = pageZoom; return scene.hit((ev.clientX - r.left) / z, (ev.clientY - r.top) / z, tol); }
+function openTx(e) { if (kLock) return; kbEnt = kbd ? e : null; unpin(); if (!e.ghost) txv.open(e.id); }
 
 cv.addEventListener('pointermove', ev => {
   if (ev.pointerType !== 'mouse') return;
@@ -1422,7 +1426,7 @@ cv.addEventListener('pointermove', ev => {
   scene.setHover(e);
   cv.style.cursor = e ? 'pointer' : '';
   if (pinned) return;
-  if (e) showTip(e, ev.clientX, ev.clientY); else hideTip();
+  if (e) showTip(e, ev.clientX / pageZoom, ev.clientY / pageZoom); else hideTip();
 });
 cv.addEventListener('pointerleave', () => { scene.setHover(null); if (!pinned) hideTip(); });
 // clic o toque sobre un cuadrado: su vista de transacción
@@ -1556,7 +1560,9 @@ tools = createTools({
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },
   groups: () => [
     { title: 'Ver', items: [
-      { label: 'Modo kiosco', note: 'pantalla limpia', run: () => setKiosk(true) },
+      { label: kiosk ? 'Salir del modo pantalla' : 'Modo pantalla', note: kiosk ? '' : 'inmersivo', kbd: 'k', run: () => setKiosk(!kiosk) },
+      canFull && { label: document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa', kbd: 'f', run: toggleFull },
+      kiosk && { label: 'Bloquear la pantalla', note: 'solo mirar · Esc sale', run: () => setKiosk(true, true) },
       { label: 'Color', options: [
         { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },
         { label: 'Adaptativo', on: colorMode === 'auto', run: () => setColorMode('auto'), title: 'El degradé se reparte entre las fees que hay ahora en el mempool' }] },
@@ -1565,7 +1571,7 @@ tools = createTools({
         { label: 'Daltonismo', on: pal === 'cb', run: () => setPal('cb'), title: 'Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde' }] },
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
-    ] },
+    ].filter(Boolean) },
     { title: 'Fee', items: [{ label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open() },
       alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },
     { title: 'Buscar', items: [{ label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() }] },
@@ -1612,72 +1618,138 @@ advisor = createAdvisor({
 if (!demo) {                                             // en kiosco se callan: la pantalla es de todos
   alerts = createAlerts({ tools, store, note, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh() });
   window.__alerts = alerts;                              // depuración (como __scene)
-  if (!kiosk) alerts.feed();
+  if (!kLock) alerts.feed();
 }
 
-// ---------- modo kiosco ----------
-// Sin menús, guía ni diálogos; reloj discreto; el cursor se esconde a los 3 s. Se sale con el botón
-// «Salir» (aparece al mover el ratón o tocar), con Esc o manteniendo pulsado ~1,2 s. Entrar y salir
-// es un cambio de estado, no una recarga: la conexión y la escena siguen tal cual. Los oyentes se
-// ponen una sola vez y miran `kiosk`; lo único que se arranca y se para es el reloj.
-const kOut = $('kexit'), kClock = $('kclock');
-let kIdleT = 0, kHoldT = 0, kTickT = 0, kNoteT = 0, kSwapT = 0, kHx = 0, kHy = 0, kShownByTap = -1e9;
+// ---------- modo pantalla ----------
+// Inmersivo: el pie se superpone al lienzo y se aparta solo, como los mandos de un reproductor; la
+// cabecera conserva las cifras y esconde los botones. El lienzo no cambia de tamaño al aparecer o
+// desaparecer nada. Todo sigue funcionando (tooltip, txs, bloques, informe, búsqueda, menú). Tras
+// 30 s sin tocar nada empieza el paseo: señala cosas reales que ya están cargadas, sin pedir nada.
+// Bloqueado (&lock=1) es solo para mirar: ni clics ni teclas, salvo salir. Entrar y salir es un
+// cambio de estado, no una recarga. Los oyentes se ponen una sola vez y miran `kiosk`.
+const kOut = $('kexit'), kFull = $('kfull'), kClock = $('kclock'), canFull = !!document.documentElement.requestFullscreen;
+const K_IDLE = 4000, K_ATTRACT = 30000, K_STEP = 20000, K_SHOW = 8000;
+let kIdleT = 0, kFootT = 0, kHoldT = 0, kTickT = 0, kNoteT = 0, kSwapT = 0, kHx = 0, kHy = 0, kShownByTap = -1e9, kAlias = params.get('kiosk') === '1';
+let kFootAt = -1e9;                                          // el toque que hace salir el pie no pulsa lo que aparece debajo del dedo
+document.querySelector('body>footer').addEventListener('click', ev => { if (kiosk && performance.now() - kFootAt < 500) { ev.preventDefault(); ev.stopPropagation(); } }, true);
+let kAttT = 0, kAttEndT = 0, kAttN = 0, kAttOn = null;       // paseo: temporizadores, turno y lo que está enseñando
 const kTick = () => { const d = new Date(); setText(kClock, `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
-const kWake = () => { document.body.classList.remove('idle'); clearTimeout(kIdleT); kIdleT = setTimeout(() => document.body.classList.add('idle'), 3000); };
+const kBusy = () => !kLock && (txv.isOpen || tools.isOpen || cfg.open || shot.isOpen || report.isOpen && kAttOn !== 'rep' || !guide.hidden
+  || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || !!document.querySelector('body>header:hover,body>footer:hover'));
+// El pie (leyenda y cadena) sale al acercarse al borde de abajo, con el teclado, al entrar y cuando cae un bloque
+function kFoot(ms = K_IDLE) {
+  if (!kiosk) return;
+  if (!document.body.classList.contains('kfoot')) kFootAt = performance.now();
+  document.body.classList.add('kfoot'); clearTimeout(kFootT);
+  kFootT = setTimeout(function hide() { if (kiosk && kBusy()) { kFootT = setTimeout(hide, 1000); return; } document.body.classList.remove('kfoot'); }, ms);
+}
+function kWake() {
+  document.body.classList.remove('idle'); clearTimeout(kIdleT);
+  kIdleT = setTimeout(function idle() { if (kBusy()) { kIdleT = setTimeout(idle, 1000); return; } document.body.classList.add('idle'); }, K_IDLE);
+  kAttStop(); clearTimeout(kAttT); kAttT = setTimeout(kAttract, K_ATTRACT);
+}
+// --- el paseo ---
+function kAttStop() {
+  clearTimeout(kAttEndT);
+  if (!kAttOn) return;
+  if (kAttOn === 'rep') report.close(); else if (pinned === kAttOn) unpin();
+  kAttOn = null;
+}
+function kAttract() {
+  clearTimeout(kAttT);
+  if (!kiosk) return;
+  kAttT = setTimeout(kAttract, K_STEP);
+  if (document.hidden || scene.flight || kBusy() || pinned || report.isOpen) return;
+  const R = cv.getBoundingClientRect(), z = pageZoom, inView = e => !e.dead && !e.gone && !e.ghost && e.s >= 4 && e.x > 4 && e.y > 4 && e.x < R.width / z - 4 && e.y < R.height / z - 4;
+  const big = () => { let m = null; for (const e of scene.block.ents) if (!e.coinbase && inView(e) && (!m || e.vsize > m.vsize)) m = e; return m && [m, 'La transacción más grande de este bloque']; };
+  const top = () => { let m = null; for (const e of scene.pool.values()) if (e.placed && inView(e) && e.rate > 0 && (!m || e.rate > m.rate)) m = e; return m && [m, 'La que más paga de las que esperan']; };
+  const wide = !scene.vertical && innerWidth / z >= 900;        // el informe tapa medio móvil: ahí no se enseña solo
+  const turns = [big, top, wide && viewing && !kLock ? 'rep' : null].filter(Boolean);
+  for (let k = 0; k < turns.length; k++) {
+    const t = turns[kAttN++ % turns.length];
+    if (t === 'rep') { toggleReport(true); if (!report.isOpen) continue; kAttOn = 'rep'; }
+    else { const hit = t(); if (!hit) continue; pin(hit[0]); kAttOn = hit[0]; note(hit[1]); }
+    kAttEndT = setTimeout(kAttStop, K_SHOW);
+    return;
+  }
+}
+function toggleFull() {
+  if (!canFull) { note('Este navegador no tiene pantalla completa para páginas.'); return; }
+  const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  p?.catch?.(() => note('No se pudo pasar a pantalla completa.'));
+}
+document.addEventListener('fullscreenchange', () => { kFull.setAttribute('aria-pressed', String(!!document.fullscreenElement)); tools?.refresh(); });
 function applyKiosk() {
   const B = document.body;
-  clearTimeout(kIdleT); clearTimeout(kHoldT); clearTimeout(kNoteT); clearInterval(kTickT); kHoldT = kTickT = 0;
-  B.classList.toggle('kiosk', kiosk); B.classList.remove('idle');
-  kOut.hidden = kClock.hidden = !kiosk;
+  for (const t of [kIdleT, kFootT, kHoldT, kNoteT, kAttT, kAttEndT]) clearTimeout(t);
+  clearInterval(kTickT); kHoldT = kTickT = 0; kAttStop();
+  B.classList.toggle('kiosk', kiosk); B.classList.toggle('klock', kLock); B.classList.remove('idle', 'kfoot');
+  kOut.hidden = kClock.hidden = !kiosk; kFull.hidden = !kiosk || !canFull;
   if (kiosk) {
-    // nada abierto y nada señalado: en kiosco solo se mira, y siempre el presente
-    closeTx?.(); tools?.close(false); report?.close(); if (cfg.open) cfg.close('cancel'); if (!guide.hidden) showGuide(false);
-    unpin(); if (viewing && chain[0] && viewing.id !== chain[0].id) showBlock(chain[0]);
-    if (document.activeElement && document.activeElement !== B) document.activeElement.blur();
-    kTick(); kTickT = setInterval(kTick, 1000); kWake();
-    kNoteT = setTimeout(() => note('Modo kiosco · para salir: mueve el ratón o toca y pulsa «Salir», o Esc'), 1200);
+    if (kLock) {
+      // nada abierto y nada señalado: bloqueada solo se mira, y siempre el presente
+      closeTx?.(); tools?.close(false); report?.close(); if (cfg.open) cfg.close('cancel'); if (!guide.hidden) showGuide(false);
+      unpin(); if (viewing && chain[0] && viewing.id !== chain[0].id) showBlock(chain[0]);
+      if (document.activeElement && document.activeElement !== B) document.activeElement.blur();
+    } else tools?.close(false);
+    kTick(); kTickT = setInterval(kTick, 1000); kWake(); kFoot(6000);
+    kNoteT = setTimeout(() => note(kLock ? 'Pantalla bloqueada · Esc o «✕ Salir» para salir' : matchMedia('(pointer:coarse)').matches ? 'Modo pantalla · toca abajo para ver el pie · «✕» para salir' : 'Modo pantalla · el pie sale al acercarte al borde de abajo · k o Esc para salir'), 1200);
   } else {
     clearTimeout(kioskT); $('note').hidden = true;
-    saveLast();                                            // en kiosco no se guardaba nada
-    alerts?.rearm(); alerts?.feed();                       // las alertas vuelven: la cifra de ahora sitúa, no avisa
   }
+  if (!kLock) { saveLast(); alerts?.rearm(); alerts?.feed(); }     // bloqueada no se guardaba ni se avisaba: se retoma desde la cifra de ahora
   dispatchEvent(new Event('resize'));                    // zoom, escena, cabecera y leyenda se ajustan como ante un cambio de tamaño
   serverLabel(); if (!$('banner').hidden && lastStatus) showBanner(lastStatus);
   poolLabel();
   const q = new URLSearchParams(location.search);
-  if (kiosk) q.set('kiosk', '1'); else q.delete('kiosk');
+  for (const k of ['kiosk', 'screen', 'lock']) q.delete(k);
+  if (kiosk) { q.set(kAlias ? 'kiosk' : 'screen', '1'); if (kLock) q.set('lock', '1'); }
   history.replaceState(history.state, '', pageUrl(q));
 }
 // Un fundido corto tapa el cambio de tamaño (≈ 70 ms de ida y 100 de vuelta); el fondo no cambia.
-function setKiosk(on) {
-  on = !!on;
-  if (on === kiosk) return;
-  if (on && shot.isOpen) return;
-  kiosk = on;
-  const B = document.body;
+function setKiosk(on, lock = false) {
+  on = !!on; lock = on && !!lock;
+  if (on === kiosk && lock === kLock) return;
+  if (lock && shot.isOpen) return;
+  const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
+  if (!on) kAlias = false;
+  kiosk = on; kLock = lock;
   clearTimeout(kSwapT);
-  if (reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
+  if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
   B.classList.add('kswap');
   kSwapT = setTimeout(() => { applyKiosk(); requestAnimationFrame(() => requestAnimationFrame(() => B.classList.remove('kswap'))); }, 70);
 }
 window.__kiosk = setKiosk;                                // depuración (como __scene)
-kOut.onclick = () => { if (performance.now() - kShownByTap > 500) setKiosk(false); };   // el toque que lo enseña no lo pulsa
-addEventListener('pointermove', ev => { if (!kiosk) return; kWake(); if (kHoldT && Math.hypot(ev.clientX - kHx, ev.clientY - kHy) > 12) { clearTimeout(kHoldT); kHoldT = 0; } }, { passive: true });
+kOut.onclick = () => { if (performance.now() - kShownByTap > 500) setKiosk(false); };   // (bloqueada) el toque que lo enseña no lo pulsa
+kFull.onclick = toggleFull;
+addEventListener('pointermove', ev => {
+  if (!kiosk) return;
+  if (ev.pointerType === 'mouse' || kLock) kWake();
+  if (ev.clientY > innerHeight - 30 * pageZoom) kFoot();
+  if (kHoldT && Math.hypot(ev.clientX - kHx, ev.clientY - kHy) > 12) { clearTimeout(kHoldT); kHoldT = 0; }
+}, { passive: true });
 addEventListener('pointerdown', ev => {
   if (!kiosk) return;
-  if (document.body.classList.contains('idle')) kShownByTap = performance.now();
-  kWake(); kHx = ev.clientX; kHy = ev.clientY; clearTimeout(kHoldT); kHoldT = setTimeout(() => setKiosk(false), 1200);
+  if (kLock && document.body.classList.contains('idle')) kShownByTap = performance.now();
+  kWake();
+  if (ev.clientY > innerHeight - 56 * pageZoom || kLock) kFoot();
+  if (kLock) { kHx = ev.clientX; kHy = ev.clientY; clearTimeout(kHoldT); kHoldT = setTimeout(() => setKiosk(false), 1200); }   // pulsación larga: salir
 }, { passive: true });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { clearTimeout(kHoldT); kHoldT = 0; }, { passive: true });
-addEventListener('contextmenu', ev => { if (kiosk) ev.preventDefault(); });   // la pulsación larga en táctil no abre el menú
-// el teclado no abre nada: solo Esc (y los atajos del navegador: recargar, pantalla completa…)
+addEventListener('wheel', () => { if (kiosk) kWake(); }, { passive: true });
+addEventListener('contextmenu', ev => { if (kLock) ev.preventDefault(); });   // la pulsación larga en táctil no abre el menú
 addEventListener('keydown', ev => {
   if (!kiosk) return;
-  if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); setKiosk(false); return; }
+  kWake(); if (!/^(Shift|Control|Alt|Meta)$/.test(ev.key)) kFoot();
+  if (!kLock) return;
+  // bloqueada, el teclado no abre nada: solo salir, pantalla completa y los atajos del navegador
+  if (ev.key === 'Escape' || ev.key === 'k') { ev.preventDefault(); ev.stopImmediatePropagation(); setKiosk(false); return; }
   if (ev.ctrlKey || ev.metaKey || ev.altKey || /^F\d+$/.test(ev.key)) return;
-  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === kOut) return;      // el botón de salir sí se pulsa
+  if ((ev.key === 'Enter' || ev.key === ' ') && (ev.target === kOut || ev.target === kFull)) return;      // estos dos botones sí se pulsan
   ev.preventDefault(); ev.stopImmediatePropagation();
-  if (ev.key === 'Tab') { kWake(); kOut.focus(); }                              // el foco solo puede ir ahí
+  if (ev.key === 'f') toggleFull();
+  if (ev.key === 'Tab') (document.activeElement === kOut && !kFull.hidden ? kFull : kOut).focus();          // el foco solo puede ir ahí
 }, true);
 if (kiosk) applyKiosk();
 
@@ -1692,13 +1764,17 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') {
     if (txv.isOpen) { txv.close(); return; }
     if (report.isOpen) { report.close(); return; }
+    const some = pinned || !guide.hidden || typing || band || hlPool || tools.isOpen;
     if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (hlPool) setPool(null);
+    if (!some && kiosk && !document.fullscreenElement) setKiosk(false);       // nada que cerrar: Esc sale del modo pantalla
     return;
   }
   if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.key === '/') { ev.preventDefault(); $('q').focus(); }
   else if (ev.key === '?') showGuide(guide.hidden);
   else if (ev.key === 'i' && !txv.isOpen) toggleReport();
+  else if (ev.key === 'k' && !tools.isOpen) setKiosk(!kiosk);
+  else if (ev.key === 'f' && !tools.isOpen) toggleFull();
   else if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.shiftKey && !ev.defaultPrevented && !pinned && !txv.isOpen && !tools.isOpen && ev.target !== lbar && !ev.target.closest?.('dialog,[role="menu"],[role="listbox"],.adv')) {
     ev.preventDefault(); stepBlock(ev.key === 'ArrowRight' ? -1 : 1);
   }
@@ -1713,7 +1789,7 @@ if (badApi) note(`?api= no válida: usando ${hostTxt()}.`);
 loadLast();
 src.start();
 // enlace directo a una transacción: ?tx=<txid>
-if (kiosk) { /* en kiosco no se abre nada: ni la tx de la URL */ } else if (params.get('tx') && !txv.open(params.get('tx'), { push: false })) {
+if (kLock) { /* pantalla bloqueada: no se abre nada, ni la tx de la URL */ } else if (params.get('tx') && !txv.open(params.get('tx'), { push: false })) {
   params.delete('tx');                              // txid no válido (o ya no está en la demo): fuera de la URL
   window.history.replaceState(null, '', pageUrl(params));
 } else if (badColor || badPal || location.href.split('#')[0].endsWith('?')) {

@@ -122,8 +122,10 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
 
   // El cuadrado de la tx salta de la escena al panel: es el mismo cuadrado, visto de cerca.
   function fly(c, to) {
+    const z = +document.documentElement.style.zoom || 1;       // con zoom de página (modo pantalla) las medidas llegan en px de pantalla
     const e = c.from, cv = scene.cv.getBoundingClientRect(), s0 = Math.max(6, e.s);
-    const x0 = cv.left + e.x - s0 / 2, y0 = cv.top + e.y - s0 / 2;
+    to = { left: to.left / z, top: to.top / z, width: to.width / z, height: to.height / z };
+    const x0 = cv.left / z + e.x - s0 / 2, y0 = cv.top / z + e.y - s0 / 2;
     const g = h('i', { class: 'tx-ghost', 'aria-hidden': 'true' });
     g.style.left = x0 + 'px'; g.style.top = y0 + 'px'; g.style.width = g.style.height = s0 + 'px'; g.style.setProperty('--c', e.col);
     document.body.append(g);
