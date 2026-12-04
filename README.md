@@ -33,6 +33,11 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   mediana y sus tres txs más grandes (clic para abrirlas). Sale de lo que ya se tiene del bloque: no
   pide nada. Un clic en el **pool** resalta sus bloques entre los recientes de la tira.
   Si el servidor marca las txs, dice cuántas llevan **OP_RETURN** y qué parte son (sin la coinbase).
+- **Ver cómo se llenó** (en el Informe): repite en el cubo la llegada de las txs del bloque, unas 30
+  veces más deprisa, por la hora en que el servidor vio cada una (las que llevaban más de 20 minutos
+  esperando entran de golpe al principio; la coinbase, al final). Si el servidor no da horas de fiar,
+  entran por fee y se dice («orden por fee»). Con pausa, barra para moverse y `Esc` para salir. No
+  pide nada: usa el resumen del bloque ya cargado. Con «reducir movimiento» no arranca sola.
 - **Verificar este bloque** (al pie del Informe): no confíes, verifica. Al pulsarlo —y solo entonces—
   se piden el encabezado del bloque (80 bytes) y su lista de txids, y **tu navegador** hace las cuentas:
   1. el doble SHA-256 del encabezado es el id del bloque;
@@ -522,6 +527,7 @@ Antes de desplegar tu propia copia:
 - `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes) y «Verificar este bloque»
+- `src/replay.js` – el plan de «Ver cómo se llenó» (orden por hora de llegada o por fee); puro, con tests
 - `src/verify.js` – las cuentas de la verificación (encabezado, objetivo de `bits`, raíz de Merkle, SHA-256 de reserva); puro, con tests sobre bloques reales
 - `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos)
 - `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)

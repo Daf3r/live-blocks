@@ -15,7 +15,8 @@ const short = id => id.slice(0, 6) + '…' + id.slice(-6);
 // (compare.js), que pinta en este mismo panel cuando se le elige un segundo bloque.
 // verify(meta, onStep): pide el encabezado y los txids y devuelve las cuatro comprobaciones de
 // verify.js (o null si aquí no se puede: modo demo). Solo se llama al pulsar «Verificar este bloque».
-export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos, verify }) {
+// replay(meta): arranca «Ver cómo se llenó» (la repetición del bloque en el cubo; la lleva main.js).
+export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos, verify, replay }) {
   const body = el('div', 'rep-b'), title = el('h2', '', 'Informe'), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', 'Cerrar el informe'); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
@@ -107,7 +108,9 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     } else list.append(el('li', 'none', 'Cargando el bloque…'));
     const vs = compare && el('button', 'vs-go', 'Comparar con otro bloque…');
     if (vs) { vs.type = 'button'; vs.onclick = () => { compare.set(meta.height > 0 ? meta.height - 1 : 1); render(meta, hl); box.scrollTop = 0; body.querySelector('[data-k="p"]:not(:disabled),[data-k="b"]')?.focus({ preventScroll: true }); }; }
-    body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', 'Las 3 más grandes'), list, verify ? verifyNode(meta) : '', vs || '');
+    const again = replay && txs?.length > 1 && el('button', 'vs-go', 'Ver cómo se llenó ▸');
+    if (again) { again.type = 'button'; again.title = 'Repite en el cubo la llegada de sus txs, unas 30 veces más deprisa'; again.onclick = () => replay(meta); }
+    body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', 'Las 3 más grandes'), list, again || '', verify ? verifyNode(meta) : '', vs || '');
   }
 
   const api = {

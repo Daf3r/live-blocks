@@ -1,3 +1,4 @@
+import { shownAt } from './replay.js';
 import { feeCss, feeGlow } from './color.js';
 import { pack, cellsFor, BLOCK_COLS } from './pack.js';
 import { Grid } from './grid.js';
@@ -73,6 +74,7 @@ export class Scene {
     this.lag = 16;                // ms por fotograma (media móvil)
     this.dirty = true; this.poolDirty = false; this.afterBlock = false; this.lastPack = 0;
     this.t0 = performance.now(); this.last = this.t0;
+    this.replay = null; this.onReplay = null;  // repetición del bloque: { sorted, at, p, n, shown } (ver startReplay)
     this.zoom = null; this.onZoom = null;      // lupa: { which: 'pool'|'block', z, cx, cy } (centro de lo visible, en px de la escena) o null
     this.onLayout = null; this.onSettle = null; this.historyTarget = null; this.onArrive = null; this.onTemplate = null;
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -98,7 +100,7 @@ export class Scene {
     const cut = this.endFlight();
     this.threads.length = 0;
     this.old = null;
-    this.setZoom(null);
+    this.setZoom(null); this.stopReplay();
     this.computeRects();
     this.applyBlockTargets('instant');
     this.relayoutPool('instant');
@@ -913,7 +915,7 @@ export class Scene {
   // con ella no se vuelve a ordenar ni a empaquetar.
   setBlock(meta, txs, { animate = false, first = false, layout = null } = {}) {
     const motion = !reduceMotion.matches;
-    this.endFlight();
+    this.endFlight(); this.stopReplay();
     if (this.zoom && (animate || this.zoom.which === 'block')) this.setZoom(null);      // otro bloque (o uno nuevo, con su vuelo): la lupa vuelve a 1×
     this.old = this.block.ents.length ? { img: this.snapshot(), r: { ...this.blockRect }, t0: null, kind: animate && motion ? 'drop' : 'fade', id: this.block.meta?.id } : null;
     for (const e of this.block.ents) this.active.delete(e);
@@ -1234,6 +1236,41 @@ export class Scene {
     if (blit) this.ctx.drawImage(L.c, L.ox, L.oy);
   }
 
+  // ---------- repetición: cómo se llenó el bloque que se mira ----------
+  // No mueve nada: mientras dura, el cubo se pinta solo con las txs que «ya han entrado» según el
+  // plan (replay.js) y el avance p (0–1), que lleva quien la controla (main.js).
+  startReplay(plan) {
+    const ents = this.block.ents;
+    if (!plan || this.flight || plan.order.length !== ents.length) return false;
+    const sorted = Array.from(plan.order, i => ents[i]);
+    sorted.forEach((e, k) => { e.rp = k; });
+    this.replay = { sorted, at: plan.at, p: 0, n: 0, shown: [] };
+    this.reveal = null; this.dirty = true;
+    return true;
+  }
+  setReplay(p) {
+    const R = this.replay; if (!R) return 0;
+    R.p = Math.max(0, Math.min(1, p));
+    const n = shownAt(R.at, R.p);
+    if (n < R.n) R.shown.length = n; else for (let k = R.n; k < n; k++) R.shown.push(R.sorted[k]);
+    R.n = n; this.dirty = true;
+    return n;
+  }
+  stopReplay() { if (!this.replay) return; this.replay = null; this.dirty = true; this.onReplay?.(); }
+  drawReplay(c) {
+    const R = this.replay, d = this.dpr;
+    this.renderEnts(c, R.shown, null, 2);
+    // las recién llegadas, con un destello blanco que se apaga
+    c.fillStyle = '#fff';
+    for (let k = R.n - 1; k >= 0 && k > R.n - 400; k--) {
+      const a = 1 - (R.p - R.at[k]) / 0.012;
+      if (a <= 0) break;
+      const e = R.shown[k], h = e.s / 2, x0 = Math.round((e.x - h) * d), y0 = Math.round((e.y - h) * d), w = Math.max(1, Math.round((e.x + h) * d) - x0);
+      c.globalAlpha = Math.min(1, a) * 0.8; c.fillRect(x0, y0, w, w);
+    }
+    c.globalAlpha = 1;
+  }
+
   // ---------- lupa: acercarse a una zona del mempool o del bloque ----------
   // La lupa no escala un bitmap: repinta los cuadrados de ese panel con sus coordenadas ampliadas
   // (bordes nítidos a cualquier aumento). Sin lupa (zoom = null) no se toca nada del dibujo normal.
@@ -1293,7 +1330,7 @@ export class Scene {
     const Z = this.zoom, R = this.zoomRect(), d = this.dpr, k = Z.z * d, B = this.band, K = this.pick, O = this.outline;
     const ox = (R.x + R.w / 2) * d - Z.cx * k, oy = (R.y + R.h / 2) * d - Z.cy * k;
     const L = Math.floor(R.x * d), T = Math.floor(R.y * d), Rt = Math.ceil((R.x + R.w) * d), Bt = Math.ceil((R.y + R.h) * d);
-    const arr = Z.which === 'block' ? this.block.ents : this.poolArr, pool = Z.which === 'pool', gap = Math.max(1, Math.round(Z.z * 0.5));
+    const arr = Z.which === 'block' ? (this.replay ? this.replay.shown : this.block.ents) : this.poolArr, pool = Z.which === 'pool', gap = Math.max(1, Math.round(Z.z * 0.5));
     c.save(); c.beginPath(); c.rect(L, T, Rt - L, Bt - T); c.clip();
     let col = null, alpha = -1, bevels = null, lines = null;
     for (let i = 0; i < arr.length; i++) {
@@ -1389,8 +1426,9 @@ export class Scene {
       this.renderEnts(B.ctx, this.landed, 'block', 2, false, true);
       this.landed.length = 0;
     }
-    const dimB = !zw && !this.reveal && this.dimOn(c, 'block');
-    if (zw !== 'block') {
+    const dimB = !zw && !this.replay && !this.reveal && this.dimOn(c, 'block');
+    if (this.replay && zw !== 'block') this.drawReplay(c);
+    else if (zw !== 'block') {
       this.drawBlock(c, now, B.ox, B.oy, true);
       if (dimB) this.dimOff(c);
       if (this.blockMovers.length) this.renderEnts(c, this.blockMovers, 'block');
@@ -1827,7 +1865,8 @@ export class Scene {
       if (dx <= h && dy <= h) { best = e; bd = -1; return; }
       if (bd >= 0 && tol) { const d = (dx - h) ** 2 + (dy - h) ** 2; if (d < bd) { bd = d; best = e; } }
     };
-    if (!Z || zin === (Z.which === 'block')) for (const e of this.block.ents) { test(e); if (bd < 0) return best; }
+    const rn = this.replay ? this.replay.n : Infinity;   // en la repetición, solo las que ya han entrado
+    if (!Z || zin === (Z.which === 'block')) for (const e of this.block.ents) { if (e.rp >= rn) continue; test(e); if (bd < 0) return best; }
     if (!Z || zin === (Z.which === 'pool')) for (const e of this.poolArr) if (e.where === 'pool' && e.vis && !e.dead) { test(e); if (bd < 0) return best; }
     return best;
   }

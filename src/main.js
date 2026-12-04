@@ -18,6 +18,7 @@ import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
 import { createReport } from './report.js';
 import { verifyBlock } from './verify.js';
+import { replayPlan } from './replay.js';
 import { createCompare } from './compare.js';
 import { milestones } from './hitos.js';
 import { poolIndex } from './calc.js';
@@ -1338,7 +1339,45 @@ const verifyMeta = demo ? null : async (meta, onStep) => {
   if (header == null && txids == null) return null;
   return verifyBlock({ id: meta.id, header, txids, prevId: chain.find(b => b.height === meta.height - 1)?.id ?? null, isGenesis: meta.height === 0, onStep });
 };
-report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id), compare, hitos: hitosOf, verify: verifyMeta,
+// ---------- «Ver cómo se llenó»: la repetición del bloque que se mira ----------
+// Las txs entran en el cubo por su hora de primera vista (~30× más deprisa) o, si el servidor no da
+// horas de fiar, por fee (replay.js). Solo cambia qué se pinta en el cubo; nada se pide ni se mueve.
+let rp = null;                                       // { plan, p (0–1), playing, last }
+const rpBox = $('rp'), rpBar = $('rp-bar'), rpPlay = $('rp-play');
+function rpSync() {
+  const n = scene.setReplay(rp.p), N = rp.plan.order.length, end = rp.p >= 1;
+  const txt = `${nf.format(n)} / ${nf.format(N)} txs · ${rp.plan.mode === 'time' ? '×30, por hora de llegada' : 'orden por fee'}`;
+  rpBar.value = String(Math.round(rp.p * 1000)); rpBar.setAttribute('aria-valuetext', txt);
+  $('rp-t').textContent = txt;
+  const lbl = end ? 'Repetir desde el principio' : rp.playing ? 'Pausar la repetición' : rp.p ? 'Seguir la repetición' : 'Reproducir';
+  if (rpPlay.title !== lbl) { rpPlay.textContent = end ? '↻' : rp.playing ? '❚❚' : '▶'; rpPlay.title = lbl; rpPlay.setAttribute('aria-label', lbl); }
+}
+function rpTick(now) {
+  if (!rp) return;
+  if (rp.playing) { rp.p = Math.min(1, rp.p + (rp.last ? Math.min(0.1, (now - rp.last) / 1000) : 0) / rp.plan.secs); if (rp.p >= 1) rp.playing = false; rpSync(); }
+  rp.last = now; requestAnimationFrame(rpTick);
+}
+function startReplay() {
+  if (kLock || rp) return;
+  const plan = replayPlan(scene.block.ents);
+  if (!plan || !scene.startReplay(plan)) { note('Espera a que el bloque termine de llegar.'); return; }
+  if (report.isOpen) report.close();
+  unpin();
+  rp = { plan, p: 0, playing: !reduce.matches, last: 0 };      // con «reducir movimiento» no arranca sola: la barra o ▶
+  const B = scene.box, wide = B.w >= 300;
+  rpBox.classList.toggle('wide', wide);
+  rpBox.style.left = (wide ? B.x + 8 : 12) + 'px'; rpBox.style.width = wide ? B.w - 16 + 'px' : 'calc(100% - 24px)';
+  rpBox.style.top = (wide ? (scene.H - (B.y + B.h + scene.depth) >= 56 ? B.y + B.h + scene.depth + 8 : B.y + B.h - 46) : scene.poolRect.y + 4) + 'px';   // bajo el cubo si hay sitio; si no, sobre su última fila
+  rpBox.hidden = false; rpPlay.title = '';
+  rpSync(); requestAnimationFrame(rpTick);
+  rpPlay.focus({ preventScroll: true });
+  if (plan.mode === 'fee') note('Este servidor no da horas de llegada fiables: orden por fee.');
+}
+scene.onReplay = () => { const had = rpBox.contains(document.activeElement); rp = null; rpBox.hidden = true; if (had) $('blk-rep').focus({ preventScroll: true }); };
+rpPlay.onclick = () => { if (!rp) return; if (rp.p >= 1) rp.p = 0; rp.playing = rp.p < 1 && !rp.playing; rp.last = 0; rpSync(); };
+rpBar.oninput = () => { if (!rp) return; rp.p = +rpBar.value / 1000; rp.playing = false; rpSync(); };
+$('rp-x').onclick = () => scene.stopReplay();
+report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id), compare, hitos: hitosOf, verify: verifyMeta, replay: startReplay,
   onClose: had => {
     $('blk-rep').setAttribute('aria-expanded', 'false');
     // el foco vuelve a donde estaba al abrir (o al botón Informe) si seguía dentro del panel
@@ -2526,6 +2565,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') {
     if (txv.isOpen) { txv.close(); return; }
     if (report.isOpen) { report.close(); return; }
+    if (rp) { scene.stopReplay(); return; }
     const some = pinned || !guide.hidden || typing || band || pickK || hlPool || tools.isOpen || scene.zoom;
     if (scene.zoom) scene.setZoom(null); if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (pickK) setPick(null); if (hlPool) setPool(null);
     if (!some && kiosk && !document.fullscreenElement) setKiosk(false);       // nada que cerrar: Esc sale del modo pantalla

@@ -203,6 +203,17 @@ main{position:relative;min-height:0;overflow:hidden;
 main.shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes shake{10%,90%{transform:translate(-1px,1px)}20%,80%{transform:translate(2px,-1px)}30%,50%,70%{transform:translate(-3px,1px)}40%,60%{transform:translate(3px,-1px)}}
 #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+/* repetición del bloque: pausa, barra y salida, al pie del cubo (o arriba a lo ancho si el cubo es pequeño) */
+.rp{position:absolute;z-index:4;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 6px;border:1px solid var(--or);border-radius:10px;background:rgba(5,5,5,.9);font:600 11px var(--mono);color:var(--dim);box-sizing:border-box}
+.rp[hidden]{display:none}
+.rp button{flex:0 0 auto;width:30px;height:30px;border:1px solid var(--line2);border-radius:7px;background:var(--panel2);color:var(--fg);font:800 11px var(--mono);padding:0}
+.rp button:hover,.rp button:focus-visible{border-color:var(--or);color:var(--or3)}
+#rp-play{background:var(--or);border-color:var(--or);color:var(--onor)}#rp-play:hover,#rp-play:focus-visible{background:var(--or2);color:var(--onor)}
+#rp-x{font-size:17px;font-weight:500}
+.rp input{flex:1 1 80px;min-width:60px;height:30px;margin:0;accent-color:var(--or);background:none}
+.rp span{order:5;flex:1 1 100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;padding-bottom:1px}
+.rp.wide span{order:0;flex:0 1 auto;text-align:left;padding:0}
+@media (max-width:760px){.rp button{width:40px;height:40px}.rp input{height:40px}}
 /* lupa: aumento actual y botón para volver a 1×, en la esquina del panel ampliado */
 .zm{position:absolute;z-index:3;display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--or);border-radius:8px;background:rgba(5,5,5,.86);font:700 11px var(--mono);color:var(--or3)}
 .zm[hidden]{display:none}
