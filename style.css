@@ -305,7 +305,6 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
   .vs-d .vs-m p{margin:0;font:500 11px var(--sans);color:var(--dim)}.vs-d .vs-m i{font-style:normal;font-size:9px;color:var(--mute)}.vs-d .vs-m .up{color:var(--or3)}.vs-d .vs-m .dn{color:var(--cool)}
   .vs-cv{width:104px;height:104px}
   .rep .vs-c .r,.vs-d li{padding:5px 0;border-top:1px solid var(--line)}
-  .vs-a .r{grid-template-columns:86px minmax(0,1fr)}
   .rep .vs-b .r,.vs-d li{grid-template-columns:minmax(0,1fr)}
   .vs-b dt,.vs-d .k{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .vs-none{display:block;grid-column:span 2}.vs-none .vs-w{margin-top:6px;max-width:300px}
