@@ -228,6 +228,8 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .blockl.side p{margin-top:8px;line-height:1.55}
 .blockl.side .bit{display:block;overflow:hidden;text-overflow:ellipsis}
 .blockl.side .sep{display:none}
+/* pantallas bajas: txs y «hace…» en una línea, para que la etiqueta no baje más que el bloque */
+@media (max-height:700px){.blockl.side .bit{display:inline}.blockl.side .sep{display:inline}}
 
 .flow{position:absolute;z-index:1;display:flex;gap:1px;transform:translate(-50%,-50%);pointer-events:none}
 .flow.v{transform:translate(-50%,-50%) rotate(90deg)}
@@ -929,9 +931,14 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .blockl.side .nav{margin:0 16px 0 6px}
   .blockl.side :is(#blk-prev,#blk-next)::after{top:auto;bottom:0;transform:none}
   #back{min-width:44px}
+  .blockl.side #back .more{display:none}      /* «⟲ volver» a secas: entero llegaba a tocar el bloque */
   .blockl.side #back::after{top:auto;bottom:0;transform:translateX(-50%)}
+  @media (max-height:600px){      /* muy bajas: filas más juntas; las zonas siguen midiendo 44 px */
+    .blockl.side h2{row-gap:4px}.blockl.side .acts{gap:4px}.blockl.side p{margin-top:4px}
+    .blockl.side #back{padding-top:4px;padding-bottom:4px}
+    .blockl.side :is(#blk-rep,#blk-img)::after{top:-4px}
+  }
   .blockl.side .seal:has(~#back:not([hidden])){display:none}      /* «volver» ya dice que es uno antiguo */
-  @media (max-width:359px){.blockl.side #back span{display:none}}
   .blockl.side :is(#blk-rep,#blk-img)::after{top:-7px;height:45px;transform:translateX(-50%)}
   /* con el pool debajo, un poco más de aire arriba y abajo (5 px cada uno) para que quepan las tres zonas */
   .blockl.side:has(.pool) .acts{gap:12px}
