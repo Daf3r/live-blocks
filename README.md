@@ -270,6 +270,15 @@ clics ni teclas salvo salir (✕, `Esc`, `k` o mantener pulsado un segundo largo
 nada, no se escribe nada en el navegador, no hay alertas, el nombre del servidor no sale en pantalla
 y, si se queda sin conexión, reintenta sola cada minuto.
 
+### Fondo transparente
+
+`?overlay=1` deja **solo la escena** (mempool, cubo y el rótulo del bloque nuevo) sobre un fondo
+**transparente**: sin cabecera, sin pie y sin botones. Sirve como fuente de navegador en OBS, para
+proyectar en un meetup o como fondo de pantalla animado. Los dos rótulos que quedan (mempool y
+bloque) van en blanco sobre una pastilla oscura, para leerse encima de cualquier cosa. No abre nada,
+ninguna tecla hace nada y no guarda nada en el navegador; se combina con `?api=` y con `?demo=1`. Se
+sale quitando el parámetro de la URL.
+
 ### Buscar y enlazar
 
 El buscador (`/`) acepta un **txid**, una **altura** (`978630`) o un **hash de bloque**. Solo
@@ -287,6 +296,7 @@ y alturas, máx. 8, `lb.recent`): se quedan en este navegador, no van en la copi
 | `?palette=cb` | paleta para daltonismo (azul → verde → amarillo) |
 | `?screen=1` | modo pantalla (inmersivo e interactivo); `?kiosk=1` es un alias |
 | `&lock=1` | con el modo pantalla: solo mirar (para una tele) |
+| `?overlay=1` | solo la escena, con fondo transparente (OBS, proyector) |
 | `?demo=1&every=10` | fuente **simulada** (marcada «DEMO»), un bloque cada 10 s |
 
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · `p` pausa ·

@@ -1519,3 +1519,16 @@ body.pip{display:flex;flex-direction:column;justify-content:center;gap:2.5vh;hei
 .pip-p.l0{color:var(--mute)}.pip-p.l3{color:#ff8a5c}
 body.pip.boom{animation:pipBoom 1.6s ease-out}
 @keyframes pipBoom{0%{background:var(--pb,#6a3a06)}}html.light body.pip{--pb:#ffd9a6}
+
+/* ?overlay=1 · solo la escena, sobre fondo transparente (OBS, proyector, fondo de pantalla) */
+html.ovl,html.ovl body,html.ovl main{background:none!important}
+html.ovl body>header,html.ovl body>footer,html.ovl :is(#feed,#flow,#thermo,#note,#tip,#banner,#rec,#pz,#rp,#zm,#txv,#rep,#guide,#kexit,#kfull,#kclock,.skip,.follow,.learn,.pulse){display:none!important}
+html.ovl .off,html.ovl .watch{display:none!important}
+html.ovl,html.ovl *{cursor:default!important}
+html.ovl main,html.ovl main *{pointer-events:none!important}
+/* los rótulos se leen sobre cualquier fondo: blanco sobre una pastilla oscura */
+html.ovl .plabel :is(h2,p){width:fit-content;max-width:100%;background:rgba(6,7,10,.82);padding:2px 9px;border-radius:7px;color:#fff!important}
+html.ovl .plabel p{margin-top:3px;color:#e8e8ea!important}
+html.ovl .plabel :is(b,span){color:inherit!important}
+html.ovl #deep{display:none!important}
+html.ovl .plabel .acts,html.ovl #tpl,html.ovl #press{display:none!important}

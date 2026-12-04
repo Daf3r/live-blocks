@@ -39,8 +39,12 @@ const demo = params.has('demo');
 // Modo pantalla (?screen=1, o el antiguo ?kiosk=1): inmersivo y con todo funcionando; la interfaz se
 // aparta sola. Con &lock=1 es pasivo (para dejarlo en una tele): no se toca nada, no se escribe nada
 // en este navegador y el nombre del servidor no sale. Se entra y se sale en caliente (setKiosk, abajo).
-let kiosk = params.get('kiosk') === '1' || params.get('screen') === '1';
-let kLock = kiosk && params.get('lock') === '1';
+// ?overlay=1 · solo la escena sobre fondo transparente (OBS, proyector, fondo de pantalla). Es una pantalla bloqueada
+// de la que no se sale: no abre nada, no atiende teclas y no guarda nada.
+const overlay = params.get('overlay') === '1';
+if (overlay) document.documentElement.classList.add('ovl');
+let kiosk = overlay || params.get('kiosk') === '1' || params.get('screen') === '1';
+let kLock = overlay || (kiosk && params.get('lock') === '1');
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { if (kLock) return false; try { localStorage.setItem(k, v); return true; } catch { return false; } },
@@ -2537,7 +2541,8 @@ function applyKiosk() {
   for (const t of [kIdleT, kFootT, kHoldT, kNoteT, kAttT, kAttEndT]) clearTimeout(t);
   clearInterval(kTickT); kHoldT = kTickT = 0; kAttStop();
   B.classList.toggle('kiosk', kiosk); B.classList.toggle('klock', kLock); B.classList.remove('idle', 'kfoot');
-  kOut.hidden = kClock.hidden = !kiosk; kFull.hidden = !kiosk || !canFull;
+  kOut.hidden = kClock.hidden = !kiosk || overlay; kFull.hidden = !kiosk || !canFull || overlay;
+  if (overlay) { dispatchEvent(new Event('resize')); serverLabel(); poolLabel(); return; }     // ni reloj, ni pie, ni nota, ni toca la URL
   if (kiosk) {
     if (kLock) {
       // nada abierto y nada señalado: bloqueada solo se mira, y siempre el presente
@@ -2562,6 +2567,7 @@ function applyKiosk() {
 // Un fundido corto tapa el cambio de tamaño (≈ 70 ms de ida y 100 de vuelta); el fondo no cambia.
 function setKiosk(on, lock = false) {
   if (on) scene.setZoom(null);                      // en modo pantalla no hay lupa
+  if (overlay) return;                              // del fondo transparente no se sale: es la URL la que manda
   on = !!on; lock = on && !!lock;
   if (on === kiosk && lock === kLock) return;
   if (lock && shot.isOpen) return;
@@ -2579,23 +2585,27 @@ kFull.onclick = toggleFull;
 // quien está usando el panel de la tx o el informe no llama al pie: saldría encima de lo que está leyendo o pulsando
 const kOnTx = t => t instanceof Element && !!t.closest('#txv,#rep');
 addEventListener('pointermove', ev => {
-  if (!kiosk) return;
+  if (!kiosk || overlay) return;
   if (ev.pointerType === 'mouse' || kLock) kWake();
   if (ev.clientY > innerHeight - 30 * pageZoom && !kOnTx(ev.target)) kFoot();
   if (kHoldT && Math.hypot(ev.clientX - kHx, ev.clientY - kHy) > 12) { clearTimeout(kHoldT); kHoldT = 0; }
 }, { passive: true });
 addEventListener('pointerdown', ev => {
-  if (!kiosk) return;
+  if (!kiosk || overlay) return;
   if (kLock && document.body.classList.contains('idle')) kShownByTap = performance.now();
   kWake();
   if ((ev.clientY > innerHeight - 56 * pageZoom && !kOnTx(ev.target)) || kLock) kFoot();
   if (kLock) { kHx = ev.clientX; kHy = ev.clientY; clearTimeout(kHoldT); kHoldT = setTimeout(() => setKiosk(false), 1200); }   // pulsación larga: salir
 }, { passive: true });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { clearTimeout(kHoldT); kHoldT = 0; }, { passive: true });
-addEventListener('wheel', () => { if (kiosk) kWake(); }, { passive: true });
+addEventListener('wheel', () => { if (kiosk && !overlay) kWake(); }, { passive: true });
 addEventListener('contextmenu', ev => { if (kLock) ev.preventDefault(); });   // la pulsación larga en táctil no abre el menú
 addEventListener('keydown', ev => {
   if (!kiosk) return;
+  if (overlay) {                                    // fondo transparente: ninguna tecla hace nada (las del navegador siguen siendo suyas)
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || /^F\d+$/.test(ev.key)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); return;
+  }
   kWake(); if (!/^(Shift|Control|Alt|Meta)$/.test(ev.key) && (kLock || !kOnTx(document.activeElement))) kFoot();
   if (!kLock) return;
   // bloqueada, el teclado no abre nada: solo salir, pantalla completa y los atajos del navegador
