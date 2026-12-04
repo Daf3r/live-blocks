@@ -1242,6 +1242,7 @@ html.light main::after{content:"";position:absolute;inset:0;z-index:1;pointer-ev
   .txv,.tlp,.rep,.rec,#note,#toast,#tip,#guide,#banner{forced-color-adjust:auto;background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none}
   .logo,.fdot,.dot,.feed li i,.qh-b i,.qh-1 i,.qb,.chip,#legend-bar,.g-col,.lbar,.tx-sq,.tx-ghost,.ll-run,.mq,.feebar,.mo-tx,.fam-q,.wi input[type=range],.w-r,.blk canvas,.rec-d{forced-color-adjust:none}
   .blk .hm{background:Highlight;box-shadow:none}
+  .thermo::before{background:GrayText}.thermo i{background:Highlight;box-shadow:none}.thermo b{background:CanvasText}
   .txv-b{-webkit-mask-image:none;mask-image:none}
   dialog .sw i{border-color:ButtonText;background:Canvas}dialog .sw i::after{background:ButtonText}
   dialog .sw input:checked+i{background:Highlight;border-color:Highlight}dialog .sw input:checked+i::after{background:HighlightText}
