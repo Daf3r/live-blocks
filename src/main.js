@@ -457,13 +457,26 @@ const onStatus = s => {
   dot.title = s.error ? `${txt} · ${s.error}` : txt;
   dot.setAttribute('aria-label', dot.title);
   clearTimeout(errTimer);
-  if (s.state === 'ok' || s.state === 'degraded') { $('banner').hidden = true; return; }
+  if (s.state === 'ok' || s.state === 'degraded') { $('banner').hidden = true; if (s.state === 'ok' && navigator.onLine !== false) setOff(false); return; }
   if (s.state !== 'error') return;
   errTimer = setTimeout(() => {
-    if (scene.block.ents.length) { note(`Sin conexión con ${hostTxt()}. Reintentando…`); return; }
+    if (scene.block.ents.length) { setOff(true); return; }      // hay algo en pantalla: se queda, con su antigüedad
     showBanner(s);
   }, 5000);
 };
+// Sin conexión con datos en pantalla: no se vacía nada; una franja dice de cuándo son y que se sigue
+// intentando (el origen reconecta solo). Recargar sin red dejaría la página en blanco: no se ofrece.
+let offAt = 0, offT = 0;
+const offTick = () => { $('off-t').textContent = `· datos de ${Date.now() - offAt < 60000 ? 'hace un momento' : ago(offAt / 1000)} · reintentando…`; };
+function setOff(on) {
+  if (on === !!offAt || (on && demo)) return;
+  offAt = on ? Date.now() : 0; clearInterval(offT);
+  document.body.classList.toggle('offline', on);
+  $('off').hidden = !on;
+  if (on) { offTick(); offT = setInterval(offTick, 15000); }
+}
+addEventListener('offline', () => { if (gotData) setOff(true); });
+addEventListener('online', () => { if (lastStatus?.state === 'ok') setOff(false); });      // un corte breve que no llegó a tirar la conexión
 function showBanner(s) {
     const b = $('banner'), acts = el('div', 'acts');
     const btn = (t, a) => { const x = el('button', '', t); x.type = 'button'; x.dataset.a = a; return x; };

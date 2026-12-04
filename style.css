@@ -13,7 +13,7 @@
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%;background:var(--bg);color:var(--fg);font:14px/1.4 var(--sans);-webkit-font-smoothing:antialiased}
-body{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);overflow:hidden;
+body{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);overflow:hidden;
   background:radial-gradient(900px 520px at 78% 42%,rgba(247,147,26,.075),transparent 65%),
              radial-gradient(700px 400px at 8% 100%,rgba(169,63,189,.05),transparent 60%),var(--bg)}
 button,input{font:inherit;color:inherit}
@@ -108,7 +108,14 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 #search input.bad{border-color:var(--err);animation:shakeX .3s}
 .q-i{display:none}
 /* filas de la página: cabecera, banda de txs seguidas (solo si sigues alguna), escena y pie */
-body>header{grid-row:1}.watch{grid-row:2}main{grid-row:3}body>footer{grid-row:4}
+body>header{grid-row:1}.off{grid-row:2}.watch{grid-row:3}main{grid-row:4}body>footer{grid-row:5}
+/* se ha caído la red: lo que hay en pantalla se queda, con su antigüedad a la vista */
+.off{display:flex;align-items:center;justify-content:center;gap:8px;min-height:28px;padding:4px 14px;background:color-mix(in srgb,var(--err) 12%,transparent);border-bottom:1px solid var(--line);font:500 12px var(--sans);color:var(--dim);white-space:nowrap;overflow:hidden}
+.off[hidden]{display:none}
+.off i{width:7px;height:7px;border-radius:50%;background:var(--err);flex:none}
+.off b{font:800 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--fg)}
+.off span{overflow:hidden;text-overflow:ellipsis}
+body.offline :is(.stats dd,#projected){opacity:.5}
 .watch{display:flex;align-items:center;gap:10px;width:100%;min-height:30px;padding:5px 18px;border:0;border-bottom:1px solid var(--line);
   background:linear-gradient(90deg,rgba(247,147,26,.13),rgba(247,147,26,.03) 60%);color:var(--fg);font:12px var(--sans);text-align:left;cursor:pointer;transition:background .2s}
 .watch[hidden]{display:none}
