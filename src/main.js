@@ -1615,8 +1615,9 @@ let noteTimer;
 function note(msg) {
   const n = $('note');
   n.textContent = msg; n.hidden = false;
-  const L = scene.vertical && !kiosk && document.querySelector('footer .legend')?.getBoundingClientRect();   // en vertical va sobre la leyenda: abajo taparía la etiqueta del bloque
-  n.classList.toggle('low', !!L); if (L) n.style.setProperty('--y', Math.round(L.top + 2) + 'px');
+  // en vertical va al pie del mosaico del mempool: ahí solo tapa cuadrados, ni la etiqueta del bloque ni la escala de fees
+  const P = scene.vertical && !kiosk && scene.poolRect, C = P && $('scene').getBoundingClientRect();
+  n.classList.toggle('low', !!P); if (P) n.style.setProperty('--y', Math.round(C.top + P.y + P.h - 8) + 'px');
   n.classList.remove('go'); void n.offsetWidth; n.classList.add('go');
   clearTimeout(noteTimer); noteTimer = setTimeout(() => { n.hidden = true; }, 4200);
 }

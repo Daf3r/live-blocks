@@ -777,7 +777,13 @@ export class Scene {
     const med = this.bandMed, rich = med > 0 && e.rate >= 20 * med && e.rate >= 10, big = e.vsize >= 100000;
     if (!rich && !big) return;
     this.cometAt = now;
-    if (!reduceMotion.matches && !document.hidden) this.comet = { e, t: now + 60, col: feeGlow(e.rate) };
+    if (!reduceMotion.matches && !document.hidden) {
+      this.comet = { e, t: now + 60, col: feeGlow(e.rate) };
+      // la tx espera a su estela: asoma cuando la cabeza llega, y su onda de llegada, justo después
+      const land = now + 60 + 650 * 0.8, fx = this.fx[this.fx.length - 1];
+      e.hold = land; e.a = 0; e.x = e.tx; e.y = e.ty;
+      if (fx && fx.kind === 'in' && fx.x === e.tx && fx.y === e.ty) fx.t = land + 160;
+    }
     this.onComet?.(e, rich ? 'rich' : 'big', med);
   }
 
