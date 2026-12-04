@@ -21,9 +21,10 @@ const DEFAULT_API = 'https://mempool.polarzero.dev';   // instancia propia por d
 const PUBLIC_API = 'https://mempool.space';
 const demo = params.has('demo');
 // localStorage puede faltar o estar bloqueado (cookies desactivadas, iframe aislado): nunca debe tumbar la página
-// Modo kiosco (?kiosk=1): pantalla limpia para dejarla puesta. Solo vive en la URL y, mientras dura,
+// Modo kiosco (?kiosk=1): pantalla limpia para dejarla puesta. Se entra y se sale en caliente
+// (setKiosk, más abajo), sin recargar. Solo vive en la URL y, mientras dura,
 // no se escribe nada en este navegador (lo guardado antes sí se lee: tu servidor, la paleta).
-const kiosk = params.get('kiosk') === '1';
+let kiosk = params.get('kiosk') === '1';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { if (kiosk) return false; try { localStorage.setItem(k, v); return true; } catch { return false; } },
@@ -58,10 +59,11 @@ const src = demo ? new DemoSource() : new MempoolSource({ base, backup: PUBLIC_A
 // En kiosco y pantalla grande todo crece a la vez (1080p ≈ ×1,25 · 4K ≈ ×2,45) para leerse desde lejos.
 // Las medidas del DOM llegan en px de pantalla: cssBox() las devuelve en px de CSS.
 let pageZoom = 1;
-if (kiosk) {
-  const fit = () => { pageZoom = Math.max(1, Math.min(3, Math.round((innerWidth >= innerHeight ? Math.min(innerWidth / 1560, innerHeight / 880) : Math.min(innerWidth / 780, innerHeight / 1300)) * 20) / 20)); document.documentElement.style.zoom = pageZoom === 1 ? '' : String(pageZoom); };
-  fit(); addEventListener('resize', fit);
-}
+const fitZoom = () => {
+  pageZoom = !kiosk ? 1 : Math.max(1, Math.min(3, Math.round((innerWidth >= innerHeight ? Math.min(innerWidth / 1560, innerHeight / 880) : Math.min(innerWidth / 780, innerHeight / 1300)) * 20) / 20));
+  document.documentElement.style.zoom = pageZoom === 1 ? '' : String(pageZoom);
+};
+fitZoom(); addEventListener('resize', fitZoom);            // antes que la escena: su resize ya ve el zoom nuevo
 const cssBox = n => { const r = n.getBoundingClientRect(), z = pageZoom; return z === 1 ? r : { left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z, width: r.width / z, height: r.height / z }; };
 const scene = new Scene($('scene'));
 window.__scene = scene; window.__src = src;                // depuración
@@ -432,15 +434,19 @@ const onStatus = s => {
   if (s.state !== 'error') return;
   errTimer = setTimeout(() => {
     if (scene.block.ents.length) { note(`Sin conexión con ${hostTxt()}. Reintentando…`); return; }
+    showBanner(s);
+  }, 5000);
+};
+function showBanner(s) {
     const b = $('banner'), acts = el('div', 'acts');
     const btn = (t, a) => { const x = el('button', '', t); x.type = 'button'; x.dataset.a = a; return x; };
     const demoLink = el('a', '', 'Ver la demo'); demoLink.href = '?demo=1';
     acts.append(btn('Reintentar', 'retry'), src.backup && !src.onBackup ? btn(`Usar ${hostOf(src.backup)}`, 'backup') : '', btn('Cambiar servidor', 'cfg'), demoLink);
     b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, kiosk ? 'El servidor' : el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
     b.hidden = false;
-    if (kiosk) { clearTimeout(kioskT); kioskT = setTimeout(() => { if (!b.hidden) location.reload(); }, 60000); }   // nadie va a pulsar «Reintentar»
-  }, 5000);
-};
+    clearTimeout(kioskT);
+    if (kiosk) kioskT = setTimeout(() => { if (kiosk && !b.hidden) location.reload(); }, 60000);   // nadie va a pulsar «Reintentar»
+}
 src.on('status', onStatus);
 $('banner').addEventListener('click', ev => {
   const a = ev.target.closest('[data-a]')?.dataset.a;
@@ -472,7 +478,7 @@ src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').text
 src.on('fees', f => {
   lastFees = f;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
-  updateTitle(); advisor?.update(); alerts?.feed();
+  updateTitle(); advisor?.update(); if (!kiosk) alerts?.feed();
 });
 src.on('price', p => {
   if (!(p?.USD > 0)) return;
@@ -608,7 +614,7 @@ function mergeHistory(list) {
 // ---------- arranque: mosaico fantasma y últimas cifras conocidas ----------
 // Mientras no hay datos, el sitio del mempool y el del bloque enseñan un mosaico fantasma y a quién
 // se espera. El nombre de un servidor propio no se escribe en pantalla (una captura no lo delata).
-const connName = demo ? 'la demo' : kiosk ? 'el servidor' : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : 'tu servidor';
+const connName = () => (demo ? 'la demo' : kiosk ? 'el servidor' : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : 'tu servidor');
 function ghosts() {
   for (const [id, on] of [['ghost-pool', !scene.pool.size], ['ghost-block', !scene.block.ents.length && !scene.flight]]) {
     const g = $(id);
@@ -1195,7 +1201,7 @@ function poolLabel() {
   const empty = !scene.pool.size;
   $('pool-empty').hidden = !empty;
   if (empty) setKids($('pool-empty').querySelector('div'), scene.block.ents.length ? ['Esperando transacciones…']
-    : [`Conectando con ${connName}…`, stale ? el('small', 'old', `últimas cifras: ${ago(stale / 1000)}`) : '']);
+    : [`Conectando con ${connName()}…`, stale ? el('small', 'old', `últimas cifras: ${ago(stale / 1000)}`) : '']);
   ghosts();
 }
 
@@ -1506,7 +1512,7 @@ tools = createTools({
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },
   groups: () => [
     { title: 'Ver', items: [
-      { label: 'Modo kiosco', note: 'pantalla limpia', run: () => { const q = new URLSearchParams(location.search); q.delete('tx'); q.set('kiosk', '1'); location.assign(pageUrl(q)); } },
+      { label: 'Modo kiosco', note: 'pantalla limpia', run: () => setKiosk(true) },
       { label: 'Color', options: [
         { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },
         { label: 'Adaptativo', on: colorMode === 'auto', run: () => setColorMode('auto'), title: 'El degradé se reparte entre las fees que hay ahora en el mempool' }] },
@@ -1559,43 +1565,77 @@ advisor = createAdvisor({
   onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
 });
 // Alertas de fee: locales, con las fees que ya llegan (la misma cifra que «Próximo bloque» arriba)
-if (!demo && !kiosk) {                                   // en kiosco, nada de avisos: la pantalla es de todos
+if (!demo) {                                             // en kiosco se callan: la pantalla es de todos
   alerts = createAlerts({ tools, store, note, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh() });
   window.__alerts = alerts;                              // depuración (como __scene)
-  alerts.feed();
+  if (!kiosk) alerts.feed();
 }
 
 // ---------- modo kiosco ----------
-// Sin menús, guía ni diálogos; reloj discreto; el cursor se esconde a los 3 s. Se sale con Esc o
-// manteniendo pulsado ~1,2 s (vuelve a la misma página sin ?kiosk).
-if (kiosk) {
-  document.body.classList.add('kiosk');
-  const exit = () => { const q = new URLSearchParams(location.search); q.delete('kiosk'); location.assign(pageUrl(q)); };
-  const ck = $('kclock'), tick = () => { const d = new Date(); setText(ck, `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
-  ck.hidden = false; tick(); setInterval(tick, 1000);
-  // Salida a la vista: un botón que aparece al mover el ratón o tocar y se va a los 3 s. Va fijo
-  // sobre la página (no mueve nada) y mientras está escondido no se puede pulsar: el primer toque
-  // solo lo enseña.
-  const out = el('button', '', '✕ Salir del kiosco'); out.id = 'kexit'; out.type = 'button';
-  let idleT = 0, holdT = 0, hx = 0, hy = 0, shownByTap = -1e9;
-  out.onclick = () => { if (performance.now() - shownByTap > 500) exit(); };   // el toque que lo enseña no lo pulsa
-  document.body.append(out);
-  const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); };
-  addEventListener('pointermove', ev => { wake(); if (holdT && Math.hypot(ev.clientX - hx, ev.clientY - hy) > 12) { clearTimeout(holdT); holdT = 0; } }, { passive: true });
-  addEventListener('pointerdown', ev => { if (document.body.classList.contains('idle')) shownByTap = performance.now(); wake(); hx = ev.clientX; hy = ev.clientY; clearTimeout(holdT); holdT = setTimeout(exit, 1200); }, { passive: true });
-  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { clearTimeout(holdT); holdT = 0; }, { passive: true });
-  addEventListener('contextmenu', ev => ev.preventDefault());           // la pulsación larga en táctil no abre el menú
-  // el teclado no abre nada: solo Esc (y los atajos del navegador: recargar, pantalla completa…)
-  addEventListener('keydown', ev => {
-    if (ev.key === 'Escape') { exit(); return; }
-    if (ev.ctrlKey || ev.metaKey || ev.altKey || /^F\d+$/.test(ev.key)) return;
-    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === out) return;      // el botón de salir sí se pulsa
-    ev.preventDefault(); ev.stopImmediatePropagation();
-    if (ev.key === 'Tab') { wake(); out.focus(); }                                // el foco solo puede ir ahí
-  }, true);
-  wake();
-  setTimeout(() => note('Modo kiosco · para salir: mueve el ratón o toca y pulsa «✕ Salir», o Esc'), 1200);
+// Sin menús, guía ni diálogos; reloj discreto; el cursor se esconde a los 3 s. Se sale con el botón
+// «Salir» (aparece al mover el ratón o tocar), con Esc o manteniendo pulsado ~1,2 s. Entrar y salir
+// es un cambio de estado, no una recarga: la conexión y la escena siguen tal cual. Los oyentes se
+// ponen una sola vez y miran `kiosk`; lo único que se arranca y se para es el reloj.
+const kOut = $('kexit'), kClock = $('kclock');
+let kIdleT = 0, kHoldT = 0, kTickT = 0, kNoteT = 0, kSwapT = 0, kHx = 0, kHy = 0, kShownByTap = -1e9;
+const kTick = () => { const d = new Date(); setText(kClock, `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
+const kWake = () => { document.body.classList.remove('idle'); clearTimeout(kIdleT); kIdleT = setTimeout(() => document.body.classList.add('idle'), 3000); };
+function applyKiosk() {
+  const B = document.body;
+  clearTimeout(kIdleT); clearTimeout(kHoldT); clearTimeout(kNoteT); clearInterval(kTickT); kHoldT = kTickT = 0;
+  B.classList.toggle('kiosk', kiosk); B.classList.remove('idle');
+  kOut.hidden = kClock.hidden = !kiosk;
+  if (kiosk) {
+    // nada abierto y nada señalado: en kiosco solo se mira, y siempre el presente
+    closeTx?.(); tools?.close(false); report?.close(); if (cfg.open) cfg.close('cancel'); if (!guide.hidden) showGuide(false);
+    unpin(); if (viewing && chain[0] && viewing.id !== chain[0].id) showBlock(chain[0]);
+    if (document.activeElement && document.activeElement !== B) document.activeElement.blur();
+    kTick(); kTickT = setInterval(kTick, 1000); kWake();
+    kNoteT = setTimeout(() => note('Modo kiosco · para salir: mueve el ratón o toca y pulsa «Salir», o Esc'), 1200);
+  } else {
+    clearTimeout(kioskT); $('note').hidden = true;
+    saveLast();                                            // en kiosco no se guardaba nada
+    alerts?.rearm(); alerts?.feed();                       // las alertas vuelven: la cifra de ahora sitúa, no avisa
+  }
+  dispatchEvent(new Event('resize'));                    // zoom, escena, cabecera y leyenda se ajustan como ante un cambio de tamaño
+  serverLabel(); if (!$('banner').hidden && lastStatus) showBanner(lastStatus);
+  poolLabel();
+  const q = new URLSearchParams(location.search);
+  if (kiosk) q.set('kiosk', '1'); else q.delete('kiosk');
+  history.replaceState(history.state, '', pageUrl(q));
 }
+// Un fundido corto tapa el cambio de tamaño (≈ 70 ms de ida y 100 de vuelta); el fondo no cambia.
+function setKiosk(on) {
+  on = !!on;
+  if (on === kiosk) return;
+  if (on && shot.isOpen) return;
+  kiosk = on;
+  const B = document.body;
+  clearTimeout(kSwapT);
+  if (reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
+  B.classList.add('kswap');
+  kSwapT = setTimeout(() => { applyKiosk(); requestAnimationFrame(() => requestAnimationFrame(() => B.classList.remove('kswap'))); }, 70);
+}
+window.__kiosk = setKiosk;                                // depuración (como __scene)
+kOut.onclick = () => { if (performance.now() - kShownByTap > 500) setKiosk(false); };   // el toque que lo enseña no lo pulsa
+addEventListener('pointermove', ev => { if (!kiosk) return; kWake(); if (kHoldT && Math.hypot(ev.clientX - kHx, ev.clientY - kHy) > 12) { clearTimeout(kHoldT); kHoldT = 0; } }, { passive: true });
+addEventListener('pointerdown', ev => {
+  if (!kiosk) return;
+  if (document.body.classList.contains('idle')) kShownByTap = performance.now();
+  kWake(); kHx = ev.clientX; kHy = ev.clientY; clearTimeout(kHoldT); kHoldT = setTimeout(() => setKiosk(false), 1200);
+}, { passive: true });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { clearTimeout(kHoldT); kHoldT = 0; }, { passive: true });
+addEventListener('contextmenu', ev => { if (kiosk) ev.preventDefault(); });   // la pulsación larga en táctil no abre el menú
+// el teclado no abre nada: solo Esc (y los atajos del navegador: recargar, pantalla completa…)
+addEventListener('keydown', ev => {
+  if (!kiosk) return;
+  if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); setKiosk(false); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || /^F\d+$/.test(ev.key)) return;
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === kOut) return;      // el botón de salir sí se pulsa
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  if (ev.key === 'Tab') { kWake(); kOut.focus(); }                              // el foco solo puede ir ahí
+}, true);
+if (kiosk) applyKiosk();
 
 document.addEventListener('keydown', ev => {
   if (cfg.open || shot.isOpen) return;              // los diálogos gestionan sus teclas

@@ -876,12 +876,20 @@ body.kiosk .tools,body.kiosk #guide,body.kiosk .rep,body.kiosk .blockl .nav,body
 body.kiosk header,body.kiosk main,body.kiosk footer{pointer-events:none}
 body.kiosk header *,body.kiosk main *,body.kiosk footer *{pointer-events:none!important}
 body.kiosk.idle,body.kiosk.idle *{cursor:none!important}
-#kexit{position:fixed;top:64px;right:16px;z-index:30;min-height:44px;padding:0 18px;border-radius:22px;background:#17130c;border:1.5px solid var(--or);color:#fff;font:700 14px var(--sans);letter-spacing:.01em;box-shadow:0 6px 22px rgba(0,0,0,.6);cursor:pointer;transition:opacity .25s}
-#kexit:focus-visible,#kexit:active{background:var(--or);color:#120800;outline:none}
-@media (hover:hover){#kexit:hover{background:var(--or);color:#120800}}
-#kexit:focus-visible{box-shadow:0 0 0 3px rgba(247,147,26,.35),0 6px 22px rgba(0,0,0,.6)}
-@media (max-width:760px){#kexit{top:4px;right:8px}}      /* móvil: en la fila del reloj, sin tapar las cifras */
-body.kiosk.idle #kexit:not(:focus-visible){opacity:0;pointer-events:none}
+/* salir: una píldora sobria en la cabecera, junto al reloj. Ocupa siempre su sitio (no mueve nada);
+   se ve al mover el ratón o tocar y se apaga a los 3 s. El área de toque llega a 44 px. */
+#kexit{position:relative;margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--panel2);border:1px solid var(--line2);color:var(--fg);font:600 12px var(--sans);cursor:pointer;transition:opacity .25s,border-color .15s,color .15s;pointer-events:auto!important}
+#kexit[hidden]{display:none}
+#kexit::after{content:'';position:absolute;inset:-7px -4px}
+#kexit span{font-size:11px;color:var(--dim);pointer-events:none}
+#kexit:focus-visible,#kexit:active{border-color:var(--or);color:var(--or);outline:none}
+#kexit:focus-visible{box-shadow:0 0 0 3px rgba(247,147,26,.2)}
+@media (hover:hover){#kexit:hover{border-color:var(--or);color:var(--or)}}
+#kexit+#kclock{margin-left:12px}
+body.kiosk.idle #kexit:not(:focus-visible){opacity:0;pointer-events:none!important}
 body.kiosk.idle #kexit:focus-visible{cursor:auto!important}
+/* entrar y salir: fundido corto mientras cambia el tamaño */
+body>header,body>main,body>footer{transition:opacity .1s ease-out}
+body.kswap>header,body.kswap>main,body.kswap>footer{opacity:0;transition-duration:.07s}
 /* en vertical (tótem) el pie va en dos filas: la escala a lo ancho y debajo la cadena */
 @media (orientation:portrait) and (min-width:761px){body.kiosk>footer{flex-wrap:wrap;row-gap:10px;padding-top:12px}body.kiosk .legend{width:100%}body.kiosk .chain{flex:1 0 100%}body.kiosk #queue,body.kiosk #projected>:nth-last-child(n+3){display:none}}

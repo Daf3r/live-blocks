@@ -99,6 +99,7 @@ export function createAlerts({ tools, store, rate, note, onChange }) {
 
   return {
     feed,
+    rearm() { seen = false; },                            // tras una pausa: la próxima cifra sitúa, no avisa
     get on() { return lo != null || hi != null; },
     get summary() { return [lo != null && `≤ ${fmtRate(lo)}`, hi != null && `≥ ${fmtRate(hi)}`].filter(Boolean).join(' · '); },
     open() {
