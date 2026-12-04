@@ -564,7 +564,12 @@ src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProj
 function setFee(id, rate) {
   const el = $(id);
   el.querySelector('.chip').style.background = feeCss(rate);
-  el.querySelector('.v').textContent = fmtRate(rate);
+  const v = el.querySelector('.v'), txt = fmtRate(rate), was = v.dataset.r;
+  if (v.textContent === txt) return;
+  v.textContent = txt; v.dataset.r = rate;
+  if (was == null || reduce.matches) return;                // la primera cifra no «cambia»
+  v.className = 'v num'; void v.offsetWidth;
+  v.className = 'v num chg' + (rate < +was ? ' dn' : ''); v.onanimationend = () => { v.className = 'v num'; };
 }
 function updateTitle() {
   const h = chain[0]?.height;

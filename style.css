@@ -99,6 +99,9 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .st dd:has(span.num:empty) u,.st dd:has(span.num:empty) .chip{visibility:hidden}
 .chip{width:9px;height:9px;border-radius:2px;background:#333;display:inline-block;box-shadow:0 0 8px currentColor}
 #s-height{display:inline-block}
+/* una cifra de fee que cambia se enciende un instante (verde si baja, naranja si sube) */
+.stats .v.chg{animation:chg .9s ease-out}.stats .v.chg.dn{--k:var(--ok)}
+@keyframes chg{0%{color:var(--k,var(--or));text-shadow:0 0 12px var(--k,var(--or))}}
 /* odómetro: la cifra nueva sube desde abajo dentro de su propia línea (recortada), sin pisar el ⏱ */
 #s-height.roll{animation:roll .7s cubic-bezier(.2,1.2,.4,1)}
 .st.hero dd:has(.roll){clip-path:inset(-12px -40px 0 -12px)}
