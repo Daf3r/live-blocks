@@ -12,7 +12,7 @@ export const FORMATS = { h: [1200, 630, 'Horizontal'], sq: [1080, 1080, 'Cuadrad
 const KINDS = { pool: 'Mempool', block: 'Bloque', tx: 'Transacción' };
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace';
-const OR = '#f7931a', OR2 = '#ffb347', FG = '#f5f1e8', DIM = '#a29c91', MUTE = '#837e75', OK = '#46d483';
+const OR = '#f7931a', OR2 = '#ffb347', FG = '#f5f1e8', DIM = '#aea89d', MUTE = '#938d83', OK = '#46d483';
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const $ = id => document.getElementById(id);
 const short = id => id.slice(0, 8) + '…' + id.slice(-8);

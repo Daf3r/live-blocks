@@ -53,7 +53,7 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
     const what = `Mempool${I.txs ? ' ' + nf.format(I.txs) + ' txs' : ''} ${scene.vertical ? '↓' : '→'} bloque ${I.height != null ? '#' + nf.format(I.height) : ''}${I.demo ? ' · demo' : ''}`;
     c.font = `600 ${12 * u}px ${MONO}`; c.fillStyle = '#ffb347';
     c.fillText(what, x, narrow ? mid - 8 * u : mid);
-    c.font = `500 ${11 * u}px ${SANS}`; c.fillStyle = '#a29c91';
+    c.font = `500 ${11 * u}px ${SANS}`; c.fillStyle = '#aea89d';
     if (narrow) c.fillText(`${utc(new Date())} · ${SITE}`, x, mid + 9 * u);
     else { c.textAlign = 'right'; c.fillText(`${utc(new Date())}   ·   ${SITE}`, W - pad, mid); c.textAlign = 'left'; }
   }

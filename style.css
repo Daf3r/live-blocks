@@ -1,14 +1,14 @@
 /* live-blocks · negro profundo, naranja Bitcoin y cifras en monoespaciada */
 :root{
   --bg:#050505;--bg2:#0a0a0b;--panel:#0f0f11;--panel2:#151518;--line:#1d1d21;--line2:#2b2b31;
-  --fg:#f5f1e8;--dim:#a29c91;--mute:#837e75;--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;--ok:#46d483;--err:#ff5a4f;--amb:#ffc43d;
+  --fg:#f5f1e8;--dim:#aea89d;--mute:#938d83;--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;--ok:#46d483;--err:#ff5a4f;--amb:#ffc43d;
   --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,"Liberation Mono",monospace;
   --glow:0 0 18px rgba(247,147,26,.45);--pad:18px;
   /* superficies y neutros con nombre, para que un tema pueda cambiarlos (ver «tema claro») */
   --s1:#0c0c0d;--s2:#0c0b0a;--s3:#070707;--s4:#060606;--s5:#0b0b0c;--s6:#111;--s7:#0e0e10;--s8:#080809;--sb:#2a2a2e;
   --r1:10,10,11;--r2:9,9,10;--r3:8,8,9;--r4:7,7,8;--r5:5,5,5;--hi:255,255,255;
-  --faint:#6d685f;--cool:#a7aec2;--cool2:#3a3f4d;--err2:#ff9a8c;--onor:#120800;--w1:24,15,6;--or4:#c2793a;
+  --faint:#827c72;--cool:#a7aec2;--cool2:#3a3f4d;--err2:#ff9a8c;--onor:#120800;--w1:24,15,6;--or4:#c2793a;
 }
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
@@ -19,6 +19,7 @@ body{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-temp
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+body,button,input,canvas{font-variant-numeric:tabular-nums}      /* las cifras no bailan al cambiar, tampoco en la fuente de texto */
 kbd{font:600 10px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim);background:var(--panel)}
 :focus-visible{outline:2px solid var(--or);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* solo para lectores de pantalla */
@@ -1146,19 +1147,19 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
 html.light,html.light main :is(.txv,.tlp,.rep,#tip,#note,#guide){
   color-scheme:light;
   --bg:#f3f0e9;--bg2:#ebe7de;--panel:#fff;--panel2:#f1ede5;--line:#ddd6c9;--line2:#b9b1a2;
-  --fg:#1b1813;--dim:#554f46;--mute:#6c655a;--or:#a04b00;--or2:#8c4200;--or3:#733600;--ok:#14734a;--err:#c0281d;--amb:#7d5800;
+  --fg:#1b1813;--dim:#4d473f;--mute:#5e574d;--or:#a04b00;--or2:#8c4200;--or3:#733600;--ok:#14734a;--err:#c0281d;--amb:#7d5800;
   --s1:#fbf9f5;--s2:#f3efe8;--s3:#efebe3;--s4:#ebe7de;--s5:#f6f3ed;--s6:#fff;--s7:#f6f3ed;--s8:#f3efe8;--sb:#c7c0b2;
   --r1:251,249,245;--r2:251,249,245;--r3:251,249,245;--r4:243,240,233;--r5:251,249,245;--hi:0,0,0;
-  --faint:#766f63;--cool:#47506b;--cool2:#b2b8c9;--err2:#b0241a;--onor:#fff;--w1:251,249,245;--or4:#8c4200;--glow:none;
+  --faint:#686155;--cool:#47506b;--cool2:#b2b8c9;--err2:#b0241a;--onor:#fff;--w1:251,249,245;--or4:#8c4200;--glow:none;
   color:var(--fg);
 }
 html.light main{
   color-scheme:dark;
   --bg:#050505;--bg2:#0a0a0b;--panel:#0f0f11;--panel2:#151518;--line:#1d1d21;--line2:#2b2b31;
-  --fg:#f5f1e8;--dim:#a29c91;--mute:#837e75;--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;--ok:#46d483;--err:#ff5a4f;--amb:#ffc43d;
+  --fg:#f5f1e8;--dim:#aea89d;--mute:#938d83;--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;--ok:#46d483;--err:#ff5a4f;--amb:#ffc43d;
   --s1:#0c0c0d;--s2:#0c0b0a;--s3:#070707;--s4:#060606;--s5:#0b0b0c;--s6:#111;--s7:#0e0e10;--s8:#080809;--sb:#2a2a2e;
   --r1:10,10,11;--r2:9,9,10;--r3:8,8,9;--r4:7,7,8;--r5:5,5,5;--hi:255,255,255;
-  --faint:#6d685f;--cool:#a7aec2;--cool2:#3a3f4d;--err2:#ff9a8c;--onor:#120800;--w1:24,15,6;--or4:#c2793a;--glow:0 0 18px rgba(247,147,26,.45);
+  --faint:#827c72;--cool:#a7aec2;--cool2:#3a3f4d;--err2:#ff9a8c;--onor:#120800;--w1:24,15,6;--or4:#c2793a;--glow:0 0 18px rgba(247,147,26,.45);
   background:#050505;color:var(--fg);
 }
 /* lo que en claro necesita algo más que cambiar variables */
