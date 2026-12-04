@@ -1387,6 +1387,7 @@ function rpTick(now) {
 }
 function startReplay() {
   if (kLock || rp) return;
+  if (!scene.block.ents.slice(1).some(e => e.vsize > 0)) { note('Este servidor no da el detalle del bloque: no hay qué repetir.'); return; }   // solo txids (instancia antigua)
   const plan = replayPlan(scene.block.ents);
   if (!plan || !scene.startReplay(plan)) { note('Espera a que el bloque termine de llegar.'); return; }
   if (report.isOpen) report.close();
