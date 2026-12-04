@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLAG, hasFlag, KINDS, kindOf, flagTags, inflowSpike } from '../src/flags.js';
+import { FLAG, hasFlag, KINDS, kindOf, flagTags, inflowSpike, opReturnShare } from '../src/flags.js';
 
 test('hasFlag lee bits por encima de 2^32 y aguanta datos raros', () => {
   const f = FLAG.rbf + FLAG.opReturn + 2 ** 40;
@@ -46,4 +46,12 @@ test('inflowSpike: solo con historia y cuando de verdad dobla la media', () => {
   assert.equal(inflowSpike([], now), null);
   assert.equal(inflowSpike(null, now), null);
   assert.equal(inflowSpike(mk(age => (age <= 3 ? 2600 : 1000)).map(x => ({ ...x, t: x.t - 700000 })), now), null);   // datos viejos
+});
+
+test('opReturnShare cuenta sin la coinbase y calla si no hay marcas', () => {
+  const cb = { flags: FLAG.opReturn }, op = { flags: FLAG.opReturn + FLAG.rbf + 2 ** 33 }, no = { flags: FLAG.rbf };
+  assert.deepEqual(opReturnShare([cb, op, no, no, op]), { n: 2, total: 4, pct: 50 });
+  assert.deepEqual(opReturnShare([cb, no]), { n: 0, total: 1, pct: 0 });
+  assert.deepEqual(opReturnShare([cb, op, { flags: null }, {}]), { n: 1, total: 1, pct: 100 });   // solo las que traen marcas
+  for (const bad of [null, undefined, [], [cb], [cb, {}, { flags: null }], [cb, { flags: 'x' }], 'x']) assert.equal(opReturnShare(bad), null);
 });

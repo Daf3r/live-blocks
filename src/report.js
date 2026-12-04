@@ -3,6 +3,7 @@
 // metadatos y su maqueta): no hace ninguna petición. Los textos del servidor entran por textContent.
 import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, subsidy } from './format.js';
 import { feeCss } from './color.js';
+import { opReturnShare } from './flags.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, n);
@@ -87,6 +88,8 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
       rows.push(row('Lleno', `${fix(pct, pct >= 99.95 ? 0 : 1)} %`, bar, el('small', '', [fmtVsize(w / 4), n ? nf.format(n) + ' txs' : ''].filter(Boolean).join(' · '))));
     }
     if (med != null) rows.push(row('Fee mediana', `~${fmtRate(med)} sat/vB`, range.length > 1 ? el('small', '', `de ${fmtRate(range[0])} a ${fmtRate(range[range.length - 1])}`) : ''));
+    const opr = opReturnShare(meta.thumb?.ordered);      // de las marcas que ya llegaron con el bloque: sin pedir nada
+    if (opr) rows.push(row('OP_RETURN', `${nf.format(opr.n)} txs`, el('small', '', `${fix(opr.pct, opr.pct >= 10 || !opr.n ? 0 : 1)} % de las txs, sin la coinbase`)));
     const hs = hitos?.(meta) || [];
     if (hs.length) rows.push(el('div', 'r hito', null, el('dt', '', hs.length > 1 ? '◆ Hitos' : '◆ Hito'), el('dd', '', null, ...hs.map(h => el('span', '', h)))));
     // las tres más grandes (por vbytes), sin la coinbase: salen de la maqueta, cuando ya está

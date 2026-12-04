@@ -39,3 +39,13 @@ export function inflowSpike(samples, now, { win = 600000, minSpan = 240000, fact
   if (!(avg >= floor) || cur < avg * factor) return null;
   return { ratio: cur / avg, avg, cur };
 }
+
+// Cuántas txs de un bloque llevan OP_RETURN, sin contar la coinbase (la suya es el compromiso de
+// SegWit, que va en casi todos los bloques). `txs`: las del bloque, la coinbase primero.
+// null si el servidor no manda marcas (ninguna tx trae `flags`): entonces no se dice nada.
+export function opReturnShare(txs) {
+  if (!Array.isArray(txs) || txs.length < 2) return null;
+  let n = 0, known = 0;
+  for (let i = 1; i < txs.length; i++) { const f = txs[i]?.flags; if (Number.isFinite(f) && f >= 0) { known++; if (hasFlag(f, FLAG.opReturn)) n++; } }
+  return known ? { n, total: known, pct: n / known * 100 } : null;
+}
