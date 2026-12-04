@@ -43,6 +43,12 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   —versión, tipo de servidor (por defecto, público o «propio», sin su dirección), estado y latencias,
   pantalla, opciones y navegador—. Sin datos personales: ni tu servidor, ni las txs que sigues, ni
   lo que has buscado. No pide nada.
+- **Modo aprender** (Herramientas → Ver → Aprender; apagado por defecto): un «?» pequeño junto a
+  cada rótulo clave (altura, mempool, vB, próximo bloque, halving, cola, bloque, sat/vB, corte,
+  próximos y confirmados). Al tocarlo o enfocarlo sale una frase de 14 palabras como mucho, y un
+  «Más» con otra. En la vista de una tx, el «qué significa» y el «qué puedes hacer» de cada hallazgo
+  de privacidad quedan a la vista. El **Glosario** (mismo sitio) reúne los 17 términos. Todo son
+  cadenas cortas (menos de 3 KB, vigilado por un test), sin red; apagado, no deja nada en la página.
 - **Copia de seguridad** (Herramientas → Ajustes): «Guardar» descarga un JSON con tus ajustes y las
   txs que sigues; «Restaurar…» lo vuelve a cargar (solo claves conocidas, validadas al leerlas). No
   incluye la dirección de tu servidor ni la caché, y no sale de tu equipo.
@@ -365,7 +371,7 @@ reorgs, timeouts y errores en español.
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
-  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
+  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.
@@ -461,6 +467,8 @@ Antes de desplegar tu propia copia:
 - `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, avisos y CSV
 - `src/follow-calc.js` – cálculos puros de ese panel (urgencia, ETA, atasco, nota, CSV, copia), con tests
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
+- `src/learn.js` – modo aprender: los «?», su globo y el glosario
+- `src/learn-text.js` – sus frases (término, frase corta, «más»), con test de longitud y peso
 - `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
