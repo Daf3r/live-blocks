@@ -67,7 +67,17 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   servidor. En móvil va apilado; con la pantalla bloqueada no se abre.
 - **Cabecera**: altura y tiempo desde el último bloque, mempool, ritmo de entrada, fee para el próximo
   bloque y para ~1 h, bloques hasta el halving y sats por dólar (*Moscow time*) si el servidor da precio. Los detalles
-  están en los tooltips.
+  están en los tooltips. Una cifra de fee que cambia se enciende un instante (naranja si sube, verde si
+  baja), y el lema bajo el nombre cede unos segundos su sitio al último evento: bloque minado, salto
+  de fee de un 25 % o más, cambio de nivel del mempool o media hora sin bloque.
+- **Pestaña viva**: el título lleva altura y fee («#978.742 · 3,5 sat/vB»), con «⛏» delante si llegó
+  un bloque mientras no mirabas, y el icono se calienta con el mempool (en calma, con cola, saturada,
+  en llamas: cuatro SVG del propio sitio).
+- **Termómetro de congestión**: una regla fina en el borde izquierdo del mempool que sube con los
+  bloques de cola (escala logarítmica; las muescas son los tres umbrales). No sale en móvil.
+- **Ventana flotante** (Herramientas → Ver; solo donde el navegador tiene *Document
+  Picture-in-Picture*, hoy Chromium de escritorio): altura, reloj del último bloque, fee y nivel del
+  mempool en una ventanita siempre encima. No pide nada a la red.
 - **Color**: escala logarítmica de 0,1 a 100+ sat/vB (índigo → magenta → naranja → amarillo). La
   leyenda marca el corte del próximo bloque y la fee de la tx bajo el cursor, y es **interactiva**:
   pasa, arrastra o toca la barra (o usa las flechas con el foco en ella) y se resaltan las txs de
@@ -405,11 +415,11 @@ Antes de desplegar tu propia copia:
 
 - `index.html`, `style.css` – página y estilos
 - `_headers` – cabeceras de seguridad y caché para Cloudflare Pages
-- `favicon.svg`, `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
+- `favicon.svg` (y `favicon-1…3.svg`, sus versiones según la congestión), `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app
   («Añadir a pantalla de inicio»). No hay service worker: no cachea la página ni la API, y sin red no se abre.
   Si la red cae con la página abierta, lo que hay en pantalla se queda y una franja dice «Sin conexión ·
-  datos de hace N min» hasta que vuelve sola
+  datos de hace N min» hasta que vuelve sola (y el «Reintentar» del arranque sin datos reintenta sin recargar)
 - `src/main.js` – interfaz: cabecera, etiquetas, cadena, buscador, diálogo de servidores, teclado
 - `src/api.js` – cliente REST/WebSocket: validación, límites, reconexión, respaldo automático y
   peticiones con cobertura
@@ -423,6 +433,7 @@ Antes de desplegar tu propia copia:
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
 - `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos)
 - `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
+- `src/pip.js` – ventana flotante (Document Picture-in-Picture) con altura, fee y reloj
 - `src/hitos.js` – hitos de un bloque (altura redonda, ajuste, halving, récord entre los recientes)
 - `src/compare.js` – comparador de dos bloques (cifras, mosaicos y diferencias en palabras)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas
