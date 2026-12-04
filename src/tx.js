@@ -807,12 +807,12 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     try { await navigator.clipboard.writeText(link); say('Enlace copiado ✓', 'ok'); } catch { say('No se pudo copiar', 'ko'); }
   };
   imgBtn.onclick = () => onImage?.();
-  // Seguir / dejar de seguir (lista local, máx. 10)
+  // Seguir / dejar de seguir (lista local, máx. 20)
   watchBtn.onclick = () => {
     if (!cur?.tx) return;
-    const v = view(cur), r = watch.toggle(cur.txid, { rate: v.eff, confirmed: v.status.confirmed, height: v.status.height });
+    const v = view(cur), r = watch.toggle(cur.txid, { rate: v.eff, fee: v.fee, vsize: v.vsize, confirmed: v.status.confirmed, height: v.status.height });
     clearTimeout(watchBtn.t); watchBtn.t = 0;
-    if (r === 'full') { watchBtn.textContent = 'Máximo 10: quita alguna'; watchBtn.t = setTimeout(() => { watchBtn.t = 0; if (cur) head(); }, 2200); return; }
+    if (r === 'full') { watchBtn.textContent = 'Máximo 20: quita alguna'; watchBtn.t = setTimeout(() => { watchBtn.t = 0; if (cur) head(); }, 2200); return; }
     head();
   };
   idEl.onclick = () => {                            // el txid, abreviado o entero

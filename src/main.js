@@ -11,6 +11,7 @@ import { createTrend } from './trend.js';
 import { createPip } from './pip.js';
 import { createPulse } from './pulse.js';
 import { createWatch } from './watch.js';
+import { createFollow } from './follow.js';
 import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
 import { createReport } from './report.js';
@@ -432,7 +433,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, shot = null, report = null, compare = null, video = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, shot = null, report = null, compare = null, video = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
@@ -1391,7 +1392,7 @@ setInterval(() => {
   if (top?.timestamp && gotData && connState === 'ok' && slowFor !== top.id && Date.now() / 1000 - top.timestamp >= 1800 && Date.now() / 1000 - top.timestamp < 7200
     && ticker('30 min sin bloque · paciencia')) slowFor = top.id;
   if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
-  txv.tick(); watch?.update();
+  txv.tick(); watch?.update(); follow?.update();
   $('blk-img').hidden = !viewing?.thumb || !!scene.flight;   // «Imagen» del bloque: cuando ya está montado
   poolLabel();
   markLabel();
@@ -1891,8 +1892,7 @@ tools = createTools({
       alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },
     { title: 'Transacciones', tab: 'acc', items: [
       { label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() },
-      ...(demo ? [] : watch.list.map(w => ({ label: watch.short(w.id), note: watch.describe(w), run: () => txv.open(w.id), del: () => watch.remove(w.id), delLabel: 'Dejar de seguir' }))),
-      !demo && watch.list.length && { label: 'Borrar la lista de seguidas', note: `${watch.list.length} de 10`, keep: true, run: () => watch.clear() }].filter(Boolean) },
+      !demo && { label: 'Siguiendo', note: watch.list.length ? `★ ${watch.list.length} de ${watch.max}` : 'ninguna todavía', keep: true, run: () => follow.open() }].filter(Boolean) },
     { title: 'Compartir', tab: 'acc', items: [
       { label: 'Imagen…', note: 'PNG para redes', run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: 'Imagen' } },
       video?.supported && (video.isOn ? { label: 'Parar la grabación', run: () => video.stop() }
@@ -1929,9 +1929,10 @@ video = createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell
 // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
 watch = createWatch({
   src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,
-  openTx: id => txv.open(id), openMenu: () => tools.open(),
-  celebrate: (id, h) => {
-    note(`★ Tu tx ya está en la cadena${h ? ` · bloque #${nf.format(h)}` : ''}`);
+  tip: () => chain[0]?.height ?? 0, blockMs: () => (daInfo?.timeAvg > 0 ? daInfo.timeAvg : null),
+  openTx: id => txv.open(id), openMenu: () => follow.open(),
+  celebrate: (id, h, took) => {
+    note(`★ Tu tx: confirmada${h ? ` en #${nf.format(h)}` : ''}${took ? ` · ${took}` : ''}`);
     const ring = () => { if (scene.flight) return setTimeout(ring, 800); if (scene.blockIds.has(id) && scene.find(id, true)) scene.burst(60); };
     setTimeout(ring, 600);                            // si su bloque está en pantalla: un anillo sobre ella y chispas
   },
@@ -1939,8 +1940,16 @@ watch = createWatch({
     note('★ Tu tx entra en el próximo bloque');
     if (!reduce.matches && !document.hidden) scene.find(id, true);
   },
-  onChange: () => { tools.refresh(); txv.onWatch(); },
+  onChange: () => { tools.refresh(); txv.onWatch(); follow?.update(); },
 });
+// «Siguiendo»: el panel con una tarjeta por tx seguida (follow.js); el CSV se queda en tu equipo
+function saveFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` })), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+follow = createFollow({ tools, watch, openTx: id => txv.open(id), say: note, save: saveFile,
+  next: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : proj[0]?.feeRange?.[0] ?? null) });
 advisor = createAdvisor({
   tools, scene, fees: () => lastFees, usd: () => usd, proj: () => proj,
   offline: () => connState === 'error', retry: () => src.refresh(),

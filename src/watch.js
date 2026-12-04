@@ -1,4 +1,4 @@
-// Seguir transacciones: una lista local (máx. 10) que vive solo en este navegador. Mientras
+// Seguir transacciones: una lista local (máx. 20) que vive solo en este navegador. Mientras
 // alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse se
 // celebra (y se avisa con una notificación solo si lo activaste). Y se las ve viajar: llevan un
 // banderín ★ en la escena y un punto en el raíl de la banda, que solo se mueven cuando de verdad
@@ -6,37 +6,42 @@
 // son las consultas de estado al servidor que ya usas (/api/tx/:txid y /api/tx/:txid/status).
 import { nf } from './format.js';
 import { TXID } from './api.js';
+import { WATCH_MAX as MAX, byUrgency, etaMinutes, etaText, stuckInfo, cleanNote } from './follow-calc.js';
 
-const MAX = 10, KEY = 'lb.watch', NKEY = 'lb.notify', POLL = 30000;
+const KEY = 'lb.watch', NKEY = 'lb.notify', POLL = 30000;
 const $ = id => document.getElementById(id);
 const short = id => id.slice(0, 8) + '…' + id.slice(-8);
-const eta = n => { const m = n * 10; return m < 60 ? `≈ ${m} min` : `≈ ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
+// «tras 25 min», «tras 3 h»: lo que pasó entre seguirla y verla confirmada (si se sabe)
+const took = w => { const m = w.t > 0 && w.ct > w.t ? Math.round((w.ct - w.t) / 60000) : 0; return !m ? '' : m < 90 ? `tras ${m} min` : m < 2880 ? `tras ${Math.round(m / 60)} h` : `tras ${Math.round(m / 1440)} días`; };
 
 // proj(): bloques estimados · flight(): ¿hay un bloque animándose? · openTx(id) · openMenu() ·
-// celebrate(id, altura): la fiesta en la escena · hop(id): acaba de entrar en el próximo bloque · onChange(): algo cambió (para repintar menús)
-export function createWatch({ src, scene, store, demo, proj, flight, openTx, openMenu, celebrate, hop, onChange }) {
+// tip(): altura actual · blockMs(): lo que tarda un bloque en esta época (o null) ·
+// celebrate(id, altura, «tras X min»): la fiesta en la escena · hop(id): acaba de entrar en el próximo bloque · onChange(): algo cambió (para repintar menús)
+export function createWatch({ src, scene, store, demo, proj, tip, blockMs, flight, openTx, openMenu, celebrate, hop, onChange }) {
   const band = $('watch'), text = $('watch-t'), sub = $('watch-n'), when = $('watch-e'), rail = $('watch-r');
   let list = load(), party = null, partyT = 0, showT = 0, hopT = 0, busy = false;
   const dots = new Map();                                        // id → su punto en el raíl
 
-  // Lo guardado se valida al leerlo: lista corta de { id: txid, c: altura de confirmación o 0 }.
+  // Lo guardado se valida al leerlo: lista corta de { id: txid, c: altura de confirmación o 0,
+  // n: nota, t: cuándo se empezó a seguir (ms), h: altura de entonces, ct: cuándo se vio confirmada }.
   function load() {
     if (demo) return [];
     try {
       const raw = store.get(KEY);
-      if (!raw || raw.length > 4000) return [];
+      if (!raw || raw.length > 8000) return [];
       const a = JSON.parse(raw), seen = new Set(), out = [];
       if (!Array.isArray(a)) return [];
       for (const x of a) {
         if (out.length >= MAX) break;
         if (!x || typeof x.id !== 'string' || !TXID.test(x.id) || seen.has(x.id)) continue;
         const c = Number.isInteger(x.c) && x.c > 0 && x.c < 1e8 ? x.c : 0;
-        seen.add(x.id); out.push({ id: x.id, c, rate: null, st: c ? 'conf' : 'new' });
+        const num = (v, max) => (Number.isFinite(v) && v > 0 && v < max ? Math.floor(v) : 0);
+        seen.add(x.id); out.push({ id: x.id, c, n: cleanNote(x.n), t: num(x.t, 1e14), h: num(x.h, 1e8), ct: num(x.ct, 1e14), rate: null, st: c ? 'conf' : 'new' });
       }
       return out;
     } catch { return []; }
   }
-  const save = () => { if (list.length) store.set(KEY, JSON.stringify(list.map(w => ({ id: w.id, c: w.c })))); else store.del(KEY); scene.setStars(list.map(w => w.id)); };
+  const save = () => { if (list.length) store.set(KEY, JSON.stringify(list.map(w => ({ id: w.id, c: w.c, ...(w.n && { n: w.n }), ...(w.t && { t: w.t }), ...(w.h && { h: w.h }), ...(w.ct && { ct: w.ct }) })))); else store.del(KEY); scene.setStars(list.map(w => w.id)); };
   scene.setStars(list.map(w => w.id));
 
   // ¿Cuántos bloques tiene por delante? { i: 0 } = entra en el próximo; null = aún no se sabe.
@@ -49,6 +54,14 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
     if (i < 0) i = P.length - 1;
     if (i === 0 && scene.projMode && e && !e.band && P.length > 1) i = 1;      // la plantilla real manda
     return { i, rest: i > 0 && i === P.length - 1 && P[i].blockVSize > 1.5e6 };
+  }
+  // Todo lo que la tarjeta de «Siguiendo» necesita saber de una tx, de una vez.
+  function info(w) {
+    if (w.c) return { id: w.id, c: w.c, n: w.n, took: took(w) };
+    const gone = w.st === 'gone', a = gone ? null : ahead(w), P = proj(), e = scene.pool.get(w.id), rate = e?.rate ?? w.rate, cut = P[0]?.feeRange?.[0] ?? null;
+    const s = stuckInfo({ h0: w.h, tip: tip?.() ?? 0, i: a ? a.i : null, rate, cut });
+    return { id: w.id, c: 0, n: w.n, gone, i: a ? a.i : null, rest: !!a?.rest, blocks: Math.max(2, Math.min(8, P.length)), rate, cut, fee: w.fee ?? e?.fee ?? null, vsize: w.vs ?? e?.vsize ?? null,
+      waited: s.waited, stuck: !gone && s.stuck, low: !gone && s.low, eta: a ? etaMinutes(a.i, blockMs?.() ?? undefined, a.rest) : null };
   }
   function describe(w) {
     if (w.c) return w.c > 1 ? `✓ bloque #${nf.format(w.c)}` : '✓ confirmada';
@@ -70,10 +83,10 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
     setShown(!!party || pend.length > 0);
     band.classList.toggle('ok', !!party);
     let t = '', s = '', e = '', label = '';
-    if (party) { t = `✓ ${short(party.id)} confirmada`; s = party.c > 1 ? `bloque #${nf.format(party.c)}` : ''; label = 'Ver la transacción'; }
+    if (party) { t = `✓ ${short(party.id)} confirmada`; s = [party.c > 1 ? `bloque #${nf.format(party.c)}` : '', took(party)].filter(Boolean).join(' · '); label = 'Ver la transacción'; }
     else if (pend.length === 1) {
       const w = pend[0], a = ahead(w);
-      t = `Sigues ${short(w.id)}`; s = describe(w); e = a && !a.rest && w.st !== 'gone' ? eta(a.i + 1) : ''; label = 'Ver la transacción';
+      t = `Sigues ${short(w.id)}`; s = describe(w); e = a && w.st !== 'gone' ? etaText(etaMinutes(a.i, blockMs?.() ?? undefined, a.rest)) : ''; label = 'Ver la transacción';
     } else if (pend.length) {
       // la que antes entra, primero
       const best = pend.map(w => ({ w, a: ahead(w) })).filter(x => x.a && x.w.st !== 'gone').sort((x, y) => x.a.i - y.a.i)[0];
@@ -114,12 +127,15 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
     for (const [id, d] of dots) if (!live.has(id)) { d.remove(); dots.delete(id); }
   }
 
-  function confirmed(w, height) {
-    w.c = height > 0 ? height : 1; w.st = 'conf'; save();
+  // quiet: ya estaba confirmada cuando se empezó a seguir (no hay nada que celebrar)
+  function confirmed(w, height, quiet) {
+    w.c = height > 0 ? height : 1; w.st = 'conf';
+    if (quiet) { save(); return; }
+    w.ct = Date.now(); w.just = true; save();
     party = w; clearTimeout(partyT); partyT = setTimeout(endParty, 12000);
-    celebrate(w.id, height > 0 ? height : null);
+    celebrate(w.id, height > 0 ? height : null, took(w));
     if (notifyOn() && document.hidden) {
-      try { new Notification('Transacción confirmada', { body: `${short(w.id)}${height > 0 ? ` · bloque #${nf.format(height)}` : ''}`, tag: w.id }); } catch { /* p. ej. Android: solo desde un service worker */ }
+      try { new Notification('Transacción confirmada', { body: [w.n || short(w.id), height > 0 ? `bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · '), tag: w.id }); } catch { /* p. ej. Android: solo desde un service worker */ }
     }
   }
   function endParty() {
@@ -133,11 +149,13 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
       if (w.rate == null && !scene.pool.get(w.id)) {             // la primera vez (o tras recargar): su fee
         const tx = await src.fetchTx(w.id);
         w.rate = tx.weight > 0 ? tx.fee / (tx.weight / 4) : null; st = tx.status;
+        if (tx.weight > 0 && tx.fee >= 0) { w.fee = tx.fee; w.vs = Math.ceil(tx.weight / 4); }
       } else st = await src.fetchTxStatus(w.id);
       if (!list.includes(w) || w.c) return;
-      if (st.confirmed) confirmed(w, st.height); else w.st = 'pend';
+      if (st.confirmed) confirmed(w, st.height, w.fresh); else w.st = 'pend';
+      w.fresh = false;
     } catch (e) {
-      if (list.includes(w) && e?.status === 404) w.st = 'gone';   // reemplazada, descartada o aún sin propagar; otros fallos: a la próxima
+      if (list.includes(w) && e?.status === 404) { w.st = 'gone'; w.fresh = false; }   // reemplazada, descartada o aún sin propagar; otros fallos: a la próxima
     }
   }
   // Una ronda: las pendientes, de una en una (como mucho 10 consultas ligeras). Con la pestaña
@@ -165,7 +183,7 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
 
   band.onclick = () => {
     const pend = list.filter(w => !w.c);
-    if (party) openTx(party.id); else if (pend.length === 1) openTx(pend[0].id); else openMenu();
+    if (party) openTx(party.id); else if (pend.length === 1) openTx(pend[0].id); else openMenu();     // varias: el panel «Siguiendo»
   };
   setInterval(sweep, POLL);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sweep(); });
@@ -175,6 +193,25 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
   return {
     get list() { return list; },
     get full() { return list.length >= MAX; },
+    max: MAX,
+    // para el panel «Siguiendo»: lo que hay que saber de cada una, ordenadas por urgencia
+    cards() { return list.map(info).sort(byUrgency); },
+    info: id => { const w = list.find(x => x.id === id); return w ? info(w) : null; },
+    // ¿acaba de confirmarse? (solo responde que sí una vez: para el sello)
+    fresh(id) { const w = list.find(x => x.id === id); if (!w?.just) return false; w.just = false; return true; },
+    setNote(id, text) { const w = list.find(x => x.id === id); if (!w) return ''; w.n = cleanNote(text); save(); onChange?.(); return w.n; },
+    clearDone() { list = list.filter(w => !w.c); party = null; clearTimeout(partyT); save(); render(); onChange?.(); },
+    // Seguir sin abrir (desde el buscador): aún no se sabe nada de ella; la primera consulta lo dirá.
+    // Si ya estaba confirmada no se celebra. Devuelve 'on', 'has', 'full' u 'off'.
+    follow(id) {
+      if (demo || !TXID.test(id)) return 'off';
+      if (list.some(w => w.id === id)) return 'has';
+      if (list.length >= MAX) return 'full';
+      const w = { id, c: 0, n: '', t: Date.now(), h: tip?.() ?? 0, ct: 0, rate: null, st: 'new', fresh: true };
+      list.push(w); save(); render(); onChange?.();
+      check(w).then(() => { render(); onChange?.(); });
+      return 'on';
+    },
     has: id => list.some(w => w.id === id),
     describe, short,
     // info: lo que la vista de tx ya sabe ({ rate, confirmed, height }). Devuelve 'on', 'off' o 'full'.
@@ -184,7 +221,7 @@ export function createWatch({ src, scene, store, demo, proj, flight, openTx, ope
       if (i >= 0) { const [w] = list.splice(i, 1); if (party === w) { party = null; clearTimeout(partyT); } save(); render(); onChange?.(); return 'off'; }
       if (list.length >= MAX) return 'full';
       const c = info.confirmed ? (info.height > 0 ? info.height : 1) : 0;
-      list.push({ id, c, rate: info.rate > 0 ? info.rate : null, st: c ? 'conf' : 'pend' });
+      list.push({ id, c, n: '', t: c ? 0 : Date.now(), h: c ? 0 : tip?.() ?? 0, ct: 0, rate: info.rate > 0 ? info.rate : null, fee: info.fee >= 0 ? info.fee : null, vs: info.vsize > 0 ? info.vsize : null, st: c ? 'conf' : 'pend' });
       save(); render(); onChange?.();
       return 'on';
     },
