@@ -572,9 +572,11 @@ function setFee(id, rate) {
   v.className = 'v num'; void v.offsetWidth;
   v.className = 'v num chg' + (rate < +was ? ' dn' : ''); v.onanimationend = () => { v.className = 'v num'; };
 }
+// Título vivo (pestañas fijadas o en segundo plano): altura y fee; con «⛏» si llegó un bloque sin que miraras.
+let unseen = false;
 function updateTitle() {
   const h = chain[0]?.height;
-  document.title = `${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
+  document.title = `${unseen ? '⛏ ' : ''}${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
 }
 
 // ---------- llegadas en vivo: ritmo y últimas txs ----------
@@ -809,7 +811,7 @@ src.on('block', b => {
   // Con la pestaña oculta solo se prepara el primer bloque que llega (su animación espera a que
   // vuelvas); los siguientes no se descargan (~1 MB cada uno): al volver se muestra el último.
   if (document.hidden) {
-    if (awayBlock) { lateBlock = b; updateHeight(false); return; }
+    if (awayBlock) { lateBlock = b; unseen = true; updateHeight(false); return; }
     awayBlock = true;
   }
   arrive(b);
@@ -1061,7 +1063,7 @@ scene.onSettle = kind => {
 // ---------- el momento del bloque ----------
 let toastTimer, pendingCelebrate = null;
 function celebrate(b) {
-  if (document.hidden) { pendingCelebrate = b; updateHeight(false); return; }   // la altura sí se actualiza (título de la pestaña)
+  if (document.hidden) { pendingCelebrate = b; unseen = true; updateHeight(false); return; }   // la altura sí se actualiza (título de la pestaña)
   pendingCelebrate = null;
   const t = $('toast');
   $('toast-kicker').textContent = b.reorg ? '⚠ REORG' : demo ? '⛏ BLOQUE · SIMULADO' : '⛏ BLOQUE MINADO';
@@ -1084,6 +1086,7 @@ function celebrate(b) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   awayBlock = false;
+  if (unseen) { unseen = false; updateTitle(); }
   const late = lateBlock && (chain.find(h => h.id === lateBlock.id) || chain[0]);
   lateBlock = null;
   if (late) arrive(late);                          // llegaron más bloques mientras no mirabas: el último, ahora
