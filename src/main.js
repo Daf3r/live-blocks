@@ -547,6 +547,10 @@ src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').text
 src.on('fees', f => {
   lastFees = f;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
+  // ticker: un salto de fee de verdad (≥ 25 %), como mucho uno cada 20 s
+  if (tickFee == null) tickFee = f.fastestFee;
+  else if (f.fastestFee > 0 && Math.abs(f.fastestFee - tickFee) / tickFee >= 0.25 && performance.now() - tickFeeT > 20000
+    && ticker(`fee ${f.fastestFee > tickFee ? '↑' : '↓'} ${fmtRate(f.fastestFee)} sat/vB`)) { tickFee = f.fastestFee; tickFeeT = performance.now(); }
   updateTitle(); advisor?.update(); if (!kLock) alerts?.feed();
 });
 src.on('price', p => {
@@ -572,6 +576,22 @@ function setFee(id, rate) {
   v.className = 'v num'; void v.offsetWidth;
   v.className = 'v num chg' + (rate < +was ? ' dn' : ''); v.onanimationend = () => { v.className = 'v num'; };
 }
+// ---------- ticker: el lema de la cabecera cede el sitio unos segundos al último evento ----------
+const TAGLINE = $('tagline').textContent;
+let tickT, tickFee = null, tickFeeT = -1e9, tickHold = 0;
+function ticker(msg, block) {
+  if (block) tickHold = performance.now() + 6000;            // el bloque manda: nada lo pisa mientras se lee
+  else if (performance.now() < tickHold) return false;
+  const t = $('tagline');
+  const put = (txt, ev) => {
+    t.textContent = txt; t.classList.toggle('ev', ev);
+    if (!reduce.matches) { t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); }
+  };
+  put(msg, true);
+  clearTimeout(tickT); tickT = setTimeout(() => put(TAGLINE, false), 9000);
+  return true;
+}
+
 // Título vivo (pestañas fijadas o en segundo plano): altura y fee; con «⛏» si llegó un bloque sin que miraras.
 let unseen = false;
 function updateTitle() {
@@ -1071,6 +1091,7 @@ function celebrate(b) {
   const pool = b.extras?.pool?.name;
   const med = kiosk && b.extras?.medianFee > 0 ? `mediana ${fmtRate(b.extras.medianFee)} sat/vB` : '';     // en modo pantalla, el rótulo grande lo cuenta todo
   $('toast-sub').textContent = [pool, b.tx_count ? txsN(b.tx_count) : '', med, b.reorg ? 'sustituye al anterior' : ''].filter(Boolean).join(' · ');
+  ticker(`${b.reorg ? '⚠ reorg' : '⛏'} ${nf.format(b.height)}${pool ? ' · ' + pool : ''}`, true);
   kFoot(9000);
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
@@ -1316,7 +1337,7 @@ function pressure() {
   const q = mem.vsize / 1e6, cut = proj[0]?.feeRange?.[0] ?? lastFees?.fastestFee ?? 0;
   return { q, cut, lvl: q >= 40 || cut >= 50 ? 3 : q >= 12 || cut >= 20 ? 2 : q >= 4 || cut >= 8 ? 1 : 0 };
 }
-let pressLvl = 0;
+let pressLvl = 0, pressSeen = false;
 function poolLabel() {
   const st = scene.stats, P = pressure(), nq = P ? Math.round(P.q) : 0;
   const bits = [];
@@ -1334,6 +1355,8 @@ function poolLabel() {
   }
   // favicon vivo: el icono de la pestaña se calienta con el mempool (cuatro SVG estáticos del propio sitio)
   if (P && lvl !== pressLvl) $('icon').href = lvl ? `favicon-${lvl}.svg` : 'favicon.svg';
+  if (P && pressSeen && lvl !== pressLvl) ticker('mempool ' + (lvl ? PRESS[lvl][0].toLowerCase() : 'en calma'));
+  if (P) pressSeen = true;
   pressLvl = lvl;
   const th = $('thermo');
   th.hidden = !P;

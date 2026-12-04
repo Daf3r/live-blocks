@@ -72,7 +72,10 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .name{display:flex;flex-direction:column;line-height:1.1}
 .name h1{font:900 16px/1.1 var(--sans);letter-spacing:.14em}
 .name h1 span{color:var(--or);text-shadow:var(--glow)}
-.tagline{font:500 10px var(--mono);color:var(--mute);white-space:nowrap}
+.tagline{font:500 10px var(--mono);color:var(--mute);white-space:nowrap;width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* ticker: el último evento ocupa el sitio del lema unos segundos (nunca ensancha la marca) */
+.tagline.ev{color:var(--or2)}.tagline.in{animation:tkIn .45s cubic-bezier(.2,1,.4,1)}
+@keyframes tkIn{from{opacity:0;transform:translateY(70%)}}
 .dot{width:9px;height:9px;border-radius:50%;background:#55524c;flex:0 0 auto}
 .dot.on{background:var(--ok);animation:beat 2.4s infinite}
 .dot.wait{background:#6b5a3a;animation:blink 1.6s ease-in-out infinite}      /* a la espera del primer dato: ni gris muerto ni verde */
