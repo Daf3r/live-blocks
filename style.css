@@ -644,6 +644,19 @@ main.txl :is(#lbl-pool,#feed,#deep,#pool-empty),main.txr :is(#lbl-block,#blk-msg
 .tx-kv dd small{font:10.5px var(--mono);color:var(--mute)}
 
 /* lo secundario, plegado */
+/* privacidad de la tx: nota con forma y color (la forma basta sin color), hallazgos de una línea */
+.pv-c{--pv:var(--ok)}.pv-c.pv-media{--pv:var(--amb)}.pv-c.pv-debil{--pv:var(--err)}
+.pv-g{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font:12px var(--sans);color:var(--mute)}
+.pv-g b{font:800 14px var(--sans);color:var(--fg)}
+.pv-i{align-self:center;width:11px;height:11px;border-radius:50%;border:2px solid var(--pv);background:var(--pv);flex:0 0 auto}
+.pv-media .pv-i{background:linear-gradient(90deg,var(--pv) 50%,transparent 50%)}.pv-debil .pv-i{background:none}
+.pv-l{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.pv-l li{position:relative;padding-left:14px;font:12px/1.4 var(--sans);color:var(--fg);overflow-wrap:anywhere}
+.pv-l li::before{content:"";position:absolute;left:1px;top:.5em;width:6px;height:6px;border-radius:1px;background:var(--mute)}
+.pv-l li.pv-alta::before{background:var(--err)}.pv-l li.pv-media::before{background:var(--amb)}.pv-l li.pv-info::before{background:var(--ok)}
+.tx-more.pv-how{border-top:0;padding-top:0;margin-top:11px}
+.pv-how ul{margin:8px 0 0;padding-left:16px;display:grid;gap:5px;font:12px/1.4 var(--sans);color:var(--dim)}
+.pv-note{margin-top:10px;font:11px/1.4 var(--sans);color:var(--mute)}
 .tx-more{border-top:1px solid var(--line);padding-top:12px}
 .tx-more summary{display:flex;align-items:center;gap:7px;width:max-content;font:700 11px var(--sans);color:var(--dim);cursor:pointer;list-style:none;border-radius:4px;transition:color .15s}
 .tx-more summary::-webkit-details-marker{display:none}

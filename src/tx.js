@@ -11,6 +11,7 @@ import { TXID } from './api.js';
 import { feeCss, feePos, legendGradient } from './color.js';
 import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
+import { analyze } from './privacy.js';
 import { nf, fix, fmtRate, fmtBTC, fmtUSD, ago, fmtDate, subsidy, pageUrl } from './format.js';
 
 const MAX_IO = 17;                    // cuadrados por lado; el resto se agrupa en uno «+N» (18 = 3 filas de 6)
@@ -303,7 +304,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     if (c.phase !== 'ok') return body.replaceChildren(problem(c));
     const keep = body.scrollTop, v = demo ? demoTx(c) : view(c);
     if (!v) return body.replaceChildren(problem({ ...c, phase: 'simgone' }));
-    const rest = [!demo && inside(c), !demo && family(c), !demo && more(c, v),
+    const rest = [!demo && inside(c), !demo && family(c), !demo && privacy(c), !demo && more(c, v),
       demo && h('p', { class: 'sim-note', text: 'Simulada: con un servidor real (⚙) se ve por dentro.' })].filter(Boolean);
     if (c.pre) { c.pre = false; if (!anim) rest.forEach(n => n.classList.add('late')); }       // lo recién llegado entra con un fundido
     body.replaceChildren(hero(v), life(c, v, anim), ...rest);
@@ -613,6 +614,22 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
       headRow('Salen', tx.nOut, sumOut), tiles(outs, false),
       key.length > 1 && h('p', { class: 'io-key', 'aria-hidden': 'true' }, key.map(([cls, t]) => h('span', {}, h('i', { class: 'mq ' + cls }), t))),
       read);
+  }
+
+  // ---------- privacidad: lo que deja ver esta tx (cálculo local, ver privacy.js) ----------
+  function privacy(c) {
+    const r = analyze(c.tx);
+    if (!r) return null;
+    const how = h('details', { class: 'tx-more pv-how' }, h('summary', { text: 'Cómo mejorarlo' }), h('ul', {}, r.tips.map(t => h('li', { text: t }))));
+    how.open = !!c.pvHow;
+    how.addEventListener('toggle', () => { c.pvHow = how.open; });
+    return h('section', { class: 'pv-c pv-' + r.grade },
+      h('h3', { class: 'ct' }, 'Privacidad'),
+      h('p', { class: 'pv-g' }, h('i', { class: 'pv-i', 'aria-hidden': 'true' }), h('b', { text: r.label }),
+        h('span', { text: r.findings.length ? 'lo que deja ver esta tx' : 'nada llamativo en esta tx' })),
+      r.findings.length ? h('ul', { class: 'pv-l' }, r.findings.map(f => h('li', { class: 'pv-' + f.sev, text: f.text }))) : null,
+      r.tips.length ? how : null,
+      h('p', { class: 'pv-note', text: 'Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.' }));
   }
 
   // ---------- familia sin confirmar (CPFP): también son cuadrados ----------

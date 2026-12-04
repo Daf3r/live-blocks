@@ -247,6 +247,10 @@ reorgs, timeouts y errores en español.
   tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
   ese momento, nunca al cargar.
 - **El asesor de fee** no envía nada: calcula con las fees que ya tiene la página.
+- **«Privacidad» en la vista de una tx** se calcula en tu navegador con la tx ya cargada: no pide nada
+  más ni consulta el historial de ninguna dirección. Son indicios estadísticos (direcciones
+  reutilizadas, entradas unidas, cambio probable, coinjoin, huella del wallet), no pruebas. Heurísticas
+  de Möser y Narayanan (2022), Schnoering y Vazirgiannis (2023) y los BIP 68, 125 y 326.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
