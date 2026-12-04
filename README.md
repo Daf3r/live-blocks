@@ -6,6 +6,12 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 [Bitfeed](https://github.com/bitfeed-project/bitfeed), reescrito como web estática: HTML + canvas 2D
 + ES modules, **sin dependencias ni build**. Naranja sobre negro. Tick tock, next block.
 
+> **English.** Live Bitcoin, **from mempool to block**: every square is a transaction (area = vbytes,
+> colour = fee in sat/vB). A static site with no dependencies and no build; it only talks to the
+> mempool server you choose. The interface is in **Spanish and English**: it follows your browser's
+> language, and you can switch it in Tools → Settings → Preferences → Language (or with `?lang=en`).
+> This README is in Spanish.
+
 ## Qué ves
 
 - **Mempool** (izquierda; arriba en móvil): el contenido estimado del **próximo bloque**, ordenado
@@ -187,7 +193,7 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   a ese aumento (nítidos, no una imagen estirada) y en la esquina un minimapa marca qué parte ves.
   Señalar, abrir, seguir y las flechas funcionan igual. Al llegar un bloque o cambiar de tamaño vuelve a 1×. Un panel
   muy pequeño (menos de ~96 px, como en un móvil de 320 px) no se amplía.
-- **Preferencias** (Ajustes): **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
+- **Preferencias** (Ajustes): **Idioma** (ver abajo), **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
   se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
   **Contraste** alto (texto y bordes más marcados, txs con contorno) y **Cámara** (apagada por defecto:
   al sellarse un bloque nuevo la escena se acerca a él un momento y vuelve; no actúa con «reducir
@@ -309,12 +315,29 @@ y alturas, máx. 8, `lb.recent`): se quedan en este navegador, no van en la copi
 | `?screen=1` | modo pantalla (inmersivo e interactivo); `?kiosk=1` es un alias |
 | `&lock=1` | con el modo pantalla: solo mirar (para una tele) |
 | `?overlay=1` | solo la escena, con fondo transparente (OBS, proyector) |
+| `?lang=en` · `?lang=es` | la interfaz en ese idioma, sin guardarlo (vale también con `?screen=1` y `?overlay=1`) |
 | `?demo=1&every=10` | fuente **simulada** (marcada «DEMO»), un bloque cada 10 s |
 
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · `p` pausa ·
 con el foco en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` cerrar. La
 lista entera: Herramientas → Ajustes → **Atajos de teclado** (o «Todos los atajos» en la guía).
 En táctil, deslizar en horizontal sobre el bloque pasa al anterior o al siguiente.
+
+### Idioma
+
+La interfaz está en **español e inglés**. Por defecto sigue al navegador (si su idioma empieza por
+«es», español; si no, inglés) y se cambia en Herramientas → Ajustes → Preferencias → **Idioma**, al
+momento y sin recargar; con el idioma cambian también el formato de las cifras («978.742» ↔
+«978,742») y las fechas. Solo se guarda (`lb.lang`) si eliges uno distinto del de tu navegador.
+`?lang=en` o `?lang=es` lo fijan para un enlace sin guardar nada. Los nombres de pools y de
+servidores, y los nombres de los archivos que se descargan, no se traducen.
+
+El español es la fuente y vive en el propio código: las frases van en plantillas ``T`…` `` (o
+``N`…` `` en tablas) y los textos de `index.html` se leen del propio HTML. El inglés es un
+diccionario aparte (`src/i18n-en.js`, ~84 kB sin comprimir) que **solo se descarga si hace falta**:
+en español no se pide ni pesa. Las cadenas nunca llevan HTML (todo acaba en `textContent` o en un
+atributo). `node --test tests/i18n.test.mjs` falla si a una frase le falta el inglés, si sobra una
+traducción o si no cuadran los huecos.
 
 ### Tema
 
@@ -450,7 +473,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
   20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
@@ -569,7 +592,9 @@ Antes de desplegar tu propia copia:
 - `src/grid.js` – rejilla de huecos del mempool (franja del próximo bloque y cola)
 - `src/pack.js` – empaquetado de cuadrados (1 celda = 25 vB)
 - `src/color.js` – escala de color por fee
-- `src/format.js` – números, fechas y URL limpia
+- `src/format.js` – números, fechas y URL limpia, en el formato del idioma
+- `src/i18n.js` – idioma de la interfaz: ``T`…` ``, `tr()` y el cambio sin recargar
+- `src/i18n-en.js` – diccionario inglés (solo se descarga en inglés)
 - `src/demo.js` – fuente simulada para `?demo`
 
 ## Licencia
