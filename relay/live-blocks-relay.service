@@ -23,8 +23,8 @@ Environment=PORT=8787
 Environment=MEMPOOL_URL=https://mempool.polarzero.dev
 Environment=ALLOW_ORIGIN=https://live-blocks.polarzero.dev
 Environment=VAPID_SUBJECT=https://live-blocks.polarzero.dev
-Environment=MAX_SUBS=2000
-Environment=MAX_TXIDS=6000
+Environment=MAX_SUBS=1000
+Environment=MAX_TXIDS=3000
 # La IP del visitante (solo para los límites de ritmo, en memoria): la pone Cloudflare y solo se
 # cree si la petición llega desde 127.0.0.1 (Caddy).
 Environment=IP_HEADER=cf-connecting-ip
