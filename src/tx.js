@@ -11,7 +11,7 @@ import { TXID } from './api.js';
 import { feeCss, feePos, legendGradient } from './color.js';
 import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
-import { analyze } from './privacy.js';
+import { analyze, beyondTargets } from './privacy.js';
 import { nf, fix, fmtRate, fmtBTC, fmtUSD, ago, fmtDate, subsidy, pageUrl } from './format.js';
 
 const MAX_IO = 17;                    // cuadrados por lado; el resto se agrupa en uno «+N» (18 = 3 filas de 6)
@@ -56,7 +56,7 @@ function coinbaseText(hex) {
   return txt ? txt.join(' ').trim().slice(0, 120) : '';
 }
 
-export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage }) {
+export function createTxView({ src, scene, demo, server, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage }) {
   const $ = id => document.getElementById(id);
   const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live'), watchBtn = $('txv-watch'), imgBtn = $('txv-img');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -623,7 +623,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
   // pasar el puntero o enfocarlo, y fijo al pulsarlo (o tocarlo). Lo señalado lleva un cerco y el
   // resto se atenúa: no depende del color. Al pulsarlo se despliega además su porqué (uno cada vez).
   function privacy(c, io) {
-    const r = analyze(c.tx, { spends: c.spends });
+    const r = analyze(c.tx, { spends: c.spends, uses: c.beyond?.uses });
     if (!r) return null;
     const tiles = io ? [...io.querySelectorAll('.io-t[data-io]')] : [], btns = new Map();
     const hits = f => { const set = new Set(); if (f) for (const [side, l] of [['in', f.ins], ['out', f.outs]]) for (const n of l) set.add(`${side}:${n < MAX_IO ? n : 'more'}`); return set; };
@@ -664,7 +664,45 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
         h('span', { text: r.findings.length ? 'lo que deja ver esta tx' : 'nada llamativo en esta tx' })),
       list,
       r.tips.length ? how : null,
-      h('p', { class: 'pv-note', text: 'Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.' }));
+      h('p', { class: 'pv-note', text: c.beyond?.uses ? 'Indicios estadísticos, no pruebas.' : 'Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.' }),
+      beyond(c));
+  }
+
+  // «Mirar más allá»: lo único de este bloque que pregunta algo, y solo si se pide y se confirma. Le
+  // pregunta al servidor principal (nunca al respaldo) cuántas veces han cobrado las direcciones de
+  // las entradas y del cambio probable: 6 como mucho, una vez, sin guardar nada. Quien pregunta le
+  // enseña al servidor qué direcciones le interesan, y eso se dice antes, con el nombre del servidor.
+  function beyond(c) {
+    const st = c.beyond || (c.beyond = { phase: 'idle', uses: null });
+    const targets = st.targets || beyondTargets(c.tx, analyze(c.tx, { spends: c.spends }));
+    const sv = server?.();
+    if (!sv || !src.fetchAddrUses || (!targets.length && st.phase === 'idle')) return null;
+    const n = targets.length, dirs = n === 1 ? 'una dirección' : `${n} direcciones`;
+    const go = (phase, focus) => { st.phase = phase; render(false); body.querySelector(focus || '.pv-b')?.focus({ preventScroll: true }); body.querySelector('.pv-b')?.scrollIntoView({ block: 'nearest' }); };
+    const btn = (text, cls, fn) => h('button', { type: 'button', class: cls, text, onclick: fn });
+    const ask = async () => {
+      st.targets = targets; go('loading');
+      const got = await Promise.all(targets.map(a => src.fetchAddrUses(a)));
+      if (cur !== c) return;
+      const uses = new Map(targets.map((a, k) => [a, got[k]]).filter(([, v]) => v != null));
+      if (!uses.size) return go('error', '.pv-b .pv-bb');
+      st.uses = uses; st.asked = uses.size; st.reused = [...uses.values()].filter(v => v > 1).length;
+      go('done');
+    };
+    if (st.phase === 'idle') return h('div', { class: 'pv-b' }, btn('Mirar más allá…', 'pv-bb', () => go('ask', '.pv-b .pv-bb')),
+      h('span', { text: '¿se han usado más veces estas direcciones?' }));
+    if (st.phase === 'ask') {
+      if (sv.backup) return h('div', { class: 'pv-b ask', role: 'group', 'aria-label': 'Mirar más allá' }, h('p', { text: 'Ahora mismo responde el respaldo, y a ese no se le pregunta por direcciones.' }), h('div', { class: 'pv-ba' }, btn('Cerrar', 'pv-bb', () => go('idle', '.pv-b .pv-bb'))));
+      const text = sv.own
+        ? `Se le preguntará a ${sv.name}, el servidor que tú elegiste, cuántas veces se han usado ${dirs} de esta tx (entradas y cambio). Aquí no se guarda nada.`
+        : `${sv.name} no es tu servidor: si preguntas, sabrá que te interesan ${dirs} de esta tx (entradas y cambio). Aquí no se guarda nada.`;
+      return h('div', { class: 'pv-b ask', role: 'group', 'aria-label': 'Mirar más allá' }, h('p', { text }),
+        h('div', { class: 'pv-ba' }, sv.own ? [btn('Preguntar', 'pv-bb main', ask), btn('Cancelar', 'pv-bb', () => go('idle', '.pv-b .pv-bb'))]
+          : [btn('Cancelar', 'pv-bb main', () => go('idle', '.pv-b .pv-bb')), btn('Preguntar igualmente', 'pv-bb', ask)]));
+    }
+    if (st.phase === 'loading') return h('div', { class: 'pv-b', role: 'status', tabindex: '-1' }, h('span', { text: `Preguntando a ${sv.name}…` }));
+    if (st.phase === 'error') return h('div', { class: 'pv-b' }, h('span', { text: `${sv.name} no ha respondido.` }), btn('Reintentar', 'pv-bb', ask));
+    return h('div', { class: 'pv-b', role: 'status', tabindex: '-1' }, h('span', { text: `Más allá de esta tx, según ${sv.name}: ${st.asked === 1 ? (st.reused ? 'la dirección consultada se ha usado más de una vez.' : 'la dirección consultada solo se ha usado aquí.') : `de ${st.asked} direcciones, ${st.reused ? (st.reused === 1 ? 'una se ha usado más de una vez.' : `${st.reused} se han usado más de una vez.`) : 'ninguna se ha usado más de una vez.'}`}` }));
   }
 
   // ---------- familia sin confirmar (CPFP): también son cuadrados ----------

@@ -229,7 +229,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Un bloque por altura o hash | `GET /api/block-height/:altura`, `/api/v1/block/:hash` |
 | Txs nuevas (muestra) | `GET /api/mempool/recent` |
 | Sin WebSocket | `/api/blocks/tip/height`, `/api/v1/fees/recommended`, `/api/v1/fees/mempool-blocks`, `/api/mempool` |
-| Vista de transacción | `GET /api/tx/:txid`, `/status`, `/outspends` y `/api/v1/cpfp/:txid` |
+| Vista de transacción | `GET /api/tx/:txid`, `/status`, `/outspends` y `/api/v1/cpfp/:txid`; `GET /api/address/:dirección` solo si pulsas «Mirar más allá» y confirmas |
 | Mempool en el tiempo | `GET /api/v1/statistics/2h` o `/24h`, solo al abrir la gráfica (opcional: sin él se dibuja lo visto en la sesión) |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso |
 
@@ -243,7 +243,12 @@ reorgs, timeouts y errores en español.
   sus propios archivos y solo habla con el servidor mempool elegido (y con el respaldo, si está
   activado y hace falta).
 - **El servidor ve lo que consultas**: los txid, alturas y hashes que abras o busques, y tu IP, como
-  cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones.
+  cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones, con una
+  sola excepción que hay que pedir: en la vista de una tx, «Mirar más allá» pregunta al servidor
+  principal (nunca al respaldo) cuántas veces han cobrado las direcciones de las entradas y del cambio
+  probable de esa tx, 6 como mucho. Antes pide confirmación nombrando el servidor; si no es uno que
+  hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
+  se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.watch` (los txid que sigues, máx.
   10), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las

@@ -1329,6 +1329,8 @@ function queueSegs(skip, max) {
 // ---------- vista de transacción (panel propio, ver tx.js) ----------
 const txv = createTxView({
   src, scene, demo,
+  // a quién se le preguntaría en «Mirar más allá»: su nombre, si lo eligió quien mira, y si ahora responde el respaldo
+  server: () => demo || kLock ? null : ({ name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, backup: !!src.onBackup }),
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },      // la guía y una tx nunca a la vez
   onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
   keyboard: () => kbd,
@@ -1644,9 +1646,9 @@ const kBusy = () => !kLock && (txv.isOpen || tools.isOpen || cfg.open || shot.is
 function kFoot(ms = K_IDLE) {
   if (!kiosk) return;
   if (!document.body.classList.contains('kfoot')) kFootAt = performance.now();
+  document.documentElement.style.setProperty('--kfoot', document.querySelector('body>footer').offsetHeight + 'px');   // el panel de la tx le deja sitio
   document.body.classList.add('kfoot'); clearTimeout(kFootT);
   kFootT = setTimeout(function hide() { if (kiosk && kBusy()) { kFootT = setTimeout(hide, 1000); return; } document.body.classList.remove('kfoot'); }, ms);
-  document.documentElement.style.setProperty('--kfoot', document.querySelector('body>footer').offsetHeight + 'px');   // el panel de la tx le deja sitio
 }
 function kWake() {
   document.body.classList.remove('idle'); clearTimeout(kIdleT);
@@ -1727,10 +1729,10 @@ function setKiosk(on, lock = false) {
 window.__kiosk = setKiosk;                                // depuración (como __scene)
 kOut.onclick = () => { if (performance.now() - kShownByTap > 500) setKiosk(false); };   // (bloqueada) el toque que lo enseña no lo pulsa
 kFull.onclick = toggleFull;
-addEventListener('pointermove', ev => {
-  if (!kiosk) return;
 // quien está usando el panel de la tx no llama al pie: saldría encima de lo que está leyendo o pulsando
 const kOnTx = t => t instanceof Element && !!t.closest('#txv');
+addEventListener('pointermove', ev => {
+  if (!kiosk) return;
   if (ev.pointerType === 'mouse' || kLock) kWake();
   if (ev.clientY > innerHeight - 30 * pageZoom && !kOnTx(ev.target)) kFoot();
   if (kHoldT && Math.hypot(ev.clientX - kHx, ev.clientY - kHy) > 12) { clearTimeout(kHoldT); kHoldT = 0; }

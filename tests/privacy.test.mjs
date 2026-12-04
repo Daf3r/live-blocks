@@ -1,9 +1,9 @@
 // Pruebas de src/privacy.js: casos sintéticos e invariantes. Sin dependencias:
 //   node tests/privacy.test.mjs
 // Sale con código 1 si algo falla. Los importes de cada caso están calculados a mano.
-import { analyze } from '../src/privacy.js';
+import { analyze, beyondTargets } from '../src/privacy.js';
 
-let k = 0; const A = (t = 'v0_p2wpkh') => 'addr' + t + (k++);
+let k = 0; const A = (t = 'v0_p2wpkh') => 'addr' + t.replace('_', '') + (k++);
 const I = (value, type = 'v0_p2wpkh', address = A(type), sequence = 0xfffffffd) => ({ value, type, address, script: 's' + address, sequence, coinbase: false });
 const O = (value, type = 'v0_p2wpkh', address = A(type)) => ({ value, type, address, script: 's' + address });
 const T = (vin, vout, extra = {}) => ({ version: 2, locktime: 900000, vin, vout, nIn: vin.length, nOut: vout.length, ...extra });
@@ -48,6 +48,23 @@ for (const [name, tx, ok] of cases) { const r = analyze(tx); check(name, !!ok(r)
   const cj = T(Array.from({ length: 5 }, () => I(1000300)), Array.from({ length: 5 }, () => O(1000000)));
   const r = analyze(cj, { spends: [{ spent: true, txid: X }, { spent: true, txid: X }, {}, {}, {}] });
   check('28 dos salidas de un coinjoin gastadas juntas: lo dice y baja la nota', r.coinjoin && r.score < 90 && /mezcla/.test(r.findings.find(f => f.id === 'cospend')?.text || ''));
+}
+
+// «Mirar más allá»: a quién se preguntaría y qué cambia con la respuesta
+{
+  const a1 = I(400000), a2 = I(300000), pay = O(650000), chg = O(41234), tx = T([a1, a2], [pay, chg]), r0 = analyze(tx);
+  const t = beyondTargets(tx, r0);
+  check('29 se pregunta por el cambio y las entradas, no por el pago', t.includes(chg.address) && t.includes(a1.address) && t.includes(a2.address) && !t.includes(pay.address), t.length);
+  const many = T(Array.from({ length: 30 }, () => I(50000)), [O(1400000)]);
+  check('30 nunca más de 6 direcciones', beyondTargets(many, analyze(many)).length === 6);
+  const re = T([rep], [O(100000), O(399000, 'v0_p2wpkh', rep.address)]);
+  check('31 si la reutilización ya se ve en la tx, no hay nada que preguntar', beyondTargets(re, analyze(re)).length === 0);
+  check('32 direcciones raras no se preguntan', beyondTargets(T([I(5000, 'p2pk', '../x?y=1')], [O(4000)]), { findings: [] }).length === 0);
+  const none = analyze(tx, { uses: new Map(t.map(a => [a, 1])) });
+  check('33 respuesta sin reutilización: la nota no cambia', none.score === r0.score && !none.findings.some(f => f.id === 'reuse'));
+  const hit = analyze(tx, { uses: new Map([[a1.address, 9], [chg.address, 1]]) }), f = hit.findings.find(x => x.id === 'reuse');
+  check('34 una entrada ya usada: reutilización, señala esa entrada y baja la nota', !!f && f.ins.join() === '0' && !f.outs.length && hit.score < r0.score && hit.grade === 'debil', hit.score);
+  check('35 sin respuesta (null) es lo mismo que no preguntar', JSON.stringify(analyze(tx, { uses: null })) === JSON.stringify(r0));
 }
 
 // invariantes, sobre los casos y sobre 2.000 txs al azar (semilla fija)

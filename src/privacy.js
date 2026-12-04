@@ -35,6 +35,7 @@ const TIPS = {
 // El porqué de cada hallazgo: en qué se apoya y qué haría con él quien analiza la cadena.
 const WHY = {
   'reuse-back': 'La salida que vuelve a una dirección de entrada es del que paga: quien analiza sabe cuánto se pagó de verdad y sigue ese saldo.',
+  'reuse-out': 'Una dirección que cobra varias veces junta esos cobros a la vista de todos: quien sabe de uno, ve los demás y el saldo.',
   'reuse-in': 'Lo que se cobra en una misma dirección es del mismo dueño, sin margen de duda: se suman sus cobros y se sigue su saldo.',
   join: 'Para gastar varias entradas hay que firmar con todas sus claves; por eso se asume un solo dueño y se agrupan sus direcciones. Falla en coinjoin y payjoin.',
   change: 'Sabiendo cuál es el cambio se sabe cuánto se pagó y por dónde sigue el dinero del que paga. Cada pista sola falla a menudo; coincidiendo, menos.',
@@ -56,7 +57,19 @@ const sats = v => (v >= 1e5 ? String(+(v / 1e8).toFixed(8)).replace('.', ',') + 
 // o null si no hay nada que analizar (sin datos, coinbase o listas incompletas). `ins` y `outs` son
 // los índices de las entradas y salidas a las que se refiere cada hallazgo. `spends` (opcional) es
 // la respuesta de /outspends que la vista ya tiene: [{ spent, txid }] por salida.
-export function analyze(tx, { spends = null } = {}) {
+// `uses` (opcional) es lo que respondió el servidor en «Mirar más allá»: Map dirección → veces que ha
+// cobrado. Con ello se ve la reutilización que no cabe en una sola tx.
+// Direcciones por las que «Mirar más allá» preguntaría: el cambio probable o posible y las de las
+// entradas, sin repetir, 6 como mucho. Vacío si no hay nada que preguntar (o ya se ve la reutilización).
+export function beyondTargets(tx, r) {
+  if (!tx || !r || r.findings.some(f => f.id === 'reuse')) return [];
+  const out = new Set(), ok = a => typeof a === 'string' && /^[a-zA-Z0-9]{14,90}$/.test(a);
+  for (const f of r.findings) if (f.id === 'change' || f.id === 'mixed') for (const n of f.outs) if (ok(tx.vout[n]?.address)) out.add(tx.vout[n].address);
+  for (const i of tx.vin) if (ok(i.address)) out.add(i.address);
+  return [...out].slice(0, 6);
+}
+
+export function analyze(tx, { spends = null, uses = null } = {}) {
   if (!tx || !Array.isArray(tx.vin) || !Array.isArray(tx.vout) || !tx.vin.length || !tx.vout.length) return null;
   if (tx.vin.some(i => i.coinbase)) return null;
   if ((tx.nIn ?? tx.vin.length) !== tx.vin.length || (tx.nOut ?? tx.vout.length) !== tx.vout.length) return null;
@@ -83,6 +96,15 @@ export function analyze(tx, { spends = null } = {}) {
   const back = pay.filter(o => keyOf(o) && inSet.has(keyOf(o)));
   if (back.length) { const bk = new Set(back.map(keyOf)); add('reuse', 'alta', 55, 'Una dirección de entrada vuelve a salir: delata cuál es el cambio.', 'reuse', all(ins).filter(k => bk.has(keyOf(ins[k]))), nums(back), WHY['reuse-back']); }
   else if (known && inSet.size < inKeys.length) { const cnt = new Map(); for (const k of inKeys) cnt.set(k, (cnt.get(k) || 0) + 1); add('reuse', 'alta', 55, 'Varias entradas gastan de la misma dirección: está reutilizada.', 'reuse', all(ins).filter(k => cnt.get(keyOf(ins[k])) > 1), [], WHY['reuse-in']); }
+
+  // --- más allá de esta tx (solo si se preguntó): direcciones que han cobrado más de una vez
+  if (uses && !found.length) {
+    const seen = o => (uses.get(o.address) || 0) > 1, ri = all(ins).filter(k => ins[k].address && seen(ins[k])), ro = nums(pay.filter(o => o.address && seen(o)));
+    const text = ri.length && ro.length ? 'Direcciones de entrada y de salida usadas más de una vez: reutilizadas.'
+      : ri.length ? (ri.length === 1 ? 'La dirección de una entrada se ha usado más de una vez: reutilizada.' : `Las direcciones de ${ri.length} entradas se han usado más de una vez: reutilizadas.`)
+      : ro.length === 1 ? `La dirección de la salida ${ro[0] + 1} se ha usado más de una vez: reutilizada.` : `Las direcciones de ${ro.length} salidas se han usado más de una vez: reutilizadas.`;
+    if (ri.length || ro.length) add('reuse', 'alta', 55, text, 'reuse', ri, ro, WHY['reuse-out']);
+  }
 
   if (cj) {
     add('coinjoin', 'info', 0, `Parece un coinjoin: ${cj.length} salidas idénticas de ${sats(cj[0].value)}. Aquí no vale unir entradas ni buscar el cambio.`, null, [], nums(cj));

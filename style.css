@@ -682,6 +682,14 @@ button.pv-f[aria-expanded=true]::after{transform:rotate(45deg);border-color:curr
 .txv-b:not(.still) .pv-why:not([hidden]){animation:secIn .25s ease both}
 .tx-more.pv-how{border-top:0;padding-top:0;margin-top:11px}
 .pv-how ul{margin:8px 0 0;padding-left:16px;display:grid;gap:5px;font:12px/1.4 var(--sans);color:var(--dim)}
+.pv-b{scroll-margin:16px;display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;margin-top:10px;font:11.5px/1.45 var(--sans);color:var(--mute)}
+.pv-b:focus{outline:none}
+.pv-b.ask{display:block;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--fg)}
+.pv-ba{display:flex;align-items:center;gap:8px;margin-top:9px}
+.pv-bb{background:none;border:1px solid var(--line2);border-radius:6px;padding:5px 10px;font:600 11px var(--sans);color:var(--dim);transition:color .15s,border-color .15s}
+.pv-bb:hover,.pv-bb:focus-visible{color:var(--or);border-color:var(--or)}
+.pv-bb.main{color:var(--fg);border-color:var(--fg)}
+@media (pointer:coarse){.pv-bb{min-height:44px;padding:0 14px;font-size:13px}}
 .pv-note{margin-top:10px;font:11px/1.4 var(--sans);color:var(--mute)}
 .tx-more{border-top:1px solid var(--line);padding-top:12px}
 .tx-more summary{display:flex;align-items:center;gap:7px;width:max-content;font:700 11px var(--sans);color:var(--dim);cursor:pointer;list-style:none;border-radius:4px;transition:color .15s}
@@ -933,6 +941,7 @@ body.kiosk header .tools{margin-left:12px}
 /* el pie flota sobre el lienzo (que llega hasta abajo) y solo sale cuando se le llama */
 body.kiosk>footer{position:fixed;left:0;right:0;bottom:0;z-index:9;opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .3s,transform .3s;background:rgba(7,7,8,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 body.kiosk.kfoot>footer{opacity:1;pointer-events:auto;transform:none}
+@media (min-width:761px){body.kiosk .txv{transition:bottom .3s}body.kiosk.kfoot .txv{bottom:calc(var(--kfoot,0px) + 10px)}}
 body.kiosk #toast .k{font-size:12px}body.kiosk #toast .m{font-size:52px}body.kiosk #toast .s{font-size:14px;color:var(--fg)}
 @media (max-width:760px){body.kiosk #kclock{display:none}body.kiosk:not(.klock) #kexit b{display:none}body.kiosk:not(.klock) #kexit{padding:0;width:30px;margin-left:6px}body.kiosk header .tools{margin-left:6px;flex:0 0 auto}
   body.kiosk #toast .m{font-size:38px}body.kiosk #toast .s{font-size:12px}}
@@ -941,7 +950,6 @@ body.klock .tools,body.klock #guide,body.klock .rep,body.klock .blockl .nav,body
 body.klock header,body.klock main,body.klock footer{pointer-events:none}
 body.klock header *,body.klock main *,body.klock footer *{pointer-events:none!important}
 body.klock :is(#kexit,#kfull){pointer-events:auto!important}
-@media (min-width:761px){body.kiosk .txv{transition:bottom .3s}body.kiosk.kfoot .txv{bottom:calc(var(--kfoot,0px) + 10px)}}
 body.klock.idle :is(#kexit,#kfull):not(:focus-visible){pointer-events:none!important}
 body.klock.idle :is(#kexit,#kfull):focus-visible{cursor:auto!important}
 @media (max-width:760px){body.klock #kclock{display:block}}
