@@ -35,7 +35,7 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
     box.classList.toggle('on', !!rec);
     bStop.hidden = !rec; bSave.hidden = bX.hidden = !blob || !!rec;
     if (rec) txt.textContent = `Grabando · ${Math.max(0, Math.ceil(seconds - (performance.now() - t0) / 1000))} s`;
-    else if (blob) txt.textContent = `Listo · ${blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB'}`;
+    else if (blob) txt.replaceChildren(el('span', 'rec-w', 'Listo · '), blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB');   // en móvil, solo el tamaño
   }
   function discard() { const had = box.contains(document.activeElement); blob = null; chunks = []; ui(); if (had) rest?.(); }
 

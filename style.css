@@ -401,7 +401,7 @@ body.stale :is(.stats dd,#projected,#history){opacity:.5}
 .rec button.x{width:28px;padding:0;font-size:16px;line-height:1;color:var(--dim)}
 .rec button[hidden]{display:none}
 body.klock .rec{display:none}
-@media (max-width:760px){.rec{left:auto;right:8px;transform:none;top:6px;gap:6px;padding:4px 5px 4px 10px;font-size:11.5px}.rec button{padding:5px 10px}}
+@media (max-width:760px){.rec{left:auto;right:8px;transform:none;top:6px;gap:6px;padding:4px 5px 4px 10px;font-size:11.5px}.rec button{padding:5px 10px}.rec:not(.on) :is(.rec-d,.rec-w){display:none}}
 #note.low{position:fixed;top:var(--y);bottom:auto;width:max-content;transform:translate(-50%,-100%)}      /* escena en vertical: al pie del mosaico del mempool, sin tapar la etiqueta del bloque ni la escala */
 #note.low.go{animation-name:noteLow}@keyframes noteLow{from{transform:translate(-50%,calc(-100% + 10px));opacity:0}}
 @keyframes noteIn{from{transform:translate(-50%,10px);opacity:0}}
