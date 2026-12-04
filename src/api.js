@@ -83,6 +83,13 @@ const normStatus = st => ({ confirmed: st?.confirmed === true, height: opt(st?.b
   hash: TXID.test(st?.block_hash) ? st.block_hash : null, time: opt(st?.block_time) });
 const normOut = o => ({ value: num(o?.value), address: str(o?.scriptpubkey_address, 120), type: str(o?.scriptpubkey_type, 24),
   script: str(o?.scriptpubkey, 600), asm: str(o?.scriptpubkey_asm, 1200) });
+// Cómo se gasta una entrada Taproot (BIP 341): con la clave (un elemento en el testigo, sin contar
+// el anexo) o enseñando un script (dos o más). Del testigo no se guarda nada más.
+const tapPath = (type, w) => {
+  if (type !== 'v1_p2tr' || !Array.isArray(w) || !w.length) return null;
+  const annex = w.length >= 2 && typeof w[w.length - 1] === 'string' && w[w.length - 1].startsWith('50');
+  return w.length - (annex ? 1 : 0) >= 2 ? 'script' : 'key';
+};
 export function normFullTx(t) {
   if (!t || !TXID.test(t.txid)) return null;
   return {
@@ -91,7 +98,7 @@ export function normFullTx(t) {
     nIn: Array.isArray(t.vin) ? t.vin.length : 0, nOut: Array.isArray(t.vout) ? t.vout.length : 0,   // reales, aunque la lista se acote
     vin: cap(t.vin, MAX_IO).map(i => ({ ...normOut(i?.prevout), txid: TXID.test(i?.txid) ? i.txid : null, vout: num(i?.vout),
       coinbase: i?.is_coinbase === true, sequence: opt(i?.sequence) ?? 0xffffffff, witness: Array.isArray(i?.witness) && i.witness.length > 0,
-      scriptsig: str(i?.scriptsig, 600) })),
+      scriptsig: str(i?.scriptsig, 600), tap: tapPath(i?.prevout?.scriptpubkey_type, i?.witness) })),
     vout: cap(t.vout, MAX_IO).map(normOut),
   };
 }

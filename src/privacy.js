@@ -9,10 +9,15 @@
 //   · coinjoin: solo con salidas de valor idéntico y scripts distintos (Schnoering y Vazirgiannis
 //     2023); entonces las dos anteriores se apagan, porque ahí no valen;
 //   · gasto posterior: salidas de esta tx gastadas juntas en otra (con el /outspends ya cargado);
-//   · huella del wallet: solo rasgos raros (nSequence distinto entre entradas, BIP 125), como dato menor.
+//   · Taproot gastado por script (BIP 341): las condiciones de gasto quedan a la vista;
+//   · huella del wallet: solo rasgos raros (nSequence distinto entre entradas, BIP 125; orden BIP 69
+//     cuando el azar lo explicaría menos de 1 vez de cada 720), como dato menor.
 // Pesos y umbrales calibrados con 1.050 txs reales (bloques 978704 a 978706): lo que llevan casi
 // todas las txs (locktime 0, nSequence final, versión 1) no distingue a nadie y no se enseña.
-// Lo que no se puede comprobar con una sola tx (denominaciones de WabiSabi, payjoin, firmas) queda fuera.
+// Fuera, por no poder comprobarse con una sola tx o por no distinguir a nadie: payjoin (con dos salidas,
+// «ni UIH1 ni UIH2» es imposible: exigiría que saliera más de lo que entra; y una entrada de sobra
+// es casi siempre una consolidación), posición del cambio, firmas de R baja (la mitad de las txs
+// llevan alguna de 72 bytes), redondeo de la comisión y denominaciones de WabiSabi.
 
 const DUST = 546;                     // sats: umbral de polvo clásico (P2PKH) de Bitcoin Core
 const SEV = { alta: 0, media: 1, baja: 2, info: 3 };
@@ -111,6 +116,10 @@ export function analyze(tx, { spends = null } = {}) {
     }
   }
 
+  // --- Taproot gastado enseñando un script (BIP 341): con la clave no se habría visto nada
+  const taps = all(ins).filter(k => ins[k].tap === 'script');
+  if (taps.length) add('tapscript', 'baja', 5, taps.length === 1 ? 'Una entrada Taproot se gasta enseñando su script: sus condiciones quedan publicadas.' : `${taps.length} entradas Taproot se gastan enseñando su script: sus condiciones quedan publicadas.`, null, taps);
+
   // --- datos y polvo
   if (tx.vout.some(o => o.type === 'op_return')) add('opreturn', 'baja', 5, 'Lleva un OP_RETURN: datos públicos que pueden señalar un servicio.', null, [], all(tx.vout).filter(k => tx.vout[k].type === 'op_return'));
   if (pay.some(o => o.value < DUST)) add('dust', 'baja', 5, 'Tiene una salida de polvo: gastarla con otras monedas las enlazaría.', 'dust', [], nums(pay.filter(o => o.value < DUST)));
@@ -119,6 +128,12 @@ export function analyze(tx, { spends = null } = {}) {
   // (versión 1, locktime 0 o nSequence final no cuentan: los llevan entre el 20 % y el 90 % de las txs)
   const marks = [], seq = new Set(ins.map(i => i.sequence));
   if (seq.size > 1) marks.push('nSequence distinto entre entradas');
+  // orden BIP 69 (entradas por txid e índice, salidas por importe y script): solo cuenta si por azar
+  // saldría menos de 1 vez de cada 720
+  const fact = n => { let r = 1; for (let i = 2; i <= Math.min(n, 12); i++) r *= i; return r; };
+  if (!cj && fact(ins.length) * fact(tx.vout.length) >= 720 && ins.every(i => i.txid)
+    && ins.every((x, k) => !k || ins[k - 1].txid < x.txid || ins[k - 1].txid === x.txid && ins[k - 1].vout <= x.vout)
+    && tx.vout.every((x, k) => !k || tx.vout[k - 1].value < x.value || tx.vout[k - 1].value === x.value && tx.vout[k - 1].script <= x.script)) marks.push('entradas y salidas en orden BIP 69');
   if (marks.length) add('wallet', 'baja', Math.min(10, marks.length * 3), `Huella del wallet: ${marks.slice(0, 3).join(', ')}. Puede sugerir qué programa la creó.`, 'wallet', all(ins));
 
   score = Math.max(5, Math.min(95, Math.round(score / 5) * 5));       // nunca «100»: una tx no demuestra nada
