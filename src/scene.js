@@ -1317,15 +1317,15 @@ export class Scene {
       c.textAlign = 'left'; c.fillStyle = '#f5a84a'; c.fillText('PRÓXIMO BLOQUE ▸', edge + 6, y);
       if (edge - P.x > 90 && this.stats.out) { c.textAlign = 'right'; c.fillStyle = '#6b7491'; c.fillText('◂ EN ESPERA', edge - 6, y); }
     } else {
-      const x = P.x + P.w - 4;
-      c.textAlign = 'right';
-      const pill = (txt, y, fg) => {
-        const w = c.measureText(txt).width + 10;
-        c.fillStyle = 'rgba(8,10,16,0.85)'; c.fillRect(x - w + 5, y - 7, w, 14);
-        c.fillStyle = fg; c.fillText(txt, x, y);
+      // las dos por encima de la línea, sobre la cola atenuada: ninguna pisa el mosaico del próximo bloque
+      const pill = (txt, y, fg, left) => {
+        const w = c.measureText(txt).width + 10, x = left ? P.x - 1 : P.x + P.w + 1 - w;
+        c.fillStyle = 'rgba(8,10,16,0.85)'; c.fillRect(x, y - 7, w, 14);
+        c.textAlign = 'left'; c.fillStyle = fg; c.fillText(txt, x + 5, y);
       };
-      if (edge + 10 < P.y + P.h) pill('PRÓXIMO BLOQUE ▾', edge + 10, '#f5a84a');
-      if (edge - 10 > P.y && this.stats.out) pill('▴ EN ESPERA', edge - 10, '#8a93ad');
+      const up = edge - 11 > P.y;
+      if (up || edge + 10 < P.y + P.h) pill('PRÓXIMO BLOQUE ▾', up ? edge - 11 : edge + 10, '#f5a84a', false);
+      if (up && this.stats.out) pill('▴ EN ESPERA', edge - 11, '#8a93ad', true);
     }
     c.textAlign = 'start';
   }
