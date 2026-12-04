@@ -31,7 +31,13 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
       if (!arm) { u.wipe.textContent = '¿Seguro? Vaciar'; u.wipe.classList.add('warn'); arm = setTimeout(() => { arm = 0; u.wipe.textContent = 'Vaciar'; u.wipe.classList.remove('warn'); }, 3000); return; }
       clearTimeout(arm); arm = 0; u.wipe.textContent = 'Vaciar'; u.wipe.classList.remove('warn'); watch.clear(); u.root.closest('section')?.focus();
     };
-    u.root.append(u.top, u.empty, u.list, u.acts);
+    // avisar al confirmarse: una notificación del navegador, solo si tú la enciendes
+    u.nf = el('div', 'fw-nf'); u.nf.setAttribute('role', 'group'); u.nf.setAttribute('aria-label', 'Avisar al confirmarse');
+    u.no = btn('', 'No'); u.si = btn('', 'Sí'); u.si.title = 'Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista';
+    u.nf.append(el('span', '', 'Avisar al confirmarse'), el('span', 'sgc', null, u.no, u.si));
+    u.no.onclick = () => { watch.notify.set(false); update(); };
+    u.si.onclick = () => watch.notify.set(true).then(ok => { if (!ok) say(watch.notify.blocked ? 'El navegador tiene bloqueadas las notificaciones de esta página.' : 'Sin permiso, sin aviso.'); update(); });
+    u.root.append(u.top, u.empty, u.list, u.nf, u.acts);
     return u;
   }
 
@@ -92,6 +98,8 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
     set(ui.top, n ? `${n} de ${watch.max} · solo en este navegador` : '');
     ui.top.hidden = !n; ui.empty.hidden = !!n; ui.acts.hidden = !n;
     ui.done.hidden = !list.some(d => d.c);
+    ui.nf.hidden = !n || !watch.notify.supported || list.every(d => d.c);
+    ui.no.setAttribute('aria-pressed', String(!watch.notify.on)); ui.si.setAttribute('aria-pressed', String(watch.notify.on));
     const live = new Set();
     for (const d of list) {
       let c = cards.get(d.id);

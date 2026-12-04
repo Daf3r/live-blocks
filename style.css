@@ -516,6 +516,7 @@ body.klock .rec{display:none}
 @keyframes fwSeal{from{transform:scale(2.4) rotate(-28deg);opacity:0}}
 .fw-n{display:block;width:100%;margin-top:7px;padding:4px 2px;border:0;border-bottom:1px dashed var(--line2);border-radius:0;background:none;color:var(--fg);font:12px var(--sans);outline:none}
 .fw-n::placeholder{color:var(--mute)}.fw-n:focus{border-bottom:1px solid var(--or)}
+.fw-nf{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:0 2px 0 4px;font:13px var(--sans);color:var(--fg)}.fw-nf[hidden]{display:none}
 .fw-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding:0 2px}
 .fw-a{min-height:30px;padding:6px 10px;border:1px solid var(--line2);border-radius:7px;background:var(--panel);color:var(--dim);font:600 11.5px var(--sans)}.fw-a[hidden]{display:none}
 .fw-a:hover,.fw-a:focus-visible{color:var(--or);border-color:var(--or);outline:none}.fw-a.warn{color:var(--err2);border-color:var(--err)}

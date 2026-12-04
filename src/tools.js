@@ -5,7 +5,8 @@
 // Los grupos se piden cada vez que se abre (pueden cambiar: txs seguidas, modo de color…).
 //
 // Un grupo es { title, tab: 'acc' | 'ver' | 'aj', items }. Un elemento es { label, note?, kbd?, run,
-// keep?, quick? } (acción; quick: { icon, label } la sube a las fichas), { label, options: [{ label,
+// keep?, quick?, deep? } (acción; quick: { icon, label } la sube a las fichas; deep: solo sale al
+// filtrar, porque ya vive en otro panel), { label, options: [{ label,
 // on, run }] } (elección entre varias) o { label, note?, run, del, delLabel } (acción con «quitar»).
 import { icon } from './icons.js';
 const $ = id => document.getElementById(id);
@@ -60,7 +61,7 @@ export function createTools({ btn, groups, onOpen, tab }) {
       row.setAttribute('role', 'group'); row.setAttribute('aria-label', it.label);
       row.append(el('span', 'tl-l', it.label), seg);
       it.options.forEach((o, k) => {
-        const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on));
+        const b = el('button', '', o.label); b.type = 'button'; if (!o.act) b.setAttribute('aria-pressed', String(!!o.on));   // act: no elige nada, hace algo
         if (o.title) b.title = o.title;
         b.dataset.opt = `${it.label}/${k}`;
         // se queda abierto (se ve el cambio) y el foco sigue en la misma opción tras repintar
@@ -101,7 +102,7 @@ export function createTools({ btn, groups, onOpen, tab }) {
     } else { body.removeAttribute('role'); body.removeAttribute('aria-labelledby'); }
     for (const g of all) {
       if (!q && g.tab !== cur) continue;
-      const items = g.items.filter(it => (q ? true : !it.quick) && (!q || plain(`${g.title} ${it.label} ${it.note || ''} ${(it.options || []).map(o => o.label).join(' ')}`).includes(q)));
+      const items = g.items.filter(it => (q ? true : !it.quick && !it.deep) && (!q || plain(`${g.title} ${it.label} ${it.note || ''} ${(it.options || []).map(o => o.label).join(' ')}`).includes(q)));
       if (!items.length && !(g.empty && !q)) continue;
       const sec = el('section', 'tl-g'), h = el('h3', '', g.title);
       sec.append(h, ...items.map(it => item(it)));

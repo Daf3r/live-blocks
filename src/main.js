@@ -12,6 +12,7 @@ import { createPip } from './pip.js';
 import { createPulse } from './pulse.js';
 import { createWatch } from './watch.js';
 import { createFollow } from './follow.js';
+import { pickBackup } from './follow-calc.js';
 import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
 import { createReport } from './report.js';
@@ -1927,13 +1928,16 @@ tools = createTools({
         { label: 'Sí', on: sound.on, run: () => sound.set(true), title: 'Un aviso corto y suave cuando se mina un bloque (y con los hitos y cometas, si están encendidos). Al encenderlo suena la muestra' }] },
     ].filter(Boolean) },
     { title: 'Ajustes', tab: 'aj', items: [
-      !demo && watch.notify.supported && { label: 'Avisar al confirmarse', options: [
+      !demo && watch.notify.supported && { label: 'Avisar al confirmarse', deep: true, options: [
         { label: 'No', on: !watch.notify.on, run: () => watch.notify.set(false) },
         { label: 'Sí', on: watch.notify.on, title: 'Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista',
           run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.blocked ? 'El navegador tiene bloqueadas las notificaciones de esta página.' : 'Sin permiso, sin aviso.'); }) }] },
       { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
       { label: 'Copiar diagnóstico', note: 'sin datos personales', run: copyDiag },
+      !demo && !kLock && { label: 'Copia de seguridad', options: [
+        { label: 'Guardar', act: true, run: backupSave, title: 'Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor)' },
+        { label: 'Restaurar…', act: true, run: backupLoad, title: 'Elige un archivo de copia de live-blocks' }] },
     ].filter(Boolean) },
   ].filter(Boolean),
 });
@@ -1964,6 +1968,32 @@ function saveFile(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` })), a = document.createElement('a');
   a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+// Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
+// dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
+const BACKUP_KEYS = ['lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+function backupSave() {
+  const data = {};
+  for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
+  saveFile(`live-blocks-copia-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'live-blocks', version: VERSION, date: new Date().toISOString(), data }, null, 2), 'application/json');
+  note('Copia guardada en tu equipo ✓ (sin la dirección de tu servidor)');
+}
+function backupLoad() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files?.[0];
+    if (!f) return;
+    try {
+      if (f.size > 200000) throw new Error('grande');
+      const got = pickBackup(JSON.parse(await f.text()), BACKUP_KEYS), n = got ? Object.keys(got).length : 0;
+      if (!n) throw new Error('vacía');
+      for (const k of Object.keys(got)) store.set(k, got[k]);    // lo que la copia no trae se queda como está
+      note(`Copia restaurada ✓ (${n} ${n === 1 ? 'ajuste' : 'ajustes'}). Recargando…`);
+      setTimeout(() => location.reload(), 1200);       // lo guardado se valida al leerlo, como siempre
+    } catch { note('Ese archivo no es una copia de live-blocks.'); }
+  };
+  inp.click();
 }
 follow = createFollow({ tools, watch, openTx: id => txv.open(id), say: note, save: saveFile,
   next: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : proj[0]?.feeRange?.[0] ?? null) });
