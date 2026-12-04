@@ -43,7 +43,10 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   —versión, tipo de servidor (por defecto, público o «propio», sin su dirección), estado y latencias,
   pantalla, opciones y navegador—. Sin datos personales: ni tu servidor, ni las txs que sigues, ni
   lo que has buscado. No pide nada.
-- **Sonido** (Herramientas → Ver → Sonido; apagado por defecto): un aviso corto y suave cuando se
+- **Copia de seguridad** (Herramientas → Ajustes): «Guardar» descarga un JSON con tus ajustes y las
+  txs que sigues; «Restaurar…» lo vuelve a cargar (solo claves conocidas, validadas al leerlas). No
+  incluye la dirección de tu servidor ni la caché, y no sale de tu equipo.
+- **Sonido** (Herramientas → Ajustes → Sonido; apagado por defecto): un aviso corto y suave cuando se
   mina un bloque, y otro con los hitos y los cometas si están encendidos. Sintetizado en el navegador
   (Web Audio), sin archivos ni red; como mucho un sonido cada 3 s, nunca con la pestaña oculta ni con
   la pantalla bloqueada. Al encenderlo suena la muestra.
@@ -52,12 +55,12 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
   los recientes («el más caro de los últimos 15 bloques»: solo se compara con los que hay en memoria,
   y así se dice). Sale de la altura y de cifras que ya se tienen: no pide ni guarda nada. Se apagan
-  en Herramientas → Ver → Hitos; con la pantalla bloqueada no salen.
+  en Herramientas → Ajustes → Hitos; con la pantalla bloqueada no salen.
 - **Cometas**: cuando entra una tx que se sale de lo normal —paga 20 veces la mediana del próximo
   bloque (y al menos 10 sat/vB) o pesa 100 kvB o más— cruza el mempool una estela fina hasta su
   hueco y una nota lo dice («Entra a 311 sat/vB: ×31 la mediana del próximo bloque»). Como mucho una
   por minuto y solo con txs reales: en la demo no hay. Con «reducir movimiento» no hay estela, solo
-  la nota. Se apagan en Herramientas → Ver → Cometas; con la pantalla bloqueada no salen.
+  la nota. Se apagan en Herramientas → Ajustes → Cometas; con la pantalla bloqueada no salen.
 - **Comparar dos bloques** (en el informe, «Comparar con otro bloque…», o en Herramientas): el que
   miras frente a otro, con sus dos mosaicos en la misma escala de color, sus cifras y lo que cambia
   escrito en palabras («6.103 txs menos», «2,5 sat/vB más cara»), no solo con color. Abrirlo no pide
@@ -76,7 +79,7 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 - **Tendencia de la fee**: una flecha ▲▼ junto a «Próximo bloque» si se ha movido un 10 % o más
   frente a hace ~10 min y, en pantallas anchas, la última hora en una línea y un anillo con lo que
   llevamos de la época de halving. Sale de lo que la página ya ha visto: no pide nada.
-- **Pulso de la red** (Herramientas → Mempool): *¿está barato?* (dónde cae el corte del próximo
+- **Pulso de la red** (Herramientas → Acciones): *¿está barato?* (dónde cae el corte del próximo
   bloque frente a la última semana, con la resolución del histórico del servidor: tramos de 1 sat/vB),
   ritmo de los últimos bloques y cuánto se desvía de los 10 min, próximo ajuste de dificultad
   estimado, halving y el mínimo para entrar en el mempool del nodo (con aviso si está purgando). Solo
@@ -97,14 +100,14 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   pasa, arrastra o toca la barra (o usa las flechas con el foco en ella) y se resaltan las txs de
   ese tramo de fee, con su recuento; «Restablecer» o `Esc` lo quita. Pasar por una tarjeta de
   «Próximos» resalta las txs de ese bloque. La escala es **absoluta** por defecto (un color
-  significa siempre lo mismo); con **Adaptativo** (Herramientas → Color, o `?color=auto`) el degradé
+  significa siempre lo mismo); con **Adaptativo** (Herramientas → Ver → Color, o `?color=auto`) el degradé
   se reparte entre las fees que hay ahora en el mempool, para ver matices cuando el mercado está plano.
 
 ### Congestión
 
 Solo con datos reales y solo cuando aplica:
 
-  **Paleta para daltonismo** (Herramientas → Paleta, o `?palette=cb`): el mismo degradé en azul → verde
+  **Paleta para daltonismo** (Herramientas → Ver → Paleta, o `?palette=cb`): el mismo degradé en azul → verde
   → amarillo, que no cruza rojo con verde y sube de claridad de principio a fin; cambia a la vez la
   escena, la leyenda, las miniaturas, la vista de tx y la imagen para compartir.
 - Junto a «MEMPOOL» aparece **CON COLA / SATURADA / EN LLAMAS** según los bloques de cola
@@ -131,6 +134,10 @@ copia el enlace (ver *Privacidad*).
 
 El botón **☰ Herramientas** de la cabecera (o `Ctrl+K` / `⌘K`, con filtro al escribir) reúne todo lo
 que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja inferior en móvil.
+Arriba, seis fichas con lo de todos los días (**Rápido**: modo pantalla, informe, comparar, mempool
+en el tiempo, ¿cuánto pago?, imagen); debajo, tres pestañas (**Acciones · Ver · Ajustes**) que
+recuerdan la última (`lb.tab`). Al escribir en el filtro queda una sola lista con todo. Con teclado:
+flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
 
 - **Color**: Absoluto / Adaptativo. **Resaltar un tramo de fee** en la leyenda.
 - **¿Cuánto pago?**: eliges la urgencia (ya, ~30 min, ~1 h, sin prisa) y el tamaño (140, 225, 400 vB
@@ -141,7 +148,15 @@ que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja
   sobre la misma escala de color dice en qué bloque estimado caería pagando más, la espera aproximada
   y cuánto costaría de más (sats y USD); la fee elegida se marca en la leyenda. Es solo un cálculo con
   lo que ya hay en memoria: no pide nada a la red, no firma y no envía nada.
-- **Seguir**: en la vista de una tx sin confirmar, «Seguir» la añade a una lista local (máx. 10).
+- **Seguir**: en la vista de una tx sin confirmar, «☆ Seguir» la añade a una lista local (máx. 20);
+  también desde el buscador: con un txid entero en la caja aparecen «Ver» y «★ Seguir».
+  **Siguiendo** (Herramientas → Acciones, o la banda cuando sigues varias) es su panel: una tarjeta
+  por tx con su estado (en cola, próximo bloque, atascada, no está, confirmada), dónde va en la cola,
+  una espera aproximada, lo que paga frente al corte del próximo bloque y una nota tuya (40
+  caracteres, solo en tu navegador). Arriba, las que piden atención. Si lleva más de 3 bloques
+  esperando, lo dice y explica RBF y CPFP (con la cifra de la hija si se conoce su tamaño), sin
+  prometer tiempos. Al confirmarse la tarjeta no desaparece: pasa a «Confirmada en #N · tras X min»
+  con su sello. «Exportar CSV» guarda la lista en tu equipo.
   Mientras alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse
   se celebra. «Avisar al confirmarse» (apagado por defecto) pide permiso de notificaciones al
   activarlo y solo avisa si la pestaña no está a la vista.
@@ -166,13 +181,13 @@ ni se sube a ningún sitio (ver *Privacidad*).
 
 ### Mempool en el tiempo
 
-Herramientas → Mempool → **Mempool en el tiempo**: cuánto había en cola en las últimas 2 h o 24 h.
+Herramientas → **Mempool en el tiempo**: cuánto había en cola en las últimas 2 h o 24 h.
 Si tu servidor guarda histórico (`/api/v1/statistics`, como mempool) se dibuja el suyo; si no, lo que
 la página ha visto desde que la abriste, y lo dice. Solo se pide al abrir la gráfica.
 
 ### Alertas de fee
 
-Herramientas → Fee → **Alertas de fee**: «avísame si la fee del próximo bloque baja a X sat/vB o
+Herramientas → Acciones → **Alertas de fee**: «avísame si la fee del próximo bloque baja a X sat/vB o
 menos» y/o «si sube a Y o más» (entre 0,1 y 2.000). **Solo funciona con esta pestaña abierta**: lo
 comprueba tu navegador con las fees que ya recibe (la misma cifra «Próximo bloque» de la cabecera),
 sin servidores, sin push y sin una petición más. El permiso de notificaciones se pide al pulsar
@@ -225,7 +240,7 @@ en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` ce
 
 ### Tema
 
-Herramientas → **Tema**: Oscuro (por defecto) o Claro. En claro cambian la cabecera, el pie, los
+Herramientas → Ver → **Tema**: Oscuro (por defecto) o Claro. En claro cambian la cabecera, el pie, los
 paneles y los diálogos; **la escena sigue oscura a propósito**: los colores de fee y la paleta para
 daltonismo están afinados sobre negro y ahí es donde se leen. La imagen para compartir tampoco
 cambia. El naranja y el verde se oscurecen en claro para que el texto cumpla AA. Se recuerda en
@@ -350,7 +365,7 @@ reorgs, timeouts y errores en español.
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
-  10), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
+  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.
@@ -439,10 +454,13 @@ Antes de desplegar tu propia copia:
 - `src/api.js` – cliente REST/WebSocket: validación, límites, reconexión, respaldo automático y
   peticiones con cobertura
 - `src/tx.js` – vista de transacción
-- `src/tools.js` – menú Herramientas y paleta `Ctrl+K`
+- `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
+- `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, avisos y CSV
+- `src/follow-calc.js` – cálculos puros de ese panel (urgencia, ETA, atasco, nota, CSV, copia), con tests
+- `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
 - `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
