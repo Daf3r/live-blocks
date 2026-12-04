@@ -1393,10 +1393,10 @@ function poolLabel() {
   feedRate();
   // lo que no cabe en pantalla: datos reales del mempool completo (no inventamos cuadrados)
   const F = scene.free, deep = $('deep');
-  // lo que no es hueco: en escritorio el feed ocupa la esquina inferior; en móvil la etiqueta
-  // «EN ESPERA» asoma por encima de una cola fina
+  // lo que no es hueco: en escritorio el feed ocupa la esquina inferior; en móvil las etiquetas del
+  // corte («PRÓXIMO BLOQUE ▾», «▴ EN ESPERA») van por encima de la línea y asoman sobre una cola fina
   const fh = !F ? 0 : !scene.vertical ? $('feed').offsetHeight
-    : scene.frontier && st.out ? Math.max(0, F.y + F.h - (scene.frontier.edge - 18)) : 0;
+    : scene.frontier ? Math.max(0, F.y + F.h - (scene.frontier.edge - 18)) : 0;
   // escritorio con el hueco estrecho: versión mínima (dos líneas cortas, sin barra) antes que nada
   const slim = !scene.vertical && !!F && F.w <= 170;
   const show = mem && F && st.total && (scene.vertical ? F.h - fh >= 32 && F.w > 200 : F.w > 84 && F.h - fh > (slim ? 60 : 110));
