@@ -8,7 +8,7 @@ import { createTools } from './tools.js';
 import { createAdvisor } from './advisor.js';
 import { createWatch } from './watch.js';
 import { createCard } from './card.js';
-import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
+import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
 // Nodo con clase y texto. Las cadenas que vienen del servidor o de la URL (pool, errores, host,
@@ -255,6 +255,7 @@ function cfgSync() {
 $('settings').onclick = () => { cfgUrl.value = demo || !custom ? '' : base; bkTouched = false; cfgBad(false); cfgSync(); cfg.showModal(); cfgUrl.select(); };
 cfgUrl.addEventListener('input', () => { cfgBad(false); cfgSync(); });
 cfgBk.addEventListener('change', () => { bkTouched = true; });
+$('cfg-ver').textContent = 'v' + VERSION;
 // Borrar mis datos locales: todo lo que esta página guarda en este navegador (claves lb.*)
 $('cfg-wipe').onclick = () => {
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('lb.')) localStorage.removeItem(k); } catch { /* sin almacenamiento */ }
@@ -350,12 +351,14 @@ scene.historyTarget = id => {
 };
 
 // ---------- conexión ----------
-let errTimer, connState = 'connecting';
-src.on('status', s => {
+let errTimer, connState = 'connecting', gotData = false, lastStatus = null;
+const onStatus = s => {
   connState = s.state; advisor?.update();
   const dot = $('dot');
-  dot.className = 'dot ' + ({ ok: 'on', degraded: 'warn', error: 'err' }[s.state] || '') + (src.onBackup ? ' bk' : '');
-  const txt = { ok: src.onBackup ? `En vivo por el respaldo (${host})` : 'Conectado en vivo', degraded: 'Conexión parcial: reintentando', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
+  // verde solo con conexión viva Y algún dato real en pantalla; hasta entonces, a la espera
+  dot.className = 'dot ' + ({ ok: gotData ? 'on' : 'wait', degraded: 'warn', error: 'err' }[s.state] || 'wait') + (src.onBackup ? ' bk' : '');
+  lastStatus = s;
+  const txt = { ok: !gotData ? 'Conectando…' : src.onBackup ? `En vivo por el respaldo (${host})` : 'Conectado en vivo', degraded: 'Conexión parcial: reintentando', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
   dot.title = s.error ? `${txt} · ${s.error}` : txt;
   dot.setAttribute('aria-label', dot.title);
   clearTimeout(errTimer);
@@ -370,7 +373,8 @@ src.on('status', s => {
     b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
     b.hidden = false;
   }, 5000);
-});
+};
+src.on('status', onStatus);
 $('banner').addEventListener('click', ev => {
   const a = ev.target.closest('[data-a]')?.dataset.a;
   if (a === 'retry') location.reload();
@@ -548,7 +552,7 @@ function ghosts() {
 // las 6 h; al leerlas se sanean como si vinieran de la red. Nunca txs ni nada que identifique.
 const LAST_KEY = 'lb.last', LAST_AGE = 6 * 3600e3, FEE_KEYS = ['fastestFee', 'halfHourFee', 'hourFee', 'economyFee', 'minimumFee'];
 const blockLite = b => ({ id: b.id, height: b.height, timestamp: b.timestamp, tx_count: b.tx_count, weight: b.weight, size: b.size,
-  extras: b.extras ? { medianFee: b.extras.medianFee, totalFees: b.extras.totalFees, reward: b.extras.reward, pool: b.extras.pool?.name != null ? { name: b.extras.pool.name } : undefined } : undefined });
+  extras: b.extras ? { medianFee: b.extras.medianFee, totalFees: b.extras.totalFees, reward: b.extras.reward, feeRange: Array.isArray(b.extras.feeRange) ? b.extras.feeRange.slice(0, 16) : undefined, pool: b.extras.pool?.name != null ? { name: b.extras.pool.name } : undefined } : undefined });
 const fin = (v, max = 1e12) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
 let stale = 0;                                             // ms de la captura que se está enseñando (0 = datos reales)
 function saveLast() {
@@ -579,6 +583,7 @@ function loadLast() {
 }
 // llega el primer dato real: fuera la captura
 function fresh() {
+  if (!gotData) { gotData = true; if (lastStatus) onStatus(lastStatus); }
   if (!stale) return;
   stale = 0;
   document.body.classList.remove('stale');
@@ -904,6 +909,7 @@ function renderHistory() {
     const active = m.id === viewing?.id, mf = m.extras?.medianFee, pool = m.extras?.pool?.name;
     c.el.classList.toggle('active', active);
     c.el.classList.toggle('tip', i === 0);
+    c.el.classList.toggle('old', !!m.stale);             // de la última visita: rejilla fantasma hasta que llegue el bloque real
     if (active) c.el.setAttribute('aria-current', 'true'); else c.el.removeAttribute('aria-current');
     setText(c.head, '#' + nf.format(m.height));
     if (m.timestamp) c.l1.dataset.ts = m.timestamp; else delete c.l1.dataset.ts;

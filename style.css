@@ -66,6 +66,7 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .tagline{font:500 10px var(--mono);color:var(--mute);white-space:nowrap}
 .dot{width:9px;height:9px;border-radius:50%;background:#55524c;flex:0 0 auto}
 .dot.on{background:var(--ok);animation:beat 2.4s infinite}
+.dot.wait{background:#6b5a3a;animation:blink 1.6s ease-in-out infinite}      /* a la espera del primer dato: ni gris muerto ni verde */
 .dot.warn{background:var(--or)}
 .dot.err{background:var(--err);box-shadow:0 0 0 3px rgba(255,90,79,.22)}
 .dot.bk.on,.dot.bk.warn{background:var(--amb)}
@@ -212,6 +213,7 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .overlay small.old{color:#6d685f}
 /* cifras de la última visita, a la espera del dato real */
 body.stale :is(.stats dd,#projected,#history){opacity:.5}
+.blk.old canvas{background:repeating-linear-gradient(0deg,#050505 0 1px,transparent 1px 6px),repeating-linear-gradient(90deg,#050505 0 1px,transparent 1px 6px),#17140f}
 
 #deep{position:absolute;z-index:1;pointer-events:none;display:grid;place-items:center;align-content:center}
 #deep::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(135deg,rgba(247,147,26,.045) 0 1px,transparent 1px 9px);
@@ -459,6 +461,9 @@ dialog .primary{background:var(--or);border-color:var(--or);color:#120800}
 dialog .priv{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--mute);line-height:1.5}
 dialog .priv button{background:none;border:0;padding:0;font:inherit;color:var(--dim);text-decoration:underline;text-underline-offset:2px}
 dialog .priv button:hover{color:var(--or)}
+dialog .about{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:10px 0 0;font-size:11.5px;color:var(--mute)}
+dialog .about a{color:var(--dim);text-decoration:underline;text-underline-offset:2px}dialog .about a:hover{color:var(--or)}
+#cfg-ver{font:10.5px var(--mono);color:#6d685f}
 /* imagen para compartir: vista previa, qué y en qué medida */
 #card{width:min(720px,calc(100% - 24px))}
 .card-h{display:flex;align-items:center;justify-content:space-between;gap:10px}

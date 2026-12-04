@@ -30,3 +30,6 @@ export function pageUrl(params) {
   const qs = params.toString();
   return location.pathname + (qs ? '?' + qs : '') + location.hash;
 }
+
+// Versión visible en ⚙ (y en el diagnóstico): se sube a mano con cada tanda de cambios.
+export const VERSION = '0.4.0';
