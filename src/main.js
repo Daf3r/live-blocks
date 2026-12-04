@@ -497,7 +497,7 @@ const onStatus = s => {
 // Sin conexión con datos en pantalla: no se vacía nada; una franja dice de cuándo son y que se sigue
 // intentando (el origen reconecta solo). Recargar sin red dejaría la página en blanco: no se ofrece.
 let offAt = 0, offT = 0;
-const offTick = () => { $('off-t').textContent = `· datos de ${Date.now() - offAt < 60000 ? 'hace un momento' : ago(offAt / 1000)} · reintentando…`; };
+const offTick = () => $('off-t').replaceChildren(`· datos de ${Date.now() - offAt < 60000 ? 'hace un momento' : ago(offAt / 1000)}`, el('span', 'rt', ' · reintentando…'));   // .rt se quita en 320 px: no cabe
 function setOff(on) {
   if (on === !!offAt || (on && demo)) return;
   offAt = on ? Date.now() : 0; clearInterval(offT);

@@ -128,6 +128,7 @@ body>header{grid-row:1}.off{grid-row:2}.watch{grid-row:3}main{grid-row:5}body>fo
 .off i{width:7px;height:7px;border-radius:50%;background:var(--err);flex:none}
 .off b{font:800 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--fg)}
 .off span{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:380px){.off .rt{display:none}}      /* 320 px: «reintentando…» no cabe; el punto rojo y la antigüedad ya lo dicen */
 body.offline :is(.stats dd,#projected){opacity:.5}
 .watch{display:flex;align-items:center;gap:10px;width:100%;min-height:30px;padding:5px 18px;border:0;border-bottom:1px solid var(--line);
   background:linear-gradient(90deg,rgba(247,147,26,.13),rgba(247,147,26,.03) 60%);color:var(--fg);font:12px var(--sans);text-align:left;cursor:pointer;transition:background .2s}
