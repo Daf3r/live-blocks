@@ -187,6 +187,16 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .press i:nth-child(2){animation-delay:.15s!important}.press i:nth-child(3){animation-delay:.3s!important}
 .press.l3{color:#ff8a5c;border-color:rgba(255,106,60,.65);background:rgba(255,90,40,.12);box-shadow:0 0 14px rgba(255,90,40,.25)}
 .press.up{animation:tbump .5s cubic-bezier(.2,1.6,.4,1)}
+/* termómetro de congestión: una regla fina en el borde izquierdo, a la altura del mempool. Sube con
+   la cola (escala logarítmica); las tres muescas son los umbrales «con cola», «saturada» y «en llamas» */
+.thermo{position:absolute;left:0;width:14px;pointer-events:auto;cursor:help;z-index:1;--c:var(--ok)}
+.thermo::before,.thermo i{content:"";position:absolute;left:5px;bottom:0;width:3px;border-radius:2px}
+.thermo::before{top:0;background:var(--line2)}
+.thermo i{height:var(--f,3%);background:var(--c);box-shadow:0 0 8px var(--c);transition:height 1.2s cubic-bezier(.3,1,.4,1),background-color .6s}
+.thermo b{position:absolute;left:3px;width:7px;height:1px;background:var(--faint)}
+.thermo b:nth-child(1){bottom:39.1%}.thermo b:nth-child(2){bottom:62.4%}.thermo b:nth-child(3){bottom:90.3%}
+.thermo.l1{--c:var(--amb)}.thermo.l2{--c:var(--or)}.thermo.l3{--c:#ff5a3c}
+@media (max-width:760px){.thermo{display:none}}
 @keyframes pbar{50%{transform:scaleY(.6)}}
 /* resumen de cada cambio de plantilla: aparece, se actualiza y se desvanece */
 .tpl{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font:700 9.5px var(--mono);letter-spacing:0;color:var(--dim);

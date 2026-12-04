@@ -447,6 +447,7 @@ scene.onLayout = L => {
   $('rec').style.setProperty('--bx', L.labels.block.x + 'px');       // el aviso de vídeo acaba donde empieza el rótulo del bloque
   fitBlockSub?.();
   const box = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+  Object.assign($('thermo').style, { top: L.pool.y + 'px', height: L.pool.h + 'px' });
   box($('pool-empty'), L.pool);
   box($('blk-msg'), L.block);
   box($('ghost-pool'), L.pool); box($('ghost-block'), scene.box || L.block);
@@ -1329,6 +1330,14 @@ function poolLabel() {
     press.setAttribute('aria-label', `Mempool ${PRESS[lvl][0].toLowerCase()}: ${press.title}`);
   }
   pressLvl = lvl;
+  const th = $('thermo');
+  th.hidden = !P;
+  if (P) {
+    th.className = 'thermo l' + lvl;
+    th.style.setProperty('--f', Math.max(3, Math.min(100, Math.log1p(P.q) / Math.log(61) * 100)).toFixed(1) + '%');
+    th.title = `Congestión: ${nf.format(nq)} ${nq === 1 ? 'bloque' : 'bloques'} de cola · ${lvl ? PRESS[lvl][0].toLowerCase() : 'en calma'}`;
+    th.setAttribute('aria-label', th.title);
+  }
   feedRate();
   // lo que no cabe en pantalla: datos reales del mempool completo (no inventamos cuadrados)
   const F = scene.free, deep = $('deep');
