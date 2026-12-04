@@ -1209,6 +1209,7 @@ function poolLabel() {
 // elegidos para que los tramos pesen lo más parecido posible. Solo con el dato real del servidor (fee_histogram):
 // se pide cuando hay sitio para dibujarla, cada 25 s como mucho, y si falta o caduca no se pinta nada.
 const QH_CUTS = [1, 1.5, 2, 3, 5, 7];
+let qhDom = { hist: null, skip: -1, dom: null };
 const cutLab = c => String(c).replace('.', ',');
 function renderQh(w, skip) {
   const box = $('qh'), now = performance.now();
@@ -1216,8 +1217,27 @@ function renderQh(w, skip) {
     histAsk = now;
     src.histogram().then(ok => { if (!ok) histAsk = performance.now() + 275000; });   // este servidor no lo da: reintento cada 5 min
   }
-  const segs = hist && now - histAt < 90000 ? queueSegs(skip, Math.min(4, Math.floor((w - 20) / 48))) : null;
-  box.hidden = !segs;
+  const fresh = hist && now - histAt < 90000;
+  const dom = fresh && w >= 130 ? queueDom(skip) : null;
+  const segs = fresh && !dom ? queueSegs(skip, Math.min(4, Math.floor((w - 20) / 48))) : null;
+  box.hidden = !segs && !dom;
+  box.classList.toggle('dom', !!dom);
+  if (dom) {
+    // Casi toda la cola en un mismo tramo: no hay reparto que enseñar, pero sí se dice cuál es
+    // (una barra fina con su color y, si la hay, la parte que paga más en el suyo).
+    const pct = dom.share >= 0.9995 ? '> 99,9' : fix(dom.share * 100, 1);
+    const range = dom.a == null ? `menos de ${cutLab(dom.b)}` : `entre ${cutLab(dom.a)} y ${cutLab(dom.b)}`;
+    const sig = `dom|${pct}|${range}|${fmtVsize(dom.hi?.vs || 0)}|${dom.parts.map(p => feeCss(p.mid) + Math.round(p.vs / dom.total * 200)).join()}`;
+    if (sig !== qhSig) {
+      qhSig = sig;
+      box.style.setProperty('--w', '330px');
+      const bar = el('div', 'qh-1', null, ...dom.parts.map(p => { const i = el('i'); i.style.setProperty('--g', Math.max(1, Math.round(p.vs / 1e3))); i.style.setProperty('--c', feeCss(p.mid)); if (p !== dom.main) i.className = 't'; return i; }));
+      const tail = dom.hi ? `solo ${fmtVsize(dom.hi.vs)} paga ${cutLab(dom.b)} o más` : '';
+      box.replaceChildren(el('small', '', 'cola por fee · sat/vB'), bar, el('p', '', 'casi toda la cola (', el('b', '', pct + '\u00a0%'), `) paga ${range}`), tail ? el('p', 't', tail) : '');
+      box.setAttribute('aria-label', `Cola por fee: casi toda (${pct} %) paga ${range} sat/vB` + (tail ? `; ${tail}` : ''));
+    }
+    return true;
+  }
   if (!segs) return false;
   const sig = segs.map(s => `${s.lo}|${fmtVsize(s.vs)}|${feeCss(s.mid)}`).join();
   if (sig !== qhSig) {
@@ -1244,6 +1264,28 @@ function queueRows(skip) {
     if (v - take > 0) { rows.push([fee, v - take]); total += v - take; }
   }
   return [rows.reverse(), total];
+}
+// ¿Un solo tramo se lleva la cola? El tramo «redondo» más estrecho (como mucho ×3, p. ej. 1–3 sat/vB)
+// que reúne al menos el 90 % del volumen. Devuelve sus límites (a = null si no hay nada por debajo), su
+// parte y lo que queda por debajo y por encima; null si la cola está repartida.
+function queueDom(skip) {
+  if (qhDom.hist === hist && qhDom.skip === skip) return qhDom.dom;
+  const [rows, total] = queueRows(skip);
+  qhDom = { hist, skip, dom: null };
+  if (total < 50_000 || !rows.length) return null;
+  const lo = rows[0][0], hi = rows[rows.length - 1][0], cuts = [];
+  for (let d = Math.floor(Math.log10(Math.max(lo, 0.01))) - 1; d <= Math.ceil(Math.log10(Math.max(hi, 0.01))); d++) for (const m of QH_CUTS) cuts.push(+(m * 10 ** d).toPrecision(2));
+  const sum = (a, b) => { let vs = 0, w = 0; for (const [fee, v] of rows) if (fee >= a && fee < b) { vs += v; w += v * Math.log(Math.max(fee, 0.01)); } return { vs, mid: vs ? Math.exp(w / vs) : 0 }; };
+  let best = null;
+  for (let i = 0; i < cuts.length; i++) for (let j = i + 1; j < cuts.length && cuts[j] / cuts[i] <= 3.01; j++) {
+    const share = sum(cuts[i], cuts[j]).vs / total;
+    if (share >= 0.9 && (!best || cuts[j] / cuts[i] < best.r - 1e-9 || (Math.abs(cuts[j] / cuts[i] - best.r) < 1e-9 && share > best.share))) best = { a: cuts[i], b: cuts[j], r: cuts[j] / cuts[i], share };
+  }
+  if (!best) return null;
+  const low = sum(0, best.a), main = sum(best.a, best.b), high = sum(best.b, Infinity);
+  const dom = { total, share: best.share, a: low.vs >= 1000 ? best.a : null, b: best.b, main, hi: high.vs >= 1000 ? high : null };
+  dom.parts = [low.vs >= 1000 && low, main, dom.hi].filter(Boolean);
+  return (qhDom.dom = dom);
 }
 function queueCuts(rows, total, max) {
   if (max < 2 || total < 50_000 || !rows.length) return null;

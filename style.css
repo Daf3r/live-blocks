@@ -270,6 +270,9 @@ body.stale :is(.stats dd,#projected,#history){opacity:.5}
 .qh-b>div{flex:var(--g) 1 0;min-width:46px;display:flex;flex-direction:column;gap:4px;white-space:nowrap}
 .qh-b i{height:6px;border-radius:1.5px;background:var(--c);opacity:.5}
 .qh-b b{font:inherit;color:var(--dim)}
+.qh-1{display:flex;gap:2px}.qh-1 i{flex:var(--g) 1 0;min-width:3px;height:4px;border-radius:1.5px;background:var(--c);opacity:.55}.qh-1 i.t{opacity:.9}
+.qh.dom p{font:500 10.5px/1.35 var(--sans);color:var(--dim);white-space:normal;text-wrap:balance}.qh.dom p b{font:700 10.5px var(--mono);color:var(--fg)}
+.qh.dom p.t{color:var(--mute);margin-top:-2px}
 #deep.one>div:not(.qh){flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 10px;padding:2px 8px}
 #deep.one>.qh{margin-top:2px;padding-bottom:2px}
 #deep>div:not(.qh) b{font:800 13px var(--sans);letter-spacing:.02em;color:var(--or)}

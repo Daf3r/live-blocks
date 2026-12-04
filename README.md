@@ -55,6 +55,9 @@ Solo con datos reales y solo cuando aplica:
 - En el hueco de la cola, bajo «+N txs», la **cola por fee**: una barra con lo que espera fuera del
   próximo bloque, por tramos (`<N`, `≥N` sat/vB) y sus MvB. Solo si el servidor da `fee_histogram`
   en `/api/mempool` (un mempool propio sin backend esplora lo deja vacío: entonces no se pinta).
+  Si un solo tramo reúne el 90 % o más (p. ej. casi todo a 0,1 sat/vB), en vez de un reparto que
+  no existe se dice tal cual: «casi toda la cola (99,6 %) paga menos de 0,15» y, si la hay, la parte
+  que paga más («solo 0,07 MvB paga 0,15 o más»), con una barra fina en sus colores.
 - Junto a «Próximos», una **escalera de fees** con los bloques +4…+N de la cola. El último tramo que
   manda el servidor es el «resto» (todo lo demás junto): se marca como tal y no se le pone hora.
 
