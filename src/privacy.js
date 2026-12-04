@@ -79,7 +79,7 @@ export function analyze(tx, { spends = null, uses = null } = {}) {
   const found = [], tips = new Set();
   let score = 100;
   const all = l => l.map((_, k) => k), nums = l => l.map(o => o.n);
-  const add = (id, sev, cost, text, tip, ins_ = [], outs_ = [], why = WHY[id]) => { found.push({ id, sev, text, why, ins: ins_, outs: outs_ }); score -= cost; if (tip) tips.add(tip); };
+  const add = (id, sev, cost, text, tip, ins_ = [], outs_ = [], why = WHY[id]) => { found.push({ id, sev, text, why, tip: TIPS[tip] || '', ins: ins_, outs: outs_ }); score -= cost; if (tip) tips.add(tip); };
 
   // --- coinjoin: muchas salidas iguales, cada una a un script distinto, y entradas de varios scripts
   let cj = null;

@@ -36,6 +36,9 @@ const cases = [
 
 let bad = 0;
 const check = (name, pass, extra = '') => { if (!pass) bad++; console.log(pass ? '✓' : '✗', name, extra); };
+// cada hallazgo dice qué significa (y, si hay algo que hacer, qué)
+{ const all = cases.flatMap(c => analyze(c[1])?.findings || []), ids = new Set(all.map(f => f.id));
+  check(`cada hallazgo tiene su «qué significa» (${ids.size} tipos)`, all.length > 10 && all.every(f => typeof f.why === 'string' && f.why.length > 20 && typeof f.tip === 'string')); }
 for (const [name, tx, ok] of cases) { const r = analyze(tx); check(name, !!ok(r), r ? `→ ${r.label} (${r.score}) [${r.findings.map(f => f.id).join(', ')}]` : '→ null'); }
 
 // gasto posterior (/outspends ya cargado)

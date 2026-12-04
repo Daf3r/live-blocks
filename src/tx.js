@@ -58,7 +58,7 @@ function coinbaseText(hex) {
   return txt ? txt.join(' ').trim().slice(0, 120) : '';
 }
 
-export function createTxView({ src, scene, demo, server, locked, onRate, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage }) {
+export function createTxView({ src, scene, demo, server, locked, onRate, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage, learn }) {
   const $ = id => document.getElementById(id);
   const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live'), watchBtn = $('txv-watch'), imgBtn = $('txv-img');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -691,8 +691,10 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const pinned = () => r.findings.find(f => f.id === c.pvPick && (f.ins.length || f.outs.length)) || null;
     const where = f => { const part = (l, one, many) => (l.length ? `${l.length === 1 ? one : many} ${l.length > 6 ? `${l.slice(0, 5).map(n => n + 1).join(', ')} y ${l.length - 5} más` : l.map(n => n + 1).join(', ')}` : ''); return [part(f.ins, 'entrada', 'entradas'), part(f.outs, 'salida', 'salidas')].filter(Boolean).join('; '); };
     const item = (f, k) => {
-      const refs = !!io && (f.ins.length || f.outs.length) > 0, open = c.pvPick === f.id;
-      const why = h('p', { class: 'pv-why', id: 'pv-why-' + k, text: f.why, hidden: !open });
+      // con el modo aprender encendido, el porqué de cada hallazgo está a la vista sin tener que pulsarlo
+      const refs = !!io && (f.ins.length || f.outs.length) > 0, open = c.pvPick === f.id || !!learn?.();
+      const why = h('p', { class: 'pv-why', id: 'pv-why-' + k, hidden: !open }, h('b', { text: 'Qué significa: ' }), f.why,
+        f.tip && h('span', {}, h('b', { text: 'Qué puedes hacer: ' }), f.tip));
       const b = h('button', { type: 'button', class: 'pv-f', 'aria-expanded': String(open), 'aria-controls': why.id, title: refs ? 'Por qué, y señalarlo en el diagrama' : 'Por qué' },
         f.text, refs && h('span', { class: 'sr', text: ` Señala en el diagrama: ${where(f)}.` }));
       btns.set(f, { b, why });
@@ -704,7 +706,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       }
       b.addEventListener('click', () => {
         c.pvPick = c.pvPick === f.id ? null : f.id;
-        for (const [g, x] of btns) { const on = c.pvPick === g.id; x.b.setAttribute('aria-expanded', String(on)); x.why.hidden = !on; }
+        for (const [g, x] of btns) { const on = c.pvPick === g.id || !!learn?.(); x.b.setAttribute('aria-expanded', String(on)); x.why.hidden = !on; }
         mark(pinned() || (refs && (b.matches(':focus-visible') || matchMedia('(hover:hover)').matches && b.matches(':hover')) ? f : null));   // en táctil, quitarlo lo quita
         if (!c.pvPick || !refs) return;
         // si el diagrama ha quedado arriba, fuera de la vista, se baja lo que se pueda sin perder el hallazgo
@@ -854,6 +856,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     },
     // la lista de seguidas ha cambiado (p. ej. desde el menú): el botón se pone al día
     onWatch() { if (cur) head(); },
+    onLearn() { if (cur) render(false); },                    // el modo aprender despliega (o recoge) los porqués
     // cada segundo: la tx puede haber aparecido en pantalla, haberse movido o (demo) minado
     tick() {
       if (!cur) return;
