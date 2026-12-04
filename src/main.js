@@ -554,6 +554,7 @@ src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').text
 src.on('fees', f => {
   lastFees = f;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
+  feeTrend(f.fastestFee);
   // ticker: un salto de fee de verdad (≥ 25 %), como mucho uno cada 20 s
   if (tickFee == null) tickFee = f.fastestFee;
   else if (f.fastestFee > 0 && Math.abs(f.fastestFee - tickFee) / tickFee >= 0.25 && performance.now() - tickFeeT > 20000
@@ -573,6 +574,40 @@ src.on('price', p => {
 });
 src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); if (!scaleTarget) colorTick(true); advisor?.update(); watch?.update(); });
 
+// Tendencia de la fee del próximo bloque con lo que la página ya ha visto (nada de red): flecha si
+// se ha movido un 10 % o más respecto a hace ~10 min y, en pantallas anchas, la última hora en una línea.
+const feeHist = [];
+function feeTrend(v) {
+  if (!(v > 0)) return;
+  const now = Date.now(), last = feeHist[feeHist.length - 1];
+  if (!last || now - last.t >= 20000 || last.v !== v) feeHist.push({ t: now, v });
+  while (feeHist.length && now - feeHist[0].t > 3600e3) feeHist.shift();
+  const arr = $('fee-arr'), cv = $('fee-spark'), span = now - feeHist[0].t;
+  // referencia: la muestra más cercana a hace 10 min (con al menos 3 min de historia)
+  const ref = span >= 180e3 ? feeHist.reduce((a, p) => (Math.abs(now - p.t - 600e3) < Math.abs(now - a.t - 600e3) ? p : a)) : null;
+  const d = ref ? (v - ref.v) / ref.v : 0, dir = d >= 0.1 ? 'up' : d <= -0.1 ? 'dn' : '';
+  arr.hidden = !dir;
+  if (dir) {
+    arr.className = 'arr ' + dir; arr.textContent = dir === 'up' ? '▲' : '▼';
+    arr.title = `${dir === 'up' ? 'Subiendo' : 'Bajando'}: hace ${Math.max(1, Math.round((now - ref.t) / 60000))} min eran ${fmtRate(ref.v)} sat/vB`;
+    arr.setAttribute('aria-label', arr.title);
+  }
+  cv.hidden = span < 240e3;
+  if (cv.hidden) return;
+  const k = (window.devicePixelRatio || 1) * pageZoom, W = 44, H = 14;
+  if (cv.width !== Math.round(W * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
+  const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
+  let lo = Infinity, hi = -Infinity;
+  for (const p of feeHist) { if (p.v < lo) lo = p.v; if (p.v > hi) hi = p.v; }
+  const pad = Math.max((hi - lo) * 0.1, hi * 0.05), y0 = lo - pad, y1 = hi + pad;
+  const X = t => 1 + (t - feeHist[0].t) / span * (W - 4), Y = q => H - 1.5 - (q - y0) / (y1 - y0) * (H - 3);
+  g.beginPath();
+  feeHist.forEach((p, i) => { if (i) { g.lineTo(X(p.t), Y(feeHist[i - 1].v)); g.lineTo(X(p.t), Y(p.v)); } else g.moveTo(X(p.t), Y(p.v)); });   // escalones: la fee cambia a saltos
+  g.lineTo(X(now), Y(v));
+  const or = getComputedStyle(document.documentElement).getPropertyValue('--or').trim() || '#f7931a';
+  g.strokeStyle = or; g.lineWidth = 1.2; g.lineJoin = 'round'; g.stroke();
+  g.fillStyle = or; g.beginPath(); g.arc(X(now), Y(v), 1.6, 0, 7); g.fill();
+}
 function setFee(id, rate) {
   const el = $(id);
   el.querySelector('.chip').style.background = feeCss(rate);
@@ -1143,7 +1178,8 @@ function updateHeight(fx) {
   n.textContent = nf.format(top.height);
   const h = top.height, next = (Math.floor(h / HALVING) + 1) * HALVING, left = next - h, btc = v => fix(v / 1e8, 4).replace(/0+$/, '').replace(/,$/, '');
   $('s-halving').textContent = nf.format(left);
-  $('st-halving').title = `Halving en el bloque ${nf.format(next)} (≈ ${nf.format(Math.round(left / 144))} días): el subsidio pasa de ${btc(subsidy(h))} a ${btc(subsidy(next))} ₿`;
+  $('halv-ring').style.setProperty('--p', ((1 - left / HALVING) * 100).toFixed(1));
+  $('st-halving').title = `Halving en el bloque ${nf.format(next)} (≈ ${nf.format(Math.round(left / 144))} días; llevamos el ${nf.format(Math.round((1 - left / HALVING) * 100))} % de la época): el subsidio pasa de ${btc(subsidy(h))} a ${btc(subsidy(next))} ₿`;
   updateTitle();
   if (fx && !reduce.matches) {
     n.classList.remove('roll'); void n.offsetWidth; n.classList.add('roll');

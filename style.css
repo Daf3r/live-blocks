@@ -95,6 +95,15 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .st dd small{font:500 11px var(--mono);color:var(--dim);margin-left:3px;letter-spacing:0;text-shadow:none}
 .st dd small:empty{display:none}
 .st[title]{cursor:help}
+/* tendencia de la fee: flecha (frente a hace ~10 min) y, con sitio, la última hora en una línea */
+.st .arr{font:700 9px/1 var(--sans);color:var(--or2)}.st .arr.dn{color:var(--ok)}.st .arr[hidden],.st .spark[hidden]{display:none}
+.st .spark{width:44px;height:14px;margin-left:2px;opacity:.9}
+@media (max-width:1499px){.st .spark{display:none}}      /* solo con sitio de sobra */
+/* anillo: cuánto llevamos de la época de halving */
+.ring{flex:0 0 auto;width:13px;height:13px;border-radius:50%;background:conic-gradient(var(--or) calc(var(--p,0)*1%),var(--line2) 0);
+  -webkit-mask:radial-gradient(circle,transparent 3.5px,#000 4px);mask:radial-gradient(circle,transparent 3.5px,#000 4px)}
+.st dd:has(span.num:empty) .ring{visibility:hidden}
+@media (max-width:1499px){.st .ring{display:none}}      /* a 1440 haría plegarse «Entrada»; el anillo grande está en «Pulso de la red» */
 .st dd{min-height:20px}.st.hero dd{font-size:19px;min-height:25px;color:var(--or);text-shadow:var(--glow)}
 /* cargando: en vez de un «—», la cifra se intuye */
 .st dd span.num:empty{display:inline-block;width:3.4em;height:.7em;border-radius:3px;
