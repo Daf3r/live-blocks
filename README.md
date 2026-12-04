@@ -63,7 +63,7 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   cada rótulo clave (altura, mempool, vB, próximo bloque, halving, cola, bloque, sat/vB, corte,
   próximos y confirmados). Al tocarlo o enfocarlo sale una frase de 14 palabras como mucho, y un
   «Más» con otra. En la vista de una tx, el «qué significa» y el «qué puedes hacer» de cada hallazgo
-  de privacidad quedan a la vista. El **Glosario** (mismo sitio) reúne los 17 términos. Todo son
+  de privacidad quedan a la vista. El **Glosario** (mismo sitio) reúne los 18 términos. Todo son
   cadenas cortas (menos de 3 KB, vigilado por un test), sin red; apagado, no deja nada en la página.
 - **Copia de seguridad** (Herramientas → Ajustes): «Guardar» descarga un JSON con tus ajustes y las
   txs que sigues; «Restaurar…» lo vuelve a cargar (solo claves conocidas, validadas al leerlas). No
@@ -104,9 +104,12 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 - **Pulso de la red** (Herramientas → Acciones): *¿está barato?* (dónde cae el corte del próximo
   bloque frente a la última semana, con la resolución del histórico del servidor: tramos de 1 sat/vB),
   ritmo de los últimos bloques y cuánto se desvía de los 10 min, próximo ajuste de dificultad
-  estimado, halving y el mínimo para entrar en el mempool del nodo (con aviso si está purgando). Solo
-  «¿está barato?» pide algo: `/api/v1/statistics/1w`, una vez y al abrir la vista; si el servidor
-  no lo da o guarda menos de un día, no aparece. Lo demás llega ya por el WebSocket.
+  estimado, halving y el mínimo para entrar en el mempool del nodo (con aviso si está purgando), y
+  **Quién mina**: el reparto de los bloques de las últimas 24 h por pool (barra, % y nº de bloques;
+  los cinco primeros y «otros»). Solo dos partes piden algo, una vez y al abrir la vista:
+  «¿está barato?» (`/api/v1/statistics/1w`) y «Quién mina» (`/api/v1/mining/pools/24h`); si el
+  servidor no da alguna (o guarda menos de un día de histórico), esa parte no aparece. Lo demás llega
+  ya por el WebSocket.
 - **Tira de bloques**: cada tarjeta confirmada dice cuánto se llenó el bloque y lleva un punto con
   el color de su pool (estable por nombre; ocho tonos que se distinguen con daltonismo).
 - **Asistente CPFP** (vista de una tx que no entra en el próximo bloque, en «¿Y si sube la fee?»):
@@ -418,6 +421,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Vista de transacción | `GET /api/tx/:txid`, `/status`, `/outspends` y `/api/v1/cpfp/:txid`; `GET /api/address/:dirección` solo si pulsas «Mirar más allá» y confirmas |
 | Mempool en el tiempo | `GET /api/v1/statistics/2h` o `/24h`, solo al abrir la gráfica (opcional: sin él se dibuja lo visto en la sesión) |
 | Pulso de la red · ¿está barato? | `GET /api/v1/statistics/1w` (~0,6 MB), una vez por carga y solo al abrir la vista (opcional: sin él esa sección no aparece) |
+| Pulso de la red · Quién mina | `GET /api/v1/mining/pools/24h` (~2 KB), una vez por carga y solo al abrir la vista, al servidor principal (opcional: sin él esa sección no aparece) |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y
@@ -446,6 +450,8 @@ reorgs, timeouts y errores en español.
   tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
   ese momento, nunca al cargar.
 - **El asesor de fee** no envía nada: calcula con las fees que ya tiene la página.
+- **«Quién mina»** (Pulso de la red) pide al servidor principal una cifra pública y general (bloques
+  por pool en 24 h), solo al abrir esa vista: no lleva nada tuyo.
 - **«Privacidad» en la vista de una tx** se calcula en tu navegador con la tx ya cargada: no pide nada
   más ni consulta el historial de ninguna dirección. Son indicios estadísticos (direcciones
   reutilizadas, entradas unidas, cambio probable, coinjoin, huella del wallet), no pruebas. Heurísticas

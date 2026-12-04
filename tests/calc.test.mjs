@@ -74,3 +74,22 @@ test('color estable por pool', () => {
   for (const n of ['AntPool', 'F2Pool', 'ViaBTC', '', null]) { const i = poolIndex(n); assert.ok(Number.isInteger(i) && i >= 0 && i < 8); }
   assert.ok(new Set(['Foundry USA', 'AntPool', 'F2Pool', 'ViaBTC', 'Binance Pool', 'MARA Pool', 'SpiderPool', 'Luxor'].map(n => poolIndex(n))).size >= 4);
 });
+
+test('poolShare: reparto por pool, «otros» y respuestas raras', async () => {
+  const { poolShare } = await import('../src/calc.js');
+  const mk = (...l) => ({ pools: l.map(([name, blockCount]) => ({ name, blockCount })), blockCount: 999 });
+  const r = poolShare(mk(['AntPool', 31], ['F2Pool', 25], ['Foundry USA', 22], ['ViaBTC', 8], ['Luxor', 7], ['MARA Pool', 7], ['SECPOOL', 7], ['OCEAN', 4], ['Poolin', 1]));
+  assert.equal(r.total, 112);                                 // la suma de lo que se enseña, no el blockCount del servidor
+  assert.deepEqual(r.rows.map(x => x.name), ['AntPool', 'F2Pool', 'Foundry USA', 'ViaBTC', 'Luxor', '']);
+  assert.deepEqual(r.rows[5], { name: '', other: true, pools: 4, n: 19, pct: 19 / 112 * 100 });
+  assert.ok(Math.abs(r.rows.reduce((a, x) => a + x.pct, 0) - 100) < 1e-9);
+  // seis pools caben enteros: «otros» nunca agrupa a uno solo
+  const six = poolShare(mk(['a', 6], ['b', 5], ['c', 4], ['d', 3], ['e', 2], ['f', 1]));
+  assert.equal(six.rows.length, 6); assert.ok(!six.rows.some(x => x.other));
+  // empates: orden estable por nombre; repetidos: se suman
+  assert.deepEqual(poolShare(mk(['b', 3], ['a', 3], ['a', 2])).rows.map(x => [x.name, x.n]), [['a', 5], ['b', 3]]);
+  // saneado: nombres largos o con controles, números raros, demasiados pools
+  const odd = poolShare({ pools: [{ name: 'x'.repeat(90) + '\u0007', blockCount: '12' }, { name: 5, blockCount: 3 }, { name: 'neg', blockCount: -4 }, { name: 'nan', blockCount: 'abc' }, { name: 'huge', blockCount: 1e9 }, null, { name: ' ok ', blockCount: 7.9 }] });
+  assert.deepEqual(odd.rows.map(x => [x.name, x.n]), [['x'.repeat(28), 12], ['ok', 7]]);
+  for (const bad of [null, undefined, 7, 'x', [], {}, { pools: 'no' }, { pools: [] }, mk(['solo', 2]), { pools: [{ name: 'a', blockCount: 900 }, { name: 'b', blockCount: 900 }] }]) assert.equal(poolShare(bad), null);
+});

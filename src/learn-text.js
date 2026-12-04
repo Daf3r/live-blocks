@@ -18,6 +18,7 @@ export const LEARN = {
   halving: ['Halving', 'Cada 210.000 bloques, el subsidio por bloque se reduce a la mitad.', 'Ocurre cada cuatro años, aproximadamente. El subsidio es el bitcoin nuevo que emite cada bloque.'],
   dificultad: ['Dificultad', 'Lo difícil que es minar un bloque; se reajusta cada 2.016 bloques.', 'El ajuste busca que, de media, salga un bloque cada 10 minutos.'],
   cometa: ['Cometa', 'Estela breve cuando entra una tx que paga mucho o es muy grande.', 'Paga 20 veces la mediana del próximo bloque (y al menos 10 sat/vB) o mide 100 kvB o más.'],
+  pool: ['Pool', 'Mineros que suman su potencia y se reparten lo que gana el grupo.', 'Quien mina el bloque elige qué txs incluye.'],
   hito: ['Hito', 'Marca en un bloque especial: altura redonda, ajuste de dificultad, halving o récord reciente.'],
 };
 // Los que llevan «?» en la pantalla principal (el resto vive en el glosario)

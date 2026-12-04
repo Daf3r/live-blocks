@@ -71,3 +71,26 @@ export function poolIndex(name, n = 8) {
   for (const ch of String(name || '').toLowerCase()) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193); }
   return (h >>> 0) % n;
 }
+
+// «Quién mina»: reparto de bloques por pool a partir de /api/v1/mining/pools/24h ({ pools: [{ name,
+// blockCount }] }). Devuelve { total, rows: [{ name, n, pct }] } con los `top` primeros y, si hay más,
+// una fila final { other: true, pools } que suma el resto; null si la respuesta no tiene esa forma.
+// Los nombres se recortan y los números se acotan: nada del servidor pasa sin mirar.
+export function poolShare(raw, top = 5) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.pools)) return null;
+  const seen = new Map();
+  for (const p of raw.pools.slice(0, 200)) {
+    const name = typeof p?.name === 'string' ? p.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 28) : '';
+    const n = Math.floor(+p?.blockCount);
+    if (!name || !(n > 0) || n > 1000) continue;
+    seen.set(name, (seen.get(name) || 0) + n);
+  }
+  const all = [...seen].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1));
+  const total = all.reduce((a, r) => a + r.n, 0);
+  if (!all.length || total < 6 || total > 1000) return null;          // con menos de 6 bloques no hay reparto que enseñar
+  const rows = all.length > top + 1 ? all.slice(0, top) : all;        // «otros» nunca agrupa a uno solo
+  const rest = all.slice(rows.length), rn = rest.reduce((a, r) => a + r.n, 0);
+  if (rn) rows.push({ name: '', other: true, pools: rest.length, n: rn });
+  for (const r of rows) r.pct = r.n / total * 100;
+  return { total, rows };
+}

@@ -2,9 +2,10 @@
 // ritmo de los bloques, próximo ajuste de dificultad, halving y límites del mempool del nodo—.
 // Casi todo sale de lo que la página ya tiene (bloques recientes y lo que trae el WebSocket). Lo único
 // que se pide, una vez por carga y solo al abrir esta vista, es el histórico de la semana
-// (/api/v1/statistics/1w) para «¿está barato?»; si el servidor no lo da, esa parte no aparece.
+// (/api/v1/statistics/1w) para «¿está barato?» y el reparto por pool de las últimas 24 h
+// (/api/v1/mining/pools/24h) para «Quién mina»; si el servidor no da alguno, esa parte no aparece.
 import { nf, fix, fmtRate, HALVING, subsidy, fmtDayMonth } from './format.js';
-import { cheapness, pace, epochs } from './calc.js';
+import { cheapness, pace, epochs, poolIndex } from './calc.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
@@ -14,7 +15,7 @@ const VERDICT = { barato: ['BARATO', 'Suele ser buen momento para consolidar o m
 // chain(): bloques recientes · da(): estimación del ajuste o null · meminfo(): límites del mempool o null
 // fees(): fees recomendadas o null · src: origen de datos (fetchStats) · demo: sin histórico del servidor
 export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
-  let open = false, ui = null, week = undefined, asked = false;     // week: undefined = sin pedir · null = no hay · [cortes]
+  let open = false, ui = null, week = undefined, asked = false, pools = null;     // week: undefined = sin pedir · null = no hay · [cortes]
 
   function build() {
     const sec = (cls, title) => { const s = el('section', 'pu-s ' + cls, null, el('h3', '', title)); return s; };
@@ -29,6 +30,10 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
     u.pace = sec('pu-pace', 'Ritmo');
     u.pv = el('b', 'pu-v num'); u.pbars = el('div', 'pu-iv'); u.pbars.setAttribute('role', 'img'); u.pt = el('p', 'pu-t');
     u.pace.append(el('p', 'pu-h', null, u.pv, el('u', '', ' por bloque')), u.pbars, u.pt);
+    // quién mina (24 h)
+    u.who = sec('pu-who', 'Quién mina · 24 h');
+    u.wbar = el('div', 'pu-wb'); u.wbar.setAttribute('role', 'img'); u.wl = el('ul', 'pu-wl');
+    u.who.append(u.wbar, u.wl, el('p', 'pu-n', 'Qué parte de los bloques de las últimas 24 h minó cada pool.'));
     // dificultad
     u.diff = sec('pu-diff', 'Próximo ajuste de dificultad');
     u.dr = ring(); u.dv = el('b', 'pu-v num'); u.dt = el('p', 'pu-t'); u.dn = el('p', 'pu-n');
@@ -41,7 +46,7 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
     u.mem = sec('pu-mem', 'Mempool del nodo');
     u.mv = el('b', 'pu-v num'); u.mt = el('p', 'pu-t'); u.mbar = el('div', 'pu-bar mem', null, el('i')); u.mbar.setAttribute('role', 'img'); u.mn = el('p', 'pu-n');
     u.mem.append(el('p', 'pu-h', null, u.mv, el('u', '', ' sat/vB para entrar')), u.mt, u.mbar, u.mn);
-    u.root = el('div', 'pu', null, u.cheap, u.pace, u.diff, u.halv, u.mem);
+    u.root = el('div', 'pu', null, u.cheap, u.pace, u.who, u.diff, u.halv, u.mem);
     return u;
   }
 
@@ -53,6 +58,7 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
       week = cuts.length >= 12 && cuts[cuts.length - 1].t - cuts[0].t >= 86400 ? cuts : null;      // menos de un día no es una referencia
       render();
     });
+    src.fetchPools?.().then(p => { pools = p; render(); });
   }
 
   function render() {
@@ -84,6 +90,18 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
       ui.pbars.replaceChildren(...iv.map(v => { const b = el('i', v > 600 ? 'slow' : ''); b.style.height = Math.max(4, v / max * 100).toFixed(0) + '%'; b.title = mmss(v); return b; }));
       ui.pbars.style.setProperty('--ten', (600 / max * 100).toFixed(1) + '%');
       ui.pbars.setAttribute('aria-label', `Tiempo entre los últimos ${P.n} bloques; la línea marca 10 minutos`);
+    }
+    // --- quién mina ---
+    ui.who.hidden = !pools;
+    if (pools && ui.wl.dataset.n !== String(pools.total)) {
+      ui.wl.dataset.n = pools.total;
+      const pct = r => (r.pct < 1 ? '<1' : String(Math.round(r.pct))) + ' %', name = r => (r.other ? `otros (${r.pools})` : r.name);
+      ui.wbar.replaceChildren(...pools.rows.map(r => { const i = el('i', r.other ? 'o' : ''); if (!r.other) i.dataset.p = poolIndex(r.name); i.style.flexGrow = r.n; i.title = `${name(r)} · ${pct(r)}`; return i; }));
+      ui.wbar.setAttribute('aria-label', `Reparto de los ${nf.format(pools.total)} bloques de las últimas 24 horas por pool`);
+      ui.wl.replaceChildren(...pools.rows.map(r => {
+        const d = el('i', 'pdot' + (r.other ? ' o' : '')); if (!r.other) d.dataset.p = poolIndex(r.name);
+        return el('li', '', null, d, el('span', 'n', name(r)), el('b', 'num', pct(r)), el('span', 'c num', `${nf.format(r.n)} ${r.n === 1 ? 'bloque' : 'bloques'}`));
+      }));
     }
     // --- dificultad ---
     const E = top ? epochs(top.height) : null;

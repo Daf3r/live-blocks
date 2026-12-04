@@ -20,7 +20,7 @@ export class Emitter {
   emit(e, d) { (this.#h[e] || []).forEach(f => { try { f(d); } catch (err) { console.error(err); } }); }
 }
 
-import { cutFromVsizes } from './calc.js';
+import { cutFromVsizes, poolShare } from './calc.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STALE_MS = 60000;             // sin un solo mensaje (ni pong) en este tiempo, el WebSocket se da por colgado
@@ -784,6 +784,12 @@ export class MempoolSource extends Emitter {
   async fetchTxids(hash) {
     const ids = await this.json(`/api/block/${hash}/txids`, 30000);
     return Array.isArray(ids) && ids.length && ids.length <= MAX_TXS && ids.every(id => TXID.test(id)) ? ids : null;
+  }
+
+  // «Quién mina» (Pulso de la red): bloques por pool en las últimas 24 h. Solo al servidor principal y
+  // solo al abrir esa vista; si no lo da (un nodo sin minería indexada, otra API), null y no se enseña.
+  async fetchPools() {
+    try { return poolShare(await this.json('/api/v1/mining/pools/24h', 8000, 'json', 200e3)); } catch { return null; }
   }
 
   // Todas las txs de un bloque: [{txid, fee, vsize, value, rate}]; la primera es la coinbase.
