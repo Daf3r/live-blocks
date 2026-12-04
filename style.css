@@ -1201,6 +1201,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .fw-n{font-size:16px;padding:7px 2px}.fw-x{flex-basis:40px;height:40px}.fw-a{min-height:40px;padding:6px 14px}.fw-id{min-height:38px;font-size:13.5px}
   .q-act button{min-height:40px;padding:6px 16px;font-size:13px}
   .tlp:not(.see){height:min(88dvh,760px)}             /* la hoja no cambia de alto al cambiar de pestaña */
+  @media (max-height:620px){.tlp{max-height:92dvh}.tlp:not(.see){height:92dvh}.tl-t{min-height:52px;padding:6px 2px 5px;gap:3px;font-size:11px}.tl-t .ico{width:20px;height:20px}.tl-tiles{padding-bottom:6px}.tl-h{padding-top:8px}}      /* pantalla baja: fichas más pequeñas */
   .tl-t{min-height:70px;font-size:12px}.tl-t .ico{width:25px;height:25px}.tl-tab{min-height:44px;font-size:11.5px}.tl-t kbd{display:none}
   .prob-a .btn{min-height:44px;padding:0 16px;font-size:13px}
   .txv-grab{display:block;position:relative;z-index:1;flex:0 0 auto;align-self:center;width:120px;height:44px;margin-bottom:-34px;padding:0;border:0;background:none}

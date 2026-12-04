@@ -45,7 +45,7 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
     const c = { root: el('article', 'fw-c') };
     c.root.setAttribute('role', 'listitem');
     c.id = btn('fw-id'); c.id.append(icon('star', 14), el('span', 'num', brief(id)));
-    c.id.title = 'Ver la transacción'; c.id.setAttribute('aria-label', `Ver la transacción ${watch.short(id)}`); c.id.onclick = () => openTx(id);
+    c.id.title = 'Ver la transacción'; c.id.setAttribute('aria-label', `Ver la transacción ${watch.short(id)}`); c.id.onclick = () => { tools.close(false); openTx(id); };
     c.st = el('span', 'fw-st');
     c.x = btn('fw-x', '×', 'Dejar de seguir'); c.x.onclick = () => { watch.remove(id); (ui.list.querySelector('button') || ui.root.closest('section'))?.focus(); };
     c.rail = el('div', 'fw-rail', null, el('i')); c.rail.setAttribute('role', 'img');
