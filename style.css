@@ -272,6 +272,8 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .blockl.nB:not(.side) h2 .w{display:none}
 .blockl.nB:not(.side) .seal:not(.old){box-sizing:content-box;width:1ch;letter-spacing:0;overflow:hidden;white-space:nowrap;text-overflow:clip}      /* el sello se queda en su «✓» */
 .blockl.nC:not(.side) .seal{display:none}
+.blockl.nD:not(.side) .nav{display:none}.blockl.nD:not(.side) h2{gap:6px}      /* letra del navegador muy ampliada: quedan la altura, «Informe» e «Imagen» (← → siguen en el teclado y en el historial) */
+.plabel.nT .tpl{display:none}
 .blockl.nC:not(.side) h2:has(#back:not([hidden])){gap:6px}.blockl.nC:not(.side) h2:has(#back:not([hidden])) #blk-h{font-size:18px}      /* con «⟲» a la vista, lo justo para que «Imagen» no se salga */
 /* de bloque en bloque y su informe */
 .blockl .nav{display:inline-flex;gap:2px;pointer-events:auto}
@@ -576,10 +578,10 @@ body.klock .rec{display:none}
 .tl-b{overflow-y:auto;overscroll-behavior:contain;padding:2px 8px 10px;scrollbar-width:thin;scrollbar-color:var(--sb) transparent}
 /* «Rápido»: seis fichas con icono; debajo, las pestañas */
 .tl-top{flex:0 0 auto}.tl-top[hidden]{display:none}
-.tl-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 12px 10px}
+.tl-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(30%,min(6.5em,45%)),1fr));gap:6px;padding:4px 12px 10px}
 .tl-t{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:64px;padding:9px 4px 7px;border:1px solid var(--line2);border-radius:10px;
   background:var(--panel);color:var(--fg);font:600 11px/1.15 var(--sans);text-align:center;transition:border-color .15s,background .15s}
-.tl-t .ico{flex:0 0 auto;color:var(--or)}
+.tl-t .ico{flex:0 0 auto;color:var(--or)}.tl-t{overflow-wrap:anywhere;min-width:0}
 .tl-t kbd{position:absolute;top:4px;right:4px}
 .tl-t:hover:not(:disabled),.tl-t:focus-visible{border-color:var(--or);background:rgba(247,147,26,.1);outline:none}
 .tl-t:focus-visible{box-shadow:0 0 0 2px rgba(247,147,26,.35)}
@@ -1189,7 +1191,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   body>header{flex-wrap:wrap;gap:8px 10px;padding:8px 12px}
   .brand{flex:1}
   /* las cifras en rejilla (2 filas en un móvil): todo a la vista, nada cortado ni escondido a la derecha */
-  .stats{order:3;flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:7px 12px;overflow:visible;
+  .stats{order:3;flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(8em,50% - 6px),1fr));gap:7px 12px;overflow:visible;      /* en em: con la letra ampliada salen menos columnas, no cifras montadas */
     border-top:1px solid var(--line);padding-top:7px}
   .st{min-width:0}
   .st dt{font-size:9px;letter-spacing:.1em;line-height:1.2}
@@ -1197,6 +1199,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .st dd{font-size:14px;line-height:1.2;margin:1px 0 0}.st.hero dd{font-size:16px}
   .st dd small{font-size:10px}#s-vsize{display:none}
   .st dt{overflow:hidden;text-overflow:ellipsis}
+  .st dd{flex-wrap:wrap}
   .brand{gap:8px;flex:0 0 auto}.name h1{font-size:13px;letter-spacing:.08em}
   .tagline,#api-label,#tools-btn .lbl{display:none}
   #tools-btn{width:31px;padding:6px 0;justify-content:center}

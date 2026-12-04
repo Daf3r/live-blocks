@@ -526,12 +526,28 @@ learn = createLearn({
 $('guide-learn').onclick = () => { learn.set(true); showGuide(false); note('Modo aprender: toca un «?»'); };
 
 // ---------- etiquetas sobre el canvas ----------
+// Rótulo estrecho: se aprieta por pasos (ver style.css). Los anchos valen para la letra normal; con el
+// texto del navegador ampliado se mide, y se sigue apretando mientras el título no quepa en su línea.
+let lblW = 0;
+function fitLabels(w = lblW) {
+  lblW = w;
+  const B = $('lbl-block'), h = B.querySelector('h2');
+  const over = n => n.scrollWidth > n.clientWidth + 1;
+  const steps = [['nA', 470], ['nB', 450], ['nC', 340], ['nD', 0]];
+  for (const [c, min] of steps) B.classList.toggle(c, w < min);
+  if (!B.classList.contains('side')) for (const [c] of steps) { if (!over(h)) break; B.classList.add(c); }
+  fitPoolLbl();
+}
+function fitPoolLbl() {                            // las fichas +N/−N son lo primero que cede
+  const P = $('lbl-pool'), h = P.querySelector('h2');
+  P.classList.remove('nT'); if (h.scrollWidth > h.clientWidth + 1) P.classList.add('nT');
+}
 scene.onLayout = L => {
   const place = (el, r) => { el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; };
   place($('lbl-pool'), L.labels.pool);
   place($('lbl-block'), L.labels.block);
   $('lbl-block').classList.toggle('side', !!L.labels.block.side);     // móvil: etiqueta junto al bloque
-  for (const [c, w] of [['nA', 470], ['nB', 450], ['nC', 340]]) $('lbl-block').classList.toggle(c, L.labels.block.w < w);   // rótulo estrecho: se aprieta (ver style.css)
+  fitLabels(L.labels.block.w);
   $('rec').style.setProperty('--bx', L.labels.block.x + 'px'); $('pz').style.setProperty('--bx', L.labels.block.x + 'px');       // el aviso de vídeo acaba donde empieza el rótulo del bloque
   fitBlockSub?.();
   const box = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
@@ -928,6 +944,7 @@ function renderTpl() {
     ...[chip(d.in, 'in', '+', 'Entran en el próximo bloque estimado'),
       chip(d.out, 'out', '−', 'Vuelven a la cola: otras pagan más'),
       chip(d.gone, 'gone', '✕', 'Fuera del mempool: minadas, sustituidas (RBF) o en conflicto')].filter(Boolean));
+  fitPoolLbl();
   if (!reduce.matches) { box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); }
 }
 function showTpl() {
@@ -1244,7 +1261,7 @@ function blockLabel(meta, o = {}) {
   // en móvil, con la etiqueta al lado del bloque, tampoco debe bajar más que el bloque
   const lbl = $('lbl-block');
   const over = () => sub.scrollWidth > sub.clientWidth + 1 || (lbl.classList.contains('side') && lbl.offsetHeight > scene.slot.h + scene.depth + 12);
-  fitBlockSub = () => { drop = 0; render(1); if (over()) { drop = 1; render(1); } };
+  fitBlockSub = () => { fitLabels(); drop = 0; render(1); if (over()) { drop = 1; render(1); } };
   fitBlockSub();
   cancelAnimationFrame(countAnim);
   if (o.count) {                                   // contador: las txs "entran" mientras vuelan
@@ -2059,7 +2076,7 @@ function fitHeader() {
   headerEl.classList.remove('wrap');
   for (const el of FOLD) el.classList.toggle('fold', keep.includes(el));
   if (narrow.matches) return;                      // en móvil las cifras se desplazan en horizontal
-  const fits = () => statsEl.scrollWidth <= statsEl.clientWidth + 1;
+  const fits = () => statsEl.scrollWidth <= statsEl.clientWidth + 1 && headerEl.scrollWidth <= headerEl.clientWidth + 1;   // (lo segundo: con la letra ampliada, los botones también empujan)
   const fold = () => {
     for (const el of FOLD) { if (fits()) break; el.classList.add('fold'); }
     if (!fits()) return false;
