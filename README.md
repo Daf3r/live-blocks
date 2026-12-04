@@ -258,6 +258,10 @@ reorgs, timeouts y errores en español.
   más ni consulta el historial de ninguna dirección. Son indicios estadísticos (direcciones
   reutilizadas, entradas unidas, cambio probable, coinjoin, huella del wallet), no pruebas. Heurísticas
   de Möser y Narayanan (2022), Schnoering y Vazirgiannis (2023) y los BIP 68, 125 y 326.
+  Calibrado con 1.050 txs al azar de los bloques 978.704 a 978.706: el 45 % sale «Débil» (el 44 %
+  reutiliza una dirección dentro de la propia tx), el 35 % «Sin indicios», el 14 % «Buena» y el 5 %
+  «Media». Versión, locktime 0 y nSequence final no cuentan como huella: los llevan entre el 20 % y
+  el 90 % de las txs.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único

@@ -8,7 +8,9 @@
 //     Una sola no basta: «probable» pide que dos coincidan en la misma salida;
 //   · coinjoin: solo con salidas de valor idéntico y scripts distintos (Schnoering y Vazirgiannis
 //     2023); entonces las dos anteriores se apagan, porque ahí no valen;
-//   · huella del wallet (versión, locktime, nSequence: BIP 68, 125 y 326), como dato menor.
+//   · huella del wallet: solo rasgos raros (nSequence distinto entre entradas, BIP 125), como dato menor.
+// Pesos y umbrales calibrados con 1.050 txs reales (bloques 978704 a 978706): lo que llevan casi
+// todas las txs (locktime 0, nSequence final, versión 1) no distingue a nadie y no se enseña.
 // Lo que no se puede comprobar con una sola tx (denominaciones de WabiSabi, payjoin, firmas) queda fuera.
 
 const DUST = 546;                     // sats: umbral de polvo clásico (P2PKH) de Bitcoin Core
@@ -84,7 +86,7 @@ export function analyze(tx) {
       const [x, y] = [...why].sort((p, q) => q[1].length - p[1].length), d = x[1].length - y[1].length;
       const onlyType = d === 1 && x[1].length === 1 && x[1][0] === 'mismo tipo que las entradas';   // eso lo cuenta el hallazgo de abajo
       changed = d >= 2 || d === 1 && !onlyType;
-      if (d >= 2) add('change', 'media', 20, `Cambio probable: la salida ${x[0] + 1} (${x[1].join(', ')}).`, 'change');
+      if (d >= 2) add('change', 'media', 25, `Cambio probable: la salida ${x[0] + 1} (${x[1].join(', ')}).`, 'change');
       else if (d === 1 && !onlyType) add('change', 'baja', 8, `Posible cambio: la salida ${x[0] + 1} (${x[1].join(', ')}).`, 'change');
     }
     // --- tipos de script mezclados entre las salidas
@@ -98,11 +100,9 @@ export function analyze(tx) {
   if (pay.some(o => o.value < DUST)) add('dust', 'baja', 5, 'Tiene una salida de polvo: gastarla con otras monedas las enlazaría.', 'dust');
 
   // --- huella del wallet: un solo hallazgo, como mucho tres rasgos
+  // (versión 1, locktime 0 o nSequence final no cuentan: los llevan entre el 20 % y el 90 % de las txs)
   const marks = [], seq = new Set(ins.map(i => i.sequence));
-  if (tx.version === 1) marks.push('versión 1');
   if (seq.size > 1) marks.push('nSequence distinto entre entradas');
-  else if (seq.has(0xffffffff)) marks.push('nSequence final');
-  if (tx.locktime === 0 && marks.length) marks.push('sin locktime');      // por sí solo es demasiado común para contar
   if (marks.length) add('wallet', 'baja', Math.min(10, marks.length * 3), `Huella del wallet: ${marks.slice(0, 3).join(', ')}. Puede sugerir qué programa la creó.`, 'wallet');
 
   score = Math.max(5, Math.min(95, Math.round(score / 5) * 5));       // nunca «100»: una tx no demuestra nada
