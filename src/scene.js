@@ -1200,7 +1200,7 @@ export class Scene {
   drawSlot(c, now) {
     const S = this.box, D = this.depth;
     if (!S) return;
-    const hot = this.loading ? 0.5 + 0.5 * Math.sin(now / 200) : this.pulse;
+    const hot = this.loading ? (reduceMotion.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now / 200)) : this.pulse;
     const x0 = S.x, y0 = S.y, x1 = S.x + S.w, y1 = S.y + S.h;
     const face = (pts, base, tint, alpha) => {
       c.beginPath(); c.moveTo(pts[0], pts[1]);
@@ -1256,7 +1256,7 @@ export class Scene {
     const g = F.v ? c.createLinearGradient(P.x, 0, P.x + P.w, 0) : c.createLinearGradient(0, P.y, 0, P.y + P.h);
     g.addColorStop(0, `rgba(247,147,26,${0.15 + 0.3 * gl})`); g.addColorStop(0.5, `rgba(255,${170 + 60 * gl | 0},${60 + 120 * gl | 0},${0.85 + 0.15 * gl})`); g.addColorStop(1, `rgba(247,147,26,${0.15 + 0.3 * gl})`);
     if (gl > 0.02) { c.save(); c.shadowColor = '#f7931a'; c.shadowBlur = 14 * gl; }
-    c.strokeStyle = g; c.lineWidth = 1.5 + 1.5 * gl; c.setLineDash([4, 4]); c.lineDashOffset = -gl * 16;
+    c.strokeStyle = g; c.lineWidth = 1.5 + 1.5 * gl; c.setLineDash([4, 4]); c.lineDashOffset = reduceMotion.matches ? 0 : -gl * 16;
     c.beginPath();
     if (F.v) { c.moveTo(P.x, e); c.lineTo(P.x + P.w, e); } else { c.moveTo(e, P.y - 4); c.lineTo(e, P.y + P.h + 4); }
     c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
@@ -1427,7 +1427,7 @@ export class Scene {
       c.lineWidth = w; c.strokeStyle = col; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r);
     };
     if (this.ring) {
-      const e = this.ring.e, k = 0.5 + 0.5 * Math.sin((now - this.ring.t) / 140);
+      const e = this.ring.e, k = reduceMotion.matches ? 0.5 : 0.5 + 0.5 * Math.sin((now - this.ring.t) / 140);   // con movimiento reducido no late: se queda quieto
       c.save(); c.shadowColor = '#fff'; c.shadowBlur = 10 + 14 * k;
       box(e, 7 + 5 * k, '#ffffff', 2);
       c.restore();
@@ -1451,7 +1451,7 @@ export class Scene {
     }
     const m = this.mark?.e;
     if (m && m.vis && !m.dead && m.a > 0.05) {           // esquinas blancas y halo naranja que respira
-      const k = 0.5 + 0.5 * Math.sin((now - this.mark.t) / 380), r = Math.max(m.s, 4) / 2 + 5 + 1.5 * k, L = Math.max(4, Math.min(10, r * 0.55));
+      const k = reduceMotion.matches ? 0.5 : 0.5 + 0.5 * Math.sin((now - this.mark.t) / 380), r = Math.max(m.s, 4) / 2 + 5 + 1.5 * k, L = Math.max(4, Math.min(10, r * 0.55));
       c.save();
       c.shadowColor = '#f7931a'; c.shadowBlur = 10 + 12 * k;
       c.strokeStyle = `rgba(247,147,26,${0.45 + 0.35 * k})`; c.lineWidth = 1.5;

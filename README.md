@@ -165,6 +165,18 @@ consulta al enviar. Enlaces con estado, siempre limpios:
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · con el foco
 en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` cerrar.
 
+### Accesibilidad
+
+- **Reducir movimiento** (`prefers-reduced-motion`): sin vuelos, temblor, destellos, chispas ni
+  deslizamientos; los bloques y las txs cambian de sitio al momento, y el marcador de la tx abierta
+  y los anillos de aviso se quedan quietos en vez de latir. No se pierde ningún dato ni aviso.
+- **Más contraste** (`prefers-contrast: more`): textos secundarios y líneas más claros, paneles con
+  borde nítido y foco más grueso.
+- **Colores forzados** (alto contraste de Windows, `forced-colors`): la interfaz sigue los colores
+  del sistema. La escena conserva su fondo oscuro y los colores de fee (leyenda, cuadrados, barras),
+  porque ahí el color es el dato.
+- Todo se maneja con teclado y los objetivos táctiles miden 44 px como poco.
+
 ## Servidores
 
 Habla con cualquier servidor con la API de **mempool.space** (REST + WebSocket).
