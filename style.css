@@ -448,7 +448,8 @@ body.klock .rec{display:none}
 @media (min-width:761px) and (max-width:1000px){.rec{right:auto;left:var(--bx,50%);top:auto;bottom:12px}}      /* arriba no cabe entre los dos rótulos: bajo el bloque */
 @media (max-width:760px){.rec{right:8px;top:6px;gap:6px;padding:4px 5px 4px 10px;font-size:11.5px}.rec button{padding:5px 10px}.rec-w,.rec:not(.on) .rec-d{display:none}
   main:has(.rep:not([hidden])) #lbl-block{visibility:hidden}}
-@media (max-width:360px){.rec:not(.on) .rec-t{display:none}.rec:not(.on){padding-left:4px;gap:4px}.rec button{padding:5px 8px}.rec button.x{width:26px}}      /* 320 px: solo «Descargar ×», sin tapar el estado */      /* bajo el informe asomaba medio rótulo del bloque */
+@media (max-width:360px){.rec:not(.on) .rec-t{display:none}.rec:not(.on){padding-left:4px;gap:4px}.rec button{padding:5px 8px}.rec button.x{width:26px}
+  main:has(.rec:not([hidden])) .press b{display:none}main:has(.rec:not([hidden])) .tpl{visibility:hidden}}      /* el estado del mempool se queda en sus barras y los contadores esperan: el aviso no roza ni tapa nada */      /* 320 px: solo «Descargar ×», sin tapar el estado */      /* bajo el informe asomaba medio rótulo del bloque */
 #note.low{position:fixed;top:var(--y);bottom:auto;width:max-content;transform:translate(-50%,-100%)}      /* escena en vertical: al pie del mosaico del mempool, sin tapar la etiqueta del bloque ni la escala */
 #note.low.go{animation-name:noteLow}@keyframes noteLow{from{transform:translate(-50%,calc(-100% + 10px));opacity:0}}
 @keyframes noteIn{from{transform:translate(-50%,10px);opacity:0}}
