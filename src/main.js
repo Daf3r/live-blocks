@@ -1281,7 +1281,7 @@ function tipNodes(e) {
     return [el('div', 't-rate', null, chip, el('b', '', fmtRate(e.rate), el('small', '', ' sat/vB')), el('em', '', 'tu tx')),
       el('p', 't-fig', `${nf.format(Math.round(e.vsize))} vB · ${nf.format(e.fee)} sats`), el('span', 'st wait', 'Simulada: aquí caería')];
   }
-  const r = e.rate, tag = e.coinbase ? '' : Math.round(r) === 21 ? '21 · respect' : r >= 50 ? '🔥 con prisa' : r > 0 && r <= 0.2 ? '🐢 hodler' : '';
+  const r = e.rate, tag = e.coinbase ? '' : r >= 50 ? '🔥 con prisa' : r > 0 && r <= 0.2 ? '🐢 sin prisa' : '';   // solo lo que la fee dice de verdad
   const [cls, txt] = status(e), chip = el('i');
   chip.style.background = e.col;
   return [
