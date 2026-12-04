@@ -97,7 +97,7 @@ export function analyze(tx, { spends = null, uses = null } = {}) {
   if (back.length) { const bk = new Set(back.map(keyOf)); add('reuse', 'alta', 55, 'Una dirección de entrada vuelve a salir: delata cuál es el cambio.', 'reuse', all(ins).filter(k => bk.has(keyOf(ins[k]))), nums(back), WHY['reuse-back']); }
   else if (known && inSet.size < inKeys.length) { const cnt = new Map(); for (const k of inKeys) cnt.set(k, (cnt.get(k) || 0) + 1); add('reuse', 'alta', 55, 'Varias entradas gastan de la misma dirección: está reutilizada.', 'reuse', all(ins).filter(k => cnt.get(keyOf(ins[k])) > 1), [], WHY['reuse-in']); }
 
-  // --- más allá de esta tx (solo si se preguntó): direcciones que han cobrado más de una vez
+  // --- más allá de esta tx (solo si se preguntó): direcciones usadas más de una vez
   if (uses && !found.length) {
     const seen = o => (uses.get(o.address) || 0) > 1, ri = all(ins).filter(k => ins[k].address && seen(ins[k])), ro = nums(pay.filter(o => o.address && seen(o)));
     const text = ri.length && ro.length ? 'Direcciones de entrada y de salida usadas más de una vez: reutilizadas.'

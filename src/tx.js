@@ -669,7 +669,7 @@ export function createTxView({ src, scene, demo, server, usd, proj, tip, viewing
   }
 
   // «Mirar más allá»: lo único de este bloque que pregunta algo, y solo si se pide y se confirma. Le
-  // pregunta al servidor principal (nunca al respaldo) cuántas veces han cobrado las direcciones de
+  // pregunta al servidor principal (nunca al respaldo) cuántas veces se han usado las direcciones de
   // las entradas y del cambio probable: 6 como mucho, una vez, sin guardar nada. Quien pregunta le
   // enseña al servidor qué direcciones le interesan, y eso se dice antes, con el nombre del servidor.
   function beyond(c) {

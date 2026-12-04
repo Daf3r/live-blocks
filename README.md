@@ -245,7 +245,7 @@ reorgs, timeouts y errores en español.
 - **El servidor ve lo que consultas**: los txid, alturas y hashes que abras o busques, y tu IP, como
   cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones, con una
   sola excepción que hay que pedir: en la vista de una tx, «Mirar más allá» pregunta al servidor
-  principal (nunca al respaldo) cuántas veces han cobrado las direcciones de las entradas y del cambio
+  principal (nunca al respaldo) cuántas veces se han usado las direcciones de las entradas y del cambio
   probable de esa tx, 6 como mucho. Antes pide confirmación nombrando el servidor; si no es uno que
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.

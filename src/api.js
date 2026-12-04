@@ -689,7 +689,7 @@ export class MempoolSource extends Emitter {
       return out.length > 1 ? out.sort((a, b) => a.t - b.t) : null;
     } catch { return null; }
   }
-  // Cuántas veces ha cobrado una dirección (cadena + mempool). Solo se pide si quien mira lo
+  // Cuántas veces se ha usado una dirección (cadena + mempool). Solo se pide si quien mira lo
   // confirma («Mirar más allá» en la vista de tx), solo al servidor principal —nunca al respaldo— y
   // sin guardar nada. Devuelve un número, o null si no se sabe.
   async fetchAddrUses(addr) {
