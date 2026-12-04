@@ -203,7 +203,8 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 #blk-img:hover,#blk-img:focus-visible{color:var(--or);border-color:var(--or)}
 #blk-img[hidden]{display:none}
 @media (max-width:1100px){.blockl:not(.side) .seal.old{display:none}}      /* «⟲» ya dice que es uno antiguo */
-@media (max-width:1000px){.blockl:not(.side) h2 .w{display:none}}
+@media (max-width:1000px){.blockl:not(.side) h2 .w{display:none}
+  .blockl:not(.side) .seal:not(.old){box-sizing:content-box;width:1ch;letter-spacing:0;overflow:hidden;white-space:nowrap;text-overflow:clip}}      /* en tableta el sello se queda en su «✓»: con el texto, «Imagen» se salía de la pantalla */
 @media (max-width:800px){.blockl:not(.side) .seal{display:none}}
 /* de bloque en bloque y su informe */
 .blockl .nav{display:inline-flex;gap:2px;pointer-events:auto}
@@ -1097,9 +1098,9 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .blockl.side .pool{margin-top:14px}      /* si con esto no cabe, el pool se cae como siempre (fitBlockSub) */
   .blockl.side .pool::after{top:0;transform:translateX(-50%)}
   /* etiqueta en línea (tableta): las zonas un poco hacia abajo, que arriba acaba el lienzo. Aquí no sobra ni un
-     píxel de ancho: «volver» crece hacia la derecha y › se queda con el hueco que hay hasta él (30 px, no 44). */
+     píxel de ancho: «volver» se separa 14 px de › para que la zona de › llegue a 44 px, y crece hacia la derecha. */
   .blockl:not(.side) :is(.nav button,#back,#blk-rep,#blk-img)::after{top:calc(50% + 4px)}
-  .blockl:not(.side) #back{padding-left:8px;padding-right:8px}
+  .blockl:not(.side) #back{padding-left:8px;padding-right:8px;margin-left:14px}
   .blockl:not(.side) #back::after{left:0;transform:translateY(-50%)}
   .tl-i{min-height:44px}
   #txv-id::after{top:auto;bottom:0;transform:translateX(-50%)}
