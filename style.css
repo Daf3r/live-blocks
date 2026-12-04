@@ -1491,6 +1491,9 @@ html.hc.light main{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
   .blk.active,.io-t[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
   .txv-f button[aria-pressed="true"],.pool[aria-pressed="true"]{text-decoration:underline}
   .ll-s.on,.ll-confs i.on{background:Highlight;border-color:Highlight}.ll-s.on span{font-weight:900}
+  .pu-bar,.pu-iv,.pu-wb,.pu-wl .pdot,.ring{forced-color-adjust:none}      /* Pulso: sus gráficos son fondos, y el sistema los borraba */
+  .pu-bar i{background:CanvasText;box-shadow:0 0 0 2px Canvas}.pu-bar.mem{background:GrayText}.pu-bar.mem i{background:Highlight;box-shadow:none}
+  .ring{background:conic-gradient(Highlight calc(var(--p,0)*1%),GrayText 0)}.pu-wb i.o{background:GrayText}.pu-wl .pdot.o{box-shadow:inset 0 0 0 1.5px CanvasText}
   :focus-visible{outline:2px solid Highlight!important;outline-offset:1px}      /* el foco que aquí era un cambio de color o un halo: el sistema los borra */
 }
 @media (forced-colors:active) and (max-width:760px){#search:not(:focus-within) input{text-indent:-999px}}      /* la lupa plegada: su texto «transparente» lo pintaría el sistema */
