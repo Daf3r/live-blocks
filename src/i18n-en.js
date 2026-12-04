@@ -219,8 +219,6 @@ export default {
   '¿Cuánto pago?': 'What should I pay?',
   // alerts.js
   ' El aviso solo se verá aquí dentro, con la página a la vista.': ' The alert will only show in here, with the page in view.',
-  'En iPhone y iPad el navegador no deja a una página enviar notificaciones.': 'On iPhone and iPad the browser does not let a page send notifications.',
-  'En Android el navegador no deja a una página sin instalar enviar notificaciones.': 'On Android the browser does not let a page that is not installed send notifications.',
   'Este navegador no tiene notificaciones.': 'This browser has no notifications.',
   'Fee baja': 'Low fee',
   'próximo bloque a {} sat/vB (tu aviso: {} o menos)': 'next block at {0} sat/vB (your alert: {1} or less)',
@@ -512,7 +510,8 @@ export default {
   // notify.js
   'El navegador tiene bloqueadas las notificaciones de esta página. Pulsa el candado junto a la dirección → Notificaciones → Permitir.': 'The browser has notifications blocked for this page. Use the padlock next to the address → Notifications → Allow.',
   'El navegador no mostró la petición. Pulsa el candado junto a la dirección → Notificaciones → Permitir.': 'The browser did not show the prompt. Use the padlock next to the address → Notifications → Allow.',
-  'El aviso suena según el sistema: revisa «No molestar» y los avisos del navegador.': 'Whether it sounds is up to the system: check “Do not disturb” and the browser’s notifications.',
+  'El aviso suena según el sistema: revisa «No molestar» y los avisos del navegador. Solo llega mientras el sistema mantenga la app abierta (sin servidor de avisos, si se cierra, te lo enseña al volver).': 'Whether it sounds is up to the system: check “Do not disturb” and the browser’s notifications. It only arrives while the system keeps the app open (there is no push server; if it is closed, you will see it when you come back).',
+  'En iPhone y iPad las notificaciones solo funcionan con la app añadida a la pantalla de inicio: Compartir → Añadir a pantalla de inicio, y ábrela desde ahí.': 'On iPhone and iPad notifications only work with the app added to the Home Screen: Share → Add to Home Screen, and open it from there.',
   'Notificaciones activadas': 'Notifications on',
   // privacy.js
   'Una dirección nueva para cada cobro, y deja que el wallet genere la del cambio (casi todos lo hacen solos).': 'A new address for every payment you receive, and let the wallet generate the change address (almost all do it by themselves).',

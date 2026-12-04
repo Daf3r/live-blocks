@@ -8,7 +8,8 @@
 #                        https://static.cloudflareinsights.com (si no, el navegador bloqueará su beacon).
 #   style-src 'self'     solo style.css; el JS cambia estilos por CSSOM (permitido), nunca con atributos style.
 #   img-src 'self'       favicon e iconos del sitio.
-#   manifest-src 'self'  el manifest de la app instalable (manifest.webmanifest); no hay service worker.
+#   manifest-src 'self'  el manifest de la app instalable (manifest.webmanifest). sw.js solo muestra notificaciones en el móvil: no cachea
+#                        ni intercepta nada; lo permite script-src 'self' (worker-src hereda de él).
 #   connect-src          live-blocks habla con el servidor mempool que elija cada visitante (?api= o ⚙),
 #                        así que no puede limitarse a un host: se permite cualquier https:/wss: y, para
 #                        nodos locales, http/ws en localhost. Un servidor http:// remoto lo bloquea igualmente

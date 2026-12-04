@@ -2,7 +2,7 @@
 // navegador: se compara con las fees que ya llegan del servidor (ni una petición más), el umbral
 // se guarda en localStorage (lb.alert) y el aviso es una notificación del navegador, con el permiso
 // pedido al pulsar «Activar». Sin servidores ni push: solo funciona con esta pestaña abierta.
-import { askPermission, permHelp, quietHint } from './notify.js';
+import { askPermission, permHelp, quietHint, show, installHelp, ios } from './notify.js';
 import { fmtRate, numStr } from './format.js';
 import { T, N, tr } from './i18n.js';
 
@@ -15,13 +15,11 @@ const parse = s => { s = String(s).trim().replace(',', '.'); return s === '' ? n
 
 // rate(): fee actual del próximo bloque (sat/vB) o null · note(msg): aviso dentro de la página
 export function createAlerts({ tools, store, rate, note, onChange, extra }) {      // extra(): algo más para el panel (el aviso de pico de entrada)
-  // Sin service worker, solo hay notificaciones donde una página puede crearlas ella misma: en iPhone
-  // y iPad no existen fuera de una app instalada, y en Android Chrome las rechaza. Ahí se dice, y
-  // el aviso se queda dentro de la página.
-  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/i.test(ua);
-  const can = typeof Notification === 'function' && !android;
+  // Las notificaciones salen de notify.js (show): directas en ordenador, por el service worker sw.js en Android.
+  // En iPhone y iPad no existen fuera de una app instalada: ahí se dice, y el aviso se queda dentro de la página.
+    const can = typeof Notification === 'function';                 // en Android la crea el service worker (notify.js: show)
   const inside = N` El aviso solo se verá aquí dentro, con la página a la vista.`;
-  const why = can ? '' : ios ? N`En iPhone y iPad el navegador no deja a una página enviar notificaciones.` : android ? N`En Android el navegador no deja a una página sin instalar enviar notificaciones.` : N`Este navegador no tiene notificaciones.`;
+  const why = N`Este navegador no tiene notificaciones.`;
   let lo = null, hi = null, ui = null, open = false;
   let armLo = false, armHi = false, seen = false, failed = false;        // armada = la fee está del otro lado del umbral
   try { const o = JSON.parse(store.get(KEY) || 'null'); if (o && typeof o === 'object') { lo = clean(o.lo); hi = clean(o.hi); if (lo != null && hi != null && lo >= hi) hi = null; } } catch { /* dato roto: sin alertas */ }
@@ -34,7 +32,7 @@ export function createAlerts({ tools, store, rate, note, onChange, extra }) {   
     note(`${title} · ${body}`);
     // con la pestaña delante basta el aviso de dentro; la notificación es para cuando no la miras
     if (perm() !== 'granted' || (!document.hidden && document.hasFocus())) return;
-    try { new Notification(title, { body, tag }); } catch { failed = true; }      // hay navegadores que solo las dejan a apps instaladas: se dice en el panel
+    show(title, { body, tag }).then(ok => { if (!ok && !failed) { failed = true; render(); } });      // si el navegador no la deja, se dice en el panel
   }
 
   // Una alerta por cruce: salta al llegar al umbral y no vuelve a armarse hasta que la fee se
@@ -96,7 +94,7 @@ export function createAlerts({ tools, store, rate, note, onChange, extra }) {   
       if (lo != null && !armLo) parts.push(T`Ya está en ${fmtRate(lo)} o menos: avisaré la próxima vez que baje hasta ahí.`);
       if (hi != null && !armHi) parts.push(T`Ya está en ${fmtRate(hi)} o más: avisaré la próxima vez que suba hasta ahí.`);
     }
-    if (!can) parts.push(tr(why) + tr(inside));
+    if (!can) parts.push((ios ? installHelp() : tr(why)) + tr(inside));
     else if (on) parts.push(failed ? T`Este navegador no ha dejado mostrar la notificación.` + tr(inside) : p === 'granted' ? T`Notificaciones permitidas.` + ' ' + quietHint() : permHelp(p) + tr(inside));
     ui.st.textContent = parts.join(' ');
   }

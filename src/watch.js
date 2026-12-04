@@ -4,7 +4,7 @@
 // banderín ★ en la escena y un punto en el raíl de la banda, que solo se mueven cuando de verdad
 // cambia algo (la cola del servidor o un bloque). Lo único que sale de aquí
 // son las consultas de estado al servidor que ya usas (/api/tx/:txid y /api/tx/:txid/status).
-import { askPermission, permHelp } from './notify.js';
+import { askPermission, permHelp, show, needsInstall, installHelp } from './notify.js';
 import { nf } from './format.js';
 import { TXID } from './api.js';
 import { WATCH_MAX as MAX, byUrgency, etaMinutes, etaText, stuckInfo, cleanNote } from './follow-calc.js';
@@ -137,7 +137,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     party = w; clearTimeout(partyT); partyT = setTimeout(endParty, 12000);
     celebrate(w.id, height > 0 ? height : null, took(w));
     if (notifyOn() && document.hidden) {
-      try { new Notification(T`Transacción confirmada`, { body: [w.n || short(w.id), height > 0 ? T`bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · '), tag: w.id }); } catch { /* p. ej. Android: solo desde un service worker */ }
+      show(T`Transacción confirmada`, { body: [w.n || short(w.id), height > 0 ? T`bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · '), tag: w.id });
     }
   }
   function endParty() {
@@ -230,7 +230,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     clear() { list = []; party = null; clearTimeout(partyT); save(); render(); onChange?.(); },
     update: render,                                              // la cola ha cambiado
     onBlock() { setTimeout(sweep, 2500); },                      // un bloque nuevo: ¿ha entrado alguna?
-    notify: { get supported() { return canNotify; }, get on() { return notifyOn(); }, get blocked() { return canNotify && Notification.permission === 'denied'; },
-      get help() { return permHelp(canNotify ? Notification.permission : 'default'); }, set: setNotify },
+    notify: { get supported() { return canNotify || needsInstall(); }, get on() { return notifyOn(); }, get blocked() { return canNotify && Notification.permission === 'denied'; },
+      get help() { return canNotify ? permHelp(Notification.permission) : needsInstall() ? installHelp() : permHelp('default'); }, set: setNotify },
   };
 }

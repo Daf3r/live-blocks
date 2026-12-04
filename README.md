@@ -299,7 +299,12 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   confirmaciones. Sale de lo que ya se sabe: no pide nada.
   Mientras alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse
   se celebra. «Avisar al confirmarse» (apagado por defecto) pide permiso de notificaciones al
-  activarlo y solo avisa si la pestaña no está a la vista.
+  activarlo y solo avisa si la pestaña no está a la vista. La primera vez que se concede sale una de
+  prueba. Si el navegador no enseña la petición: candado junto a la dirección → Notificaciones →
+  Permitir; y si no suena, revisa «No molestar». **Móvil**: en Android funciona con la pestaña abierta
+  (la notificación la muestra `sw.js`); en iPhone y iPad solo con la app añadida a la pantalla de
+  inicio (Compartir → Añadir a pantalla de inicio, y abrirla desde ahí). No hay servidor de avisos
+  (push): llega mientras el sistema mantenga la app viva en segundo plano; si la cierra, lo ves al volver.
   **Verla viajar**: cada tx que sigues lleva un banderín ★ sobre su cuadrado, en la cola y luego en su
   bloque, y un punto en el raíl de la banda (un tramo por bloque estimado; el próximo, a la derecha).
   El punto y el cuadrado solo se mueven cuando cambia algo de verdad (la cola del servidor o un bloque
@@ -332,8 +337,8 @@ Herramientas → Acciones → **Alertas**: «avísame si la fee del próximo blo
 menos» y/o «si sube a Y o más» (entre 0,1 y 2.000). **Solo funciona con esta pestaña abierta**: lo
 comprueba tu navegador con las fees que ya recibe (la misma cifra «Próximo bloque» de la cabecera),
 sin servidores, sin push y sin una petición más. El permiso de notificaciones se pide al pulsar
-«Activar», nunca antes; sin permiso (o en iPhone, iPad y Android, donde una página no puede
-notificar) el aviso sale solo dentro de la página, y el panel lo dice. Hay un aviso por cruce: para
+«Activar», nunca antes; sin permiso (o en un iPhone sin la app instalada) el aviso sale solo dentro
+de la página, y el panel lo dice. Hay un aviso por cruce: para
 volver a avisar, la fee tiene que alejarse antes un 10 % del umbral. La primera cifra tras abrir la
 página solo sitúa, no avisa. No hay alertas en la demo ni con la pantalla bloqueada.
 
@@ -549,7 +554,7 @@ reorgs, timeouts y errores en español.
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
-  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
+  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.
@@ -634,7 +639,10 @@ Antes de desplegar tu propia copia:
 - `_headers` – cabeceras de seguridad y caché para Cloudflare Pages
 - `favicon.svg` (y `favicon-1…3.svg`, sus versiones según la congestión), `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app
-  («Añadir a pantalla de inicio»). No hay service worker: no cachea la página ni la API, y sin red no se abre.
+  («Añadir a pantalla de inicio»). Sin red no se abre: no cachea la página ni la API.
+- `sw.js` – service worker mínimo, solo para notificaciones en móvil (donde una página no puede crearlas
+  ella sola). No cachea, no intercepta peticiones (sin `fetch`) y no recibe push; solo muestra la
+  notificación que la página le pide y abre la app al tocarla. Se registra únicamente al activar avisos
   Si la red cae con la página abierta, lo que hay en pantalla se queda y una franja dice «Sin conexión ·
   datos de hace N min» hasta que vuelve sola (y el «Reintentar» del arranque sin datos reintenta sin recargar)
 - `src/main.js` – interfaz: cabecera, etiquetas, cadena, buscador, diálogo de servidores, teclado
@@ -644,6 +652,7 @@ Antes de desplegar tu propia copia:
 - `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)
+- `src/notify.js` – permiso de notificaciones, notificación de prueba y `show()` (directa o vía `sw.js`)
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
 - `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, avisos y CSV
 - `src/follow-calc.js` – cálculos puros de ese panel (urgencia, ETA, atasco, nota, CSV, copia), con tests
