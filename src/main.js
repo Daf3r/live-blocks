@@ -269,7 +269,7 @@ function autoColor() {
   if (best < total * 0.7) return;
   colorChosen = true;
   setColorMode('auto', false);
-  note('Color adaptativo: casi todo paga lo mismo. «Absoluto» sigue en Herramientas.');
+  note('Color adaptativo: casi todo paga igual · Herramientas → Color');
 }
 function colorTick(force = false) {
   autoColor();
