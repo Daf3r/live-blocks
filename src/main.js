@@ -2171,8 +2171,10 @@ tools = createTools({
       !demo && { label: 'Siguiendo', note: watch.list.length ? `★ ${watch.list.length} de ${watch.max}` : 'ninguna todavía', keep: true, run: () => follow.open() }].filter(Boolean) },
     { title: 'Compartir', tab: 'acc', items: [
       { label: 'Imagen…', note: 'PNG para redes', run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: 'Imagen' } },
-      video?.supported && (video.isOn ? { label: 'Parar la grabación', run: () => video.stop() }
-        : { label: 'Vídeo de 10 s', note: `${video.ext.toUpperCase()} · local`, run: () => { setPause(false); video.start(); } }),
+      video && !kLock && (video.isOn ? { label: 'Parar la grabación', run: () => video.stop() }
+        : { label: 'La escena', options: [
+          { label: 'Captura PNG', act: true, run: () => { video.photo(); }, title: 'Una imagen de la escena entera, con sus rótulos y el dominio. Se guarda en tu equipo' },
+          video.supported && { label: 'Vídeo 10 s', act: true, run: () => { setPause(false); tools.close(false); video.start(); }, title: `10 segundos de la escena en ${video.ext.toUpperCase()}. Se graba en tu equipo` }].filter(Boolean) }),
       { label: 'Copiar enlace de esta vista', run: copyLink }].filter(Boolean) },
     { title: 'Escena', tab: 'aj', items: [
       { label: 'Hitos', options: [

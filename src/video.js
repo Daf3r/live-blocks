@@ -122,6 +122,31 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
       return true;
     } catch { halt(); rec = null; ui(); say?.('Este navegador no pudo empezar la grabación.'); return false; }
   }
+  // Captura PNG de la escena entera, con los mismos rótulos y la misma franja que el vídeo. Local:
+  // se dibuja en un lienzo aparte y se descarga; nada sale del equipo.
+  function photo() {
+    if (locked?.()) return false;
+    try {
+      const src = scene.cv, dpr = scene.dpr || 1, sh0 = Math.round(46 * dpr);
+      const y0 = Math.round(Math.max(0, Math.min(scene.poolRect?.y ?? 0, scene.blockRect?.y ?? scene.slot?.y ?? 0) - 44) * dpr), sh = src.height - y0;
+      const k = Math.min(1, 4096 / Math.max(src.width, sh + sh0));
+      const aux = document.createElement('canvas'), W = aux.width = Math.round(src.width * k), H = aux.height = Math.round((sh + sh0) * k), hs = Math.round(sh0 * k), c = aux.getContext('2d', { alpha: false });
+      c.fillStyle = '#050505'; c.fillRect(0, 0, W, H - hs);
+      c.drawImage(src, 0, y0, src.width, sh, 0, 0, W, H - hs);
+      captions(c, y0 / dpr, dpr * k);
+      strip(c, W, H - hs, hs, dpr * k);
+      const I = info();
+      aux.toBlob(b => {
+        if (!b) { say?.('No se pudo crear la imagen.'); return; }
+        const url = URL.createObjectURL(b), a = document.createElement('a');
+        a.href = url; a.download = `live-blocks-escena-${I.height ?? 'mempool'}.png`; document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        say?.('Captura guardada ✓'); lastPhoto = { w: W, h: H, size: b.size };
+      }, 'image/png');
+      return true;
+    } catch { say?.('No se pudo crear la imagen.'); return false; }
+  }
+  let lastPhoto = null;
   function halt() { cancelAnimationFrame(raf); clearInterval(tick); stream?.getTracks().forEach(t => t.stop()); stream = null; }
   function stop() { if (!rec) return; const r = rec; halt(); try { if (r.state !== 'inactive') r.stop(); } catch { rec = null; ui(); } }
 
@@ -135,5 +160,5 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });   // sin nadie mirando la escena no se pinta: se cierra con lo grabado
   ui();
-  return { supported: !!type, ext: type?.[1] || '', get isOn() { return !!rec; }, get blob() { return blob; }, start, stop, discard };
+  return { supported: !!type, ext: type?.[1] || '', get isOn() { return !!rec; }, get blob() { return blob; }, get lastPhoto() { return lastPhoto; }, start, stop, discard, photo };
 }
