@@ -80,6 +80,10 @@ que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja
   o el tuyo) y dice cuánto pagar en sat/vB, sats y USD, con las fees que ya recomienda tu servidor.
   Una tx fantasma cae en el mempool donde caería la tuya y la leyenda marca su fee. No pide nada
   nuevo a la red.
+- **¿Y si sube la fee?**: en la vista de una tx que hoy no entra en el próximo bloque, un deslizador
+  sobre la misma escala de color dice en qué bloque estimado caería pagando más, la espera aproximada
+  y cuánto costaría de más (sats y USD); la fee elegida se marca en la leyenda. Es solo un cálculo con
+  lo que ya hay en memoria: no pide nada a la red, no firma y no envía nada.
 - **Seguir**: en la vista de una tx sin confirmar, «Seguir» la añade a una lista local (máx. 10).
   Mientras alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse
   se celebra. «Avisar al confirmarse» (apagado por defecto) pide permiso de notificaciones al

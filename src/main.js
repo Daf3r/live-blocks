@@ -1330,6 +1330,9 @@ function queueSegs(skip, max) {
 const txv = createTxView({
   src, scene, demo,
   // a quién se le preguntaría en «Mirar más allá»: su nombre, si lo eligió quien mira, y si ahora responde el respaldo
+  locked: () => kLock,
+  // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor
+  onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
   server: () => demo || kLock ? null : ({ name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, backup: !!src.onBackup }),
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },      // la guía y una tx nunca a la vez
   onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo

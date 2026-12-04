@@ -8,7 +8,7 @@
 // SEGURIDAD: todo lo que viene del servidor (direcciones, scripts, OP_RETURN) se inserta con
 // textContent o atributos de texto; aquí no hay ni un innerHTML.
 import { TXID } from './api.js';
-import { feeCss, feePos, legendGradient } from './color.js';
+import { feeCss, feePos, posFee, legendGradient } from './color.js';
 import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
 import { analyze, beyondTargets } from './privacy.js';
@@ -56,7 +56,7 @@ function coinbaseText(hex) {
   return txt ? txt.join(' ').trim().slice(0, 120) : '';
 }
 
-export function createTxView({ src, scene, demo, server, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage }) {
+export function createTxView({ src, scene, demo, server, locked, onRate, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage }) {
   const $ = id => document.getElementById(id);
   const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live'), watchBtn = $('txv-watch'), imgBtn = $('txv-img');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -71,7 +71,7 @@ export function createTxView({ src, scene, demo, server, usd, proj, tip, viewing
     if (cur?.txid === txid) { root.focus({ preventScroll: true }); return true; }
     const was = !!cur;
     if (!was) opener = document.activeElement;
-    onOpen?.();
+    onOpen?.(); onRate?.(null);
     stopPoll();
     cur = { txid, seq: ++seq, phase: 'loading', tx: null, cpfp: null, spends: null, boom: false };
     if (push) url(txid, 'pushState');
@@ -95,7 +95,7 @@ export function createTxView({ src, scene, demo, server, usd, proj, tip, viewing
     const done = () => { root.hidden = true; root.classList.remove('out'); };
     clearTimeout(hideTimer);
     if (reduce.matches) done(); else { root.classList.add('out'); hideTimer = setTimeout(done, 240); }
-    onClose?.();
+    onClose?.(); onRate?.(null);
     // El foco vuelve a quien abrió la vista solo si se va con el teclado. Con ratón o dedo (X,
     // tirador, clic fuera) no: en un móvil, enfocar por script el lienzo deja una tx «seleccionada»
     // y enfocar el buscador abre el teclado.
@@ -441,9 +441,15 @@ export function createTxView({ src, scene, demo, server, usd, proj, tip, viewing
     const e = scene.pool.get(cur.txid), P = proj(), n = P.length;
     if (demo) return { i: cur.where === 'next' || cur.where === 'likely' ? 0 : -1, n: 0 };
     if (!n) return { i: -1, n };
-    let i = scene.projMode && e?.band ? 0 : P.findIndex(p => rate >= (p.feeRange[0] ?? p.medianFee));
+    return place(rate, P, scene.projMode && e ? e : null);
+  }
+  // Lo mismo para una fee cualquiera (e = la tx en la plantilla real del servidor, si se conoce)
+  function place(rate, P, e = null) {
+    const n = P.length;
+    if (!n) return { i: -1, n };
+    let i = e?.band ? 0 : P.findIndex(p => rate >= (p.feeRange[0] ?? p.medianFee));
     if (i < 0) i = n - 1;                                         // paga menos que todo lo estimado: al fondo
-    if (i === 0 && scene.projMode && e && !e.band && n > 1) i = 1;   // la plantilla real manda
+    if (i === 0 && e && !e.band && n > 1) i = 1;                  // la plantilla real manda
     const last = P[n - 1], rest = i === n - 1 && last.blockVSize > 1.5e6;
     return { i, n, rest, deep: rest ? Math.ceil(last.blockVSize / 1e6) : 0 };
   }
@@ -464,7 +470,7 @@ export function createTxView({ src, scene, demo, server, usd, proj, tip, viewing
       else c.lifeReady = true;
     } else c.lifeReady = true;
     const el = c.life, st = v.status, P = proj(), cut = P[0]?.feeRange[0];
-    let p, cap, queue = [];
+    let p, cap, queue = [], waits = false;
     if (st.confirmed) {
       const confs = tip() != null && st.height != null ? Math.max(1, tip() - st.height + 1) : null;
       const here = viewing()?.id === st.hash;
@@ -482,6 +488,7 @@ export function createTxView({ src, scene, demo, server, usd, proj, tip, viewing
       ];
     } else {
       const { i, n, rest, deep } = position(v.eff), e = scene.pool.get(c.txid), ratio = cut > 0 ? v.eff / cut : null;
+      waits = i > 0;
       p = i === 0 ? 50 : i < 0 ? 8 : rest ? 4 : 50 - (i / n) * 40;
       queue = n > 1 ? P.slice(1).map((b, k) => ({ at: 50 - ((k + 1) / n) * 40, col: feeCss(b.medianFee), rest: k + 1 === n - 1 && b.blockVSize > 1.5e6, me: k + 1 === i })) : [];
       const bar = h('div', { class: 'feebar', role: 'img', 'aria-label': `Paga ${fmtRate(v.eff)} sat/vB${cut != null ? `; el corte del próximo bloque está en ${fmtRate(cut)} sat/vB` : ''}` });
@@ -520,7 +527,49 @@ export function createTxView({ src, scene, demo, server, usd, proj, tip, viewing
     el.querySelectorAll('.ll-s').forEach((n, i) => n.classList.toggle('on', c.lifeReady && p >= i * 50));
     const capEl = el.querySelector('.ll-cap');
     if (!capEl.contains(document.activeElement) || !c.lifeReady) capEl.replaceChildren(...cap.filter(Boolean));
+    whatIf(c, v, waits && !demo && !v.cb && !v.pre && !v.sim && cut > v.eff && v.eff > 0 && !locked?.());      // solo si hoy no entra en el próximo bloque
     return el;
+  }
+
+  // ---------- «¿Y si sube la fee?» ----------
+  // Un deslizador sobre la misma escala de fee que la barra de arriba y la leyenda: dice en qué bloque
+  // estimado caería esta tx pagando más y cuánto costaría de más. Es aritmética con lo que ya hay en
+  // memoria (los bloques estimados, el tamaño y el precio): no pide nada, no firma y no envía nada.
+  function whatIf(c, v, on) {
+    if (!on) { if (c.wi) { c.wi.root.remove(); c.wi = null; onRate?.(null); } return; }
+    if (!c.wi) {
+      const inp = h('input', { type: 'range', min: '0', max: '1000', step: '1', value: '0', 'aria-label': 'Fee hipotética, en sat/vB' });
+      const out = h('p', { class: 'wi-o', 'aria-live': 'polite' }), cost = h('p', { class: 'wi-c' });
+      const next = h('button', { type: 'button', class: 'pv-bb', text: 'Lo justo para el próximo bloque' });
+      const note = h('p', { class: 'pv-note' });
+      const w = c.wi = { inp, out, cost, next, note, rate: null, root: h('details', { class: 'tx-more wi' }, h('summary', { text: '¿Y si sube la fee?' }), h('div', { class: 'wi-b' }, inp, out, cost, next, note)) };
+      inp.oninput = () => { if (cur === c) { w.rate = Math.max(w.v.eff, posFee(+inp.value / 1000)); paintIf(c); } };
+      next.onclick = () => { if (cur === c) { w.rate = w.just; paintIf(c); inp.focus({ preventScroll: true }); } };
+      w.root.ontoggle = () => { if (cur !== c) return; if (w.root.open && w.rate == null) w.rate = w.just ?? w.v.eff; paintIf(c); if (w.root.open) w.root.scrollIntoView({ block: 'nearest' }); };
+    }
+    c.wi.v = v;
+    if (c.wi.root.parentNode !== c.life) c.life.append(c.wi.root);
+    paintIf(c);
+  }
+  function paintIf(c) {
+    const w = c.wi, v = w.v, P = proj(), cut = P[0]?.feeRange[0], u = usd();
+    w.just = cut > v.eff ? Math.ceil(cut * 100) / 100 : null;                       // lo mínimo que hoy entra en el próximo
+    w.next.hidden = w.just == null;
+    w.note.textContent = 'Solo es un cálculo: aquí no se firma ni se envía nada.' + (v.rbf ? '' : ' Sin RBF, la subida la pagaría una hija (CPFP), que también ocupa.');
+    if (!w.root.open) { onRate?.(null); return; }
+    const rate = Math.max(v.eff, w.rate ?? v.eff), same = rate <= v.eff * 1.0005;
+    const { i, n, rest, deep } = place(rate, P);
+    const where = i < 0 ? 'en el mempool' : i === 0 ? '▸ próximo bloque · ' + eta(1) : rest ? `◂ al fondo de la cola (+${nf.format(n - 1 + deep)} bloques) · sin hora` : `◂ bloque +${i + 1} · ${eta(i + 1)}`;
+    const more = Math.ceil((rate - v.eff) * v.vsize), total = Math.ceil(rate * v.vsize);
+    w.inp.value = String(Math.round(feePos(rate) * 1000));
+    w.inp.setAttribute('aria-valuetext', `${fmtRate(rate)} sat/vB`);
+    w.inp.style.setProperty('--c', feeCss(rate));
+    const at = (feePos(v.eff) * 100).toFixed(1);                                  // por debajo de lo que ya paga no se puede bajar: ese tramo, apagado
+    w.inp.style.setProperty('--g', `linear-gradient(90deg,rgba(12,12,13,.7) 0 ${at}%,transparent ${at}%),${legendGradient}`);
+    w.out.replaceChildren(same ? 'Lo que paga ahora, ' : 'Con ', h('b', { class: 'num', text: fmtRate(rate) }), ' sat/vB: ', h('b', { text: where }));
+    w.cost.hidden = same;
+    w.cost.replaceChildren(h('b', { class: 'num', text: `+${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : '', ' de más · ', h('span', { class: 'num', text: `${nf.format(total)} sats` }), ' en total');
+    onRate?.(same ? null : rate);
   }
 
   async function goBlock(st) {
