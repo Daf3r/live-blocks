@@ -979,6 +979,7 @@ function startCompare(h) {
   toggleReport(true);
   compare.set(h ?? (viewing.height > 0 ? viewing.height - 1 : 1));
   report.render(viewing, hlPool);
+  $('rep').querySelector('[data-k="p"]:not(:disabled),[data-k="b"]')?.focus({ preventScroll: true });   // con teclado se sigue dentro del panel
 }
 function toggleReport(open = !report.isOpen) {
   if (!open || !viewing) { report.close(); return; }
@@ -1641,6 +1642,27 @@ function viewUrl(tx = txv.txid) {
   const qs = q.toString();
   return location.origin + location.pathname + (qs ? '?' + qs : '');
 }
+// Diagnóstico para pedir ayuda: versión, tipo de servidor, estado y latencias, navegador y pantalla.
+// Sin datos personales: la dirección de un servidor propio no se incluye (solo que es «propio»),
+// ni txs seguidas, ni búsquedas, ni idioma o zona horaria.
+function diagText() {
+  const h = src.health?.() || {}, ua = String(navigator.userAgent || '').replace(/[\u0000-\u001f]/g, '').slice(0, 200);
+  const server = demo ? 'demo (sin servidor)' : base === DEFAULT_API ? `por defecto (${hostOf(base)})` : base === PUBLIC_API ? `público (${hostOf(base)})` : 'propio (su dirección no se incluye)';
+  const ms = v => (v == null ? '—' : Math.round(v) + ' ms');
+  return [
+    `live-blocks ${VERSION}`,
+    `Servidor: ${server}${h.onBackup ? ' · ahora en el respaldo' : ''}`,
+    `Estado: ${demo ? 'demo' : ({ ok: 'conectado', degraded: 'con problemas', error: 'sin conexión', connecting: 'conectando' })[connState] || connState}${demo ? '' : ` · WebSocket ${h.ws ? 'sí' : 'no'}${h.wsMs != null ? ` (${ms(h.wsMs)})` : ''} · REST ${ms(h.restMs)}${h.slow ? ' (lento)' : ''} · respaldo ${h.auto ? 'activado' : 'apagado'}`}`,
+    `Altura: ${chain[0] ? nf.format(chain[0].height) : '—'} · mempool en pantalla: ${nf.format(scene.pool.size)} txs`,
+    `Pantalla: ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}x · ${Math.round(1000 / Math.max(1, scene.lag))} fps · tema ${theme === 'light' ? 'claro' : 'oscuro'} · paleta ${pal === 'cb' ? 'daltonismo' : 'normal'} · color ${colorMode === 'auto' ? 'adaptativo' : 'absoluto'}`,
+    `Preferencias del sistema: movimiento reducido ${reduce.matches ? 'sí' : 'no'} · más contraste ${matchMedia('(prefers-contrast:more)').matches ? 'sí' : 'no'} · táctil ${matchMedia('(pointer:coarse)').matches ? 'sí' : 'no'}`,
+    `Opciones: hitos ${hitos ? 'sí' : 'no'} · cometas ${comets ? 'sí' : 'no'} · sonido ${sound.on ? 'sí' : 'no'}${kiosk ? ' · modo pantalla' : ''}`,
+    `Navegador: ${ua}`,
+  ].join('\n');
+}
+async function copyDiag() {
+  try { await navigator.clipboard.writeText(diagText()); note('Diagnóstico copiado ✓'); } catch { note('No se pudo copiar el diagnóstico.'); }
+}
 async function copyLink() {
   try { await navigator.clipboard.writeText(viewUrl()); note('Enlace copiado ✓'); } catch { note('No se pudo copiar el enlace.'); }
 }
@@ -1662,11 +1684,11 @@ tools = createTools({
         { label: 'Normal', on: pal === 'std', run: () => setPal('std'), title: 'Índigo → magenta → naranja → amarillo' },
         { label: 'Daltonismo', on: pal === 'cb', run: () => setPal('cb'), title: 'Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde' }] },
       { label: 'Hitos', options: [
-        { label: 'Sí', on: hitos, run: () => setHitos(true), title: 'Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes' },
-        { label: 'No', on: !hitos, run: () => setHitos(false) }] },
+        { label: 'No', on: !hitos, run: () => setHitos(false) },
+        { label: 'Sí', on: hitos, run: () => setHitos(true), title: 'Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes' }] },
       !demo && { label: 'Cometas', options: [
-        { label: 'Sí', on: comets, run: () => setComets(true), title: 'Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto' },
-        { label: 'No', on: !comets, run: () => setComets(false) }] },
+        { label: 'No', on: !comets, run: () => setComets(false) },
+        { label: 'Sí', on: comets, run: () => setComets(true), title: 'Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto' }] },
       sound.supported && { label: 'Sonido', options: [
         { label: 'No', on: !sound.on, run: () => sound.set(false) },
         { label: 'Sí', on: sound.on, run: () => sound.set(true), title: 'Un aviso corto y suave cuando se mina un bloque (y con los hitos y cometas, si están encendidos). Al encenderlo suena la muestra' }] },
@@ -1698,6 +1720,7 @@ tools = createTools({
     { title: 'Ajustes', items: [
       { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
+      { label: 'Copiar diagnóstico', note: 'sin datos personales', run: copyDiag },
     ] },
   ].filter(Boolean),
 });
@@ -1706,7 +1729,7 @@ shot = createCard({ scene, get: () => ({ mem, fees: lastFees, proj, tip: chain[0
 window.__card = shot;                                    // depuración (como __scene)
 $('blk-img').onclick = () => shot.open('block');
 // Vídeo local de la escena (video.js): solo si el navegador sabe grabar; con la pantalla bloqueada, no.
-video = createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, info: () => ({ height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
+video = createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell: t => { $('sr').textContent = t; }, rest: () => $('tools-btn').focus({ preventScroll: true }), info: () => ({ height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
 // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
 watch = createWatch({
   src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,

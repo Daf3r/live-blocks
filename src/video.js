@@ -21,7 +21,8 @@ export function videoType() {
 
 // scene: la escena (su lienzo, .cv). box: el aviso de grabación. info(): { height, txs, demo }.
 // locked(): pantalla bloqueada (no se graba). say(texto): nota breve.
-export function createVideo({ scene, box, info, locked, say, seconds = 10 }) {
+// tell(texto): para lectores de pantalla. rest(): a dónde vuelve el foco al descartar.
+export function createVideo({ scene, box, info, locked, say, tell, rest, seconds = 10 }) {
   const type = videoType();
   const dot = el('i', 'rec-d'), txt = el('span', 'rec-t'), bStop = el('button', '', 'Parar'), bSave = el('button', 'primary', 'Descargar'), bX = el('button', 'x', '×');
   for (const b of [bStop, bSave, bX]) b.type = 'button';
@@ -36,7 +37,7 @@ export function createVideo({ scene, box, info, locked, say, seconds = 10 }) {
     if (rec) txt.textContent = `Grabando · ${Math.max(0, Math.ceil(seconds - (performance.now() - t0) / 1000))} s`;
     else if (blob) txt.textContent = `Listo · ${blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB'}`;
   }
-  function discard() { blob = null; chunks = []; ui(); }
+  function discard() { const had = box.contains(document.activeElement); blob = null; chunks = []; ui(); if (had) rest?.(); }
 
   // La franja: el logo, qué se ve (en el orden en que está en pantalla), la fecha y el dominio.
   function strip(c, W, y, h, u) {
@@ -108,11 +109,16 @@ export function createVideo({ scene, box, info, locked, say, seconds = 10 }) {
       rec.onstop = () => {
         blob = chunks.length ? new Blob(chunks, { type: type[0].split(';')[0] }) : null;
         chunks = []; rec = null; ui();
-        if (!blob) say?.('No se pudo grabar el vídeo.'); else bSave.focus({ preventScroll: true });
+        if (!blob) { say?.('No se pudo grabar el vídeo.'); return; }
+        tell?.('Vídeo listo. Puedes descargarlo.');
+        const a = document.activeElement;                    // el foco pasa a «Descargar» solo si estaba aquí o en ningún sitio
+        if (!a || a === document.body || box.contains(a) || !a.isConnected || a.hidden) bSave.focus({ preventScroll: true });
       };
       t0 = performance.now(); rec.start();
       tick = setInterval(() => { if (performance.now() - t0 >= seconds * 1000) stop(); else ui(); }, 250);
       ui();
+      tell?.(`Grabando ${seconds} segundos de vídeo.`);
+      bStop.focus({ preventScroll: true });                  // con teclado: Enter para parar
       return true;
     } catch { halt(); rec = null; ui(); say?.('Este navegador no pudo empezar la grabación.'); return false; }
   }

@@ -116,7 +116,12 @@ export function createTools({ btn, groups, onOpen }) {
     const focusable = [...root.querySelectorAll('input:not([hidden]),button:not([hidden]),select')].filter(n => n.offsetParent);
     const i = focusable.indexOf(document.activeElement);
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (sub) home(); else close(); }
-    else if (ev.key === 'Enter' && document.activeElement === filter) { ev.preventDefault(); body.querySelector('button')?.click(); }
+    else if (ev.key === 'Enter' && document.activeElement === filter) {
+      // Enter en el filtro pulsa lo primero que queda; si es una elección (Sí/No…), la opción que no está puesta
+      ev.preventDefault();
+      const first = body.querySelector('button'), seg = first?.closest('.sgc');
+      (seg ? seg.querySelector('button[aria-pressed="false"]') || first : first)?.click();
+    }
     else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
       if (document.activeElement?.type === 'number') return;       // las flechas cambian la cifra
       ev.preventDefault();

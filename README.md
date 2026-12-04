@@ -39,6 +39,10 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   opción no sale), como mucho 30 fps y 1080p. Depende del navegador: está probado en Chromium; en
   Safari y Firefox el formato y la calidad pueden variar. Cuenta atrás a la vista y botón «Parar». Con la
   pantalla bloqueada no se graba.
+- **Copiar diagnóstico** (Herramientas → Ajustes): copia al portapapeles un texto para pedir ayuda
+  —versión, tipo de servidor (por defecto, público o «propio», sin su dirección), estado y latencias,
+  pantalla, opciones y navegador—. Sin datos personales: ni tu servidor, ni las txs que sigues, ni
+  lo que has buscado. No pide nada.
 - **Sonido** (Herramientas → Ver → Sonido; apagado por defecto): un aviso corto y suave cuando se
   mina un bloque, y otro con los hitos y los cometas si están encendidos. Sintetizado en el navegador
   (Web Audio), sin archivos ni red; como mucho un sonido cada 3 s, nunca con la pestaña oculta ni con
