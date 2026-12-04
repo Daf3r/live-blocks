@@ -558,7 +558,7 @@ body.klock .rec{display:none}
 /* ---------- «Siguiendo»: una tarjeta por tx seguida (follow.js) ---------- */
 .fw{padding:2px 4px 6px}
 .fw-top{font:11px var(--mono);color:var(--mute);padding:0 4px 8px}.fw-top[hidden],.fw-empty[hidden],.fw-acts[hidden]{display:none}
-.fw-empty{color:var(--dim);font:12.5px/1.45 var(--sans);padding:6px 4px 12px}
+.fw-empty{color:var(--dim);font:12.5px/1.5 var(--sans);padding:6px 4px 12px}.fw-empty b{display:block;color:var(--fg);font-weight:600;font-size:13.5px;margin-bottom:4px}.fw-empty p{margin:0 0 12px;text-wrap:pretty}.fw-go{color:var(--or);border-color:var(--or)}
 .fw-list{display:grid;gap:6px}
 .fw-c{border:1px solid var(--line2);border-left:3px solid var(--line2);border-radius:11px;background:var(--panel);padding:4px 6px 7px 10px}
 .fw-c[data-st="next"]{border-left-color:var(--or)}.fw-c[data-st="queue"]{border-left-color:var(--cool)}.fw-c[data-st="stuck"]{border-left-color:var(--amb)}

@@ -14,15 +14,18 @@ const CHILD_VB = 140;
 const brief = id => id.slice(0, 6) + '…' + id.slice(-6);
 
 // watch: la lista (watch.js) · openTx(id) · say(texto): una nota breve · next(): fee para entrar en
-// el próximo bloque (sat/vB) o null · save(nombre, texto, tipo): descarga un archivo local
-export function createFollow({ tools, watch, openTx, say, next, save }) {
+// el próximo bloque (sat/vB) o null · save(nombre, texto, tipo): descarga un archivo local · search(): al buscador
+export function createFollow({ tools, watch, openTx, say, next, save, search }) {
   let open = false, ui = null;
   const cards = new Map();                                        // id → { root, … }
 
   function build() {
     const u = { root: el('div', 'fw') };
     u.top = el('p', 'fw-top'); u.list = el('div', 'fw-list'); u.list.setAttribute('role', 'list');
-    u.empty = el('p', 'fw-empty', T`Nada que vigilar todavía: abre una tx y pulsa «☆ Seguir», o pega su txid en el buscador.`);
+    // vacío: qué es esto, cómo se empieza y un botón que te lleva al buscador
+    u.go = btn('fw-a fw-go', T`Buscar una tx`); u.go.onclick = () => search();
+    u.empty = el('div', 'fw-empty', null, el('b', '', T`Aún no sigues ninguna transacción`),
+      el('p', '', T`Abre una tx y pulsa «☆ Seguir»: aquí verás por dónde va en la cola, cuánto le falta y cuándo se confirma. La lista se queda en este navegador.`), u.go);
     u.csv = btn('fw-a', T`Exportar CSV`); u.done = btn('fw-a', T`Quitar confirmadas`); u.wipe = btn('fw-a', T`Vaciar`);
     u.acts = el('div', 'fw-acts', null, u.csv, u.done, u.wipe);
     u.csv.onclick = () => { save(`live-blocks-seguidas-${new Date().toISOString().slice(0, 10)}.csv`, watchCsv(watch.list.map(w => ({ ...w, gone: w.st === 'gone' }))), 'text/csv'); say(T`CSV guardado en tu equipo ✓`); };

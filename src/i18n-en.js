@@ -387,7 +387,9 @@ export default {
   'no está en el mempool': 'not in the mempool',
   'sin confirmar': 'unconfirmed',
   // follow.js
-  'Nada que vigilar todavía: abre una tx y pulsa «☆ Seguir», o pega su txid en el buscador.': 'Nothing to watch yet: open a tx and press “☆ Follow”, or paste its txid into the search box.',
+  'Buscar una tx': 'Find a tx',
+  'Aún no sigues ninguna transacción': 'You’re not following any transaction yet',
+  'Abre una tx y pulsa «☆ Seguir»: aquí verás por dónde va en la cola, cuánto le falta y cuándo se confirma. La lista se queda en este navegador.': 'Open a tx and press “☆ Follow”: you’ll see here where it sits in the queue, how long it has left and when it confirms. The list stays in this browser.',
   'Exportar CSV': 'Export CSV',
   'Quitar confirmadas': 'Remove confirmed',
   'Vaciar': 'Clear',

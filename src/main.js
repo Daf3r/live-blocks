@@ -2485,7 +2485,7 @@ function backupLoad() {
   };
   inp.click();
 }
-follow = createFollow({ tools, watch, openTx: id => txv.open(id), say: note, save: saveFile,
+follow = createFollow({ tools, watch, openTx: id => txv.open(id), say: note, save: saveFile, search: () => { tools.close(false); $('q').focus(); },
   next: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : proj[0]?.feeRange?.[0] ?? null) });
 advisor = createAdvisor({
   tools, scene, fees: () => lastFees, usd: () => usd, proj: () => proj,
