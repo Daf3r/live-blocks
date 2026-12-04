@@ -150,7 +150,7 @@ export function createTrend({ tools, src, demo }) {
     const m = (has ? srv.concat(own.filter(p => p.t > srv[srv.length - 1].t)) : own).filter(p => p.t >= from);
     if (m.length < 2 || m[m.length - 1].t - m[0].t < 240) return false;      // menos de 4 min no es una tendencia
     if (!box.firstChild) box.append(el('small', '', ''), el('canvas'), el('p'));
-    const [cap, cv, txt] = box.children, H = 44, k = (window.devicePixelRatio || 1) * (+document.documentElement.style.zoom || 1);
+    const [cap, cv, txt] = box.children, H = 56, k = (window.devicePixelRatio || 1) * (+document.documentElement.style.zoom || 1);
     const sig = `${m.length}|${m[m.length - 1].t}|${W}|${k}|${getComputedStyle(document.documentElement).getPropertyValue('--or')}`;
     if (sig === miniSig) return true;
     miniSig = sig;
