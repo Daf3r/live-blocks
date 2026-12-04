@@ -1393,11 +1393,19 @@ function startReplay() {
   if (report.isOpen) report.close();
   unpin();
   rp = { plan, p: 0, playing: !reduce.matches, last: 0 };      // con «reducir movimiento» no arranca sola: la barra o ▶
-  const B = scene.box, wide = B.w >= 300;
+  const B = scene.box, wide = B.w >= 260;
   rpBox.classList.toggle('wide', wide);
   rpBox.style.left = (wide ? B.x + 8 : 12) + 'px'; rpBox.style.width = wide ? B.w - 16 + 'px' : 'calc(100% - 24px)';
   rpBox.style.top = (wide ? (scene.H - (B.y + B.h + scene.depth) >= 56 ? B.y + B.h + scene.depth + 8 : B.y + B.h - 46) : scene.poolRect.y + 4) + 'px';   // bajo el cubo si hay sitio; si no, sobre su última fila
   rpBox.hidden = false; rpPlay.title = '';
+  rpSync();
+  if (wide) {                                         // con la altura real (el texto puede ir en otra fila): bajo el cubo si cabe; si no, sobre su última fila
+    const hh = rpBox.offsetHeight, below = B.y + B.h + scene.depth + 8;
+    rpBox.style.top = (scene.H - below >= hh + 4 ? below : B.y + B.h - hh - 4) + 'px';
+  } else if (scene.vertical && B.x >= 190) {                          // móvil: junto al cubo (columna del autor y las cifras), no encima del mempool
+    rpBox.style.left = '12px'; rpBox.style.width = B.x - 24 + 'px';
+    rpBox.style.top = Math.max(scene.poolRect.y + scene.poolRect.h + 4, B.y + B.h + scene.depth - rpBox.offsetHeight) + 'px';
+  }
   rpSync(); requestAnimationFrame(rpTick);
   rpPlay.focus({ preventScroll: true });
   if (plan.mode === 'fee') note('Este servidor no da horas de llegada fiables: orden por fee.');
