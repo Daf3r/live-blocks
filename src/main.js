@@ -1854,7 +1854,33 @@ $('search').addEventListener('submit', ev => {
 // Con un txid entero en la caja (p. ej. recién pegado) se ofrece «Ver» o «★ Seguir» de una vez.
 // Nada se consulta hasta que eliges.
 const qAct = $('q-act'), qTxid = () => { const v = $('q').value.trim().toLowerCase(); return /^[0-9a-f]{64}$/.test(v) && !/^0{8}/.test(v) ? v : null; };
-$('q').addEventListener('input', () => { qAct.hidden = demo || !qTxid(); });
+$('q').addEventListener('input', () => { qAct.hidden = demo || !qTxid(); recShow(); });
+// Recientes (lb.recent): lo último que abriste desde el buscador, solo txids y alturas, como mucho 8.
+// Se quedan en este navegador (no van en la copia de seguridad) y se borran con un toque.
+// No se consulta nada hasta que eliges una.
+const qRec = $('q-rec'), REC_MAX = 8, recOk = v => typeof v === 'string' && (/^[0-9a-f]{64}$/.test(v) || /^\d{1,8}$/.test(v));
+function recList() { try { const a = JSON.parse(store.get('lb.recent') || '[]'); return Array.isArray(a) ? a.filter(recOk).slice(0, REC_MAX) : []; } catch { return []; } }
+function recAdd(v) { if (demo || !recOk(v)) return; store.set('lb.recent', JSON.stringify([v, ...recList().filter(x => x !== v)].slice(0, REC_MAX))); }
+function recShow() {
+  const list = $('q').value ? [] : recList();
+  qRec.hidden = !list.length;
+  if (!list.length) { qRec.replaceChildren(); return; }
+  const wipe = el('button', 'q-rec-x', 'Borrar'); wipe.type = 'button'; wipe.title = 'Borrar las búsquedas recientes de este navegador';
+  wipe.onclick = () => { store.del('lb.recent'); recShow(); $('q').focus(); };
+  qRec.replaceChildren(el('div', 'q-rec-h', null, el('span', '', 'Recientes'), wipe), ...list.map(v => {
+    const b = el('button', 'q-rec-i num', v.length === 64 ? `${v.slice(0, 10)}…${v.slice(-8)}` : '#' + nf.format(+v), el('small', '', v.length === 64 ? 'tx' : 'bloque'));
+    b.type = 'button'; b.onclick = () => { $('q').value = v; qRec.hidden = true; find(v); };
+    return b;
+  }));
+}
+$('q').addEventListener('focus', recShow);
+qRec.addEventListener('pointerdown', ev => ev.preventDefault());       // el foco sigue en la caja
+$('search').addEventListener('keydown', ev => {                        // ↓ ↑ recorren las recientes
+  if ((ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') || qRec.hidden) return;
+  const bs = [...qRec.querySelectorAll('.q-rec-i')], i = bs.indexOf(document.activeElement), n = ev.key === 'ArrowDown' ? i + 1 : i - 1;
+  ev.preventDefault();
+  (n < 0 || n >= bs.length ? $('q') : bs[n]).focus();
+});
 qAct.addEventListener('pointerdown', ev => ev.preventDefault());       // el foco sigue en la caja (y esto, a la vista)
 $('q-follow').onclick = () => {
   const id = qTxid();
@@ -1885,10 +1911,10 @@ async function find(raw) {
     form.classList.add('busy');
     const ok = await openBlock(q);
     if (my === finding) form.classList.remove('busy');
-    if (ok) { input.value = ''; input.blur(); if (txv.isOpen) txv.close(); return; }
+    if (ok) { input.value = ''; input.blur(); document.activeElement?.closest?.('#q-rec')?.blur(); if (viewing?.height != null) recAdd(String(viewing.height)); if (txv.isOpen) txv.close(); return; }
     if (isH) { note(demo ? 'Ese bloque no está en la simulación.' : 'No encuentro ese bloque.'); return; }
   }
-  if (txv.open(q)) input.value = '';                // la vista dice dónde está (y la señala si está en pantalla)
+  if (txv.open(q)) { input.value = ''; recAdd(q); } // la vista dice dónde está (y la señala si está en pantalla)
   else note('No está en la simulación.');          // modo demo: solo existen las txs dibujadas
 }
 
@@ -2047,7 +2073,7 @@ tools = createTools({
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
       { label: 'Copiar diagnóstico', note: 'sin datos personales', run: copyDiag },
       !demo && !kLock && { label: 'Copia de seguridad', options: [
-        { label: 'Guardar', act: true, run: backupSave, title: 'Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor)' },
+        { label: 'Guardar', act: true, run: backupSave, title: 'Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)' },
         { label: 'Restaurar…', act: true, run: backupLoad, title: 'Elige un archivo de copia de live-blocks' }] },
     ].filter(Boolean) },
   ].filter(Boolean),

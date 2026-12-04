@@ -131,6 +131,17 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 /* un txid entero en la caja: «Ver» o «★ Seguir» */
 .q-act{position:absolute;z-index:20;right:0;top:calc(100% + 6px);display:none;align-items:center;gap:6px;padding:6px 6px 6px 11px;border:1px solid var(--line2);border-radius:10px;background:var(--bg2);box-shadow:0 12px 34px rgba(0,0,0,.6);white-space:nowrap}
 #search:focus-within .q-act:not([hidden]){display:flex;animation:tlIn .16s ease-out}
+/* búsquedas recientes: bajo la caja, solo con ella vacía y con el foco */
+.q-rec{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);display:none;flex-direction:column;padding:6px;border:1px solid var(--line2);border-radius:10px;background:var(--bg2);box-shadow:0 12px 34px rgba(0,0,0,.6)}
+#search:focus-within .q-rec:not([hidden]){display:flex;animation:tlIn .16s ease-out}
+body>header:has(.q-rec:not([hidden])):focus-within{z-index:4}      /* en móvil la lista baja de la cabecera: por encima de la leyenda */
+.q-rec-h{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 4px 7px}
+.q-rec-h span{font:10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.q-rec-x{border:0;background:none;color:var(--dim);font:600 11.5px var(--sans);padding:4px 8px;min-height:28px;border-radius:6px;text-decoration:underline;text-underline-offset:3px}
+.q-rec-i{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:32px;padding:5px 8px;border:0;border-radius:7px;background:none;color:var(--fg);font:12.5px var(--mono);text-align:left;white-space:nowrap}
+.q-rec-i small{font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.q-rec-i:hover,.q-rec-i:focus-visible,.q-rec-x:hover,.q-rec-x:focus-visible{background:var(--panel2);color:var(--or);outline:none}
+@media (pointer:coarse){.q-rec-i{min-height:44px;font-size:14px}.q-rec-x{min-height:40px;padding:4px 12px}}
 .q-act span{font:10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
 .q-act button{min-height:30px;padding:5px 12px;border:1px solid var(--line2);border-radius:7px;background:var(--panel);color:var(--fg);font:600 12px var(--sans)}
 .q-act button:hover,.q-act button:focus-visible{border-color:var(--or);color:var(--or);outline:none}
