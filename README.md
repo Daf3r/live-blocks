@@ -98,6 +98,12 @@ Herramientas → Compartir → «Imagen…», desde «Imagen» en la cabecera de
 y se puede descargar, copiar o compartir. Se dibuja en tu navegador, en un canvas: no es una captura
 ni se sube a ningún sitio (ver *Privacidad*).
 
+### Mempool en el tiempo
+
+Herramientas → Mempool → **Mempool en el tiempo**: cuánto había en cola en las últimas 2 h o 24 h.
+Si tu servidor guarda histórico (`/api/v1/statistics`, como mempool) se dibuja el suyo; si no, lo que
+la página ha visto desde que la abriste, y lo dice. Solo se pide al abrir la gráfica.
+
 ### Alertas de fee
 
 Herramientas → Fee → **Alertas de fee**: «avísame si la fee del próximo bloque baja a X sat/vB o
@@ -224,6 +230,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Txs nuevas (muestra) | `GET /api/mempool/recent` |
 | Sin WebSocket | `/api/blocks/tip/height`, `/api/v1/fees/recommended`, `/api/v1/fees/mempool-blocks`, `/api/mempool` |
 | Vista de transacción | `GET /api/tx/:txid`, `/status`, `/outspends` y `/api/v1/cpfp/:txid` |
+| Mempool en el tiempo | `GET /api/v1/statistics/2h` o `/24h`, solo al abrir la gráfica (opcional: sin él se dibuja lo visto en la sesión) |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y

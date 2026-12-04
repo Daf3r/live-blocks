@@ -7,6 +7,7 @@ import { createTxView } from './tx.js';
 import { createTools } from './tools.js';
 import { createAdvisor } from './advisor.js';
 import { createAlerts } from './alerts.js';
+import { createTrend } from './trend.js';
 import { createWatch } from './watch.js';
 import { createCard } from './card.js';
 import { createReport } from './report.js';
@@ -376,7 +377,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, alerts = null, watch = null, shot = null, report = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, watch = null, shot = null, report = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
@@ -474,7 +475,7 @@ setInterval(() => { if (src.returnReady && !holding && !scene.flight && !documen
 src.on('tx', txs => txs.forEach(t => scene.addTx(t)));
 src.on('projection', p => { if (holding) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
 let mem = null, hist = null, histAt = 0, histAsk = performance.now() - 22000, qhSig = '';   // hist: la cola por tramos de fee (si el servidor la da)
-src.on('mempool', m => { if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
+src.on('mempool', m => { if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; trend?.sample(m, inflow); $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
 src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').textContent = nf.format(Math.round(v)); });
 src.on('fees', f => {
   lastFees = f;
@@ -1572,6 +1573,7 @@ tools = createTools({
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ].filter(Boolean) },
+    { title: 'Mempool', items: [{ label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open() }] },
     { title: 'Fee', items: [{ label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open() },
       alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },
     { title: 'Buscar', items: [{ label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() }] },
@@ -1615,6 +1617,7 @@ advisor = createAdvisor({
   onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
 });
 // Alertas de fee: locales, con las fees que ya llegan (la misma cifra que «Próximo bloque» arriba)
+trend = createTrend({ tools, src, demo });
 if (!demo) {                                             // en kiosco se callan: la pantalla es de todos
   alerts = createAlerts({ tools, store, note, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh() });
   window.__alerts = alerts;                              // depuración (como __scene)

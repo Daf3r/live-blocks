@@ -667,6 +667,21 @@ export class MempoolSource extends Emitter {
       }, () => TX_TTL);
     } catch { return null; }
   }
+  // Histórico del mempool que guarda el servidor (uno por minuto): [{ t, vsize, count, rate }], de
+  // más antiguo a más nuevo, o null si no lo tiene. Solo se pide cuando alguien abre la gráfica.
+  async fetchStats(range) {
+    if (range !== '2h' && range !== '24h') return null;
+    try {
+      const l = await this.hedged(`/api/v1/statistics/${range}`, { max: 3e6 });
+      if (!Array.isArray(l)) return null;
+      const out = [];
+      for (const s of cap(l, 3000)) {
+        const t = opt(s?.added), vs = Array.isArray(s?.vsizes) ? cap(s.vsizes, 80).reduce((a, v) => a + (Number.isFinite(+v) && +v > 0 ? +v : 0), 0) : NaN;
+        if (t > 0 && Number.isFinite(vs)) out.push({ t, vsize: vs, count: opt(s.count) ?? 0, rate: opt(s.vbytes_per_second) });
+      }
+      return out.length > 1 ? out.sort((a, b) => a.t - b.t) : null;
+    } catch { return null; }
+  }
   async fetchOutspends(txid, { via = null } = {}) {
     try {
       return await this.#memo('spends:' + txid, !!via, async () => {

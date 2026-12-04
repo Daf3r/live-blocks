@@ -358,6 +358,19 @@ button.tl-i:focus-visible{box-shadow:inset 0 0 0 1.5px var(--or)}
 .adv-err{padding:18px 4px 16px;text-align:center}.adv-err p{font-size:12.5px;color:var(--dim);margin-bottom:12px}
 .adv-again{background:var(--panel);border:1px solid var(--line2);color:var(--fg);border-radius:8px;padding:7px 14px;font:600 12px var(--sans)}
 .adv-again:hover,.adv-again:focus-visible{border-color:var(--or);color:var(--or);outline:none}
+/* mempool en el tiempo */
+.tr-seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.tr-seg button{background:none;border:0;padding:6px 14px;font:600 12px var(--sans);color:var(--dim);min-width:52px}
+.tr-seg button+button{border-left:1px solid var(--line2)}
+.tr-seg button[aria-pressed=true]{background:var(--panel2);color:var(--or)}
+.tr-seg button:focus-visible{outline-offset:-2px}
+.tr-now{margin:12px 2px 8px;font:13px var(--sans);color:var(--dim)}.tr-now b{font:700 16px var(--mono);color:var(--or)}.tr-now span{color:var(--mute);white-space:nowrap}
+.tr-box{position:relative}
+.tr-cv{display:block;width:100%;height:150px;border-radius:6px;touch-action:pan-y;cursor:crosshair}
+.tr-box.empty .tr-cv{visibility:hidden}
+.tr-msg{position:absolute;inset:0;display:grid;place-items:center;padding:0 18px;text-align:center;font:12px/1.4 var(--sans);color:var(--mute);pointer-events:none}
+.tr-read{min-height:17px;margin:8px 2px 0;font-size:11.5px;color:var(--dim)}
+.tr .adv-n{display:block}
 .al-now{padding:4px 2px 12px;font:13px var(--sans);color:var(--dim)}.al-now b{font:700 14px var(--mono);color:var(--or)}
 .al-row .adv-in input{width:64px}.al-row .adv-in u{min-width:92px}
 .al-err{margin-top:8px;font-size:11.5px;color:var(--err)}
