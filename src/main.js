@@ -1340,6 +1340,8 @@ function poolLabel() {
     const H = F.h - fh, clean = scene.projMode && (Math.max(0, mem.count - st.total) < 50 || Math.max(0, mem.vsize - st.bandVsize) < 50_000);
     const qh = !clean && !slim && (!scene.vertical || H >= 78) && renderQh(F.w, scene.projMode ? st.bandVsize : 0);
     if (!qh) $('qh').hidden = true;
+    // con sitio de sobra (escritorio ancho): debajo, la cola en las últimas 2 h
+    $('trm').hidden = !(!scene.vertical && !slim && !clean && F.w >= 250 && H >= 320 && trend?.mini($('trm'), Math.min(300, Math.floor(F.w - 48))));
     deep.classList.toggle('one', scene.vertical && H < (qh ? 126 : 96));       // poco alto: una sola línea
     const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
     const arrow = scene.vertical ? '↑' : '←', nb = Math.round(restVs / 1e6);
@@ -1350,7 +1352,7 @@ function poolLabel() {
       : [el('b', '', arrow + ' +', num(rest), ' txs'),
         nb < 1 ? el('span', '', slim ? '< 1 bloque' : 'menos de 1 bloque de cola') : el('span', '', '≈ ', num(nb), ` ${nb === 1 ? 'bloque' : 'bloques'}${slim ? '' : ' de cola'}`)]);
   }
-  if (!show) $('qh').hidden = true;
+  if (!show) { $('qh').hidden = true; $('trm').hidden = true; }
   const empty = !scene.pool.size;
   $('pool-empty').hidden = !empty;
   if (empty) setKids($('pool-empty').querySelector('div'), scene.block.ents.length ? ['Esperando transacciones…']

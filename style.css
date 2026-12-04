@@ -81,7 +81,7 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .stats{display:flex;gap:22px;flex:1;min-width:0;overflow:hidden}
 .st{display:flex;flex-direction:column;flex:0 0 auto;white-space:nowrap}
 /* cuatro grupos: cadena · mempool · fees · ciclo. Una raya fina entre ellos (en la rejilla de móvil no) */
-@media (min-width:761px){.stats{gap:18px}.st.g{padding-left:18px;border-left:1px solid var(--line2)}}
+@media (min-width:761px){.stats{gap:14px}.st.g{padding-left:14px;border-left:1px solid var(--line2)}}      /* en total, lo mismo que ocupaban antes los huecos */
 .st dt{font:700 9.5px var(--sans);text-transform:uppercase;letter-spacing:.16em;color:var(--mute)}
 .st dd{font:700 15px var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em;display:flex;align-items:center;gap:5px;margin:1px 0}
 .st dd u{text-decoration:none;color:var(--mute);font-size:11px;font-weight:500;letter-spacing:0}
@@ -364,6 +364,12 @@ body.stale :is(.stats dd,#projected,#history){opacity:.5}
 /* la cola por tramos de fee: una barra tenue (no compite con el próximo bloque) y sus cortes */
 #deep>.qh{flex-direction:column;align-items:stretch;gap:5px;padding:0 10px 10px;margin-top:-4px;font:600 9.5px/1 var(--mono);color:var(--mute);width:min(100%,var(--w,300px))}
 #deep>.qh[hidden]{display:none}
+/* la cola en las últimas 2 h: una línea, su rótulo y cuánto ha cambiado */
+#deep>.trm{flex-direction:column;align-items:stretch;gap:4px;padding:14px 0 0;margin-top:10px;border-top:1px solid var(--line);font:600 9.5px/1 var(--mono);color:var(--mute);width:var(--tw,300px)}
+#deep>.trm[hidden]{display:none}
+.trm small{font:inherit;letter-spacing:.04em;color:var(--faint)}
+.trm canvas{display:block;width:100%;height:44px}
+#deep>.trm p{font:500 11px var(--sans);color:var(--dim)}#deep>.trm.trm p b{font:700 11.5px var(--mono);letter-spacing:0;color:var(--fg)}#deep>.trm.trm p b.up{color:var(--or2)}#deep>.trm.trm p b.down{color:var(--cool)}
 .qh small{font:inherit;letter-spacing:.04em;color:var(--faint)}
 .qh-b{display:flex;gap:2px}
 .qh-b>div{flex:var(--g) 1 0;min-width:46px;display:flex;flex-direction:column;gap:4px;white-space:nowrap}

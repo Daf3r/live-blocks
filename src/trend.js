@@ -137,9 +137,49 @@ export function createTrend({ tools, src, demo }) {
     return { root: el('div', 'adv tr', null, seg, now, box, read, srcl), cv, box, msg, now, read, srcl };
   }
 
+  // Versión mínima para el hueco junto al mempool (escritorio): la cola en las últimas 2 h, una línea
+  // y cuánto ha cambiado. El histórico del servidor se pide una sola vez (al asomar por primera vez);
+  // después se alarga con lo que la página va viendo. Solo repinta si cambia la serie o el tamaño.
+  let miniSig = '', miniAsk = false;
+  function mini(box, W) {
+    if (!demo && src.fetchStats && !cache['2h'] && !miniAsk) {
+      miniAsk = true;
+      src.fetchStats('2h').then(got => { if (!cache['2h'] || !cache['2h'].pts) cache['2h'] = { at: performance.now(), pts: got }; miniSig = ''; });
+    }
+    const from = Date.now() / 1000 - RANGES['2h'], srv = cache['2h']?.pts, has = srv && srv.length > 1;
+    const m = (has ? srv.concat(own.filter(p => p.t > srv[srv.length - 1].t)) : own).filter(p => p.t >= from);
+    if (m.length < 2 || m[m.length - 1].t - m[0].t < 240) return false;      // menos de 4 min no es una tendencia
+    if (!box.firstChild) box.append(el('small', '', ''), el('canvas'), el('p'));
+    const [cap, cv, txt] = box.children, H = 44, k = (window.devicePixelRatio || 1) * (+document.documentElement.style.zoom || 1);
+    const sig = `${m.length}|${m[m.length - 1].t}|${W}|${k}|${getComputedStyle(document.documentElement).getPropertyValue('--or')}`;
+    if (sig === miniSig) return true;
+    miniSig = sig;
+    const span = m[m.length - 1].t - m[0].t, mins = Math.round(span / 60);
+    cap.textContent = `cola · ${mins >= 110 ? 'últimas 2 h' : mins >= 60 ? 'última hora larga' : `últimos ${mins} min`}`;
+    box.style.setProperty('--tw', W + 'px');
+    cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+    const g = cv.getContext('2d'), or = getComputedStyle(document.documentElement).getPropertyValue('--or').trim() || '#f7931a';
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
+    let lo = Infinity, hi = -Infinity;
+    for (const p of m) { if (p.vsize < lo) lo = p.vsize; if (p.vsize > hi) hi = p.vsize; }
+    const mid = (hi + lo) / 2, half = Math.max((hi - lo) * 0.6, mid * 0.04, 1), y0 = mid - half, y1 = mid + half;      // lo plano se ve plano
+    const X = t => 2 + (t - m[0].t) / span * (W - 6), Y = v => H - 4 - (v - y0) / (y1 - y0) * (H - 8);
+    g.beginPath(); m.forEach((p, i) => (i ? g.lineTo(X(p.t), Y(p.vsize)) : g.moveTo(X(p.t), Y(p.vsize))));
+    g.strokeStyle = or; g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke();
+    g.lineTo(X(m[m.length - 1].t), H); g.lineTo(X(m[0].t), H); g.closePath();
+    const fill = g.createLinearGradient(0, 0, 0, H); fill.addColorStop(0, 'rgba(247,147,26,.22)'); fill.addColorStop(1, 'rgba(247,147,26,0)');
+    g.fillStyle = fill; g.fill();
+    const last = m[m.length - 1];
+    g.fillStyle = or; g.beginPath(); g.arc(X(last.t), Y(last.vsize), 2.5, 0, 7); g.fill();
+    const d = last.vsize - m[0].vsize, flat = Math.abs(d) < Math.max(50_000, m[0].vsize * 0.02);
+    txt.replaceChildren(el('b', flat ? '' : d > 0 ? 'up' : 'down', flat ? '≈ estable' : `${d > 0 ? '▲ +' : '▼ −'}${mvb(Math.abs(d))} MvB`), flat ? '' : ` en ${mins >= 110 ? '2 h' : mins + ' min'}`, ` · ahora ${mvb(last.vsize)} MvB`);
+    box.setAttribute('aria-label', `Cola en ${mins >= 110 ? 'las últimas 2 horas' : 'los últimos ' + mins + ' minutos'}: ${flat ? 'estable' : (d > 0 ? 'sube ' : 'baja ') + mvb(Math.abs(d)) + ' MvB'}, ahora ${mvb(last.vsize)} MvB`);
+    return true;
+  }
+
   const onResize = () => { if (open) draw(); };
   return {
-    sample,
+    sample, mini,
     open() {
       ui = build(); open = true; pick = -1;
       tools.show('Mempool en el tiempo', ui.root, () => { open = false; ui = null; removeEventListener('resize', onResize); });
