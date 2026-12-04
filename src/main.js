@@ -2304,12 +2304,24 @@ narrow.addEventListener('change', queueFit);
 queueFit();
 
 let noteTimer;
+function notePlace() {
+  const n = $('note');
+  // en vertical va al pie del mosaico del mempool: ahí solo tapa cuadrados, ni la etiqueta del bloque ni la escala de fees
+  const P = scene.vertical && !kiosk && scene.poolRect, C = P && $('scene').getBoundingClientRect();
+  let y = P ? C.top + P.y + P.h - 8 : 0;
+  // …y si una hoja (Informe, tx, Herramientas) sube por el centro, encima de ella: nunca sobre lo que se está leyendo
+  if (P) for (const sh of sheets()) { const r = sh.getBoundingClientRect(); if (r.width && r.left < innerWidth / 2 && r.right > innerWidth / 2 && r.top - 8 < y) y = Math.max(C.top + 40, r.top - 8); }
+  n.classList.toggle('low', !!P); if (P) n.style.setProperty('--y', Math.round(y) + 'px');
+}
+function sheets() { return [$('rep'), $('txv'), $('tools')]; }
+{ // una hoja que se abre o se cierra con la nota puesta: la nota se recoloca (ahora y cuando la hoja acaba de subir)
+  const mo = new MutationObserver(() => { if (!$('note').hidden) { notePlace(); setTimeout(notePlace, 340); } });
+  for (const sh of sheets()) mo.observe(sh, { attributes: true, attributeFilter: ['hidden'] });
+}
 function note(msg, ms = 4200) {
   const n = $('note');
   n.textContent = msg; n.hidden = false;
-  // en vertical va al pie del mosaico del mempool: ahí solo tapa cuadrados, ni la etiqueta del bloque ni la escala de fees
-  const P = scene.vertical && !kiosk && scene.poolRect, C = P && $('scene').getBoundingClientRect();
-  n.classList.toggle('low', !!P); if (P) n.style.setProperty('--y', Math.round(C.top + P.y + P.h - 8) + 'px');
+  notePlace();
   n.classList.remove('go'); void n.offsetWidth; n.classList.add('go');
   clearTimeout(noteTimer); noteTimer = setTimeout(() => { n.hidden = true; }, ms);
 }

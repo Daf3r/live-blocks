@@ -11,7 +11,7 @@ import { T } from './i18n.js';
 
 const KEY = 'lb.watch', NKEY = 'lb.notify', POLL = 30000;
 const $ = id => document.getElementById(id);
-const short = id => id.slice(0, 8) + '…' + id.slice(-8);
+const short = id => innerWidth < 520 ? id.slice(0, 6) + '…' + id.slice(-4) : id.slice(0, 8) + '…' + id.slice(-8);      // en móvil, corto: entero no cabe junto a lo que le pasa
 // «tras 25 min», «tras 3 h»: lo que pasó entre seguirla y verla confirmada (si se sabe)
 const took = w => { const m = w.t > 0 && w.ct > w.t ? Math.round((w.ct - w.t) / 60000) : 0; return !m ? '' : m < 90 ? T`tras ${m} min` : m < 2880 ? T`tras ${Math.round(m / 60)} h` : T`tras ${Math.round(m / 1440)} días`; };
 

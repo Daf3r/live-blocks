@@ -216,7 +216,7 @@ main.shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97)}
 #rp-x{font-size:17px;font-weight:500}
 .rp input{flex:1 1 80px;min-width:60px;height:30px;margin:0;accent-color:var(--or);background:none}
 .rp span{order:5;flex:1 1 100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;padding-bottom:1px}
-.rp.wide span{order:0;flex:0 1 auto;text-align:left;padding:0}
+.rp.wide span{order:0;flex:0 1 auto;text-align:left;padding:0}.rp:not(.wide) span{white-space:normal;text-wrap:balance;line-height:1.3}.rp:not(.wide) input{flex-basis:36px;min-width:36px}      /* estrecha: la cuenta en dos líneas antes que cortada */
 @media (max-width:760px){.rp button{width:40px;height:40px}.rp input{height:40px}}
 /* lupa: aumento actual y botón para volver a 1×, en la esquina del panel ampliado */
 .zm{position:absolute;z-index:3;display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--or);border-radius:8px;background:rgba(5,5,5,.86);font:700 11px var(--mono);color:var(--or3)}
@@ -358,8 +358,8 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .vs-cv{display:block;width:88px;height:88px;border-radius:6px;border:1px solid var(--line2);background:#070708;forced-color-adjust:none}
 .rep .vs-c dl{gap:0}
 .rep .vs-c .r{grid-template-columns:78px minmax(0,1fr);gap:8px;padding:1.5px 0}
-.rep .vs-c dd{font-size:12px;display:flex;align-items:baseline;gap:6px;white-space:nowrap;overflow:hidden}
-.rep .vs-c dd small{flex:0 1 auto;min-width:0;margin:0}
+.rep .vs-c dd{font-size:12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;white-space:nowrap;overflow:hidden}      /* si el detalle no cabe al lado, baja entero: nunca a medias */
+.rep .vs-c dd small{flex:0 0 auto;margin:0}
 .vs-pick{display:inline-flex;align-items:center;gap:5px}
 .vs-pick label{display:inline-flex;align-items:baseline;color:var(--or);border-bottom:1px dotted var(--mute)}
 .vs-pick label:focus-within{border-bottom:1px solid var(--or)}
