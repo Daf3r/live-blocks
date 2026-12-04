@@ -1091,10 +1091,13 @@ export class Scene {
       if (Math.abs(T - this.fEdge) < 0.1 && Math.abs(this.fV) < 0.6) { this.fEdge = T; this.fV = 0; } else fMoving = true;
     }
     if (this.fGlow > 0) this.fGlow = Math.max(0, this.fGlow - dt * 0.9);
+    // una luz lenta recorre la línea del corte cada pocos segundos; entre pasada y pasada no se repinta nada
+    if (this.fLight) { if (now - this.fLight > 2600 || !this.frontier) { this.fLight = 0; this.fRest = now; } }
+    else if (this.frontier && !this.flight && !reduceMotion.matches && now - (this.fRest || 0) > 6500) this.fLight = now;
 
     const busy = this.dirty || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
-      || fMoving || this.fGlow > 0 || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet;
+      || fMoving || this.fGlow > 0 || this.fLight || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet;
     if (busy) { this.draw(now); this.dirty = false; }
   }
 
@@ -1219,7 +1222,7 @@ export class Scene {
     }
 
     c.setTransform(d, 0, 0, d, 0, 0);
-    this.drawFrontier(c);
+    this.drawFrontier(c, now);
     if (this.old) this.drawOld(c, now);
     c.setTransform(1, 0, 0, 1, 0, 0);
     // El bloque: la capa cacheada guarda las txs que ya están en su sitio; las que aterrizan se
@@ -1313,7 +1316,7 @@ export class Scene {
     c.stroke(); c.setLineDash([]);
   }
 
-  drawFrontier(c) {
+  drawFrontier(c, now) {
     const F = this.frontier;
     if (!F || this.flight || this.fEdge == null) return;
     // la frontera se desliza hacia su nueva posición y brilla un momento cuando cambia la plantilla
@@ -1326,6 +1329,17 @@ export class Scene {
     if (F.v) { c.moveTo(P.x, e); c.lineTo(P.x + P.w, e); } else { c.moveTo(e, P.y - 4); c.lineTo(e, P.y + P.h + 4); }
     c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
     if (gl > 0.02) c.restore();
+    if (this.fLight) {                             // la luz: un tramo corto y brillante que viaja por la línea
+      const p = Math.min(1, Math.max(0, (now - this.fLight) / 2600)), L = F.v ? P.w : P.h + 8, o = (F.v ? P.x : P.y - 4) + L * easeInOut(p), r = Math.min(70, L * 0.22);
+      const lg = F.v ? c.createLinearGradient(o - r, 0, o + r, 0) : c.createLinearGradient(0, o - r, 0, o + r), a = Math.sin(Math.PI * p);
+      lg.addColorStop(0, 'rgba(255,214,150,0)'); lg.addColorStop(0.5, `rgba(255,232,190,${0.9 * a})`); lg.addColorStop(1, 'rgba(255,214,150,0)');
+      c.save();
+      c.globalCompositeOperation = 'lighter'; c.shadowColor = '#ffb347'; c.shadowBlur = 10 * a;
+      c.strokeStyle = lg; c.lineWidth = 2;
+      c.beginPath();
+      if (F.v) { c.moveTo(Math.max(P.x, o - r), e); c.lineTo(Math.min(P.x + P.w, o + r), e); } else { c.moveTo(e, Math.max(P.y - 4, o - r)); c.lineTo(e, Math.min(P.y + P.h + 4, o + r)); }
+      c.stroke(); c.restore();
+    }
     c.font = '600 10px ui-sans-serif, system-ui, sans-serif';
     c.textBaseline = 'middle';
     if (!F.v) {           // etiquetas en el margen inferior, a ambos lados de la frontera
