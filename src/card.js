@@ -7,6 +7,7 @@ import { feeCss, legendGradientStops, scale as feeScale } from './color.js';
 import { nf, fix, fmtRate, fmtBTC, fmtVsize } from './format.js';
 
 const SITE = 'live-blocks.polarzero.dev';
+const MAX_BYTES = 1.5e6;                             // más que esto es mucho para compartir en redes
 export const FORMATS = { h: [1200, 630, 'Horizontal'], sq: [1080, 1080, 'Cuadrado'], v: [1080, 1350, 'Vertical'], st: [1080, 1920, 'Historia'] };
 const KINDS = { pool: 'Mempool', block: 'Bloque', tx: 'Transacción' };
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -25,18 +26,20 @@ function mosaic(c, items, x, y, w, h) {
   if (!items.length) return null;
   let area = 0, big = 1;
   for (const it of items) { area += it.s * it.s; if (it.s > big) big = it.s; }
-  // las columnas justas para llenar el hueco: se tantea hacia arriba hasta que quepa de alto y
-  // luego hacia abajo mientras siga cabiendo (cuantas menos columnas, más grande cada cuadrado)
-  const sizes = items.map(it => it.s), fits = n => { const p = pack(sizes, n); return p.rows * (w / n) <= h ? p : null; };
-  let cols = Math.max(big, Math.ceil(Math.sqrt(area * w / h))), P = null;
-  for (let k = 0; k < 12 && !(P = fits(cols)); k++) cols = Math.ceil(cols * 1.05) + 1;
-  if (!P) P = pack(sizes, cols);
-  else for (let k = 0; k < 8; k++) {
-    const n = Math.max(big, Math.floor(cols * 0.97) - 1), p = n < cols && fits(n);
-    if (!p) break;
-    P = p; cols = n;
+  // las columnas justas para llenar el hueco: se tantean unas cuantas anchuras alrededor de la
+  // estimada y gana la que cabe de alto con menos columnas (cuadrados más grandes, menos marco vacío).
+  // Con txs gigantes el alto no baja de forma regular, así que no vale parar en el primer fallo.
+  const sizes = items.map(it => it.s), est = Math.max(big, Math.ceil(Math.sqrt(area * w / h)));
+  let cols = 0, P = null;
+  for (let k = -5; k <= 14 && !P; k++) {
+    const n = Math.max(big, Math.round(est * (1 + k * 0.04)));
+    if (n === cols) continue;
+    const p = pack(sizes, cols = n);
+    if (p.rows * (w / n) <= h) P = p;
   }
+  if (!P) P = pack(sizes, cols);
   const cell = Math.min(w / cols, h / P.rows), ox = x + (w - cols * cell) / 2, gap = cell >= 4 ? Math.min(1.2, cell * 0.12) : 0;
+  y += Math.max(0, (h - P.rows * cell) / 2);           // lo que sobre de alto, repartido arriba y abajo
   let last = null, hi = null;
   for (const pass of [true, false]) {                 // primero lo atenuado, luego lo que va a plena luz
     c.globalAlpha = pass ? 0.24 : 1;
@@ -89,10 +92,11 @@ export function drawCard(cv, fmt, m, px = 1) {
   };
   // fondo: negro con el mismo resplandor del sitio
   c.fillStyle = '#050505'; c.fillRect(0, 0, W, H);
-  let g = c.createRadialGradient(W * 0.78, H * 0.42, 0, W * 0.78, H * 0.42, Math.max(W, H) * 0.7);
-  g.addColorStop(0, 'rgba(247,147,26,.13)'); g.addColorStop(1, 'rgba(247,147,26,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  g = c.createRadialGradient(W * 0.06, H, 0, W * 0.06, H, Math.max(W, H) * 0.5);
-  g.addColorStop(0, 'rgba(169,63,189,.10)'); g.addColorStop(1, 'rgba(169,63,189,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // por anillos de color plano y no con un degradado: el navegador los tramaría (ruido), y un PNG con
+  // ruido de fondo pesa el doble
+  const glow = (cx, cy, R, rgb, a, n) => { c.fillStyle = `rgba(${rgb},${a / n})`; for (let i = n; i > 0; i--) { c.beginPath(); c.arc(cx, cy, R * i / n, 0, 7); c.fill(); } };
+  glow(W * 0.78, H * 0.42, Math.max(W, H) * 0.7, '247,147,26', 0.13, 16);
+  glow(W * 0.06, H, Math.max(W, H) * 0.5, '169,63,189', 0.10, 12);
   // esquinas
   c.strokeStyle = 'rgba(247,147,26,.55)'; c.lineWidth = 2; c.lineCap = 'square';
   const k = 22, q = 26; c.beginPath();
@@ -246,21 +250,25 @@ export function createCard({ scene, get, tx }) {
     if (!model) { say('Aún no hay datos para la imagen.', 'ko'); return; }
     try {
       const [W, H] = FORMATS[fmt];
-      // al doble de resolución si el dispositivo lo aguanta (nunca más de ~4096 px de lado)
-      const px = Math.max(W, H) * 2 <= 4096 && !(navigator.deviceMemory && navigator.deviceMemory < 4) ? 2 : 1;
-      last = { kind, fmt, px, ...drawCard(cv, fmt, model, px) };
+      // Las de 1080 px salen a su tamaño (el nativo de las redes: más píxeles solo es más peso). La
+      // horizontal se intenta al doble y, si pasa de MAX_BYTES, se queda en su tamaño.
+      const draw = px => { last = { kind, fmt, px, ...drawCard(cv, fmt, model, px) }; };
+      const done = (b, px) => {
+        if (my !== seq) return;
+        if (!b) { say('No se pudo generar la imagen.', 'ko'); return; }
+        if (px > 1 && b.size > MAX_BYTES) { draw(1); cv.toBlob(b1 => done(b1, 1), 'image/png'); return; }
+        blob = b; last.bytes = b.size;
+        try { can.share = !!navigator.canShare?.({ files: [new File([b], name, { type: 'image/png' })] }); } catch { can.share = false; }
+        bShare.hidden = !can.share; bCopy.hidden = !can.copy;
+        ready(true); say(`${W * px}×${H * px} px · ${b.size >= 1e6 ? fix(b.size / 1e6, 1) + ' MB' : Math.round(b.size / 1e3) + ' kB'}`);
+        clearTimeout(sayT);
+      };
+      const px = fmt === 'h' && !(navigator.deviceMemory && navigator.deviceMemory < 4) ? 2 : 1;
+      draw(px);
       cv.setAttribute('aria-label', `Vista previa: ${KINDS[kind]}, ${FORMATS[fmt][2]} ${W}×${H}`);
       name = fileName(kind, S, t);
       say('Generando…', 'busy');
-      cv.toBlob(b => {
-        if (my !== seq) return;
-        if (!b) { say('No se pudo generar la imagen.', 'ko'); return; }
-        blob = b;
-        try { can.share = !!navigator.canShare?.({ files: [new File([b], name, { type: 'image/png' })] }); } catch { can.share = false; }
-        bShare.hidden = !can.share; bCopy.hidden = !can.copy;
-        ready(true); say(`${W}×${H} px${px > 1 ? ' · @2x' : ''}`);
-        clearTimeout(sayT);
-      }, 'image/png');
+      cv.toBlob(b => done(b, px), 'image/png');
     } catch { say('No se pudo generar la imagen.', 'ko'); }
   }
 

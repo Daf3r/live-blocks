@@ -76,7 +76,7 @@ que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja
 
 Una tarjeta PNG del **mempool**, del **bloque** que miras o de la **transacción** abierta (con su
 cuadrado señalado y «Ocultar el importe»), en cuatro medidas: horizontal 1200×630, cuadrada
-1080×1080, vertical 1080×1350 e historia 1080×1920 (al doble de resolución). Se abre desde
+1080×1080, vertical 1080×1350 e historia 1080×1920. Se abre desde
 Herramientas → Compartir → «Imagen…», desde «Imagen» en la cabecera del bloque o en el pie de la tx,
 y se puede descargar, copiar o compartir. Se dibuja en tu navegador, en un canvas: no es una captura
 ni se sube a ningún sitio (ver *Privacidad*).
