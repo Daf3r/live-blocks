@@ -32,6 +32,12 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 - **Informe del bloque** («Informe» o `i`): pool, recompensa (subsidio + fees), cuánto se llenó, fee
   mediana y sus tres txs más grandes (clic para abrirlas). Sale de lo que ya se tiene del bloque: no
   pide nada. Un clic en el **pool** resalta sus bloques entre los recientes de la tira.
+- **Vídeo de 10 s** (Herramientas → Compartir): graba la escena —mempool y bloque, con una franja al
+  pie que dice qué se ve, la fecha y el dominio público— y te deja descargarla. Todo en tu
+  navegador (`canvas.captureStream()` + `MediaRecorder`): no se sube ni se guarda nada, y el servidor
+  al que estás conectado no aparece. MP4 o WebM según lo que sepa grabar el navegador (si no sabe, la
+  opción no sale), como mucho 30 fps y 1080p. Cuenta atrás a la vista y botón «Parar». Con la
+  pantalla bloqueada no se graba.
 - **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
   en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
@@ -403,6 +409,7 @@ Antes de desplegar tu propia copia:
 - `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
+- `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
 - `src/hitos.js` – hitos de un bloque (altura redonda, ajuste, halving, récord entre los recientes)
 - `src/compare.js` – comparador de dos bloques (cifras, mosaicos y diferencias en palabras)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas

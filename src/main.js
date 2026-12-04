@@ -14,6 +14,7 @@ import { createCard } from './card.js';
 import { createReport } from './report.js';
 import { createCompare } from './compare.js';
 import { milestones } from './hitos.js';
+import { createVideo } from './video.js';
 import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -399,7 +400,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, watch = null, shot = null, report = null, compare = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, watch = null, shot = null, report = null, compare = null, video = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
@@ -1684,7 +1685,9 @@ tools = createTools({
     ].filter(Boolean) },
     { title: 'Compartir', items: [
       { label: 'Imagen…', note: 'PNG para redes', run: () => shot.open(txv.isOpen ? 'tx' : 'pool') },
-      { label: 'Copiar enlace de esta vista', run: copyLink }] },
+      video?.supported && (video.isOn ? { label: 'Parar la grabación', run: () => video.stop() }
+        : { label: 'Vídeo de 10 s', note: `${video.ext.toUpperCase()} · se queda en tu equipo`, run: () => video.start() }),
+      { label: 'Copiar enlace de esta vista', run: copyLink }].filter(Boolean) },
     { title: 'Ajustes', items: [
       { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
@@ -1695,6 +1698,8 @@ tools = createTools({
 shot = createCard({ scene, get: () => ({ mem, fees: lastFees, proj, tip: chain[0], chain, viewing, usd }), tx: () => txv.card() });
 window.__card = shot;                                    // depuración (como __scene)
 $('blk-img').onclick = () => shot.open('block');
+// Vídeo local de la escena (video.js): solo si el navegador sabe grabar; con la pantalla bloqueada, no.
+video = createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, info: () => ({ height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
 // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
 watch = createWatch({
   src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,
@@ -1817,7 +1822,7 @@ function setKiosk(on, lock = false) {
   if (lock && shot.isOpen) return;
   const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
   if (!on) kAlias = false;
-  kiosk = on; kLock = lock; syncComets();
+  kiosk = on; kLock = lock; syncComets(); if (kLock) { video?.stop(); video?.discard(); }
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
   B.classList.add('kswap');
