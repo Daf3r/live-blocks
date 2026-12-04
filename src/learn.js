@@ -16,7 +16,7 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
 
   // el final del texto del rótulo (su último trozo pintado), en coordenadas de la ventana
   function tail(node) {
-    if (!node || !node.isConnected || node.closest('[hidden]')) return null;
+    if (!node || !node.isConnected || node.closest('[hidden]') || getComputedStyle(node).visibility === 'hidden') return null;      // (un rótulo que cede su sitio, p. ej. al aviso de pausa)
     const r = document.createRange(); r.selectNodeContents(node);
     let rects = [...r.getClientRects()].filter(x => x.width > 0 && x.height > 0);
     if (!rects.length) { const b = node.getBoundingClientRect(); if (b.width > 0 && b.height > 0) rects = [b]; }   // p. ej. un lienzo
