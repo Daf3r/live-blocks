@@ -155,8 +155,15 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   escena se queda quieta para mirarla; las cifras de arriba y la tira de bloques siguen al día. Un
   aviso «En pausa · +N bloques» con **Volver a lo vivo** la pone al día (el último bloque, con su
   animación). Como mucho 10 minutos. No se graba vídeo en pausa.
-- **Al señalar una tx** (ratón parado un instante, o flechas del teclado) las demás se atenúan.
-  Cuando se mina una tx que sigues, un hilo une unos segundos su sitio en la cola con el del bloque.
+- **Al señalar una tx** (ratón parado casi medio segundo, o flechas del teclado) las demás de su
+  panel pierden algo de color, sin oscurecerse; el otro panel no cambia.
+  Cuando se mina una tx que sigues, un hilo curvo une unos segundos su sitio en la cola con el del bloque.
+- **Preferencias** (Ajustes): **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
+  se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
+  **Contraste** alto (texto y bordes más marcados, txs con contorno). También ahí «Copiar diagnóstico»
+  e «Instalar app», que solo aparece si el navegador lo ofrece.
+- **Compartir → La escena → Captura PNG**: la escena entera tal como la ves, con sus rótulos y la
+  franja del dominio. Se guarda en tu equipo; no se sube.
 - **¿Cuánto pago?**: eliges la urgencia (ya, ~30 min, ~1 h, sin prisa) y el tamaño (140, 225, 400 vB
   o el tuyo) y dice cuánto pagar en sat/vB, sats y USD, con las fees que ya recomienda tu servidor.
   Una tx fantasma cae en el mempool donde caería la tuya y la leyenda marca su fee. No pide nada
@@ -187,8 +194,9 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
 
 ### Imagen para compartir
 
-Una tarjeta PNG del **mempool**, del **bloque** que miras o de la **transacción** abierta (con su
-cuadrado señalado y «Ocultar el importe»), en cuatro medidas: horizontal 1200×630, cuadrada
+Una tarjeta PNG del **mempool**, del **bloque** que miras, de la **transacción** abierta (con su
+cuadrado señalado y «Ocultar el importe») o un **resumen** de los últimos bloques cargados (cuántos,
+fee mediana, pool líder, relleno medio y una barra por bloque), en cuatro medidas: horizontal 1200×630, cuadrada
 1080×1080, vertical 1080×1350 e historia 1080×1920 (sale al doble de píxeles para que el mosaico
 se vea nítido; si así pasara de 1,5 MB, a su medida). El mosaico se dibuja como en la app: píxel a
 píxel, con el mismo empaquetado y relieve. Se abre desde
@@ -281,6 +289,11 @@ este navegador y se aplica antes de pintar, sin parpadeo.
 - **Colores forzados** (alto contraste de Windows, `forced-colors`): la interfaz sigue los colores
   del sistema. La escena conserva su fondo oscuro y los colores de fee (leyenda, cuadrados, barras),
   porque ahí el color es el dato.
+- **Lector de pantalla**: cada bloque nuevo se anuncia una vez, en una frase (altura, pool, txs y
+  fee mediana). Las notas pasajeras no se repiten en voz.
+- **Texto ampliado** (150–200 % en el navegador): la cabecera pasa a menos columnas y el menú a
+  fichas más anchas, sin cifras montadas. Los rótulos de dentro de la escena pueden apretarse al 200 %.
+- **Contraste alto** propio y **ahorro de energía**: en Herramientas → Ajustes → Preferencias.
 - Todo se maneja con teclado y los objetivos táctiles miden 44 px (salvo `›` en tabletas, 30 px).
 
 ## Servidores
@@ -390,7 +403,7 @@ reorgs, timeouts y errores en español.
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
-  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
+  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.
