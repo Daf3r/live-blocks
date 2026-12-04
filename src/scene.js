@@ -114,9 +114,10 @@ export class Scene {
   computeRects() {
     const { W, H } = this;
     if (!W) return;
-    // estrecho = en vertical (el mempool arriba)… salvo un móvil apaisado, que es todo ancho y nada de alto
+    // estrecho o más alto que ancho (tableta de pie, ventana a media pantalla) = en vertical (el mempool arriba)…
+    // salvo un móvil apaisado, que es todo ancho y nada de alto
     const flat = H < 320 && W > H * 1.8;
-    const v = this.vertical = (W < 700 && !flat) || W < H * 0.8;
+    const v = this.vertical = (W < 700 && !flat) || W < H * 0.97;
     const rows = Math.max(BLOCK_COLS, this.block.rows || 0);
     const D = this.depth = v ? 7 : 11;            // profundidad del "cubo" del bloque
     let cell;
