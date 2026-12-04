@@ -652,7 +652,31 @@ button.tl-i:focus-visible{box-shadow:inset 0 0 0 1.5px var(--or)}
 /* Sonido y avisos: estado (✓ listo / en espera) y resultado de cada prueba */
 .av-st,.av-r{font-size:11.5px;line-height:1.45;color:var(--dim);padding:0 8px 8px}.av-st:empty,.av-r[hidden]{display:none}
 .av-st[data-k="ok"],.av-r[data-k="ok"]{color:var(--ok)}.av-st[data-k="ko"],.av-r[data-k="ko"]{color:var(--amb)}
-.av-r{margin-top:-2px}.av-push{border-top:1px solid var(--line);padding-top:10px;margin:4px 8px 0;padding-left:0;padding-right:0}
+.av-r{margin-top:-2px}
+.av-pd{margin:0 8px 8px;font:11.5px/1.45 var(--sans);color:var(--dim)}.av-pd[hidden]{display:none}
+.av-pd summary{cursor:pointer;color:var(--or);font-weight:600;padding:3px 0}.av-pd summary:focus-visible{outline:1.5px solid var(--or);outline-offset:2px;border-radius:4px}
+/* «Avisarme aunque cierre la app» en cada tarjeta de Siguiendo, y lo que sale antes de activarlo */
+.fw-pu{margin-top:6px}.fw-pu[hidden],.fw-pb[hidden],.fw-pst[hidden]{display:none}
+.fw-pb{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:4px 11px 4px 6px;border:1px solid var(--line2);border-radius:99px;background:var(--panel);color:var(--dim);font:600 11.5px var(--sans);cursor:pointer;text-align:left}
+.fw-pb:hover,.fw-pb:focus-visible{color:var(--fg);border-color:var(--or);outline:none}
+.fw-sw{flex:0 0 28px;height:16px;border-radius:99px;background:var(--panel2);border:1px solid var(--line2);position:relative;transition:background .15s,border-color .15s}
+.fw-sw::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--mute);transition:transform .15s,background .15s}
+.fw-pb[aria-pressed="true"]{color:var(--fg);border-color:rgba(247,147,26,.55)}
+.fw-pb[aria-pressed="true"] .fw-sw{background:rgba(247,147,26,.22);border-color:var(--or)}
+.fw-pb[aria-pressed="true"] .fw-sw::after{transform:translateX(12px);background:var(--or)}
+.fw-pb.busy{cursor:progress}.fw-pb.busy .fw-sw::after{animation:fwBusy .8s ease-in-out infinite alternate}
+@keyframes fwBusy{from{transform:translateX(0)}to{transform:translateX(12px)}}
+@media (prefers-reduced-motion:reduce){.fw-pb.busy .fw-sw::after{animation:none;background:var(--or2)}}
+.fw-pst{margin:5px 2px 0;font:11.5px/1.45 var(--sans);color:var(--dim);text-wrap:pretty}.fw-pst[data-k="ok"]{color:var(--ok)}.fw-pst[data-k="ko"]{color:var(--amb)}
+.fw-pc{margin-top:8px;padding:9px 10px 2px;border:1px solid rgba(247,147,26,.35);border-radius:9px;background:var(--panel2);font:11.5px/1.45 var(--sans);color:var(--dim)}
+.fw-pc b{display:block;color:var(--fg);font-size:12.5px;margin-bottom:4px}
+.fw-pc ul,.av-pl{margin:0;padding-left:17px}.fw-pc li,.av-pl li{margin:3px 0;text-wrap:pretty}
+.fw-pc .fw-acts{margin-top:6px;padding-bottom:8px}
+/* Preferencias → «Tu propio servidor de avisos» */
+.pf-own{margin:4px 8px 10px;border-top:1px solid var(--line);padding-top:8px;font:12px/1.45 var(--sans);color:var(--dim)}
+.pf-own summary{cursor:pointer;color:var(--fg);font-weight:600;padding:4px 0}.pf-own summary:focus-visible{outline:1.5px solid var(--or);outline-offset:2px;border-radius:4px}
+.pf-own .pf-n{padding:4px 0 6px}.pf-own .fw-acts{padding:0}.pf-own .av-r{padding:6px 0 0}
+.pf-f{display:block;margin:6px 0}.pf-f span{display:block;font-size:11px;color:var(--mute)}.pf-f .fw-n{font-family:var(--mono)}
 /* elección entre opciones (segmentos) */
 /* asesor de fee (subvista del menú) */
 /* «Pulso de la red»: cinco datos que se leen de un vistazo (cifra grande, una línea, un dibujo) */
@@ -1322,6 +1346,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .adv-in input{font-size:16px;width:84px;min-height:40px}.adv-u button{min-height:40px}
   .tl-i{min-height:44px;font-size:14px}.sgc button{min-height:36px;padding:6px 12px}.tl-del{flex-basis:44px;height:44px}
   .tl-h{padding-top:14px}#tools-q{font-size:16px}
+  .fw-pb{min-height:40px;padding:6px 14px 6px 8px;font-size:12.5px}
   .fw-n{font-size:16px;padding:7px 2px}.fw-x,.fw-pen{flex-basis:40px;height:40px}.fw-pen{font-size:15px}.fw-a{min-height:40px;padding:6px 14px}.fw-id{min-height:38px;font-size:13.5px}
   .q-act button{min-height:40px;padding:6px 16px;font-size:13px}
   .tlp:not(.see){height:min(88dvh,760px)}             /* la hoja no cambia de alto al cambiar de pestaña */
@@ -1507,6 +1532,9 @@ html.hc.light main{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
   .txv-b{-webkit-mask-image:none;mask-image:none}
   dialog .sw i{border-color:ButtonText;background:Canvas}dialog .sw i::after{background:ButtonText}
   dialog .sw input:checked+i{background:Highlight;border-color:Highlight}dialog .sw input:checked+i::after{background:HighlightText}
+  .fw-sw{forced-color-adjust:none;border-color:ButtonText;background:Canvas}.fw-sw::after{background:ButtonText}
+  .fw-pb[aria-pressed="true"] .fw-sw{background:Highlight;border-color:Highlight}.fw-pb[aria-pressed="true"] .fw-sw::after{background:HighlightText}
+  .fw-pc{border-color:CanvasText}
   .sgc button[aria-pressed="true"],.tr-seg button[aria-pressed=true],dialog .primary,.rec button.primary{background:Highlight;color:HighlightText;forced-color-adjust:none}
   .blk.active,.io-t[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
   .txv-f button[aria-pressed="true"],.pool[aria-pressed="true"]{text-decoration:underline}

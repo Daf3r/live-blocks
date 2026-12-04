@@ -33,7 +33,11 @@ test('Android, ordenadores y navegadores sin notificaciones', () => {
 
 test('cada caso tiene su frase, y las que pueden fallar sin servidor lo dicen', () => {
   for (const p of ['desktop', 'android', 'ios-app', 'ios-tab', 'mobile', 'none']) assert.ok(reach(p).length > 20, p);
-  for (const p of ['desktop', 'android', 'ios-app', 'mobile']) assert.match(reach(p), /servidor de avisos/, `${p}: dice que no hay push`);
+  for (const p of ['desktop', 'android', 'ios-app', 'mobile']) {
+    assert.match(reach(p), /No hay servidor de avisos/, `${p}: sin relé, dice que con la app cerrada no llega`);
+    assert.match(reach(p, true), /Avisarme aunque cierre la app/, `${p}: con relé, dice cómo se activa`);
+    assert.doesNotMatch(reach(p, true), /No hay servidor/);
+  }
   assert.match(reach('ios-tab'), /pantalla de inicio/);
   assert.match(osHint('desktop', UA.macChrome), /Ajustes del Sistema/);
   assert.match(osHint('desktop', UA.winChrome), /No molestar/);

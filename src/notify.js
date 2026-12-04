@@ -54,8 +54,11 @@ export function permHelp(p) {
     ? T`El navegador tiene bloqueadas las notificaciones de esta página. Pulsa el candado junto a la dirección → Notificaciones → Permitir.`
     : T`El navegador no mostró la petición. Pulsa el candado junto a la dirección → Notificaciones → Permitir.`;
 }
-// una línea para los paneles: por qué puede no llegar aunque esté permitido
-export const quietHint = () => T`El aviso suena según el sistema: revisa «No molestar» y los avisos del navegador. Solo llega mientras el sistema mantenga la app abierta (sin servidor de avisos, si se cierra, te lo enseña al volver).`;
+// una línea para los paneles: por qué puede no llegar aunque esté permitido. closed: este navegador
+// puede activar «Avisarme aunque cierre la app» (push.js) en las txs que sigue.
+export const quietHint = (closed = false) => (closed
+  ? T`El aviso suena según el sistema: revisa «No molestar» y los avisos del navegador. Con la app cerrada solo llega en las txs con «Avisarme aunque cierre la app»; las demás te las enseña al volver.`
+  : T`El aviso suena según el sistema: revisa «No molestar» y los avisos del navegador. Solo llega mientras el sistema mantenga la app abierta (sin servidor de avisos, si se cierra, te lo enseña al volver).`);
 
 // iPhone y iPad: en Safari normal una página no tiene notificaciones; solo con la app añadida a la pantalla de inicio.
 const ua = nav ? nav.userAgent : '';
@@ -72,16 +75,20 @@ export function platform({ ua = '', maxTouchPoints = 0, standalone = false, noti
   return notification || sw ? 'desktop' : 'none';
 }
 export const here = () => platform({ ua, maxTouchPoints: nav?.maxTouchPoints || 0, standalone: typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || nav?.standalone === true), notification: can(), sw: !!nav?.serviceWorker });
-// Lo que de verdad se puede esperar aquí, en una frase.
-export function reach(p) {
-  return {
-    desktop: T`En el ordenador: llega con la pestaña abierta, aunque esté detrás de otras ventanas. Con el navegador cerrado no llega nada: no hay servidor de avisos.`,
-    android: T`En Android: llega mientras Chrome mantenga viva la pestaña; con la pantalla apagada la congela al cabo de unos minutos, y entonces lo ves al volver. No hay servidor de avisos.`,
-    'ios-app': T`En la app de la pantalla de inicio: llega mientras está abierta o recién cerrada; con la pantalla bloqueada iOS la congela en segundos y lo ves al volver. No hay servidor de avisos.`,
+// Lo que de verdad se puede esperar aquí, en una frase. closed: este navegador puede activar
+// «Avisarme aunque cierre la app» (push.js): entonces se dice cómo; si no, que con la app cerrada no llega.
+export function reach(p, closed = false) {
+  const base = {
+    desktop: T`En el ordenador: llega con la pestaña abierta, aunque esté detrás de otras ventanas.`,
+    android: T`En Android: llega mientras Chrome mantenga viva la pestaña; con la pantalla apagada la congela al cabo de unos minutos, y entonces lo ves al volver.`,
+    'ios-app': T`En la app de la pantalla de inicio: llega mientras está abierta o recién cerrada; con la pantalla bloqueada iOS la congela en segundos y lo ves al volver.`,
     'ios-tab': T`En Safari (pestaña) iPhone no deja a las webs enseñar notificaciones: añade la app a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrela desde ahí.`,
-    mobile: T`En este móvil: llega mientras el navegador mantenga viva la pestaña. No hay servidor de avisos.`,
+    mobile: T`En este móvil: llega mientras el navegador mantenga viva la pestaña.`,
     none: T`Este navegador no tiene notificaciones: el aviso se queda dentro de la página.`,
   }[p] || '';
+  if (!['desktop', 'android', 'ios-app', 'mobile'].includes(p)) return base;
+  return base + ' ' + (closed ? T`Con la app cerrada, solo en las txs en las que actives «Avisarme aunque cierre la app» (pasa por un servidor de avisos).`
+    : T`No hay servidor de avisos: con la app cerrada no llega.`);
 }
 // Dónde mirar si se mostró pero no la ves (la página no puede saber lo que hace el sistema con ella).
 export function osHint(p, uaStr = ua) {

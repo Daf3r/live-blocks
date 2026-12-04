@@ -16,8 +16,8 @@ const brief = id => id.slice(0, 6) + '…' + id.slice(-6);
 
 // watch: la lista (watch.js) · openTx(id) · say(texto): una nota breve · next(): fee para entrar en
 // el próximo bloque (sat/vB) o null · save(nombre, texto, tipo): descarga un archivo local · search(): al buscador
-// check(): abre «Sonido y avisos» (para probarlo)
-export function createFollow({ tools, watch, openTx, say, next, save, search, check }) {
+// check(): abre «Sonido y avisos» (para probarlo) · push: el aviso con la app cerrada (push.js), opcional y tx a tx
+export function createFollow({ tools, watch, openTx, say, next, save, search, check, push }) {
   let open = false, ui = null;
   const cards = new Map();                                        // id → { root, … }
 
@@ -44,9 +44,11 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     u.no.onclick = () => { watch.notify.set(false); update(); };
     u.si.onclick = () => watch.notify.set(true).then(ok => { if (!ok) say(watch.notify.help, 9000); update(); });
     u.nfh = el('p', 'fw-nfh');
+    // iPhone/iPad en Safari: el aviso con la app cerrada existe, pero solo con la app instalada
+    u.pih = el('p', 'fw-nfh', T`Para que te llegue con la app cerrada: en iPhone y iPad añade la app a la pantalla de inicio (Compartir → Añadir a pantalla de inicio; iOS 16.4 o posterior), ábrela desde ahí y actívalo en cada tx.`);
     u.try = btn('fw-a', T`Probar sonido y avisos…`); u.try.onclick = () => check?.();
     u.acts.prepend(u.try);
-    u.root.append(u.top, u.empty, u.list, u.nf, u.nfh, u.acts);
+    u.root.append(u.top, u.empty, u.list, u.nf, u.nfh, u.pih, u.acts);
     return u;
   }
 
@@ -71,8 +73,37 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     c.note.onblur = () => { if (!c.note.value.trim()) { c.note.hidden = true; c.pen.setAttribute('aria-expanded', 'false'); } };
     c.note.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); c.note.blur(); } };
     c.adv = el('p', 'fw-do');                    // «¿y ahora qué?»: una línea según el estado
-    c.root.append(el('header', 'fw-h', null, c.id, c.st, c.pen, c.x), c.rail, c.line, c.warn, c.ok, c.adv, c.help, c.note);
+    // «Avisarme aunque cierre la app» (Web Push): un interruptor por tx; la primera vez, antes, qué sale
+    c.pu = el('div', 'fw-pu'); c.pu.hidden = true;
+    if (push?.supported) {
+      c.pb = btn('fw-pb'); c.pb.append(el('span', 'fw-sw'), el('span', '', T`Avisarme aunque cierre la app`));
+      c.pb.title = T`Un aviso del sistema cuando se confirme, aunque cierres la app o bloquees la pantalla. Pasa por el servidor de avisos: ${push.host}`;
+      c.pb.setAttribute('aria-pressed', 'false');
+      c.pb.onclick = () => pushToggle(id, c);
+      c.pst = el('p', 'fw-pst'); c.pst.setAttribute('aria-live', 'polite');
+      c.pu.append(c.pb, c.pst);
+    }
+    c.root.append(el('header', 'fw-h', null, c.id, c.st, c.pen, c.x), c.rail, c.line, c.warn, c.ok, c.adv, c.pu, c.help, c.note);
     return c;
+  }
+  async function pushToggle(id, c) {
+    if (push.busy(id)) return;
+    if (push.has(id)) { await push.off(id); return; }
+    if (!push.active) { consent(id, c); return; }               // primera vez en este dispositivo: antes, qué sale
+    await push.on(id);
+  }
+  // Antes de la primera activación: qué sale, a dónde y quién lo ve. Nada se envía hasta pulsar «Activar».
+  function consent(id, c) {
+    if (c.pc) { c.pc.querySelector('button')?.focus(); return; }
+    const ok = btn('fw-a fw-go', T`Activar`), no = btn('fw-a', T`Cancelar`), list = el('ul');
+    for (const line of push.privacy()) list.append(el('li', '', line));
+    c.pc = el('div', 'fw-pc', null, el('b', '', T`Antes de activarlo`), list, el('div', 'fw-acts', null, ok, no));
+    c.pc.setAttribute('role', 'group'); c.pc.setAttribute('aria-label', T`Qué sale al activar el aviso con la app cerrada`);
+    c.pb.setAttribute('aria-expanded', 'true');
+    const close = () => { c.pc?.remove(); c.pc = null; c.pb.setAttribute('aria-expanded', 'false'); };
+    no.onclick = () => { close(); c.pb.focus(); };
+    ok.onclick = () => { close(); c.pb.focus(); push.on(id); };      // con este clic: el permiso, la suscripción y el envío
+    c.pu.append(c.pc); ok.focus();
   }
   const set = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 
@@ -104,6 +135,18 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     if (d.c) set(c.okT, [d.c > 1 ? T`Confirmada en #${nf.format(d.c)}` : T`Confirmada`, d.took].filter(Boolean).join(' · '));
     const step = nextStepText(nextStep({ conf: d.c ? d.confs || true : 0, gone: d.gone, i: d.i, rest: d.rest, stuck: d.stuck, low: d.low }), d.confs);
     set(c.adv, step); c.adv.hidden = !step;
+    if (c.pb) {
+      const show = !d.c && !d.gone, on = push.has(d.id), busy = push.busy(d.id), last = push.last(d.id);
+      c.pu.hidden = !show && !last;
+      c.pb.hidden = !show;
+      c.pb.setAttribute('aria-pressed', String(on));
+      c.pb.classList.toggle('busy', !!busy);
+      c.pb.setAttribute('aria-busy', String(!!busy));
+      const t = busy === 'on' ? T`Activando…` : busy === 'off' ? T`Quitando del servidor de avisos…` : last ? push.whyText(last)
+        : on ? T`✓ Activado en ${push.device}: ${push.host} te avisará al confirmarse (guarda una huella con clave de este txid, no el txid; 72 h como mucho).` : '';
+      set(c.pst, t); c.pst.hidden = !t; c.pst.dataset.k = last ? 'ko' : on ? 'ok' : '';
+      if (!show && c.pc) { c.pc.remove(); c.pc = null; }
+    }
     if (d.c && watch.fresh(d.id)) { c.root.classList.remove('just'); void c.root.offsetWidth; c.root.classList.add('just'); c.scroll = true; }
     if (document.activeElement !== c.note) { if (c.note.value !== (d.n || '')) c.note.value = d.n || ''; c.note.hidden = !d.n; c.pen.setAttribute('aria-expanded', String(!!d.n)); }
   }
@@ -116,8 +159,9 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     ui.done.hidden = !list.some(d => d.c);
     ui.nf.hidden = !n || !watch.notify.supported || list.every(d => d.c);
     // pedido pero sin permiso (la petición no se vio, o está bloqueada): se dice cómo arreglarlo
-    set(ui.nfh, watch.notify.on ? quietHint() : watch.notify.help);
+    set(ui.nfh, watch.notify.on ? quietHint(!!push?.supported) : watch.notify.help);
     ui.nfh.hidden = ui.nf.hidden || !watch.notify.want;
+    ui.pih.hidden = !push?.installFirst || !list.some(d => !d.c && !d.gone);
     ui.no.setAttribute('aria-pressed', String(!watch.notify.want)); ui.si.setAttribute('aria-pressed', String(watch.notify.want));
     const live = new Set();
     for (const d of list) {

@@ -24,7 +24,8 @@ import { milestones, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { createVideo } from './video.js';
 import { createSound } from './sound.js';
-import { createAvisos, createAwake } from './avisos.js';
+import { createAvisos, createAwake, relayPref } from './avisos.js';
+import { createPush } from './push.js';
 import { perm as notifyPerm } from './notify.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
 import { VERSION, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
@@ -445,11 +446,19 @@ $('settings').onclick = () => {
 cfgUrl.addEventListener('input', () => { cfgBad(false); cfgSync(); });
 cfgBk.addEventListener('change', () => { bkTouched = true; });
 $('cfg-ver').textContent = 'v' + VERSION;
-// Borrar mis datos locales: todo lo que esta página guarda en este navegador (claves lb.*)
-$('cfg-wipe').onclick = () => {
+// Borrar mis datos locales: todo lo que esta página guarda en este navegador (claves lb.*). Si
+// activaste avisos con la app cerrada, primero se borra también lo del servidor de avisos.
+$('cfg-wipe').onclick = async () => {
+  const b = $('cfg-wipe');
+  b.disabled = true;
+  const r = push?.active ? await push.wipe(4000) : { ok: true };
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('lb.')) localStorage.removeItem(k); } catch { /* sin almacenamiento */ }
   const q = new URLSearchParams(location.search); q.delete('api');
-  location.assign(pageUrl(q));
+  const go = () => location.assign(pageUrl(q));
+  if (r.ok) { go(); return; }
+  $('cfg-res').className = 'warn';
+  $('cfg-res').textContent = T`Borrado aquí. El servidor de avisos no respondía: este navegador ya anuló su suscripción (no te llegará nada) y lo que guardaba se borra solo en 72 h como mucho.`;
+  setTimeout(go, 4000);
 };
 // Probar conexión: altura por REST (latencia) y WebSocket; nada interno del nodo
 $('cfg-test').onclick = async () => {
@@ -499,7 +508,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null, avisos = null, awake = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null, avisos = null, awake = null, push = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
@@ -884,6 +893,7 @@ function prefsView() {
   diag.type = 'button'; diag.title = T`Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda`; diag.onclick = copyDiag;
   const inst = installEv && !kLock ? el('button', 'fw-a', T`Instalar app`) : null;
   if (inst) { inst.type = 'button'; inst.title = T`Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)`; inst.onclick = async () => { await installApp(); inst.remove(); }; }
+  const own = push?.can && !kLock && !demo ? relayPref(push) : null;          // «Tu propio servidor de avisos» (se construye una vez: lo escrito no se pierde)
   const draw = () => box.replaceChildren(...prefItems().flatMap((it, n) => {
     const row = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
     row.setAttribute('role', 'group'); row.setAttribute('aria-label', it.label);
@@ -891,7 +901,7 @@ function prefsView() {
       b.onclick = async () => { await o.run(); draw(); box.querySelector(`[data-k="${n}-${k}"]`)?.focus(); }; seg.append(b); });
     row.append(el('span', 'tl-l', it.label), seg);
     return [row, el('p', 'pf-n', it.options[1].title + '.')];
-  }), el('div', 'fw-acts', null, diag, inst));
+  }), ...[el('div', 'fw-acts', null, diag, inst), own].filter(Boolean));
   draw();
   return box;
 }
@@ -2371,7 +2381,7 @@ function diagText() {
     T`Pantalla: ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}x · ${Math.round(1000 / Math.max(1, scene.lag))} fps · tema ${theme === 'light' ? 'claro' : T`oscuro`} · paleta ${pal === 'cb' ? T`daltonismo` : 'normal'} · color ${colorMode === 'auto' ? T`adaptativo` : T`absoluto`}`,
     T`Preferencias del sistema: movimiento reducido ${reduce.matches ? T`sí` : 'no'} · más contraste ${matchMedia('(prefers-contrast:more)').matches ? T`sí` : 'no'} · táctil ${matchMedia('(pointer:coarse)').matches ? T`sí` : 'no'}`,
     T`Opciones: hitos ${hitos ? T`sí` : 'no'} · cometas ${comets ? T`sí` : 'no'} · sonido ${sound.on ? T`sí` : 'no'}${kiosk ? T` · modo pantalla` : ''}`,
-    ((i, n) => T`Sonido: ${i.status} (audio ${i.state}${i.rate ? ` · ${i.rate} Hz` : ''}${i.session ? ` · sesión ${i.session}` : ''}${i.missed ? T` · ${i.missed} sin sonar` : ''}${i.err ? ` · ${i.err}` : ''}) · notificaciones: permiso ${notifyPerm()}${n ? T` · avisar ${n.want ? T`sí` : 'no'}` : ''} · service worker ${navigator.serviceWorker?.controller ? T`activo` : navigator.serviceWorker ? T`sin activar` : 'no'} · pantalla encendida ${awake?.held ? T`sí` : 'no'}`)(sound.info(), watch?.notify),
+    ((i, n) => T`Sonido: ${i.status} (audio ${i.state}${i.rate ? ` · ${i.rate} Hz` : ''}${i.session ? ` · sesión ${i.session}` : ''}${i.missed ? T` · ${i.missed} sin sonar` : ''}${i.err ? ` · ${i.err}` : ''}) · notificaciones: permiso ${notifyPerm()}${n ? T` · avisar ${n.want ? T`sí` : 'no'}` : ''} · service worker ${navigator.serviceWorker?.controller ? T`activo` : navigator.serviceWorker ? T`sin activar` : 'no'} · pantalla encendida ${awake?.held ? T`sí` : 'no'} · con la app cerrada ${!push?.can ? 'no' : !push.supported ? T`sin servidor` : push.active ? T`${push.count} txs` : T`apagado`}${push?.own ? T` (servidor propio)` : ''}`)(sound.info(), watch?.notify),
     T`Navegador: ${ua}`,
   ].join('\n');
 }
@@ -2469,6 +2479,8 @@ window.__card = shot;                                    // depuración (como __
 $('blk-img').onclick = () => shot.open('block');
 // Vídeo local de la escena (video.js): solo si el navegador sabe grabar; con la pantalla bloqueada, no.
 video = createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell: t => { $('sr').textContent = t; }, rest: () => $('tools-btn').focus({ preventScroll: true }), info: () => ({ height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
+// «Avisarme aunque cierre la app» (push.js): opcional, tx a tx; nada sale hasta que lo activas
+push = createPush({ store, demo, locked: kLock, onChange: () => { follow?.update(); avisos?.update(); tools?.refresh(); } });
 // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
 watch = createWatch({
   src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,
@@ -2490,11 +2502,13 @@ watch = createWatch({
     if (!away && (watch.notify.want || sound.on) && navigator.userActivation?.hasBeenActive) { try { navigator.vibrate?.([200, 100, 200]); } catch { /* sin vibración */ } }
     if (document.hidden) { confUnseen++; updateTitle(); try { navigator.setAppBadge?.(confUnseen)?.catch?.(() => {}); } catch { /* sin insignia */ } }
   },
-  onChange: () => { tools.refresh(); txv.onWatch(); follow?.update(); awake?.sync(); avisos?.update(); },
+  onChange: () => { tools.refresh(); txv.onWatch(); push.sync(watch.list); follow?.update(); awake?.sync(); avisos?.update(); },
 });
+push.sync(watch.list);
+push.refresh();
 // «Sonido y avisos»: el panel que lo prueba todo, y «Pantalla encendida» mientras esperas (avisos.js)
 awake = createAwake({ store, pending: () => watch.pending, onChange: () => avisos?.update() });
-avisos = createAvisos({ tools, sound, watch, awake, store, demo });
+avisos = createAvisos({ tools, sound, watch, awake, store, demo, push });
 awake.sync();
 // tocar una notificación de tx (sw.js) con la página abierta: se enseña esa tx
 navigator.serviceWorker?.addEventListener('message', ev => { const id = ev.data?.tx; if (typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) && !kLock) txv.open(id); });
@@ -2531,7 +2545,7 @@ function backupLoad() {
   };
   inp.click();
 }
-follow = createFollow({ tools, watch, openTx: id => txv.open(id), say: note, save: saveFile, search: () => { tools.close(false); $('q').focus(); }, check: () => avisos.open(),
+follow = createFollow({ tools, watch, push, openTx: id => txv.open(id), say: note, save: saveFile, search: () => { tools.close(false); $('q').focus(); }, check: () => avisos.open(),
   next: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : proj[0]?.feeRange?.[0] ?? null) });
 advisor = createAdvisor({
   tools, scene, fees: () => lastFees, usd: () => usd, proj: () => proj,

@@ -1,14 +1,17 @@
 // «Sonido y avisos» (Herramientas → Ajustes): todo lo que hace que te enteres de algo, en un panel, con
 // botones que lo prueban de verdad y dicen qué ha pasado (¿sonó? ¿salió la notificación? ¿llegó con la
-// pantalla bloqueada?). Y lo que no se puede hacer sin un servidor de avisos, dicho claro.
+// pantalla bloqueada?). Y el aviso con la app cerrada (push.js): opcional, tx a tx, con lo que sale
+// dicho claro y un botón que lo borra todo, también del servidor de avisos.
 // Más «Pantalla encendida» (lb.wake): mientras sigues una tx que espera y miras la página, la pantalla
 // no se apaga sola (Screen Wake Lock); así el móvil no congela la página. Apagado por defecto: gasta batería.
 import { T } from './i18n.js';
 import { askPermission, show, permHelp, installHelp, needsInstall, perm, here, reach, osHint, ios } from './notify.js';
-import { fmtHM } from './format.js';
+import { fmtHM, fmtShort } from './format.js';
+import { whyText, showFp } from './push.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const btn = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; return b; };
+const say = (n, text, kind) => { n.textContent = text; n.dataset.k = kind || ''; n.hidden = !text; };
 
 // Wake Lock: solo con la página a la vista (el navegador la suelta al ocultarla) y solo si hay una tx esperando.
 export function createAwake({ store, pending, onChange }) {
@@ -32,8 +35,8 @@ export function createAwake({ store, pending, onChange }) {
   };
 }
 
-// tools: el panel · sound (sound.js) · watch (watch.js) · awake (arriba) · store · demo · locked()
-export function createAvisos({ tools, sound, watch, awake, store, demo }) {
+// tools: el panel · sound (sound.js) · watch (watch.js) · awake (arriba) · store · demo · push (push.js)
+export function createAvisos({ tools, sound, watch, awake, store, demo, push }) {
   let ui = null, open = false, laterT = 0;
   const p = here();
 
@@ -44,7 +47,6 @@ export function createAvisos({ tools, sound, watch, awake, store, demo }) {
     row.append(el('span', 'tl-l', label), s);
     return { row, bs };
   }
-  const say = (n, text, kind) => { n.textContent = text; n.dataset.k = kind || ''; n.hidden = !text; };
 
   function build() {
     const u = { root: el('div', 'pf av') };
@@ -69,7 +71,7 @@ export function createAvisos({ tools, sound, watch, awake, store, demo }) {
       u.nlater = btn('fw-a', T`Probar en 10 s`, T`Pulsa y bloquea la pantalla o cambia de app: así se ve si llega cuando no miras`); u.nlater.onclick = () => testLater();
       u.nr = el('p', 'av-r'); u.nr.setAttribute('role', 'status'); u.nr.hidden = true;
       u.root.append(el('section', 'tl-g', null, el('h3', '', T`Notificaciones`), u.nf.row, u.nst, el('div', 'fw-acts', null, u.ntest, u.nlater), u.nr,
-        el('p', 'pf-n', reach(p))));
+        el('p', 'pf-n', reach(p, !!push?.supported))));
     }
     // --- mantener la pantalla encendida
     if (!demo && awake.supported) {
@@ -78,8 +80,51 @@ export function createAvisos({ tools, sound, watch, awake, store, demo }) {
       u.root.append(el('section', 'tl-g', null, el('h3', '', T`Mientras esperas`), u.wk.row, u.wst,
         el('p', 'pf-n', T`Con una tx en espera y la página a la vista, la pantalla no se apaga sola: así el móvil no congela la página y el aviso llega. Gasta batería como tenerla encendida (en un móvil, del orden de un 10 % por hora con brillo medio). Si la bloqueas tú, deja de valer.`)));
     }
-    u.root.append(el('p', 'pf-n av-push', T`Para que llegue con el móvil bloqueado y la app cerrada haría falta un servidor de avisos (push) que vigilara tu tx por ti. Live·Blocks no lo tiene: tus txs no salen de tu navegador.`));
+    // --- con la app cerrada (Web Push): opcional y tx a tx
+    if (!demo && push) {
+      u.pst = el('p', 'av-st'); u.pst.setAttribute('aria-live', 'polite');
+      u.pme = btn('fw-a', T`Ver lo que guarda de mí`, T`Pregunta al servidor de avisos (en un sobre sellado) qué tiene guardado de este navegador`);
+      u.pme.onclick = () => showMe();
+      u.pwipe = btn('fw-a', T`Borrar todo del servidor de avisos`, T`Borra tus txs del servidor de avisos y anula la suscripción de este navegador`);
+      u.pwipe.onclick = () => wipePush();
+      u.pr = el('p', 'av-r'); u.pr.setAttribute('role', 'status'); u.pr.hidden = true;
+      const list = el('ul', 'av-pl');
+      for (const line of push.privacy()) list.append(el('li', '', line));
+      u.pdet = el('details', 'av-pd', null, el('summary', '', T`Qué sale y quién lo ve`), list);
+      u.pdet.hidden = !push.supported;
+      u.root.append(el('section', 'tl-g av-push', null, el('h3', '', T`Con la app cerrada`), u.pst, el('div', 'fw-acts', null, u.pme, u.pwipe), u.pr, u.pdet,
+        el('p', 'pf-n', T`Sin activarlo, tus txs no salen de tu navegador: el aviso solo llega mientras la app esté abierta.`)));
+    }
     return u;
+  }
+  // «Lo que el relé guarda de mí»: su respuesta, tal cual, en una frase (y la huella de tu endpoint
+  // calculada aquí, para que veas que es la misma).
+  async function showMe() {
+    if (!ui?.pr) return;
+    ui.pme.disabled = true;
+    say(ui.pr, T`Preguntando…`);
+    const r = await push.me();
+    if (!ui?.pr) return;
+    ui.pme.disabled = false;
+    if (!r.ok) { say(ui.pr, whyText(r), 'ko'); update(); return; }
+    if (r.none) { say(ui.pr, T`El servidor de avisos no guarda nada de este navegador.`, 'ok'); update(); return; }
+    const at = ms => fmtShort(Math.floor(ms / 1000));
+    say(ui.pr, [T`Guarda, y nada más:`,
+      r.n === 1 ? T`1 tx, como huella con clave (no el txid), hasta el ${at(r.x1)};` : T`${r.n} txs, como huellas con clave (no los txids), hasta entre el ${at(r.x0)} y el ${at(r.x1)};`,
+      r.q ? T`${r.q} confirmada(s) con el aviso esperando a salir (ya cifrado para ti);` : '',
+      T`tu suscripción push de ${r.svc} (huella ${r.fp}${r.fp && r.fp === r.mine ? T`, la misma que la de este navegador` : ''});`,
+      T`creada hacia el ${at(r.c)}.`].filter(Boolean).join(' '), 'ok');
+  }
+  async function wipePush() {
+    if (!ui?.pr) return;
+    ui.pwipe.disabled = true;
+    say(ui.pr, T`Borrando…`);
+    const r = await push.wipe();
+    if (!ui?.pr) return;
+    ui.pwipe.disabled = false;
+    say(ui.pr, r.ok ? T`✓ Borrado: el servidor de avisos ya no guarda nada tuyo y este navegador ha anulado su suscripción.`
+      : T`El servidor de avisos no responde: este navegador ya ha anulado su suscripción (no te llegará nada) y lo que guardaba se borra solo en 72 h como mucho.`, r.ok ? 'ok' : 'ko');
+    update();
   }
 
   async function testSound(turnOn) {
@@ -149,6 +194,15 @@ export function createAvisos({ tools, sound, watch, awake, store, demo }) {
           : pm === 'granted' ? T`✓ Permitidas: cuando se confirme una tx que sigues y no estés mirando la página, saldrá una notificación.`
             : permHelp(pm), n.on ? 'ok' : n.want ? 'ko' : '');
     }
+    if (ui.pst) {
+      const n = push.count;
+      say(ui.pst, push.installFirst ? T`En iPhone y iPad hace falta la app en la pantalla de inicio (iOS 16.4 o posterior): Compartir → Añadir a pantalla de inicio, ábrela desde ahí y actívalo en cada tx que sigues.`
+        : !push.supported ? T`Este navegador no puede recibir avisos con la app cerrada.`
+          : n ? T`✓ Activado en ${push.device} para ${n} ${n === 1 ? T`tx` : T`txs`}, a través de ${push.host}.`
+            : push.active ? T`Activado en ${push.device}, sin txs pendientes.`
+              : T`Apagado. Se activa tx a tx: Siguiendo → «Avisarme aunque cierre la app». Hasta entonces no sale nada.`, n ? 'ok' : '');
+      ui.pwipe.hidden = ui.pme.hidden = !push.supported || !push.active;
+    }
     if (ui.wk) {
       press(ui.wk, awake.on ? 1 : 0);
       say(ui.wst, !awake.on ? '' : awake.held ? T`✓ Activa: la pantalla no se apagará sola mientras esperas.` : awake.err ? T`No se pudo: ${awake.err}` : T`Se activará mientras sigas una tx que espera, con la página a la vista.`, awake.held ? 'ok' : awake.err ? 'ko' : '');
@@ -166,7 +220,40 @@ export function createAvisos({ tools, sound, watch, awake, store, demo }) {
     get summary() {
       const st = sound.status(), n = watch.notify;
       return [st === 'ready' ? T`sonido listo` : st === 'blocked' ? T`sonido en espera` : T`sin sonido`,
-        !demo && n.want ? (n.on ? T`avisos sí` : T`avisos sin permiso`) : ''].filter(Boolean).join(' · ');
+        !demo && n.want ? (n.on ? T`avisos sí` : T`avisos sin permiso`) : '', !demo && push?.count ? T`con la app cerrada: ${push.count}` : ''].filter(Boolean).join(' · ');
     },
   };
+}
+
+// «Tu propio servidor de avisos» (Herramientas → Ajustes → Preferencias): la dirección https y la huella
+// de la clave de un relé que controles tú. Solo aquí, a mano: nunca por la URL de la página.
+export function relayPref(push) {
+  const own = push.own;
+  const field = (label, input) => el('label', 'pf-f', null, el('span', '', label), input);
+  const url = el('input', 'fw-n'); url.type = 'url'; url.placeholder = 'https://avisos.example.org'; url.value = own?.url || ''; url.autocomplete = 'off'; url.spellcheck = false; url.maxLength = 200;
+  const fp = el('input', 'fw-n'); fp.type = 'text'; fp.placeholder = '2d49 c6fd 8160 f6ef …'; fp.value = own ? showFp(own.fp) : ''; fp.autocomplete = 'off'; fp.spellcheck = false; fp.maxLength = 60;
+  const use = btn('fw-a', T`Usar este`, T`Comprueba que en esa dirección hay un servidor de avisos con esa huella y lo usa desde ahora`);
+  const back = btn('fw-a', T`Volver al oficial`);
+  const res = el('p', 'av-r'); res.setAttribute('role', 'status'); res.hidden = true;
+  back.hidden = !own;
+  use.onclick = async () => {
+    use.disabled = true; say(res, T`Comprobando…`);
+    const r = await push.setOwn(url.value, fp.value);
+    use.disabled = false;
+    say(res, r.ok ? T`✓ Desde ahora, los avisos con la app cerrada pasan por ${push.host} (con su clave fijada). Lo que tuvieras en el anterior se ha borrado.` : whyText(r), r.ok ? 'ok' : 'ko');
+    back.hidden = !push.own;
+    res.scrollIntoView?.({ block: 'nearest' });
+  };
+  back.onclick = async () => {
+    back.disabled = true;
+    await push.setOwn('');
+    back.disabled = false; back.hidden = true; url.value = ''; fp.value = '';
+    say(res, T`✓ De vuelta al servidor oficial (${push.host}). Lo que tuvieras en el tuyo se ha borrado.`, 'ok');
+    res.scrollIntoView?.({ block: 'nearest' });
+  };
+  const d = el('details', 'pf-own', null, el('summary', '', T`Tu propio servidor de avisos`),
+    el('p', 'pf-n', T`Opcional, para quien monta su propio relé (relay/ de este proyecto). Verá lo mismo que el oficial: los txids que actives y la suscripción push de este navegador. La huella de su clave la imprime «node server.mjs keys» en tu servidor; sin ella no se usa. Cambiarlo borra lo que tuvieras en el anterior.`),
+    field(T`Dirección (https)`, url), field(T`Huella de la clave`, fp), el('div', 'fw-acts', null, use, back), res);
+  d.open = !!own;
+  return d;
 }
