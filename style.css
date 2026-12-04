@@ -696,6 +696,11 @@ main:has(#toast:not([hidden])) #guide{opacity:.1}     /* cae un bloque: el aviso
 .g-flow u{width:5px;height:5px;border-top:1.5px solid var(--or);border-right:1.5px solid var(--or);transform:rotate(45deg);text-decoration:none}
 #guide .keys{margin-top:11px;padding-top:9px;border-top:1px solid var(--line);font:10.5px var(--sans);color:var(--mute);display:flex;flex-wrap:wrap;gap:3px 5px;align-items:center}
 #guide .keys kbd{margin-left:5px}#guide .keys kbd:first-child{margin-left:0}
+#guide-keys{margin-left:auto;border:0;background:none;color:var(--dim);font:600 10.5px var(--sans);padding:2px 0;text-decoration:underline;text-underline-offset:3px}#guide-keys:hover,#guide-keys:focus-visible{color:var(--or);outline:none}
+/* hoja de atajos (Herramientas → Ajustes, o desde la guía) */
+.ks{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;align-items:center;padding:4px 8px 10px}
+.ks dt{display:flex;gap:8px;justify-content:flex-end;white-space:nowrap}.ks dt span{display:flex;gap:3px}.ks kbd{font-size:11px;padding:1px 6px;min-width:22px;text-align:center}
+.ks dd{margin:0;font:12.5px/1.35 var(--sans);color:var(--dim)}
 #guide .x{position:absolute;right:6px;top:4px;background:none;border:0;color:var(--dim);font-size:20px;line-height:1;width:30px;height:30px;border-radius:7px}
 #guide .x:hover{color:var(--or)}
 

@@ -497,6 +497,20 @@ function showGuide(open, remember = !open) {
 }
 showGuide(!kiosk && !store.get('lb.guide') && innerWidth >= 760 && !params.has('tx'), false);   // nunca a la vez que una tx
 $('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
+// Atajos de teclado: la lista entera, en Herramientas (y desde la guía). Solo donde hay teclado.
+const KEYS = [
+  ['/', 'Buscar una tx o un bloque'], ['Ctrl K', 'Herramientas, con filtro'], ['← →', 'Bloque anterior o siguiente'],
+  ['Tab  ↑ ↓ ← →', 'Recorrer las txs'], ['↵', 'Abrir la tx señalada'], ['P', 'Pausar o volver a lo vivo'],
+  ['I', 'Informe del bloque'], ['K', 'Modo pantalla'], ['F', 'Pantalla completa'], ['?', 'Cómo leerlo'],
+  ['↓ ↑', 'Recientes, en el buscador'], ['Esc', 'Cerrar o quitar el resaltado'],
+];
+const hasKeys = matchMedia('(hover:hover) and (pointer:fine)');
+function keysView() {
+  const dl = el('dl', 'ks');
+  for (const [k, what] of KEYS) dl.append(el('dt', '', null, ...k.split('  ').map(g => el('span', '', null, ...g.split(' ').map(x => el('kbd', '', x))))), el('dd', '', what));
+  return dl;
+}
+$('guide-keys').onclick = () => { showGuide(false); tools.open(); tools.show('Atajos de teclado', keysView()); };
 // Modo aprender (learn.js): apagado no deja nada en el DOM; lb.learn solo existe si está encendido
 const stDt = id => $(id)?.closest('.st')?.querySelector('dt') ?? null;
 learn = createLearn({
@@ -2096,6 +2110,7 @@ tools = createTools({
           run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.blocked ? 'El navegador tiene bloqueadas las notificaciones de esta página.' : 'Sin permiso, sin aviso.'); }) }] },
       { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
+      hasKeys.matches && { label: 'Atajos de teclado', keep: true, run: () => tools.show('Atajos de teclado', keysView()) },
       { label: 'Copiar diagnóstico', note: 'sin datos personales', run: copyDiag },
       !demo && !kLock && { label: 'Copia de seguridad', options: [
         { label: 'Guardar', act: true, run: backupSave, title: 'Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)' },
