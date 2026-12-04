@@ -9,6 +9,7 @@ import { createAdvisor } from './advisor.js';
 import { createAlerts } from './alerts.js';
 import { createTrend } from './trend.js';
 import { createWatch } from './watch.js';
+import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
 import { createReport } from './report.js';
 import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
@@ -286,15 +287,19 @@ function cfgSync() {
   if (!bkTouched) cfgBk.checked = own ? custom && autoBackup : (custom || backupPref !== '0');
   const same = v === PUBLIC_API;                      // mempool.space no puede respaldarse a sí mismo
   cfgBk.disabled = same; if (same) cfgBk.checked = false;
-  $('cfg-res').replaceChildren(); testing++;
+  $('cfg-res').replaceChildren(); $('cfg-diag').hidden = true; testing++;
 }
 // Estado de la conexión de ahora (no de lo que se escribe abajo): se refresca mientras el diálogo
 // está abierto. La altura se compara con el otro servidor solo si el respaldo está activado: con
 // él apagado no se pregunta a nadie más.
 let peerInfo, peerAt = 0, peerOn = false, stateTimer = 0;
+// «Qué ve tu servidor»: se pinta al desplegarlo y se pone al día mientras siga abierto
+const sees = createSees($('cfg-seen'), { demo });
+$('cfg-sees').addEventListener('toggle', () => { if ($('cfg-sees').open) sees(); });
 const cmpBtn = el('button', 'cmp', 'Comparar'); cmpBtn.type = 'button'; cmpBtn.title = 'Pregunta la altura al respaldo (una petición a mempool.space)';
 cmpBtn.onclick = () => { peerOn = true; cfgState(); };
 function cfgState() {
+  if ($('cfg-sees').open) sees();
   if (demo) return;
   const h = src.health(), set = (id, cls, t, more, node) => {
     const d = $(id), key = `${cls}|${t}|${more}|${!!node}`;
@@ -319,7 +324,8 @@ function cfgState() {
 $('settings').onclick = () => {
   cfgUrl.value = demo || !custom ? '' : base; bkTouched = false; cfgBad(false); cfgSync();
   $('cfg-state').hidden = demo; peerInfo = undefined; peerAt = 0; peerOn = false; cfgState();
-  clearInterval(stateTimer); if (!demo) stateTimer = setInterval(cfgState, 1000);
+  clearInterval(stateTimer); stateTimer = setInterval(cfgState, 1000);
+  $('cfg-node').open = $('cfg-sees').open = false;
   cfg.showModal(); cfgUrl.select();
 };
 cfgUrl.addEventListener('input', () => { cfgBad(false); cfgSync(); });
@@ -335,13 +341,15 @@ $('cfg-wipe').onclick = () => {
 $('cfg-test').onclick = async () => {
   const res = $('cfg-res'), raw = cfgUrl.value.trim(), url = raw ? parseApi(raw) : DEFAULT_API, my = ++testing;
   if (!url) { cfgBad(true); cfgUrl.focus(); return; }
-  res.className = ''; res.textContent = 'Probando…';
+  res.className = ''; res.textContent = 'Probando…'; $('cfg-diag').hidden = true;
   const r = await probeServer(url);
   if (my !== testing) return;                          // cambió la URL o se cerró el diálogo mientras tanto
   res.className = r.ok && r.ws ? 'ok' : r.ok ? 'warn' : 'ko';
   res.replaceChildren(...(r.ok
     ? [el('b', '', r.ws ? '✓' : '!'), ` ${nf.format(r.ms)} ms · bloque ${nf.format(r.height)} · WebSocket ${r.ws ? '✓' : '✗'}`]
     : [el('b', '', '✗'), ' ' + r.error]));
+  const why = diagnose(r, url, location.origin);       // causa probable y cómo arreglarlo (plegado)
+  $('cfg-diag').replaceChildren(why || ''); $('cfg-diag').hidden = !why;
 };
 // clic fuera del diálogo (en el fondo): cancelar
 cfg.addEventListener('click', ev => {

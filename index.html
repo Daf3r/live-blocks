@@ -39,6 +39,7 @@
 <link rel="modulepreload" href="src/tools.js">
 <link rel="modulepreload" href="src/advisor.js">
 <link rel="modulepreload" href="src/watch.js">
+<link rel="modulepreload" href="src/node.js">
 <link rel="modulepreload" href="src/card.js">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -178,12 +179,25 @@
     <p id="cfg-err" class="err" role="alert" hidden>URL no válida: solo <code>https://</code> (o <code>http://localhost</code>).</p>
     <label class="sw" title="Si el principal no responde, se usa mempool.space hasta que vuelva"><input id="cfg-backup" type="checkbox" role="switch"><i aria-hidden="true"></i><span>Respaldo <b>mempool.space</b></span><small id="cfg-hint">si el principal falla</small></label>
     <p class="test"><button id="cfg-test" type="button">Probar conexión</button><output id="cfg-res" for="cfg-url" aria-live="polite"></output></p>
+    <div id="cfg-diag" class="diag" hidden></div>
     <div class="acts">
       <button value="demo" formnovalidate>Demo</button>
       <button value="default" formnovalidate title="Principal por defecto y respaldo activado">Restaurar</button>
       <button value="cancel" formnovalidate>Cancelar</button>
       <button value="save" class="primary">Guardar</button>
     </div>
+    <details id="cfg-node" class="more">
+      <summary>Conecta tu nodo</summary>
+      <ol class="steps">
+        <li>Ten un mempool propio (viene en Umbrel, Start9, RaspiBlitz…) al que tu navegador llegue por <code>https://</code>. En este mismo equipo vale <code>http://localhost</code>.</li>
+        <li>Pega su dirección arriba, en «Tu propio mempool», y pulsa «Probar conexión». Si falla, te digo la causa probable.</li>
+        <li>Si sale ✓, pulsa «Guardar». Desde entonces solo tu nodo ve lo que consultas: el respaldo queda apagado salvo que lo enciendas.</li>
+      </ol>
+    </details>
+    <details id="cfg-sees" class="more">
+      <summary>Qué ve tu servidor</summary>
+      <div id="cfg-seen" class="see"></div>
+    </details>
     <p class="priv">El servidor al que consultas ve lo que buscas. Sin cookies ni rastreo: tus ajustes se quedan en tu navegador. <button id="cfg-wipe" type="button">Borrar mis datos locales</button></p>
     <p class="about"><a href="https://github.com/Daf3r/live-blocks/issues" target="_blank" rel="noopener noreferrer" title="Ideas y fallos: se abre GitHub en otra pestaña">Sugerencias ↗</a><span id="cfg-ver" title="Versión de live-blocks"></span></p>
   </form>

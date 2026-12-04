@@ -553,7 +553,7 @@ dialog .sw input:focus-visible+i{outline:2px solid var(--or);outline-offset:2px}
 dialog .sw input:disabled+i{opacity:.4}
 dialog .sw b{font-weight:600}
 dialog .sw small{color:var(--mute);font-size:11.5px;margin-left:auto}
-dialog .test{display:flex;align-items:center;gap:10px;margin:14px 0 0;min-height:30px}
+dialog .test{display:flex;align-items:center;gap:10px;margin:14px 0 0;min-height:30px}#cfg-test{flex:0 0 auto;white-space:nowrap}
 dialog output{font:11.5px var(--mono);color:var(--dim);min-width:0;overflow-wrap:anywhere}
 dialog output.ok b{color:var(--ok)}dialog output.warn b{color:var(--amb)}dialog output.ko,dialog output.ko b{color:#ff9a8c}
 dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
@@ -561,6 +561,39 @@ dialog .acts>:first-child{margin-right:auto}
 dialog button{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:7px 12px;font:600 12px var(--sans)}
 dialog button:hover{border-color:var(--or)}
 dialog .primary{background:var(--or);border-color:var(--or);color:#120800}
+/* ⚙: lo plegado («Conecta tu nodo», «Qué ve tu servidor») y el diagnóstico de «Probar conexión» */
+dialog .more{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+dialog .more+.more{margin-top:12px}
+dialog .more summary{display:flex;align-items:center;gap:7px;width:max-content;position:relative;font:700 11.5px var(--sans);color:var(--dim);cursor:pointer;list-style:none;border-radius:4px}
+dialog .more summary::-webkit-details-marker{display:none}
+dialog .more summary::before{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .2s}
+dialog .more[open] summary::before{transform:rotate(45deg) translate(-1px,-1px)}
+dialog .more summary:hover,dialog .more[open] summary{color:var(--or2)}
+dialog .steps{margin:10px 0 0;padding-left:20px;font-size:12.5px;line-height:1.5;color:var(--fg)}
+dialog .steps li{margin-top:6px;padding-left:2px}dialog .steps li::marker{color:var(--or);font:700 11px var(--mono)}
+.see{font-size:12px;line-height:1.45}
+.see-p{margin:10px 0 0;color:var(--dim)}
+.see-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:14px 0 0;font:inherit}
+.see-h b{font:700 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--fg)}
+.see-h span{font:600 11px var(--mono);color:var(--or2)}
+.see-h small{flex-basis:100%;font-size:11.5px;color:var(--mute)}
+.see-l,.see-k{list-style:none;margin:7px 0 0;padding:0}
+.see-l{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.see-l li{display:grid;grid-template-columns:1fr auto;gap:1px 10px;padding:7px 10px;background:#0c0b0a}
+.see-l li+li{border-top:1px solid var(--line)}
+.see-w{min-width:0;color:var(--fg)}
+.see-w i{font:normal 600 10px var(--sans);color:var(--or);border:1px solid rgba(247,147,26,.4);border-radius:99px;padding:0 6px;margin-left:7px;white-space:nowrap}
+.see-l b{font:600 11.5px var(--mono);color:var(--dim)}
+.see-l code{grid-column:1/-1;font:10.5px var(--mono);color:var(--mute);overflow-wrap:anywhere;white-space:pre-wrap}
+.see-k li{position:relative;padding-left:14px;margin-top:4px;color:var(--dim)}
+.see-k li::before{content:"";position:absolute;left:2px;top:.6em;width:5px;height:5px;border-radius:50%;background:var(--ok)}
+.see-n{margin:10px 0 0;font-size:11.5px;color:var(--mute)}
+.diag{margin-top:10px;padding:10px 12px;border:1px solid rgba(255,179,71,.3);border-left:3px solid var(--or2);border-radius:8px;background:rgba(255,179,71,.05);font-size:12px;line-height:1.5;color:var(--dim)}
+.diag[hidden]{display:none}
+.diag p{margin:0}.diag b{color:var(--or2);font-weight:700}
+.diag .more{margin-top:8px;padding-top:8px;border-top-color:rgba(255,179,71,.18)}
+.diag .more p{margin-top:8px;color:var(--fg)}
+.diag pre{margin:8px 0 0;padding:9px 10px;border-radius:6px;background:#070707;border:1px solid var(--line);font:10.5px/1.5 var(--mono);color:var(--dim);white-space:pre-wrap;overflow-wrap:anywhere}
 dialog .priv{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--mute);line-height:1.5}
 dialog .priv button{background:none;border:0;padding:0;font:inherit;color:var(--dim);text-decoration:underline;text-underline-offset:2px}
 dialog .priv button:hover{color:var(--or)}
@@ -948,8 +981,8 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
    es un ::after invisible centrado en el control; donde hay vecinos pegados crece hacia el lado libre. */
 :root{--hit:24px}
 @media (pointer:coarse){:root{--hit:44px}.rep .x{top:8px;right:8px}}
-:where(#blk-rep,#blk-img,#back,.pool,.cmp,#cfg-wipe,.about a,#txv-id,.tx-more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button){position:relative}
-:where(#blk-rep,#blk-img,#back,.pool,.cmp,#cfg-wipe,.about a,#txv-id,.tx-more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button)::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--hit));height:max(100%,var(--hit));transform:translate(-50%,-50%)}
+:where(#blk-rep,#blk-img,#back,.pool,.cmp,#cfg-wipe,.about a,#txv-id,.tx-more summary,dialog .more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button){position:relative}
+:where(#blk-rep,#blk-img,#back,.pool,.cmp,#cfg-wipe,.about a,#txv-id,.tx-more summary,dialog .more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button)::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--hit));height:max(100%,var(--hit));transform:translate(-50%,-50%)}
 #blk-prev::after{left:auto;right:-1px;transform:translateY(-50%)}      /* ‹ y › están pegados: una crece a la izquierda, la otra a la derecha */
 #blk-next::after{left:-1px;transform:translateY(-50%)}
 .blockl .acts,.blockl .acts .r{display:contents}      /* solo agrupan en móvil */

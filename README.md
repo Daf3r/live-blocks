@@ -180,7 +180,18 @@ Habla con cualquier servidor con la API de **mempool.space** (REST + WebSocket).
   en ⚙: si falla, verás un aviso con el botón «Usar mempool.space», pero no se conmuta a tus espaldas.
 
 En ⚙ también puedes **probar la conexión** (latencia medida desde tu navegador, altura y si abre el
-WebSocket), restaurar los valores por defecto y borrar tus datos locales.
+WebSocket), restaurar los valores por defecto y borrar tus datos locales. Y, plegados:
+
+- **Conecta tu nodo**: tres pasos para usar tu propio mempool. Si «Probar conexión» falla, dice la
+  causa **probable** (el navegador no da el motivo, así que se deduce): contenido mixto, falta de
+  CORS, certificado o servidor que no contesta, pantalla de acceso, dirección equivocada o WebSocket
+  que no pasa; con cómo arreglarlo y un fragmento de nginx o Caddy marcado como ejemplo. Para
+  distinguir «no hay CORS» de «no hay nadie», al fallar la prueba se repite una vez sin leer la
+  respuesta; siempre a la dirección que escribiste y solo al pulsar el botón.
+- **Qué ve tu servidor**: lo que esta página ha pedido desde que la abriste, separado en principal,
+  respaldo, «Mirar más allá» y «Probar conexión», con cuántas veces y si la consulta lleva un txid
+  o una dirección; y lo que nunca sale de tu navegador. El recuento vive solo en memoria y solo
+  guarda la forma de la ruta (`/api/tx/:id`), nunca el txid ni la dirección.
 
 ### Cuándo se conmuta
 
@@ -289,6 +300,8 @@ reorgs, timeouts y errores en español.
   cosa tuya.
 - **Nada interno del nodo**: «Probar conexión» muestra altura, latencia y WebSocket; no se consultan
   versión, peers ni rutas de administración.
+- **Abrir ⚙ no pide nada**: ni «Qué ve tu servidor» ni «Conecta tu nodo» hacen consultas; solo
+  «Probar conexión» (a la dirección que escribes) y «Comparar» (al respaldo), con tu clic.
 - Las peticiones van sin credenciales ni `Referer`.
 
 ## Seguridad
@@ -348,6 +361,7 @@ Antes de desplegar tu propia copia:
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
+- `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas
 - `src/scene.js` – lienzo: maquetado del mempool por lotes y animaciones
