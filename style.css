@@ -966,6 +966,7 @@ dialog .about a{color:var(--dim);text-decoration:underline;text-underline-offset
 .txv{position:absolute;top:10px;bottom:10px;right:10px;width:min(420px,calc(100% - 20px));z-index:6;display:flex;flex-direction:column;outline:none;overflow:hidden;
   font-family:var(--sans);background:linear-gradient(180deg,rgba(var(--w1),.97),rgba(var(--r2),.975) 30%);border:1px solid var(--line2);border-radius:14px;
   box-shadow:0 0 0 1px rgba(247,147,26,.14),0 30px 80px rgba(0,0,0,.8),0 0 70px rgba(247,147,26,.1);backdrop-filter:blur(12px)}
+@media (min-width:761px){main.vw .txv{bottom:var(--vb)}main.vw .tlp{max-height:calc(100% - 8px - var(--vb))}main.vw .rep{top:10px;bottom:auto;max-height:calc(100% - 10px - var(--vb))}}      /* tableta de pie: el cubo, que va abajo, queda a la vista */
 .txv::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--or) 25%,var(--or3) 50%,var(--or) 75%,transparent)}
 .txv.left{right:auto;left:10px}
 .txv.in{animation:txvIn .5s cubic-bezier(.16,1,.3,1)}

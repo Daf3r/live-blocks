@@ -557,6 +557,9 @@ scene.onLayout = L => {
   fitLabels(L.labels.block.w);
   $('rec').style.setProperty('--bx', L.labels.block.x + 'px'); $('pz').style.setProperty('--bx', L.labels.block.x + 'px');       // el aviso de vídeo acaba donde empieza el rótulo del bloque
   fitBlockSub?.();
+  // vertical ancho (tableta de pie): los paneles de la derecha (tx, Informe, Herramientas) acaban encima del cubo, no sobre él
+  { const m = $('scene').closest('main'), vb = Math.round(scene.H - L.block.y + 18), vw = L.vertical && !kiosk && innerWidth / pageZoom > 760 && scene.H - vb >= 380;
+    m.classList.toggle('vw', vw); if (vw) m.style.setProperty('--vb', vb + 'px'); }
   const box = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   Object.assign($('thermo').style, { top: L.pool.y + 'px', height: L.pool.h + 'px' });
   box($('pool-empty'), L.pool);
