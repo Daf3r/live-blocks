@@ -8,6 +8,7 @@ const POOL_MAX = 9000;          // txs sin confirmar que guardamos como máximo
 const MAX_PIXELS = 16e6;        // tope del lienzo (px físicos): pantallas enormes en HiDPI bajan de densidad antes que de fps
 const COINBASE = '#ffffff';
 const OUT_ALPHA = 0.34;         // txs fuera del próximo bloque estimado: atenuadas (las grandes, más: dimOf)
+const CAN_FILTER = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
 const THREAD = 9000;           // ms que dura el hilo de una tx seguida al entrar en su bloque
 const BEAT = 800;               // ms mínimos entre dos lotes de cambios del mempool: entre uno y otro, quieto
 const TRAIL = [[0.045, 0.30, 0.86], [0.10, 0.16, 0.72], [0.17, 0.07, 0.58]];  // [retraso, alfa, escala]
@@ -930,7 +931,7 @@ export class Scene {
         e.fee = t.fee; e.vsize = t.vsize; e.value = t.value; e.rate = t.rate; e.col = feeCss(t.rate); if (t.flags != null) e.flags = t.flags;
         e.fromPool = true; fromPool++;
         // una tx que sigues entra en el bloque: un hilo une unos segundos su sitio en la cola con el del bloque
-        if (this.stars.includes(t.txid) && e.vis) this.threads.push({ e, x0: e.x, y0: e.y, t: performance.now() });
+        if (this.stars.includes(t.txid) && e.vis) this.threads.push({ e, x0: e.x, y0: e.y, t: performance.now(), pk: this.lastPack });
       } else {
         // bloque que no se anima (arranque, historial, reintento): si alguna de sus txs seguía
         // dibujada en el mempool, ya está confirmada y se va de él
@@ -1101,8 +1102,9 @@ export class Scene {
     else if (this.frontier && !this.flight && !reduceMotion.matches && now - (this.fRest || 0) > 6500) this.fLight = now;
 
     // velo del resaltado: entra tras una pausa corta sobre la misma zona y sale al apartar el puntero
-    const hE = this.hoverEnt || this.selEnt, hT = hE && !this.flight && (this.hv > 0 || now - this.hovAt > 350) ? 1 : 0;
+    const hE = this.hoverEnt || this.selEnt, hT = hE && !this.flight && (this.hv > 0 || now - this.hovAt > 450) ? 1 : 0;
     if (this.hv !== hT) this.hv = reduceMotion.matches ? hT : hT ? Math.min(1, this.hv + dt * 7) : Math.max(0, this.hv - dt * 5);
+    if (hE) this.hvIn = hE.where === 'block' ? 'block' : 'pool';
     const hMoving = this.hv !== hT || (hE && !this.hv && !this.flight);
     const busy = this.dirty || hMoving || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
@@ -1197,6 +1199,17 @@ export class Scene {
     c.globalAlpha = 1;
   }
 
+  // Al señalar una tx, las demás de su panel (solo ese: mempool o bloque) pierden color y un punto
+  // de luz, sin ennegrecerse: su fee se sigue leyendo. Se aplica al pintar la capa cacheada del
+  // panel. Donde el lienzo no sabe filtrar (Safari antiguo), baja la opacidad.
+  dimOn(c, which) {
+    const k = this.hvIn === which ? this.hv : 0;
+    if (k <= 0.01) return false;
+    if (CAN_FILTER) c.filter = `saturate(${Math.round(100 - 48 * k)}%) brightness(${Math.round(100 - 22 * k)}%)`; else c.globalAlpha = 1 - 0.4 * k;
+    return true;
+  }
+  dimOff(c) { if (CAN_FILTER) c.filter = 'none'; c.globalAlpha = 1; }
+
   // Capa cacheada: si nada se mueve, se reutiliza el bitmap en vez de repintar miles de txs.
   withLayer(L, cacheable, render) {
     if (!cacheable) { L.valid = false; render(this.ctx, 0, 0); return; }
@@ -1221,7 +1234,9 @@ export class Scene {
     c.setTransform(1, 0, 0, 1, 0, 0);
 
     const clipPool = x => { x.save(); x.beginPath(); x.rect(Math.floor(P.x * d) - 1, Math.floor(P.y * d) - 1, Math.ceil(P.w * d) + 2, Math.ceil(P.h * d) + 2); x.clip(); };
+    const dimP = this.dimOn(c, 'pool');
     this.withLayer(this.layers.pool, true, x => { clipPool(x); this.renderEnts(x, this.poolArr, 'pool', false, true); x.restore(); });
+    if (dimP) this.dimOff(c);
     if (this.poolMovers.length || this.fading.length || this.dust.length) {
       clipPool(c);
       if (this.fading.length) this.renderEnts(c, this.fading);
@@ -1248,7 +1263,9 @@ export class Scene {
       this.renderEnts(B.ctx, this.landed, 'block', 2, false, true);
       this.landed.length = 0;
     }
+    const dimB = !this.reveal && this.dimOn(c, 'block');
     this.drawBlock(c, now, B.ox, B.oy, true);
+    if (dimB) this.dimOff(c);
     if (this.blockMovers.length) this.renderEnts(c, this.blockMovers, 'block');
     if (this.flyers.length) this.drawFlyers(c);
 
@@ -1525,11 +1542,7 @@ export class Scene {
       c.lineWidth = w; c.strokeStyle = col; c.strokeRect(e.x - r, e.y - r, 2 * r, 2 * r);
     };
     const hv = this.hv, he = this.hoverEnt || this.selEnt;
-    if (hv > 0.01) {                                     // el resto, atenuado: un velo y la tx señalada otra vez encima
-      const P = this.poolRect, S = this.box;
-      c.fillStyle = `rgba(5,5,5,${0.38 * hv})`;
-      if (P) c.fillRect(P.x - 1, P.y - 1, P.w + 2, P.h + 2);
-      if (S) c.fillRect(S.x, S.y, S.w, S.h);
+    if (hv > 0.01) {                                     // el resto de su panel va atenuado (dimOn): ella, otra vez encima, entera
       if (he && he.vis && !he.dead && he.a > 0.05) { const h = he.s / 2; c.fillStyle = he.col; c.fillRect(he.x - h, he.y - h, he.s, he.s); }
     }
     if (this.ring) {
@@ -1579,8 +1592,10 @@ export class Scene {
       c.save(); c.globalAlpha = k; c.lineCap = 'round';
       for (const [w, col] of [[3.5, 'rgba(0,0,0,0.7)'], [1.25, '#f7931a']]) {
         c.lineWidth = w; c.strokeStyle = col;
-        c.beginPath(); c.moveTo(th.x0, th.y0); c.lineTo(e.x, e.y); c.stroke();
-        c.beginPath(); c.arc(th.x0, th.y0, 4, 0, 6.2832); c.stroke();
+        // curva suave (Bézier cuadrática), combada hacia arriba
+        const dx = e.x - th.x0, dy = e.y - th.y0, len = Math.hypot(dx, dy), sg = dx >= 0 ? 1 : -1;
+        c.beginPath(); c.moveTo(th.x0, th.y0); c.quadraticCurveTo((th.x0 + e.x) / 2 + sg * (dy / len) * len * 0.18, (th.y0 + e.y) / 2 - sg * (dx / len) * len * 0.18, e.x, e.y); c.stroke();
+        if (this.lastPack === th.pk) { c.beginPath(); c.arc(th.x0, th.y0, 4, 0, 6.2832); c.stroke(); }      // el aro de origen, solo mientras la cola no se ha reordenado
       }
       c.restore();
     }

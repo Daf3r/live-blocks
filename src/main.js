@@ -2077,7 +2077,6 @@ tools = createTools({
       { label: kiosk ? 'Salir del modo pantalla' : 'Modo pantalla', note: kiosk ? '' : 'inmersivo', kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? 'Salir de pantalla' : 'Modo pantalla', on: kiosk } },
       canFull && { label: document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa', kbd: 'f', run: toggleFull },
       pip.supported && !kLock && { label: pip.open ? 'Cerrar la ventana flotante' : 'Ventana flotante', note: pip.open ? '' : 'siempre encima', run: () => pip.toggle() },
-      !kLock && { label: paused ? 'Volver a lo vivo' : 'Pausar la escena', note: paused ? 'en pausa' : 'para mirar con calma', kbd: 'p', run: () => setPause(!paused) },
       kiosk && { label: 'Bloquear la pantalla', note: 'solo mirar · Esc sale', run: () => setKiosk(true, true) },
       { label: 'Color', options: [
         { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },
@@ -2095,6 +2094,8 @@ tools = createTools({
         { label: 'No', on: !learn.on, run: () => learn.set(false) },
         { label: 'Sí', on: learn.on, run: () => learn.set(true), title: 'Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica' }] },
       { label: 'Glosario', note: 'los términos, en una frase', keep: true, run: () => tools.show('Glosario', learn.glossary()) }] },
+    !kLock && { title: 'En vivo', tab: 'acc', items: [
+      { label: paused ? 'Volver a lo vivo' : 'Pausar la escena', note: paused ? 'en pausa' : 'para mirar con calma', kbd: 'p', run: () => setPause(!paused) }] },
     { title: 'Bloque', tab: 'acc', items: [
       { label: 'Informe', note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report' } },
       { label: 'Comparar con otro bloque', off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: 'Comparar' } }] },

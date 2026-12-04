@@ -151,7 +151,7 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   las marcas y la hora que el servidor ya manda en cada tx de la plantilla y de cada bloque: ni una
   petición. Si tu servidor no manda marcas, solo queda la espera (y se dice). O un **tramo de fee**,
   en la leyenda. Uno cada vez; `Esc` o «Restablecer» lo quitan. El tooltip de cada tx dice sus marcas.
-- **Pausar la escena** (Ver, o `P`): lo que llega (txs, cambios de la plantilla, bloques) espera y la
+- **Pausar la escena** (Acciones, o `P`): lo que llega (txs, cambios de la plantilla, bloques) espera y la
   escena se queda quieta para mirarla; las cifras de arriba y la tira de bloques siguen al día. Un
   aviso «En pausa · +N bloques» con **Volver a lo vivo** la pone al día (el último bloque, con su
   animación). Como mucho 10 minutos. No se graba vídeo en pausa.
