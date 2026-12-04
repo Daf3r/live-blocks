@@ -1653,11 +1653,15 @@ const headerEl = document.querySelector('header'), statsEl = document.querySelec
 // (el nombre del servidor es lo primero que se pliega: queda en el tooltip de ⚙ y en Herramientas;
 // mientras se usa el respaldo no se pliega nunca)
 const FOLD = [headerEl, $('api-label'), statsEl.querySelector('.p3'), $('tagline'), statsEl.querySelector('.p2'), $('st-moscow')];
-let fitQueued = false;
+let fitQueued = false, fitW = -1;
 function fitHeader() {
   fitQueued = false;
+  // Con el mismo ancho de ventana, lo primero que se aprieta (márgenes y nombre del servidor) no se
+  // vuelve a soltar: si no, la cabecera bailaba unos píxeles cada vez que una cifra ganaba un dígito.
+  const W = headerEl.clientWidth, keep = W === fitW ? FOLD.slice(0, 2).filter(el => el.classList.contains('fold')) : [];
+  fitW = W;
   headerEl.classList.remove('wrap');
-  for (const el of FOLD) el.classList.remove('fold');
+  for (const el of FOLD) el.classList.toggle('fold', keep.includes(el));
   if (narrow.matches) return;                      // en móvil las cifras se desplazan en horizontal
   const fits = () => statsEl.scrollWidth <= statsEl.clientWidth + 1;
   const fold = () => {
@@ -1666,7 +1670,7 @@ function fitHeader() {
     // vuelve lo plegado que quepa, de lo más a lo menos importante
     for (let i = FOLD.length - 1; i >= 0; i--) {
       const el = FOLD[i];
-      if (!el.classList.contains('fold')) continue;
+      if (!el.classList.contains('fold') || keep.includes(el)) continue;
       el.classList.remove('fold');
       if (!fits()) el.classList.add('fold');
     }
