@@ -133,7 +133,7 @@ export class Scene {
       // más pequeño y con su etiqueta al lado si cabe; el mempool lleva su propia escala
       // (más grande), la mayor con la que le cabe el próximo bloque entero y algo de cola.
       const w = W - 2 * PAD, top = LABEL + TICK_V, avail = H - top - GAP_V - D - PAD;
-      const area = Math.min(w - D, 300, Math.max(Math.min(96, avail * 0.4), avail * 0.31));
+      const area = Math.min(w - D, 300, Math.max(Math.min(96, avail * 0.4), avail * 0.36));      // el cubo, algo más de un tercio del alto
       const side = w - area - D - 12 >= 150;
       cell = area / BLOCK_COLS;
       this.slot = { x: side ? W - PAD - D - area : (W - area - D) / 2, y: H - PAD - area, w: area, h: area };
