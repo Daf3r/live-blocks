@@ -1,10 +1,12 @@
 // Servicios FALSOS y locales para probar el relé sin tocar nada real: un nodo mempool mínimo (las 4
 // rutas que usa el relé) y un servicio push que descifra lo que recibe con la clave privada del
-// «navegador». No es un test (vive fuera de tests/*.mjs); lo usan relay-life, relay-load y la prueba
-// en el navegador.
+// «navegador». Y op(): una operación sellada con el código de la web (src/seal.js). No es un test
+// (vive fuera de tests/*.mjs); lo usan relay-life, relay-load y la prueba en el navegador.
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { webcrypto } from 'node:crypto';
 import { b64u, decrypt, jwtVerify } from '../../relay/push.mjs';
+import { seal } from '../../src/seal.js';
 
 export const rid = () => crypto.randomBytes(32).toString('hex');
 const listen = srv => new Promise(r => srv.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${srv.address().port}`)));
@@ -115,17 +117,32 @@ export async function fakePush({ vapidKey } = {}) {
 }
 
 // Petición HTTP mínima al relé (con el Origin y la IP de Cloudflare que se quieran).
-export function call(base, method, path, { body, origin = 'https://live-blocks.polarzero.dev', secret, ip, headers = {} } = {}) {
+export function call(base, method, path, { body, origin = 'https://live-blocks.polarzero.dev', ip, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
-    const data = body === undefined ? null : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-    const h = { ...(origin && { origin }), ...(secret && { authorization: 'Bearer ' + secret }), ...(ip && { 'cf-connecting-ip': ip }),
-      ...(data && { 'content-type': 'application/json', 'content-length': data.length }), ...headers };
+    const bin = Buffer.isBuffer(body) || body instanceof Uint8Array;
+    const data = body === undefined ? null : bin ? Buffer.from(body) : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+    const h = { ...(origin && { origin }), ...(ip && { 'cf-connecting-ip': ip }),
+      ...(data && { 'content-type': bin ? 'application/octet-stream' : 'application/json', 'content-length': data.length }), ...headers };
     const req = http.request(base + path, { method, headers: h, agent: false }, res => {
       const c = [];
       res.on('data', x => c.push(x));
-      res.on('end', () => { const t = Buffer.concat(c).toString(); let j = null; try { j = JSON.parse(t); } catch { /* vacío */ } resolve({ status: res.statusCode, headers: res.headers, json: j, text: t }); });
+      res.on('end', () => { const raw = Buffer.concat(c), t = raw.toString(); let j = null; try { j = JSON.parse(t); } catch { /* vacío o binario */ } resolve({ status: res.statusCode, headers: res.headers, json: j, text: t, raw }); });
     });
     req.on('error', reject);
     req.end(data);
   });
+}
+
+// Una operación sellada, como la hace la app: con src/seal.js (WebCrypto, el código de la web) contra
+// el relé (node:crypto). Devuelve la respuesta HTTP y, si vino sellada, lo de dentro en `in`.
+export const nonce = () => crypto.randomBytes(16).toString('base64url');
+const random = n => webcrypto.getRandomValues(new Uint8Array(n));
+export async function op(base, sealPub, msg, { t, n, origin, ip, headers, tamper } = {}) {
+  const inner = { v: 1, t: t ?? Math.floor(Date.now() / 1000), n: n ?? nonce(), ...msg };
+  const { body, open } = await seal(new Uint8Array(Buffer.from(sealPub, 'base64url')), inner, { subtle: webcrypto.subtle, random });
+  if (tamper) tamper(body);
+  const r = await call(base, 'POST', '/v1/op', { body: Buffer.from(body), origin, ip, headers });
+  r.sent = Buffer.from(body);
+  if (r.status === 200) r.in = await open(new Uint8Array(r.raw));
+  return r;
 }

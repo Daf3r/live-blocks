@@ -1,62 +1,71 @@
 // node --test tests/relay-life.test.mjs — el relé de avisos de principio a fin, con un nodo mempool
-// FALSO y un servicio push FALSO, ambos locales: suscribirse, ver el bloque, enviar el aviso cifrado y
-// firmado, borrarlo todo después, caducar a las 72 h, borrar a mano, límites, ritmo por IP, nodo
-// caído, reorganizaciones de la cadena y reinicio. Nada sale de 127.0.0.1.
+// FALSO y un servicio push FALSO, ambos locales, y la app hablando como la de verdad: con sobres
+// sellados por src/seal.js. Suscribirse, ver el bloque, enviar el aviso cifrado y firmado, borrarlo
+// todo después, caducar a las 72 h, borrar a mano, «lo que guarda de mí», límites, ritmo por IP,
+// repeticiones, nodo caído, reorganizaciones y reinicio. Nada sale de 127.0.0.1.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { createRelay } from '../relay/server.mjs';
 import { genVapid, PAD } from '../relay/push.mjs';
-import { fakeNode, fakePush, call, rid } from './helpers/relay-fakes.mjs';
+import { genSeal, REQ_LEN, RES_LEN } from '../relay/seal.mjs';
+import { fakeNode, fakePush, call, op, rid, nonce } from './helpers/relay-fakes.mjs';
 
 const ORIGIN = 'https://live-blocks.polarzero.dev', H = 3600e3;
 
 async function setup(t, over = {}) {
-  const vapid = genVapid(), node = await fakeNode(), push = await fakePush({ vapidKey: vapid.publicKey });
+  const vapid = genVapid(), sealKey = genSeal(), node = await fakeNode(), push = await fakePush({ vapidKey: vapid.publicKey });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lb-relay-'));
   let T = 1_800_000_000_000;
   const clock = { now: () => T, add: ms => { T += ms; } };
-  const opts = { stateDir: dir, vapid, mempool: node.url, now: clock.now, auto: false, lookup: null,
+  const opts = { stateDir: dir, vapid, seal: [sealKey], tagKey: crypto.randomBytes(32), mempool: node.url, now: clock.now, auto: false, lookup: null,
     endpointCheck: u => (typeof u === 'string' && u.startsWith(push.url + '/p/') && u.length < 200 ? u : null), ...over };
   let relay = createRelay(opts);
   const base = `http://127.0.0.1:${(await relay.listen(0, '127.0.0.1')).port}`;
-  const env = { node, push, dir, clock, vapid, base, opts, get relay() { return relay; } };
-  env.restart = async () => { await relay.close(); relay = createRelay(opts); env.base = `http://127.0.0.1:${(await relay.listen(0, '127.0.0.1')).port}`; };
-  env.subscribe = (s, tx, extra = {}) => call(env.base, 'POST', '/v1/sub', { body: { sub: { endpoint: s.endpoint, keys: s.keys }, tx }, ...extra });
+  const env = { node, push, dir, clock, vapid, sealKey, base, opts, get relay() { return relay; } };
+  env.restart = async (more = {}) => { await relay.close(); relay = createRelay({ ...opts, ...more }); env.base = `http://127.0.0.1:${(await relay.listen(0, '127.0.0.1')).port}`; };
+  env.op = (msg, extra = {}) => op(env.base, sealKey.pub, msg, { t: Math.floor(T / 1000), ...extra });
+  env.subscribe = (s, tx, { secret, ...extra } = {}) => env.op({ op: 'sub', tx, e: s.endpoint, p: s.keys.p256dh, a: s.keys.auth, vk: vapid.publicKey, ...(secret && { s: secret }) }, extra);
+  env.me = (secret, extra) => env.op({ op: 'me', s: secret }, extra);
   env.block = async () => { assert.equal(await relay.poll(), true, 'el relé ve el bloque'); await relay.flush(); };
+  env.disk = async () => { await relay.save(); return fs.readFileSync(path.join(dir, 'state.json'), 'utf8'); };
   t.after(async () => { await relay.close(); await node.close(); await push.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   return env;
 }
 const pending = (env, n = 1) => Array.from({ length: n }, () => { const tx = rid(); env.node.mempool.add(tx); return tx; });
 
-test('clave, salud, CORS y cabeceras: solo el origen de la web, nada en caché', async t => {
+test('claves públicas, salud, CORS y cabeceras: solo el origen de la web, nada en caché', async t => {
   const env = await setup(t);
   const k = await call(env.base, 'GET', '/v1/key', { origin: null });
   assert.equal(k.status, 200);
-  assert.equal(k.json.key, env.vapid.publicKey);
+  assert.deepEqual(k.json, { v: 1, seal: [env.sealKey.pub], vapid: env.vapid.publicKey });
   assert.equal(k.headers['cache-control'], 'no-store');
   assert.equal(k.headers['x-content-type-options'], 'nosniff');
+  assert.equal(k.headers['referrer-policy'], 'no-referrer');
   assert.equal(k.headers['access-control-allow-origin'], undefined, 'sin Origin no hay CORS');
   assert.deepEqual((await call(env.base, 'GET', '/v1/health')).json, { ok: true });
-  const pre = await call(env.base, 'OPTIONS', '/v1/sub', { headers: { 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,content-type' } });
+  const pre = await call(env.base, 'OPTIONS', '/v1/op', { headers: { 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' } });
   assert.equal(pre.status, 204);
   assert.equal(pre.headers['access-control-allow-origin'], ORIGIN);
-  assert.match(pre.headers['access-control-allow-methods'], /POST/);
-  assert.match(pre.headers['access-control-allow-headers'], /Authorization/);
+  assert.equal(pre.headers['access-control-allow-methods'], 'GET, POST');
+  assert.equal(pre.headers['access-control-allow-headers'], 'Content-Type', 'ni Authorization: el secreto va dentro del sobre');
   assert.equal(pre.headers.vary, 'Origin');
   assert.equal(pre.headers['access-control-allow-credentials'], undefined, 'sin cookies ni credenciales');
   for (const origin of ['https://evil.example', 'http://localhost:8000', 'null']) {
-    const r = await call(env.base, 'OPTIONS', '/v1/sub', { origin, headers: { 'access-control-request-method': 'POST' } });
+    const r = await call(env.base, 'OPTIONS', '/v1/op', { origin, headers: { 'access-control-request-method': 'POST' } });
     assert.equal(r.status, 403, origin);
     assert.equal(r.headers['access-control-allow-origin'], undefined);
     assert.equal((await call(env.base, 'GET', '/v1/key', { origin })).status, 403);
   }
   const s = env.push.sub(), tx = pending(env)[0];
-  assert.equal((await env.subscribe(s, tx, { origin: null })).status, 403, 'suscribirse exige el Origin de la web');
+  assert.equal((await env.subscribe(s, tx, { origin: null })).status, 403, 'operar exige el Origin de la web');
+  assert.equal((await call(env.base, 'GET', '/v1/op')).status, 405);
   assert.equal((await call(env.base, 'GET', '/nada')).status, 404);
+  assert.equal((await call(env.base, 'GET', '/v1/sub')).status, 404, 'la API sin sellar ya no existe');
   assert.equal((await call(env.base, 'PUT', '/v1/key')).status, 405);
 });
 
@@ -68,29 +77,85 @@ test('localhost solo si se pide (DEV_LOCALHOST) para probar en local', async t =
   assert.equal((await call(env.base, 'GET', '/v1/key', { origin: 'http://localhost.evil.example' })).status, 403);
 });
 
-test('ciclo completo: suscribirse, bloque, aviso cifrado y firmado, y no queda nada guardado', async t => {
+test('el sobre, visto desde en medio: mismo tamaño, misma ruta y 200 sea lo que sea; nada en claro', async t => {
+  const env = await setup(t, { maxSubs: 1 });
+  const s = env.push.sub(), [tx, tx2] = pending(env, 2);
+  const runs = [await env.subscribe(s, tx), await env.subscribe(env.push.sub(), tx2), await env.me('x'.repeat(43)), await env.op({ op: 'del', s: 'y'.repeat(43), tx }), await env.op({ op: 'wipe', s: 'z'.repeat(43) })];
+  assert.deepEqual(runs.map(r => r.in.s), [200, 503, 404, 404, 200], 'dentro: alta, lleno, no existe, no existe, borrado');
+  for (const r of runs) {
+    assert.equal(r.status, 200, 'fuera, siempre 200');
+    assert.equal(r.sent.length, REQ_LEN);
+    assert.equal(r.raw.length, RES_LEN);
+    assert.equal(r.headers['content-type'], 'application/octet-stream');
+    for (const leak of [tx, tx2, s.endpoint, s.keys.p256dh, '"sub"', '"me"']) {
+      assert.ok(!r.sent.includes(leak) && !r.raw.includes(leak), 'ni el txid, ni el endpoint, ni la operación');
+    }
+  }
+  assert.match(runs[0].in.secret, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(!runs[0].raw.includes(runs[0].in.secret), 'el secreto vuelve sellado');
+});
+
+test('sobres malos: tipo, tamaño, manipulado, para otra clave, repetido, reloj fuera', async t => {
+  const env = await setup(t);
+  const s = env.push.sub(), [tx] = pending(env);
+  const msg = { op: 'sub', tx, e: s.endpoint, p: s.keys.p256dh, a: s.keys.auth, vk: env.vapid.publicKey };
+  const good = await env.op({ op: 'wipe', s: 'q'.repeat(43) });
+  assert.equal((await call(env.base, 'POST', '/v1/op', { body: good.sent, headers: { 'content-type': 'text/plain' } })).status, 415);
+  assert.equal((await call(env.base, 'POST', '/v1/op', { body: good.sent.subarray(0, 1000) })).json.error, 'seal', 'tamaño distinto');
+  const big = await call(env.base, 'POST', '/v1/op', { body: Buffer.concat([good.sent, Buffer.alloc(10)]) });
+  assert.equal(big.status, 413);
+  for (const at of [0, 3, 20, 80, 200, REQ_LEN - 1]) {
+    const r = await env.op(msg, { tamper: b => { b[at] ^= 1; } });
+    assert.equal(r.status, 400, `byte ${at} cambiado`);
+    assert.match(r.json.error, /^(seal|kid)$/);
+  }
+  const other = await op(env.base, genSeal().pub, msg, { t: Math.floor(env.clock.now() / 1000) });
+  assert.equal(other.status, 400); assert.equal(other.json.error, 'kid', 'sellado para otra clave');
+  // repetido: el mismo sobre, byte a byte
+  const once = await env.subscribe(s, tx);
+  assert.equal(once.in.s, 200);
+  const again = await call(env.base, 'POST', '/v1/op', { body: once.sent });
+  assert.equal(again.status, 409); assert.equal(again.json.error, 'replay');
+  // el mismo nonce en otro sobre, también
+  const n = nonce();
+  assert.equal((await env.me(once.in.secret, { n })).status, 200);
+  assert.equal((await env.op({ op: 'me', s: once.in.secret }, { n })).status, 409);
+  // reloj: fuera de ±120 s se dice (sellado) la hora del relé, y nada cambia
+  const late = await env.op({ op: 'wipe', s: once.in.secret }, { t: Math.floor(env.clock.now() / 1000) - 121 });
+  assert.equal(late.in.s, 400); assert.equal(late.in.error, 'clock'); assert.equal(late.in.now, Math.floor(env.clock.now() / 1000));
+  assert.equal(env.relay.stats().subs, 1, 'un sobre viejo no borra nada');
+  assert.equal((await env.op({ op: 'nada', s: once.in.secret })).in.error, 'op');
+  assert.equal((await env.op({ op: 'me', s: 'corto' })).in.error, 'bad_secret');
+  // la clave VAPID con la que se suscribió el navegador tiene que ser la del relé
+  const vk = await env.subscribe(env.push.sub(), pending(env)[0], {});
+  assert.equal(vk.in.s, 200);
+  const bad = await env.op({ ...msg, tx: pending(env)[0], e: env.push.sub().endpoint, vk: genVapid().publicKey });
+  assert.equal(bad.in.error, 'vapid', 'alguien cambió la clave VAPID por el camino');
+});
+
+test('ciclo completo: suscribirse, bloque, aviso cifrado y firmado; en disco, ni un txid', async t => {
   const env = await setup(t);
   const s = env.push.sub(), [tx, other] = pending(env, 2);
   const r = await env.subscribe(s, tx, { ip: '203.0.113.7', headers: { 'user-agent': 'Mozilla/5.0 (iPhone) Prueba' } });
-  assert.equal(r.status, 200, r.text);
-  assert.match(r.json.secret, /^[A-Za-z0-9_-]{43}$/);
-  assert.deepEqual(r.json.txs, [tx]);
+  assert.equal(r.in.s, 200, JSON.stringify(r.in));
+  assert.equal(r.in.n, 1);
   assert.equal(env.node.hits.status, 1, 'al suscribir, una consulta: ¿ya estaba confirmada?');
-  await env.relay.save();
-  const file = path.join(env.dir, 'state.json'), raw = fs.readFileSync(file, 'utf8');
+  const raw = await env.disk(), file = path.join(env.dir, 'state.json');
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
-  assert.ok(raw.includes(tx) && raw.includes(s.endpoint));
-  // (el único 127.0.0.1 es el del servicio push falso, dentro del endpoint)
-  for (const leak of ['203.0.113.7', 'Mozilla', 'iPhone', r.json.secret, ORIGIN]) assert.ok(!raw.includes(leak), `no guarda ${leak}`);
+  assert.ok(raw.includes(s.endpoint), 'el endpoint sí (sin él no se puede enviar)');
+  assert.ok(!raw.includes(tx), 'el txid, no');
+  assert.ok(raw.includes(env.relay.tagOf(tx)), 'su etiqueta (HMAC con la clave del relé)');
+  assert.notEqual(env.relay.tagOf(tx), crypto.createHash('sha256').update(tx).digest('base64url'), 'no es un hash simple');
+  for (const leak of ['203.0.113.7', 'Mozilla', 'iPhone', r.in.secret, ORIGIN]) assert.ok(!raw.includes(leak), `no guarda ${leak}`);
   assert.ok(!raw.split(s.endpoint).join('').includes('127.0.0.1'), 'ni la IP de la conexión');
-  assert.deepEqual(Object.keys(JSON.parse(raw).subs[0]).sort(), ['a', 'c', 'e', 'id', 'p', 't'], 'por suscripción: endpoint, claves, txs, creada');
-  assert.equal(JSON.parse(raw).subs[0].c % H, 0, 'la fecha de creación, redondeada a la hora');
+  const j = JSON.parse(raw);
+  assert.deepEqual(Object.keys(j.subs[0]).sort(), ['a', 'c', 'e', 'id', 'p', 't'], 'por suscripción: endpoint, claves, txs, creada');
+  assert.deepEqual(Object.keys(j.subs[0].t[0]).sort(), ['g', 'x'], 'por tx: etiqueta y caducidad');
+  assert.equal(j.subs[0].c % H, 0, 'la fecha de creación, redondeada a la hora');
 
-  // un bloque sin ella: nada
   env.node.mine([other], 50);
   await env.block();
-  assert.equal(env.push.got.length, 0);
-  // el bloque con ella: un aviso
+  assert.equal(env.push.got.length, 0, 'un bloque sin ella: nada');
   const blk = env.node.mine([tx], 300);
   await env.block();
   assert.equal(env.push.got.length, 1);
@@ -105,23 +170,33 @@ test('ciclo completo: suscribirse, bloque, aviso cifrado y firmado, y no queda n
   assert.equal(g.jwt?.aud, env.push.url, 'JWT VAPID válido, para el origen del servicio push');
   assert.equal(g.jwt.sub, 'https://live-blocks.polarzero.dev');
   assert.ok(g.jwt.exp * 1000 - Date.now() <= 24 * H);
-  // y después: la tx y la suscripción, borradas
-  assert.equal(env.relay.stats().subs, 0);
-  assert.equal((await call(env.base, 'GET', '/v1/sub', { secret: r.json.secret })).status, 404);
-  await env.relay.save();
-  assert.ok(!fs.readFileSync(file, 'utf8').includes(tx), 'ni rastro en disco');
-  // otro bloque: no se repite
+  assert.equal(env.relay.stats().subs, 0, 'después: la tx y la suscripción, borradas');
+  assert.equal((await env.me(r.in.secret)).in.s, 404);
+  const after = await env.disk();
+  assert.ok(!after.includes(s.endpoint) && !after.includes(env.relay.tagOf(tx)), 'ni rastro en disco');
   env.node.mine([], 10);
   await env.block();
-  assert.equal(env.push.got.length, 1);
+  assert.equal(env.push.got.length, 1, 'otro bloque: no se repite');
+});
+
+test('«lo que el relé guarda de mí»: exactamente el registro, y nada más', async t => {
+  const env = await setup(t);
+  const s = env.push.sub(), [a, b] = pending(env, 2);
+  const { secret } = (await env.subscribe(s, a)).in;
+  env.clock.add(2 * H);
+  await env.subscribe(s, b, { secret });
+  const me = (await env.me(secret)).in;
+  const T0 = 1_800_000_000_000;
+  assert.deepEqual(me, { s: 200, n: 2, x0: T0 + 72 * H, x1: T0 + 74 * H, c: Math.floor(T0 / H) * H, q: 0, svc: '127.0.0.1',
+    fp: crypto.createHash('sha256').update(s.endpoint).digest('hex').slice(0, 8) });
+  assert.equal((await env.me('w'.repeat(43))).in.s, 404, 'con otro secreto, nada');
 });
 
 test('ya confirmada al suscribir: se dice y no se guarda nada', async t => {
   const env = await setup(t);
   const tx = pending(env)[0], blk = env.node.mine([tx]);
   const r = await env.subscribe(env.push.sub(), tx);
-  assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { confirmed: true, h: blk.h });
+  assert.deepEqual(r.in, { s: 200, confirmed: true, h: blk.h });
   assert.equal(env.relay.stats().subs, 0);
   assert.equal(env.relay.stats().txids, 0);
 });
@@ -130,7 +205,7 @@ test('vigilancia por bloques: 50 personas con la misma tx son una entrada y el b
   const env = await setup(t, { createsPerHour: 1000, perMin: 1000 });
   const [tx] = pending(env);
   const subs = Array.from({ length: 50 }, () => env.push.sub());
-  for (const s of subs) assert.equal((await env.subscribe(s, tx)).status, 200);
+  for (const s of subs) assert.equal((await env.subscribe(s, tx)).in.s, 200);
   assert.equal(env.node.hits.status, 1, 'la misma tx: una sola consulta, para la primera');
   assert.equal(env.relay.stats().txids, 1);
   await env.relay.poll();                                  // primera vez: la punta
@@ -141,10 +216,9 @@ test('vigilancia por bloques: 50 personas con la misma tx son una entrada y el b
   assert.equal(env.push.got.length, 50);
   assert.ok(env.push.got.every(g => g.msg?.tx === tx));
   assert.ok(env.push.peak <= 8, `como mucho 8 envíos a la vez (${env.push.peak})`);
-  // sin bloque nuevo: solo la punta
   const b2 = env.node.total();
   await env.relay.poll();
-  assert.equal(env.node.total() - b2, 1);
+  assert.equal(env.node.total() - b2, 1, 'sin bloque nuevo: solo la punta');
 });
 
 test('sin nada que vigilar, el relé no pregunta nada al nodo', async t => {
@@ -158,7 +232,7 @@ test('el servicio push dice 410/404: la suscripción entera se borra', async t =
   for (const code of [410, 404]) {
     const s = env.push.sub(), [a, b] = pending(env, 2);
     const r = await env.subscribe(s, a);
-    await env.subscribe(s, b, { secret: r.json.secret });
+    await env.subscribe(s, b, { secret: r.in.secret });
     env.push.status(s.id, code);
     env.node.mine([a]);
     await env.block();
@@ -167,7 +241,7 @@ test('el servicio push dice 410/404: la suscripción entera se borra', async t =
   }
 });
 
-test('429/5xx: reintenta con espera (y respeta Retry-After); 4xx: no insiste', async t => {
+test('429/5xx: reintenta con espera (y respeta Retry-After), con el aviso ya cifrado en disco; 4xx: no insiste', async t => {
   const env = await setup(t);
   const s = env.push.sub(), [tx] = pending(env);
   await env.subscribe(s, tx);
@@ -176,6 +250,10 @@ test('429/5xx: reintenta con espera (y respeta Retry-After); 4xx: no insiste', a
   env.node.mine([tx]);
   await env.block();
   assert.equal(env.push.got.length, 1);
+  const raw = await env.disk(), q = JSON.parse(raw).subs[0].t[0];
+  assert.ok(!raw.includes(tx), 'esperando a salir, tampoco hay txid en disco');
+  assert.equal(Buffer.from(q.m, 'base64url').length, 86 + PAD + 16, 'el aviso, ya cifrado para el navegador');
+  await env.restart();                                     // y sobrevive a un reinicio
   await env.relay.flush();
   assert.equal(env.push.got.length, 1, 'no reintenta antes de tiempo');
   env.clock.add(60e3); await env.relay.flush();
@@ -188,15 +266,15 @@ test('429/5xx: reintenta con espera (y respeta Retry-After); 4xx: no insiste', a
   assert.equal(env.push.got.length, 2, 'segundo reintento: 60 s');
   env.clock.add(30e3); await env.relay.flush();
   assert.equal(env.push.got.length, 3);
+  assert.deepEqual(env.push.got[2].msg, env.push.got[0].msg, 'el mismo aviso, tras el reinicio');
   assert.equal(env.relay.stats().subs, 0, 'entregado: borrado');
-  // un 403 (p. ej. clave VAPID que no casa) no se reintenta
   const s2 = env.push.sub(), [tx2] = pending(env);
   await env.subscribe(s2, tx2);
   env.push.status(s2.id, 403);
   env.node.mine([tx2]);
   await env.block();
   env.clock.add(H); await env.relay.flush();
-  assert.equal(env.push.got.filter(g => g.id === s2.id).length, 1);
+  assert.equal(env.push.got.filter(g => g.id === s2.id).length, 1, 'un 403 (p. ej. VAPID que no casa) no se reintenta');
   assert.equal(env.relay.stats().txids, 0);
 });
 
@@ -219,11 +297,9 @@ test('SSRF: el relé no sigue redirecciones del servicio push', async t => {
 test('con la política de verdad, un endpoint que no es de un servicio push conocido no entra', async t => {
   const env = await setup(t, { endpointCheck: undefined });
   const s = env.push.sub(), [tx] = pending(env);
-  const r = await env.subscribe(s, tx);
-  assert.equal(r.status, 400);
-  assert.equal(r.json.error, 'bad_endpoint');
-  const r2 = await call(env.base, 'POST', '/v1/sub', { body: { sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/abcdefghijklmnopqrstu', keys: s.keys }, tx } });
-  assert.equal(r2.status, 200, 'uno de FCM sí');
+  assert.equal((await env.subscribe(s, tx)).in.error, 'bad_endpoint');
+  const r2 = await env.subscribe({ endpoint: 'https://fcm.googleapis.com/fcm/send/abcdefghijklmnopqrstu', keys: s.keys }, tx);
+  assert.equal(r2.in.s, 200, 'uno de FCM sí');
 });
 
 test('caduca a las 72 h: la tx y la suscripción se borran solas', async t => {
@@ -231,72 +307,67 @@ test('caduca a las 72 h: la tx y la suscripción se borran solas', async t => {
   const s = env.push.sub(), [a, b] = pending(env, 2);
   const r = await env.subscribe(s, a);
   env.clock.add(24 * H);
-  await env.subscribe(s, b, { secret: r.json.secret });
+  await env.subscribe(s, b, { secret: r.in.secret });
   env.clock.add(48 * H - 1000); env.relay.expire();
   assert.equal(env.relay.stats().txids, 2);
   env.clock.add(2000); env.relay.expire();
-  assert.deepEqual((await call(env.base, 'GET', '/v1/sub', { secret: r.json.secret })).json, { txs: [b] }, 'la primera caducó; la segunda, aún no');
+  assert.equal((await env.me(r.in.secret)).in.n, 1, 'la primera caducó; la segunda, aún no');
   env.clock.add(24 * H); env.relay.expire();
   assert.equal(env.relay.stats().subs, 0);
-  await env.relay.save();
-  assert.equal(JSON.parse(fs.readFileSync(path.join(env.dir, 'state.json'), 'utf8')).subs.length, 0);
+  assert.equal(JSON.parse(await env.disk()).subs.length, 0);
 });
 
-test('borrar: una tx («Dejar de avisar»), todo («Borrar mis datos») y con un secreto que no vale', async t => {
+test('borrar: una tx («Dejar de avisar»), todo («Borrar todo») y con un secreto que no vale', async t => {
   const env = await setup(t);
   const s = env.push.sub(), [a, b] = pending(env, 2);
-  const { secret } = (await env.subscribe(s, a)).json;
-  assert.deepEqual((await env.subscribe(s, b, { secret })).json, { txs: [a, b] });
-  assert.equal((await call(env.base, 'DELETE', `/v1/sub/${a}`, { secret: 'x'.repeat(43) })).status, 404);
-  assert.equal((await call(env.base, 'DELETE', `/v1/sub/${a}`, { secret, origin: null })).status, 403);
-  assert.deepEqual((await call(env.base, 'DELETE', `/v1/sub/${a}`, { secret })).json, { txs: [b], gone: false });
-  assert.deepEqual((await call(env.base, 'DELETE', `/v1/sub/${b}`, { secret })).json, { txs: [], gone: true }, 'sin txs, la suscripción desaparece');
+  const { secret } = (await env.subscribe(s, a)).in;
+  assert.equal((await env.subscribe(s, b, { secret })).in.n, 2);
+  assert.equal((await env.op({ op: 'del', s: 'x'.repeat(43), tx: a })).in.s, 404);
+  assert.equal((await env.op({ op: 'del', s: secret, tx: a }, { origin: null })).status, 403);
+  assert.deepEqual((await env.op({ op: 'del', s: secret, tx: a })).in, { s: 200, n: 1, gone: false });
+  assert.deepEqual((await env.op({ op: 'del', s: secret, tx: b })).in, { s: 200, n: 0, gone: true }, 'sin txs, la suscripción desaparece');
   assert.equal(env.relay.stats().subs, 0);
-  const { secret: s2 } = (await env.subscribe(s, a)).json;
-  assert.equal((await call(env.base, 'DELETE', '/v1/sub', { secret: s2 })).status, 204);
+  const { secret: s2 } = (await env.subscribe(s, a)).in;
+  assert.deepEqual((await env.op({ op: 'wipe', s: s2 })).in, { s: 200, had: true });
   assert.equal(env.relay.stats().subs, 0);
-  assert.equal((await call(env.base, 'DELETE', '/v1/sub', { secret: s2 })).status, 204, 'idempotente y sin decir si existía');
+  assert.deepEqual((await env.op({ op: 'wipe', s: s2 })).in, { s: 200, had: false }, 'idempotente');
   env.node.mine([a, b]);
   await env.block();
   assert.equal(env.push.got.length, 0, 'borrado de verdad: ningún aviso');
+  assert.ok(!(await env.disk()).includes(s.endpoint));
 });
 
 test('el mismo navegador sin su secreto (borró sus datos): lo viejo se sustituye, no se duplica', async t => {
   const env = await setup(t);
   const s = env.push.sub(), [a, b] = pending(env, 2);
-  const one = (await env.subscribe(s, a)).json.secret, two = (await env.subscribe(s, b)).json.secret;
+  const one = (await env.subscribe(s, a)).in.secret, two = (await env.subscribe(s, b)).in.secret;
   assert.notEqual(one, two);
   assert.equal(env.relay.stats().subs, 1);
-  assert.equal((await call(env.base, 'GET', '/v1/sub', { secret: one })).status, 404);
-  assert.deepEqual((await call(env.base, 'GET', '/v1/sub', { secret: two })).json, { txs: [b] });
+  assert.equal((await env.me(one)).in.s, 404);
+  assert.equal((await env.me(two)).in.n, 1);
 });
 
-test('límites: 20 txs por suscripción, tope de suscripciones y de txids (503), cuerpo y formato', async t => {
+test('límites: 20 txs por suscripción, tope de suscripciones y de txids, formato', async t => {
   const env = await setup(t, { maxSubs: 3, maxTxids: 25 });
   const s = env.push.sub(), txs = pending(env, 21);
-  const { secret } = (await env.subscribe(s, txs[0])).json;
-  for (const tx of txs.slice(1, 20)) assert.equal((await env.subscribe(s, tx, { secret })).status, 200);
-  const r = await env.subscribe(s, txs[20], { secret });
-  assert.equal(r.status, 400); assert.equal(r.json.error, 'too_many');
+  const { secret } = (await env.subscribe(s, txs[0])).in;
+  for (const tx of txs.slice(1, 20)) assert.equal((await env.subscribe(s, tx, { secret })).in.s, 200);
+  assert.deepEqual((await env.subscribe(s, txs[20], { secret })).in, { s: 400, error: 'too_many' });
   await env.subscribe(env.push.sub(), txs[20]);
   await env.subscribe(env.push.sub(), pending(env)[0]);
-  const full = await env.subscribe(env.push.sub(), pending(env)[0]);
-  assert.equal(full.status, 503); assert.equal(full.json.error, 'full'); assert.equal(full.headers['retry-after'], '3600');
+  assert.deepEqual((await env.subscribe(env.push.sub(), pending(env)[0])).in, { s: 503, error: 'full' });
   const env2 = await setup(t, { maxTxids: 2 });
   await env2.subscribe(env2.push.sub(), pending(env2)[0]);
   const shared = pending(env2)[0];
   await env2.subscribe(env2.push.sub(), shared);
-  assert.equal((await env2.subscribe(env2.push.sub(), pending(env2)[0])).status, 503, 'tope de txids distintas');
-  assert.equal((await env2.subscribe(env2.push.sub(), shared)).status, 200, 'una ya vigilada no suma');
-  const ok = { sub: { endpoint: env2.push.sub().endpoint, keys: env2.push.sub().keys }, tx: pending(env2)[0] };
-  const big = await call(env2.base, 'POST', '/v1/sub', { body: { ...ok, pad: 'x'.repeat(5000) } });
-  assert.equal(big.status, 413);
-  assert.equal((await call(env2.base, 'POST', '/v1/sub', { body: '{"sub":' })).status, 400);
-  assert.equal((await call(env2.base, 'POST', '/v1/sub', { body: ok, headers: { 'content-type': 'text/plain' } })).status, 415);
-  assert.equal((await call(env2.base, 'POST', '/v1/sub', { body: { ...ok, tx: 'AB'.repeat(32) } })).json.error, 'bad_txid');
-  assert.equal((await call(env2.base, 'POST', '/v1/sub', { body: { ...ok, sub: { ...ok.sub, keys: { ...ok.sub.keys, p256dh: 'BAAA' } } } })).json.error, 'bad_keys');
-  const off = Buffer.from(ok.sub.keys.p256dh, 'base64url'); off[64] ^= 1;
-  assert.equal((await call(env2.base, 'POST', '/v1/sub', { body: { ...ok, sub: { ...ok.sub, keys: { ...ok.sub.keys, p256dh: off.toString('base64url') } } } })).json.error, 'bad_keys', 'punto fuera de la curva');
+  assert.equal((await env2.subscribe(env2.push.sub(), pending(env2)[0])).in.s, 503, 'tope de txids distintas');
+  assert.equal((await env2.subscribe(env2.push.sub(), shared)).in.s, 200, 'una ya vigilada no suma');
+  const k = env2.push.sub();
+  assert.equal((await env2.subscribe(k, 'AB'.repeat(32))).in.error, 'bad_txid');
+  assert.equal((await env2.subscribe({ endpoint: k.endpoint, keys: { ...k.keys, p256dh: 'BAAA' } }, shared)).in.error, 'bad_keys');
+  const off = Buffer.from(k.keys.p256dh, 'base64url'); off[64] ^= 1;
+  assert.equal((await env2.subscribe({ endpoint: k.endpoint, keys: { ...k.keys, p256dh: off.toString('base64url') } }, shared)).in.error, 'bad_keys', 'punto fuera de la curva');
+  await assert.rejects(op(env2.base, env2.sealKey.pub, { op: 'sub', pad: 'x'.repeat(2000) }), /largo/, 'lo que no cabe en el sobre, ni se envía');
 });
 
 test('ritmo por IP en memoria (la de Cloudflare, solo si llega por el proxy local)', async t => {
@@ -309,10 +380,9 @@ test('ritmo por IP en memoria (la de Cloudflare, solo si llega por el proxy loca
   const env2 = await setup(t, { perMin: 3, ipHeader: '' });
   for (let i = 0; i < 3; i++) await call(env2.base, 'GET', '/v1/key', { ip: `198.51.100.${i + 10}` });
   assert.equal((await call(env2.base, 'GET', '/v1/key', { ip: '198.51.100.99' })).status, 429, 'sin leer cabeceras de IP: todos cuentan como el proxy');
-  // y altas nuevas por hora
   const env3 = await setup(t, { createsPerHour: 2 });
-  for (let i = 0; i < 2; i++) assert.equal((await env3.subscribe(env3.push.sub(), pending(env3)[0], { ip: '198.51.100.5' })).status, 200);
-  assert.equal((await env3.subscribe(env3.push.sub(), pending(env3)[0], { ip: '198.51.100.5' })).status, 429);
+  for (let i = 0; i < 2; i++) assert.equal((await env3.subscribe(env3.push.sub(), pending(env3)[0], { ip: '198.51.100.5' })).in.s, 200);
+  assert.deepEqual((await env3.subscribe(env3.push.sub(), pending(env3)[0], { ip: '198.51.100.5' })).in, { s: 429, error: 'rate' }, 'altas nuevas por hora');
 });
 
 test('nodo caído: se suscribe igual, no confirma nada sin datos, espera (backoff) y se pone al día al volver', async t => {
@@ -320,9 +390,9 @@ test('nodo caído: se suscribe igual, no confirma nada sin datos, espera (backof
   const s = env.push.sub(), [tx] = pending(env);
   await env.relay.poll();
   env.node.down = true;
-  const r = await env.subscribe(s, tx);
-  assert.equal(r.status, 200, 'se guarda aunque no se haya podido comprobar');
+  assert.equal((await env.subscribe(s, tx)).in.s, 200, 'se guarda aunque no se haya podido comprobar');
   assert.equal(env.relay.stats().unchecked, 1);
+  assert.ok(!(await env.disk()).includes(tx), 'el txid pendiente de comprobar vive solo en memoria');
   env.node.mine([tx]);
   assert.equal(await env.relay.poll(), false);
   await env.relay.flush();
@@ -334,6 +404,32 @@ test('nodo caído: se suscribe igual, no confirma nada sin datos, espera (backof
   env.clock.add(15 * 60e3); await env.relay.tick();
   assert.equal(env.push.got.length, 1, 'vuelve el nodo: ve el bloque y avisa');
   assert.equal(env.push.got[0].msg.tx, tx);
+});
+
+test('ya confirmada mientras el nodo estaba caído: la comprobación pendiente la encuentra', async t => {
+  const env = await setup(t);
+  const [tx] = pending(env);
+  await env.relay.poll();
+  const blk = env.node.mine([tx]);                         // se confirma antes de que el relé lo vea
+  env.node.down = true;
+  await env.subscribe(env.push.sub(), tx);
+  env.node.down = false;
+  env.clock.add(15 * 60e3);
+  await env.relay.checkUnchecked(); await env.relay.flush();
+  assert.equal(env.push.got.length, 1);
+  assert.equal(env.push.got[0].msg.h, blk.h);
+  assert.equal(env.relay.stats().unchecked, 0);
+});
+
+test('el relé estuvo parado muchos bloques: recorre hacia atrás y no se pierde ninguna confirmación', async t => {
+  const env = await setup(t);
+  const [tx] = pending(env);
+  await env.subscribe(env.push.sub(), tx);
+  await env.relay.poll();
+  for (let i = 0; i < 30; i++) env.node.mine(i === 7 ? [tx] : [], 5);
+  await env.block();
+  assert.equal(env.push.got.length, 1);
+  assert.equal(env.push.got[0].msg.h, env.node.where(tx).h);
 });
 
 test('una lista de txids incompleta no confirma nada', async t => {
@@ -362,7 +458,6 @@ test('reorganización: lo confirmado en el bloque nuevo espera a otro bloque enc
   await env.block();
   assert.deepEqual(env.push.got.map(g => g.msg?.tx).sort(), [a, c].sort());
   assert.equal(env.relay.stats().queue, 1, 'c, pendiente de reintento');
-  // la cadena cambia: el bloque `old` se cae y su altura la ocupa otro con b (y sin c)
   const neu = env.node.reorg(1, [[b]]);
   assert.equal(neu.h, old.h);
   await env.block();
@@ -379,25 +474,28 @@ test('reorganización: lo confirmado en el bloque nuevo espera a otro bloque enc
   assert.equal(env.relay.stats().subs, 0);
 });
 
-test('reinicio: lo guardado sigue (validado) y lo caducado no vuelve', async t => {
+test('reinicio: lo guardado sigue (validado), lo caducado no vuelve y con otra clave de etiquetas no vale nada', async t => {
   const env = await setup(t);
   const s = env.push.sub(), [a, b] = pending(env, 2);
-  const { secret } = (await env.subscribe(s, a)).json;
+  const { secret } = (await env.subscribe(s, a)).in;
   env.clock.add(70 * H);
   await env.subscribe(s, b, { secret });
   await env.restart();
-  assert.deepEqual((await call(env.base, 'GET', '/v1/sub', { secret })).json, { txs: [a, b] });
+  assert.equal((await env.me(secret)).in.n, 2);
   env.clock.add(3 * H);
   await env.restart();
-  assert.deepEqual((await call(env.base, 'GET', '/v1/sub', { secret })).json, { txs: [b] }, 'a caducó mientras estaba parado');
-  // un archivo manipulado: lo que no cuadra, fuera
+  assert.equal((await env.me(secret)).in.n, 1, 'a caducó mientras estaba parado');
   await env.relay.close();
   const f = path.join(env.dir, 'state.json'), j = JSON.parse(fs.readFileSync(f, 'utf8'));
-  j.subs.push({ id: 'x', e: 'https://evil.example/p', p: 'AA', a: 'AA', c: 0, t: [{ id: 'zz', x: 9e15 }] });
+  j.subs.push({ id: 'x', e: 'https://evil.example/p', p: 'AA', a: 'AA', c: 0, t: [{ g: 'zz', x: 9e15 }] });
   fs.writeFileSync(f, JSON.stringify(j));
   await env.restart();
-  assert.equal(env.relay.stats().subs, 1);
+  assert.equal(env.relay.stats().subs, 1, 'un archivo manipulado: lo que no cuadra, fuera');
   env.node.mine([b]);
   await env.relay.poll(); await env.block();
   assert.equal(env.push.got.length, 1, 'y sigue avisando');
+  const [c] = pending(env);
+  await env.subscribe(env.push.sub(), c);
+  await env.restart({ tagKey: crypto.randomBytes(32) });
+  assert.equal(env.relay.stats().subs, 0, 'otra clave de etiquetas: lo guardado no se puede usar');
 });

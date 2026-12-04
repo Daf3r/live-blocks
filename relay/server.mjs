@@ -2,24 +2,35 @@
 // Relé de avisos push de live-blocks: avisa a tu navegador (también un iPhone con la app cerrada)
 // cuando se confirma una tx que le pediste vigilar. Node 18 o más reciente, sin dependencias.
 //
-//   node server.mjs          arranca (127.0.0.1:8787; Caddy delante pone el https)
-//   node server.mjs keys     crea las claves VAPID si faltan (vapid.json, 0600, en el directorio de
-//                            estado) y enseña la pública. Nunca imprime la privada.
+//   node server.mjs                arranca (127.0.0.1:8787; Caddy delante pone el https)
+//   node server.mjs keys           crea las claves que falten en el directorio de estado (0600) y
+//                                  enseña las públicas, la huella y la línea para src/push.js
+//   node server.mjs seal-rotate    añade una clave de sellado nueva (la vieja sigue valiendo)
+//   node server.mjs seal-drop <huella>   quita una clave de sellado vieja
+// Nunca imprime una clave privada.
+//
+// Lo que llega de la app viene SELLADO (seal.mjs): Cloudflare, que termina el TLS delante, solo ve IP,
+// hora y un tamaño fijo. Todo va a POST /v1/op: ni la ruta dice qué operación es.
 //
 // Qué guarda (state.json, 0600, escrito de forma atómica): por suscripción, su dirección push
-// (endpoint), sus dos claves (p256dh, auth), sus txids (20 como mucho) con su caducidad, y la hora en
-// que se creó (redondeada a la hora). Nada más: ni IP, ni User-Agent, ni cookies, ni registros de
-// acceso. Una tx se borra al enviar su aviso, a las 72 h o cuando el navegador la quita; la
-// suscripción entera, cuando se queda sin txs, cuando el navegador la borra o si el servicio push dice
-// que ya no existe (404/410).
+// (endpoint) y sus dos claves (p256dh, auth) —sin eso no se puede enviar—, la hora en que se creó
+// (redondeada a la hora) y, por cada tx que sigue (20 como mucho), su caducidad y una ETIQUETA: un
+// HMAC-SHA256 del txid con una clave secreta del relé (tag.key), no el txid. Los txids son públicos:
+// un hash simple se invertiría probando los de cada bloque; con clave, no sin la clave. Mientras un
+// aviso espera a salir, se guarda ya cifrado para el navegador (solo él lo abre). Nada más: ni IP, ni
+// User-Agent, ni cookies, ni registros de acceso. Una tx se borra al enviar su aviso, a las 72 h o
+// cuando la app la quita; la suscripción entera, cuando se queda sin txs, cuando la app la borra o si
+// el servicio push dice que ya no existe (404/410).
+// Límite honesto: quien controle el proceso en marcha ve el txid al suscribirte (para comprobar si
+// ya se confirmó y para calcular su etiqueta) y al confirmarse (para enviarte el aviso). Inevitable.
 //
-// Cómo vigila sin que la carga sobre el nodo crezca con los usuarios: un único conjunto de txids
+// Cómo vigila sin que la carga sobre el nodo crezca con los usuarios: un único conjunto de etiquetas
 // (si 500 personas siguen la misma tx, es una sola entrada) y, en vez de preguntar tx a tx, mira la
 // punta de la cadena (/api/blocks/tip/hash cada ~20 s) y, en cada bloque nuevo, baja UNA vez su
-// lista de txids y la cruza con ese conjunto. Coste por bloque: 2 peticiones, haya 1 o 2.000
-// suscripciones. Si la cadena se reorganiza, los avisos de los bloques nuevos esperan a que otro
-// bloque los entierre. La única consulta por tx es al suscribirse (¿ya estaba confirmada?) y una
-// limpieza lenta y acotada (100 txs cada 30 min, de 2 en 2) para las que ya no existen.
+// lista de txids, calcula la etiqueta de cada uno (un HMAC: microsegundos) y la busca en ese
+// conjunto. Coste por bloque: 3 peticiones (punta, cabecera y lista), haya 1 o 2.000 suscripciones.
+// Si la cadena se reorganiza, los avisos de los bloques nuevos esperan a que otro bloque los entierre.
+// La única consulta por tx es al suscribirse (¿ya estaba confirmada?).
 import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns';
@@ -29,10 +40,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { b64u, bytesOf, validPoint, genVapid, loadVapid, vapidAuth, encrypt, message, PAD } from './push.mjs';
+import { genSeal, keyring, openRequest, fingerprint, showFp, REQ_LEN } from './seal.mjs';
 
 export const TXID = /^[0-9a-f]{64}$/;
-const SECRET = /^Bearer ([A-Za-z0-9_-]{43})$/;
-const HASH = /^[A-Za-z0-9_-]{43}$/;
+const HASH = /^[A-Za-z0-9_-]{43}$/;            // secreto de la app, su hash, etiquetas
+const NONCE = /^[A-Za-z0-9_-]{22}$/;
+const BODY = 86 + PAD + 16;                         // un aviso cifrado: siempre 262 bytes
 const fsp = fs.promises;
 
 // ---------- entrada: qué se acepta ----------
@@ -90,10 +103,10 @@ export const DEFAULTS = {
   origins: ['https://live-blocks.polarzero.dev'], devLocal: false,
   subject: 'https://live-blocks.polarzero.dev',
   maxSubs: 2000, maxTxids: 6000, perSub: 20,
-  ttl: 72 * 3600e3, body: 4096,
-  perMin: 30, globalPerMin: 1200, createsPerHour: 10, globalCreatesPerHour: 1000,
-  tick: 5e3, tipEvery: 20e3, statusEvery: 60e3, statusBatch: 50, cleanEvery: 30 * 60e3, cleanBatch: 100,
-  maxWalk: 6, sendConc: 8, nodeConc: 2, maxTries: 6, pushTtl: 12 * 3600,
+  ttl: 72 * 3600e3, skew: 120,
+  perMin: 30, globalPerMin: 1200, createsPerHour: 10, globalCreatesPerHour: 1000, maxNonces: 20000,
+  tick: 5e3, tipEvery: 20e3, statusEvery: 60e3, statusBatch: 50,
+  maxWalk: 450, sendConc: 8, nodeConc: 2, maxTries: 6, pushTtl: 12 * 3600,
   ipHeader: 'cf-connecting-ip',
 };
 
@@ -119,13 +132,20 @@ async function pool(items, n, fn) {
 }
 
 // ---------- el relé ----------
-// opts: los de DEFAULTS más stateDir y vapid ({ publicKey, privateKey }). Solo para los tests:
-// now() (reloj), auto (temporizadores; por defecto sí), endpointCheck (otra política de destinos) y
-// lookup (null: el DNS normal). Ninguno de esos se puede tocar con variables de entorno.
+// opts: los de DEFAULTS más stateDir, vapid ({ publicKey, privateKey }), seal ([{ pub, priv }…], la
+// primera es la actual) y tagKey (32 bytes). Solo para los tests: now() (reloj), auto (temporizadores;
+// por defecto sí), endpointCheck (otra política de destinos) y lookup (null: el DNS normal). Ninguno
+// de esos se puede tocar con variables de entorno.
 export function createRelay(options = {}) {
   const o = { ...DEFAULTS, ...options };
   const clock = o.now || Date.now;
   const vk = loadVapid(o.vapid);
+  const ring = keyring(o.seal || []);
+  const sealPubs = [...ring.values()].map(k => k.pubText);
+  if (!Buffer.isBuffer(o.tagKey) || o.tagKey.length !== 32) throw new Error('hace falta la clave de etiquetas (32 bytes)');
+  const tagKey = crypto.createSecretKey(o.tagKey);
+  const tagOf = tx => crypto.createHmac('sha256', tagKey).update(tx, 'latin1').digest('base64url');
+  const keyCheck = crypto.createHmac('sha256', tagKey).update('live-blocks: comprobación de la clave de etiquetas').digest('base64url').slice(0, 11);
   const endpointCheck = o.endpointCheck || checkEndpoint;
   const lookup = o.lookup === undefined ? safeLookup : o.lookup || undefined;
   const log = o.log || (() => {});
@@ -138,15 +158,16 @@ export function createRelay(options = {}) {
     'http:': new http.Agent({ keepAlive: true, maxSockets: o.sendConc, maxFreeSockets: 4, timeout: 30e3 }) };
 
   // Estado. subs: hid (hash del secreto) → { e: endpoint, p: p256dh, a: auth, c: creada (ms, a la
-  // hora), t: Map txid → { x: caduca (ms), h: altura si ya se confirmó, b: su bloque, k: 1 = espera a
-  // que otro bloque lo entierre (reorg), r: intentos, n: próximo intento (ms) } }.
+  // hora), t: Map etiqueta → { x: caduca (ms), h: altura si ya se confirmó, b: su bloque, m: el aviso
+  // ya cifrado para el navegador, k: 1 = espera a que otro bloque lo entierre (reorg), r: intentos,
+  // n: próximo intento (ms) } }. En ningún sitio hay un txid, salvo `unchecked` (solo en memoria y
+  // solo mientras el nodo no deja hacer la comprobación del alta).
   const subs = new Map(), byEnd = new Map();
-  const idx = new Map();               // txid → Set(hid): todas las suscripciones que la siguen
-  const watched = new Set();           // txids aún sin confirmar (lo que se cruza con cada bloque)
-  const meta = new Map();              // txid → { chk: última consulta suelta (ms), miss: 404 seguidos }
-  const unchecked = new Set();         // txids que no se pudieron comprobar al suscribir (nodo caído)
-  const queue = new Set();             // «hid:txid» con aviso pendiente de enviar
-  const held = new Set();              // «hid:txid» confirmadas en un bloque recién reorganizado
+  const idx = new Map();               // etiqueta → Set(hid): todas las suscripciones que la siguen
+  const watched = new Set();           // etiquetas aún sin confirmar (lo que se cruza con cada bloque)
+  const unchecked = new Map();         // etiqueta → txid: altas que no se pudieron comprobar (nodo caído)
+  const queue = new Set();             // «hid:etiqueta» con aviso pendiente de enviar
+  const held = new Set();              // «hid:etiqueta» confirmadas en un bloque recién reorganizado
   let best = [];                       // últimos bloques procesados [{ h, hash }] (≤ 12)
   let reorgUntil = 0;                  // tras una reorg, lo confirmado hasta esta altura espera un bloque más
   let blockSeq = 0, scanning = false;
@@ -165,10 +186,10 @@ export function createRelay(options = {}) {
     const out = [];
     for (const [id, s] of subs) {
       const t = [];
-      for (const [tx, v] of s.t) t.push({ id: tx, x: v.x, ...(v.h && { h: v.h, b: v.b }), ...(v.k && { k: 1 }), ...(v.r && { r: v.r, n: v.n }) });
+      for (const [g, v] of s.t) t.push({ g, x: v.x, ...(v.h && { h: v.h, b: v.b, m: v.m.toString('base64url') }), ...(v.k && { k: 1 }), ...(v.r && { r: v.r, n: v.n }) });
       out.push({ id, e: s.e, p: s.p, a: s.a, c: s.c, t });
     }
-    return { v: 1, best, ru: reorgUntil, uc: [...unchecked], subs: out };
+    return { v: 2, kc: keyCheck, best, ru: reorgUntil, subs: out };
   }
   async function save() {
     if (writing) await writing.catch(() => {});
@@ -182,46 +203,48 @@ export function createRelay(options = {}) {
     })();
     try { await writing; } catch (e) { isDirty = true; throw e; } finally { writing = null; }
   }
-  // Lo guardado se valida al leerlo: lo que no cuadra o ya caducó, fuera.
+  // Lo guardado se valida al leerlo: lo que no cuadra o ya caducó, fuera. Si la clave de etiquetas
+  // no es la misma con la que se guardó, las etiquetas no valen para nada: se empieza vacío.
   function load() {
     let j;
     try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') log('estado ilegible: se empieza vacío'); return; }
-    if (!j || j.v !== 1 || !Array.isArray(j.subs)) return;
+    if (!j || j.v !== 2 || !Array.isArray(j.subs)) return;
+    if (j.kc !== keyCheck) { log('el estado es de otra clave de etiquetas: se empieza vacío'); return; }
     const now = clock();
     for (const s of j.subs.slice(0, o.maxSubs)) {
       const e = endpointCheck(s?.e), p = bytesOf(s?.p, 65), a = bytesOf(s?.a, 16);
       if (!s || !HASH.test(s.id) || !e || !p || !validPoint(p) || !a || byEnd.has(e) || !Array.isArray(s.t)) continue;
       const sub = { e, p: b64u.enc(p), a: b64u.enc(a), c: Number.isFinite(s.c) ? s.c : 0, t: new Map() };
       for (const t of s.t.slice(0, o.perSub)) {
-        if (!t || !TXID.test(t.id) || !(t.x > now) || sub.t.has(t.id) || (!idx.has(t.id) && idx.size >= o.maxTxids)) continue;
-        const h = Number.isInteger(t.h) && t.h > 0 && TXID.test(t.b || '') ? t.h : 0;
-        sub.t.set(t.id, { x: Math.min(t.x, now + o.ttl), h, b: h ? t.b : '', k: h && t.k ? 1 : 0, r: h && t.r > 0 ? t.r : 0, n: h && t.n > 0 ? t.n : 0 });
+        if (!t || !HASH.test(t.g) || !(t.x > now) || sub.t.has(t.g) || (!idx.has(t.g) && idx.size >= o.maxTxids)) continue;
+        const m = t.h ? bytesOf(t.m, BODY) : null;
+        const h = Number.isInteger(t.h) && t.h > 0 && TXID.test(t.b || '') && m ? t.h : 0;
+        sub.t.set(t.g, { x: Math.min(t.x, now + o.ttl), h, b: h ? t.b : '', m: h ? m : null, k: h && t.k ? 1 : 0, r: h && t.r > 0 ? t.r : 0, n: h && t.n > 0 ? t.n : 0 });
       }
       if (!sub.t.size) continue;
       subs.set(s.id, sub); byEnd.set(e, s.id);
-      for (const [tx, v] of sub.t) {
-        addIdx(tx, s.id);
-        if (!v.h) watched.add(tx); else if (v.k) held.add(s.id + ':' + tx); else queue.add(s.id + ':' + tx);
+      for (const [g, v] of sub.t) {
+        addIdx(g, s.id);
+        if (!v.h) watched.add(g); else if (v.k) held.add(s.id + ':' + g); else queue.add(s.id + ':' + g);
       }
     }
     if (Array.isArray(j.best)) best = j.best.filter(b => b && Number.isInteger(b.h) && TXID.test(b.hash || '')).slice(-12).map(b => ({ h: b.h, hash: b.hash }));
     reorgUntil = Number.isInteger(j.ru) ? j.ru : 0;
-    if (Array.isArray(j.uc)) for (const tx of j.uc) if (watched.has(tx)) unchecked.add(tx);
   }
 
   // ---------- índices ----------
-  function addIdx(tx, hid) { let s = idx.get(tx); if (!s) idx.set(tx, s = new Set()); s.add(hid); }
-  function delIdx(tx, hid) {
-    const s = idx.get(tx);
-    if (s) { s.delete(hid); if (!s.size) { idx.delete(tx); meta.delete(tx); unchecked.delete(tx); } }
+  function addIdx(g, hid) { let s = idx.get(g); if (!s) idx.set(g, s = new Set()); s.add(hid); }
+  function delIdx(g, hid) {
+    const s = idx.get(g);
+    if (s) { s.delete(hid); if (!s.size) { idx.delete(g); unchecked.delete(g); } }
     // ¿le queda a alguien sin confirmar?
-    if (watched.has(tx) && ![...(idx.get(tx) || [])].some(id => subs.get(id)?.t.get(tx)?.h === 0)) watched.delete(tx);
+    if (watched.has(g) && ![...(idx.get(g) || [])].some(id => subs.get(id)?.t.get(g)?.h === 0)) watched.delete(g);
   }
-  function drop(hid, tx) {
+  function drop(hid, g) {
     const s = subs.get(hid);
-    if (!s || !s.t.delete(tx)) return;
-    queue.delete(hid + ':' + tx); held.delete(hid + ':' + tx);
-    delIdx(tx, hid);
+    if (!s || !s.t.delete(g)) return;
+    queue.delete(hid + ':' + g); held.delete(hid + ':' + g);
+    delIdx(g, hid);
     if (!s.t.size) removeSub(hid);
     dirty();
   }
@@ -230,29 +253,32 @@ export function createRelay(options = {}) {
     if (!s) return;
     subs.delete(hid);
     if (byEnd.get(s.e) === hid) byEnd.delete(s.e);
-    for (const tx of s.t.keys()) { queue.delete(hid + ':' + tx); held.delete(hid + ':' + tx); delIdx(tx, hid); }
+    for (const g of s.t.keys()) { queue.delete(hid + ':' + g); held.delete(hid + ':' + g); delIdx(g, hid); }
     dirty();
   }
-  // Se confirmó (en un bloque, o lo dijo el nodo): un aviso por suscripción que la seguía.
-  function confirm(tx, h, b, hold) {
-    if (!watched.has(tx)) return 0;
-    watched.delete(tx); unchecked.delete(tx);
+  // Se confirmó (en un bloque, o lo dijo el nodo): un aviso por suscripción que la seguía, cifrado ya
+  // para su navegador (así, ni en la cola ni en disco hace falta el txid).
+  function confirm(g, tx, h, b, hold) {
+    if (!watched.has(g)) return 0;
+    watched.delete(g); unchecked.delete(g);
     let n = 0;
-    for (const hid of idx.get(tx) || []) {
-      const v = subs.get(hid)?.t.get(tx);
+    const msg = message(tx, h);
+    for (const hid of idx.get(g) || []) {
+      const s = subs.get(hid), v = s?.t.get(g);
       if (!v || v.h) continue;
       v.h = h; v.b = b; v.r = 0; v.n = 0; v.k = hold ? 1 : 0;
-      (hold ? held : queue).add(hid + ':' + tx); n++;
+      v.m = encrypt(msg, { p256dh: s.p, auth: s.a }, { padTo: PAD });
+      (hold ? held : queue).add(hid + ':' + g); n++;
     }
     dirty();
     return n;
   }
   // Un bloque se cayó de la cadena (reorg): lo que se confirmó en él y aún no se avisó vuelve a vigilarse.
   function unconfirm(hashes) {
-    for (const [hid, s] of subs) for (const [tx, v] of s.t) {
+    for (const [hid, s] of subs) for (const [g, v] of s.t) {
       if (!v.h || !hashes.has(v.b)) continue;
-      v.h = 0; v.b = ''; v.k = 0; v.r = 0; v.n = 0;
-      queue.delete(hid + ':' + tx); held.delete(hid + ':' + tx); watched.add(tx);
+      v.h = 0; v.b = ''; v.m = null; v.k = 0; v.r = 0; v.n = 0;
+      queue.delete(hid + ':' + g); held.delete(hid + ':' + g); watched.add(g);
     }
     dirty();
   }
@@ -261,7 +287,7 @@ export function createRelay(options = {}) {
     if (!best.length) return;
     const top = best[best.length - 1].hash;
     for (const key of [...held]) {
-      const [hid, tx] = key.split(':'), v = subs.get(hid)?.t.get(tx);
+      const [hid, g] = key.split(':'), v = subs.get(hid)?.t.get(g);
       if (!v) { held.delete(key); continue; }
       // su bloque sigue en la cadena y tiene otro encima (o es más viejo que todo lo que se recuerda)
       const buried = best.some(b => b.hash === v.b) ? v.b !== top : v.h < best[0].h;
@@ -303,7 +329,8 @@ export function createRelay(options = {}) {
     stats.nodeErr++; nodeFails++;
     const wait = Math.min(o.tipEvery * 2 ** Math.min(nodeFails, 6), 10 * 60e3);
     nodeUntil = clock() + wait;
-    if (nodeFails === 1 || nodeFails % 10 === 0) log(`el nodo no responde (${e?.code || e?.message || 'error'}); reintento en ${Math.round(wait / 1000)} s`);
+    // sin URLs ni nada de nadie: solo que el nodo falla
+    if (nodeFails === 1 || nodeFails % 10 === 0) log(`el nodo no responde (${e?.status ? 'HTTP ' + e.status : /^[A-Z_]{3,20}$/.test(e?.code || '') ? e.code : 'error'}); reintento en ${Math.round(wait / 1000)} s`);
   }
   const inflight = new Map();
   function txStatus(tx) {
@@ -326,8 +353,9 @@ export function createRelay(options = {}) {
       || (j.height > 0 && !TXID.test(j.previousblockhash || ''))) throw new Error('bloque raro');
     return { h: j.height, hash, prev: j.previousblockhash || null, n: j.tx_count };
   }
-  // La lista de txids de un bloque, a trozos: cada txid se mira en el conjunto vigilado y se olvida.
-  // Si no salen exactamente tx_count txids bien formados, no se da nada por confirmado.
+  // La lista de txids de un bloque, a trozos: de cada txid se calcula su etiqueta, se mira en el
+  // conjunto vigilado y se olvida. Si no salen exactamente tx_count txids bien formados, no se da
+  // nada por confirmado.
   async function blockMatches(blk) {
     const found = [], buf = Buffer.alloc(64);
     let count = 0, inStr = false, len = 0, start = true, bad = false;
@@ -337,7 +365,10 @@ export function createRelay(options = {}) {
         if (start) { if (c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09) continue; if (c !== 0x5b) bad = true; start = false; continue; }
         if (c === 0x22) {
           if (inStr) {
-            if (len === 64) { count++; const id = buf.toString('latin1', 0, 64); if (watched.has(id)) found.push(id); } else bad = true;
+            if (len === 64) {
+              count++;
+              if (watched.size) { const id = buf.toString('latin1', 0, 64), g = tagOf(id); if (watched.has(g)) found.push([g, id]); }
+            } else bad = true;
             inStr = false;
           } else { inStr = true; len = 0; }
         } else if (inStr) {
@@ -349,8 +380,8 @@ export function createRelay(options = {}) {
     return found;
   }
 
-  // ¿Bloque nuevo? Se mira la punta; si cambió, se enlaza hacia atrás (como mucho maxWalk bloques)
-  // con lo ya procesado y se cruza cada bloque nuevo con lo vigilado.
+  // ¿Bloque nuevo? Se mira la punta; si cambió, se enlaza hacia atrás con lo ya procesado (si el relé
+  // estuvo parado, hasta maxWalk bloques: ~72 h) y se cruza cada bloque nuevo con lo vigilado.
   async function poll() {
     let tip;
     try {
@@ -369,18 +400,17 @@ export function createRelay(options = {}) {
         walk.unshift(b);
         if (!best.length) break;                            // la primera vez: solo la punta
         anchor = best.findIndex(x => x.hash === b.prev);
-        if (anchor >= 0) break;
+        if (anchor >= 0 || b.h <= best[0].h) break;          // enlaza, o ya está por debajo de lo recordado
         cur = b.prev;
       }
       if (best.length && anchor < 0) {
-        // No enlaza: el relé estuvo parado mucho o hubo una reorg profunda. Se procesan los últimos
-        // bloques y lo vigilado se vuelve a comprobar tx a tx (en lotes lentos, de 2 en 2).
-        log('la cadena no enlaza con lo último visto: se revisa todo en lotes');
+        // No enlaza (reorg más honda de lo recordado, o el relé estuvo parado más de maxWalk bloques):
+        // lo confirmado en bloques que ya no se ven vuelve a vigilarse y se procesa lo recorrido.
+        const seen = new Set(walk.map(b => b.hash));
+        unconfirm(new Set(best.map(b => b.hash).filter(h => !seen.has(h))));
         best = [];
-        for (const tx of watched) unchecked.add(tx);
       } else if (anchor >= 0 && anchor < best.length - 1) {
         const gone = best.slice(anchor + 1);
-        log(`reorganización de ${gone.length} bloque(s): los avisos de los nuevos esperan un bloque más`);
         reorgUntil = Math.max(reorgUntil, gone[gone.length - 1].h);
         best = best.slice(0, anchor + 1);
         unconfirm(new Set(gone.map(b => b.hash)));
@@ -388,7 +418,7 @@ export function createRelay(options = {}) {
       for (const blk of walk) {
         const found = await blockMatches(blk);
         const hold = blk.h <= reorgUntil;
-        for (const tx of found) confirm(tx, blk.h, blk.hash, hold);
+        for (const [g, tx] of found) confirm(g, tx, blk.h, blk.hash, hold);
         best.push({ h: blk.h, hash: blk.hash });
         if (best.length > 12) best = best.slice(-12);
         if (reorgUntil && blk.h > reorgUntil) reorgUntil = 0;
@@ -401,26 +431,16 @@ export function createRelay(options = {}) {
     } catch (e) { nodeBad(e); return false; } finally { scanning = false; }
   }
 
-  // Comprobación suelta (la que no se pudo hacer al suscribir, o la limpieza): de 2 en 2.
-  async function check(list) {
-    for (const tx of list) {
-      if (!nodeOk()) return;
-      if (!idx.has(tx)) { unchecked.delete(tx); continue; }
+  // La comprobación del alta que no se pudo hacer (nodo caído): en cuanto vuelve, de 2 en 2.
+  async function checkUnchecked() {
+    const list = [...unchecked].slice(0, o.statusBatch);
+    await pool(list, o.nodeConc, async ([g, tx]) => {
+      if (!nodeOk() || unchecked.get(g) !== tx) return;
       let r;
       try { r = await txStatus(tx); } catch { return; }    // nodo caído: se deja para luego
-      unchecked.delete(tx);
-      const m = meta.get(tx) || { chk: 0, miss: 0 };
-      m.chk = clock();
-      if (r.st === 'conf') confirm(tx, r.h, r.b, false);
-      else if (r.st === 'pend') m.miss = 0;
-      else if (++m.miss >= 2) { for (const hid of [...(idx.get(tx) || [])]) drop(hid, tx); continue; }   // dos veces «no existe», con 30 min entre medias: fuera
-      if (idx.has(tx)) meta.set(tx, m);
-    }
-  }
-  async function checkUnchecked() { await check([...unchecked].slice(0, o.statusBatch)); dirty(); }
-  async function clean() {
-    const list = [...watched].filter(tx => !unchecked.has(tx)).sort((a, b) => (meta.get(a)?.chk || 0) - (meta.get(b)?.chk || 0)).slice(0, o.cleanBatch);
-    await pool(list, o.nodeConc, tx => check([tx]));
+      unchecked.delete(g);
+      if (r.st === 'conf') confirm(g, tx, r.h, r.b, false);
+    });
   }
 
   // ---------- envío del aviso ----------
@@ -451,17 +471,17 @@ export function createRelay(options = {}) {
     });
   }
   async function deliver(key) {
-    const [hid, tx] = key.split(':'), s = subs.get(hid), v = s?.t.get(tx);
-    if (!v || !v.h || v.k) { queue.delete(key); return; }
+    const [hid, g] = key.split(':'), s = subs.get(hid), v = s?.t.get(g);
+    if (!v || !v.h || v.k || !v.m) { queue.delete(key); return; }
     let r;
-    try { r = await sendPush(s.e, encrypt(message(tx, v.h), { p256dh: s.p, auth: s.a }, { padTo: PAD })); } catch { r = { status: 0 }; }
-    if (subs.get(hid) !== s || s.t.get(tx) !== v) return;    // cambió mientras se enviaba
-    if (r.status >= 200 && r.status < 300) { stats.pushOk++; drop(hid, tx); }
+    try { r = await sendPush(s.e, v.m); } catch { r = { status: 0 }; }
+    if (subs.get(hid) !== s || s.t.get(g) !== v) return;    // cambió mientras se enviaba
+    if (r.status >= 200 && r.status < 300) { stats.pushOk++; drop(hid, g); }
     else if (r.status === 404 || r.status === 410) { stats.pushGone++; removeSub(hid); }      // la suscripción ya no existe
     else if (r.status === 429 || r.status >= 500 || r.status === 0) {                           // pasajero: se reintenta
       v.r++;
-      if (v.r >= o.maxTries) { stats.pushFail++; drop(hid, tx); } else { v.n = clock() + backoff(v.r, r.retryAfter); dirty(); }
-    } else { stats.pushFail++; drop(hid, tx); }                                                   // 400, 401, 403, 413…: no tiene arreglo
+      if (v.r >= o.maxTries) { stats.pushFail++; drop(hid, g); } else { v.n = clock() + backoff(v.r, r.retryAfter); dirty(); }
+    } else { stats.pushFail++; drop(hid, g); }                                                   // 400, 401, 403, 413…: no tiene arreglo
   }
   let flushing = null;
   async function flush() {
@@ -469,7 +489,7 @@ export function createRelay(options = {}) {
     flushing = (async () => {
       const now = clock(), ready = [];
       for (const key of queue) {
-        const [hid, tx] = key.split(':'), v = subs.get(hid)?.t.get(tx);
+        const [hid, g] = key.split(':'), v = subs.get(hid)?.t.get(g);
         if (!v || !v.h) queue.delete(key); else if (v.n <= now) ready.push(key);
       }
       await pool(ready, o.sendConc, deliver);
@@ -479,11 +499,11 @@ export function createRelay(options = {}) {
 
   function expire() {
     const now = clock();
-    for (const [hid, s] of [...subs]) for (const [tx, v] of [...s.t]) if (v.x <= now) drop(hid, tx);
+    for (const [hid, s] of [...subs]) for (const [g, v] of [...s.t]) if (v.x <= now) drop(hid, g);
   }
 
   // ---------- el bucle ----------
-  let nextTip = 0, lastStatus = 0, lastClean = clock(), lastExpire = 0, ticking = false, timer = null, hourly = null;
+  let nextTip = 0, lastStatus = 0, lastExpire = 0, ticking = false, timer = null;
   async function tick() {
     if (ticking) return;
     ticking = true;
@@ -494,7 +514,6 @@ export function createRelay(options = {}) {
       else if (nodeOk()) {
         if (now >= nextTip) { const ok = await poll(); nextTip = clock() + (ok ? o.tipEvery * (0.9 + Math.random() * 0.2) : 0); }
         if (unchecked.size && nodeOk() && now - lastStatus >= o.statusEvery) { lastStatus = now; await checkUnchecked(); }
-        if (nodeOk() && now - lastClean >= o.cleanEvery) { lastClean = now; await clean(); }
       }
       if (queue.size) await flush();
     } catch { log('error interno en el bucle'); } finally { ticking = false; }
@@ -534,18 +553,28 @@ export function createRelay(options = {}) {
     creates.set(key, n + 1); gCreates++;
     return true;
   }
+  // Contra repeticiones: cada sobre lleva una marca de tiempo (±skew s) y un nonce que no se acepta
+  // dos veces mientras su marca sigue valiendo. Solo en memoria.
+  const nonces = new Map();
+  function fresh(n, t) {
+    const now = clock();
+    if (nonces.size > o.maxNonces / 2) for (const [k, until] of nonces) if (until <= now) nonces.delete(k);
+    if (nonces.has(n)) return 'replay';
+    if (nonces.size >= o.maxNonces) return 'busy';
+    nonces.set(n, t * 1000 + o.skew * 1000 + 1000);
+    return null;
+  }
   const localOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
   const originOk = org => o.origins.includes(org) || (o.devLocal && localOrigin.test(org));
   const hashSecret = s => crypto.createHash('sha256').update(s).digest('base64url');
-  const bearer = req => { const m = SECRET.exec(req.headers.authorization || ''); return m ? hashSecret(m[1]) : null; };
 
-  function readBody(req) {
+  function readBody(req, max) {
     return new Promise(resolve => {
-      if (Number(req.headers['content-length']) > o.body) { resolve(null); return; }
+      if (Number(req.headers['content-length']) > max) { resolve(null); return; }
       let n = 0, over = false;
       const chunks = [];
-      req.on('data', c => { if (over) return; n += c.length; if (n > o.body) { over = true; resolve(null); } else chunks.push(c); });
-      req.on('end', () => { if (!over) resolve(Buffer.concat(chunks).toString('utf8')); });
+      req.on('data', c => { if (over) return; n += c.length; if (n > max) { over = true; resolve(null); } else chunks.push(c); });
+      req.on('end', () => { if (!over) resolve(Buffer.concat(chunks)); });
       req.on('error', () => resolve(null));
     });
   }
@@ -560,47 +589,44 @@ export function createRelay(options = {}) {
     dirty();
   }
 
-  async function subscribe(req, send, key) {
-    if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(415, { error: 'type' });
-    const raw = await readBody(req);
-    if (raw == null) return send(413, { error: 'too_big' }, { Connection: 'close' });
-    let j;
-    try { j = JSON.parse(raw); } catch { return send(400, { error: 'bad_json' }); }
-    const tx = j?.tx, e = endpointCheck(j?.sub?.endpoint), pB = bytesOf(j?.sub?.keys?.p256dh, 65), aB = bytesOf(j?.sub?.keys?.auth, 16);
-    if (typeof tx !== 'string' || !TXID.test(tx)) return send(400, { error: 'bad_txid' });
-    if (!e) return send(400, { error: 'bad_endpoint' });
-    if (!pB || !validPoint(pB) || !aB) return send(400, { error: 'bad_keys' });
-    const p = b64u.enc(pB), a = b64u.enc(aB);
-    let hid = bearer(req), s = hid ? subs.get(hid) : null;
-    const list = sub => [...sub.t.keys()];
-    if (s && s.t.has(tx)) { setKeys(hid, s, e, p, a); return send(200, { txs: list(s) }); }
+  // ---------- las operaciones (dentro del sobre) ----------
+  // Todas responden con { s: código, … } sellado; el HTTP de fuera es 200 siempre.
+  async function opSub(j, key, hid) {
+    const tx = j.tx, e = endpointCheck(j.e), pB = bytesOf(j.p, 65), aB = bytesOf(j.a, 16);
+    if (typeof tx !== 'string' || !TXID.test(tx)) return { s: 400, error: 'bad_txid' };
+    if (!e) return { s: 400, error: 'bad_endpoint' };
+    if (!pB || !validPoint(pB) || !aB) return { s: 400, error: 'bad_keys' };
+    if (j.vk !== vk.publicKey) return { s: 400, error: 'vapid' };   // el navegador se suscribió con otra clave: alguien la cambió por el camino
+    const p = b64u.enc(pB), a = b64u.enc(aB), g = tagOf(tx);
+    let s = hid ? subs.get(hid) : null;
+    if (s && s.t.has(g)) { setKeys(hid, s, e, p, a); return { s: 200, n: s.t.size }; }
     const limits = () => {
-      if (s && s.t.size >= o.perSub) return [400, 'too_many'];
-      if (!s && subs.size >= o.maxSubs && !byEnd.has(e)) return [503, 'full'];
-      if (!idx.has(tx) && idx.size >= o.maxTxids) return [503, 'full'];
+      if (s && s.t.size >= o.perSub) return { s: 400, error: 'too_many' };
+      if (!s && subs.size >= o.maxSubs && !byEnd.has(e)) return { s: 503, error: 'full' };
+      if (!idx.has(g) && idx.size >= o.maxTxids) return { s: 503, error: 'full' };
       return null;
     };
     let lim = limits();
-    if (lim) return send(lim[0], { error: lim[1] }, lim[0] === 503 ? { 'Retry-After': '3600' } : null);
-    if (!s && !allowCreate(key)) return send(429, { error: 'rate' }, { 'Retry-After': '600' });
+    if (lim) return lim;
+    if (!s && !allowCreate(key)) return { s: 429, error: 'rate' };
     // ¿Ya está confirmada? Si alguien más la vigila, ya se sabe que no (ni una petición). Si el nodo no
     // responde, se guarda igual y se comprueba en cuanto vuelva: nunca se da por confirmada sin datos.
-    let known = watched.has(tx);
-    if (!known && idx.has(tx)) {                                   // confirmada, con avisos aún por salir
-      for (const id of idx.get(tx)) { const v = subs.get(id)?.t.get(tx); if (v?.h) return send(200, { confirmed: true, h: v.h }); }
+    let known = watched.has(g);
+    if (!known && idx.has(g)) {                                    // confirmada, con avisos aún por salir
+      for (const id of idx.get(g)) { const v = subs.get(id)?.t.get(g); if (v?.h) return { s: 200, confirmed: true, h: v.h }; }
     }
     const seq = blockSeq;
     if (!known && nodeOk()) {
       try {
         const r = await txStatus(tx);
-        if (r.st === 'conf') return send(200, { confirmed: true, h: r.h });
+        if (r.st === 'conf') return { s: 200, confirmed: true, h: r.h };
         known = r.st === 'pend';
       } catch { /* nodo caído o lento */ }
     }
     s = hid ? subs.get(hid) : null;                                // pudo cambiar mientras se esperaba
-    if (s && s.t.has(tx)) return send(200, { txs: list(s) });
+    if (s && s.t.has(g)) return { s: 200, n: s.t.size };
     lim = limits();
-    if (lim) return send(lim[0], { error: lim[1] }, lim[0] === 503 ? { 'Retry-After': '3600' } : null);
+    if (lim) return lim;
     let secret = null;
     const now = clock();
     if (!s) {
@@ -610,11 +636,34 @@ export function createRelay(options = {}) {
       s = { e, p, a, c: Math.floor(now / 3600e3) * 3600e3, t: new Map() };
       subs.set(hid, s); byEnd.set(e, hid);
     } else setKeys(hid, s, e, p, a);
-    s.t.set(tx, { x: now + o.ttl, h: 0, b: '', k: 0, r: 0, n: 0 });
-    addIdx(tx, hid); watched.add(tx);
-    if (!known || seq !== blockSeq || scanning) unchecked.add(tx); else if (!meta.has(tx)) meta.set(tx, { chk: now, miss: 0 });
+    s.t.set(g, { x: now + o.ttl, h: 0, b: '', m: null, k: 0, r: 0, n: 0 });
+    addIdx(g, hid); watched.add(g);
+    if (!known || seq !== blockSeq || scanning) unchecked.set(g, tx);
     dirty();
-    send(200, { txs: list(s), ...(secret && { secret }) });
+    return { s: 200, n: s.t.size, ...(secret && { secret }) };
+  }
+  // Exactamente lo que el relé guarda de ti (y nada más): cuántas txs, cuándo caducan, cuándo se
+  // creó, qué servicio push y una huella corta de tu endpoint para que la compares con la de tu app.
+  function opMe(s) {
+    const xs = [...s.t.values()].map(v => v.x);
+    return { s: 200, n: s.t.size, x0: Math.min(...xs), x1: Math.max(...xs), c: s.c, q: [...s.t.values()].filter(v => v.h).length,
+      svc: new URL(s.e).hostname, fp: crypto.createHash('sha256').update(s.e).digest('hex').slice(0, 8) };
+  }
+  async function op(j, key) {
+    const hid = typeof j.s === 'string' && HASH.test(j.s) ? hashSecret(j.s) : null;
+    if (j.s !== undefined && !hid) return { s: 400, error: 'bad_secret' };
+    const s = hid ? subs.get(hid) : null;
+    if (j.op === 'sub') return opSub(j, key, hid);
+    if (j.op === 'wipe') { const had = !!s; if (s) removeSub(hid); return { s: 200, had }; }
+    if (!s) return { s: 404, error: 'gone' };
+    if (j.op === 'me') return opMe(s);
+    if (j.op === 'del') {
+      if (typeof j.tx !== 'string' || !TXID.test(j.tx)) return { s: 400, error: 'bad_txid' };
+      drop(hid, tagOf(j.tx));
+      const still = subs.get(hid);
+      return { s: 200, n: still ? still.t.size : 0, gone: !still };
+    }
+    return { s: 400, error: 'op' };
   }
 
   async function handle(req, res) {
@@ -624,8 +673,8 @@ export function createRelay(options = {}) {
     if (okOrg) head['Access-Control-Allow-Origin'] = org;
     const send = (code, obj, extra) => {
       if (res.headersSent) return;
-      const b = obj == null || code === 204 ? '' : JSON.stringify(obj);
-      res.writeHead(code, { ...head, ...extra, 'Content-Length': Buffer.byteLength(b) });
+      const b = Buffer.isBuffer(obj) ? obj : Buffer.from(obj == null || code === 204 ? '' : JSON.stringify(obj));
+      res.writeHead(code, { ...head, ...extra, 'Content-Length': b.length });
       res.end(b);
       if (extra?.Connection === 'close') res.on('finish', () => req.destroy());
     };
@@ -636,25 +685,30 @@ export function createRelay(options = {}) {
     if (p.length > 80) return send(404, { error: 'not_found' });
     if (m === 'OPTIONS') {
       const want = req.headers['access-control-request-method'];
-      if (!okOrg || !['GET', 'POST', 'DELETE'].includes(want)) return send(403, { error: 'origin' });
-      return send(204, null, { 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' });
+      if (!okOrg || !['GET', 'POST'].includes(want)) return send(403, { error: 'origin' });
+      return send(204, null, { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' });
     }
     if (p === '/v1/health') return m === 'GET' ? send(200, { ok: true }) : send(405, { error: 'method' });
-    if (p === '/v1/key') return m === 'GET' ? send(200, { key: vk.publicKey }) : send(405, { error: 'method' });
-    const one = /^\/v1\/sub\/([0-9a-f]{64})$/.exec(p);
-    if (p !== '/v1/sub' && !one) return send(404, { error: 'not_found' });
-    if (m !== 'GET' && !okOrg) return send(403, { error: 'origin' });  // lo que cambia algo, solo desde la web
-    const hid = bearer(req), s = hid ? subs.get(hid) : null;
-    if (p === '/v1/sub' && m === 'POST') return subscribe(req, send, key);
-    if (p === '/v1/sub' && m === 'GET') return s ? send(200, { txs: [...s.t.keys()] }) : send(404, { error: 'not_found' });
-    if (p === '/v1/sub' && m === 'DELETE') { if (s) removeSub(hid); return send(204); }   // 204 siempre: no dice si existía
-    if (one && m === 'DELETE') {
-      if (!s) return send(404, { error: 'not_found' });
-      drop(hid, one[1]);
-      const still = subs.get(hid);
-      return send(200, { txs: still ? [...still.t.keys()] : [], gone: !still });
-    }
-    return send(405, { error: 'method' });
+    // Las claves públicas: las de sellado (la app las tiene FIJADAS y comprueba que coinciden) y la VAPID.
+    if (p === '/v1/key') return m === 'GET' ? send(200, { v: 1, seal: sealPubs, vapid: vk.publicKey }) : send(405, { error: 'method' });
+    if (p !== '/v1/op') return send(404, { error: 'not_found' });
+    if (m !== 'POST') return send(405, { error: 'method' });
+    if (!okOrg) return send(403, { error: 'origin' });               // solo desde la web
+    if (!/^application\/octet-stream\b/i.test(req.headers['content-type'] || '')) return send(415, { error: 'type' });
+    const body = await readBody(req, REQ_LEN);
+    if (body == null) return send(413, { error: 'too_big' }, { Connection: 'close' });
+    let env;
+    try { env = openRequest(body, ring); } catch (e) { return send(400, { error: e.code === 'KID' ? 'kid' : 'seal' }); }
+    const j = env.msg, reply = obj => send(200, env.reply(obj), { 'Content-Type': 'application/octet-stream' });
+    if (j.v !== 1 || !Number.isInteger(j.t) || typeof j.n !== 'string' || !NONCE.test(j.n)) return reply({ s: 400, error: 'bad' });
+    const now = Math.floor(clock() / 1000);
+    if (Math.abs(now - j.t) > o.skew) return reply({ s: 400, error: 'clock', now });
+    const f = fresh(j.n, j.t);
+    if (f === 'replay') return send(409, { error: 'replay' });       // sin sobre: a una repetición no se le responde nada nuevo
+    if (f === 'busy') return send(503, { error: 'busy' }, { 'Retry-After': '60' });
+    let out;
+    try { out = await op(j, key); } catch { out = { s: 500, error: 'internal' }; }
+    reply(out);
   }
 
   const server = http.createServer({ maxHeaderSize: 8192 }, (req, res) => {
@@ -663,50 +717,86 @@ export function createRelay(options = {}) {
   server.headersTimeout = 10e3; server.requestTimeout = 15e3; server.keepAliveTimeout = 5e3; server.maxRequestsPerSocket = 200;
   server.on('clientError', (err, sock) => { sock.destroy(); });
 
-  if (o.auto !== false) {
-    timer = setInterval(tick, o.tick);
-    hourly = setInterval(() => {
-      const { pushOk, pushGone, pushFail, nodeErr } = stats;
-      if (pushOk || pushGone || pushFail || nodeErr) log(`última hora: ${pushOk} avisos enviados, ${pushGone} suscripciones caducadas, ${pushFail} fallos, ${nodeErr} errores del nodo · ahora ${subs.size} suscripciones y ${idx.size} txs`);
-      stats.pushOk = stats.pushGone = stats.pushFail = stats.nodeErr = 0;
-    }, 3600e3);
-    hourly.unref();
-  }
+  if (o.auto !== false) timer = setInterval(tick, o.tick);
 
   return {
     server,
     listen: (port = o.port, host = o.host) => new Promise((res, rej) => { server.once('error', rej); server.listen(port, host, () => { server.off('error', rej); res(server.address()); }); }),
     async close() {
-      clearInterval(timer); clearInterval(hourly); clearTimeout(dirtyT);
+      clearInterval(timer); clearTimeout(dirtyT);
       await new Promise(r => { server.close(() => r()); server.closeAllConnections?.(); });
       nodeAgent.destroy(); pushAgents['https:'].destroy(); pushAgents['http:'].destroy();
       await save();
     },
-    tick, poll, flush, expire, clean, checkUnchecked, save,
-    publicKey: vk.publicKey,
-    stats: () => ({ ...stats, subs: subs.size, txids: idx.size, watched: watched.size, queue: queue.size, held: held.size, unchecked: unchecked.size, best: best.map(b => b.h) }),
+    tick, poll, flush, expire, checkUnchecked, save,
+    publicKey: vk.publicKey, sealKeys: sealPubs, tagOf,
+    stats: () => ({ ...stats, subs: subs.size, txids: idx.size, watched: watched.size, queue: queue.size, held: held.size, unchecked: unchecked.size, nonces: nonces.size, best: best.map(b => b.h) }),
   };
 }
 
-// ---------- claves VAPID en disco ----------
-// vapid.json en el directorio de estado, 0600. Si se pierde, los navegadores tienen que volver a activar
-// el aviso (las suscripciones van atadas a la clave pública).
-export function vapidFile(dir) {
-  const f = path.join(dir, 'vapid.json');
-  try {
-    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
-    loadVapid(j);
-    return { keys: { publicKey: j.publicKey, privateKey: j.privateKey }, created: false };
-  } catch (e) {
-    if (e.code !== 'ENOENT') throw new Error(`${f} existe pero no vale (${e.message}): bórralo o restáuralo`);
-  }
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const keys = genVapid(), tmp = f + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify({ ...keys, created: new Date().toISOString() }) + '\n', { mode: 0o600 });
+// ---------- claves en disco ----------
+// En el directorio de estado, cada una en su archivo 0600; ninguna va nunca al repositorio:
+//   vapid.json  firma ante el servicio push. Si se pierde, cada navegador tiene que volver a activar.
+//   seal.json   abre los sobres de la app. Su pública va fijada en src/push.js: si se pierde, hay que
+//               poner la nueva allí y publicar la web.
+//   tag.key     la clave de las etiquetas (HMAC de los txids). Si se pierde, lo guardado no vale: las
+//               suscripciones en curso se pierden (la app lo detecta y deja volver a activar).
+function writeSecret(f, text) {
+  const tmp = f + '.tmp';
+  fs.writeFileSync(tmp, text, { mode: 0o600 });
   fs.chmodSync(tmp, 0o600);
   fs.renameSync(tmp, f);
+}
+function readJson(f, check) {
+  try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); check(j); return j; } catch (e) {
+    if (e.code === 'ENOENT') return null;
+    throw new Error(`${f} existe pero no vale (${e.message}): bórralo o restáuralo`);
+  }
+}
+export function vapidFile(dir) {
+  const f = path.join(dir, 'vapid.json');
+  const j = readJson(f, x => loadVapid(x));
+  if (j) return { keys: { publicKey: j.publicKey, privateKey: j.privateKey }, created: false };
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const keys = genVapid();
+  writeSecret(f, JSON.stringify({ ...keys, created: new Date().toISOString() }) + '\n');
   return { keys, created: true };
 }
+export function sealFile(dir, { rotate = false, drop = '' } = {}) {
+  const f = path.join(dir, 'seal.json');
+  const j = readJson(f, x => { if (!Array.isArray(x?.keys) || !x.keys.length) throw new Error('sin claves'); keyring(x.keys); });
+  let list = j ? j.keys.map(k => ({ pub: k.pub, priv: k.priv, created: k.created })) : [];
+  let created = false;
+  if (!list.length || rotate) { list = [{ ...genSeal(), created: new Date().toISOString() }, ...list]; created = true; }
+  if (drop) {
+    const want = drop.toLowerCase().replace(/[\s:-]/g, ''), keep = list.filter(k => fingerprint(k.pub) !== want);
+    if (keep.length === list.length) throw new Error('ninguna clave de sellado tiene esa huella');
+    if (!keep.length) throw new Error('no se puede quitar la única clave de sellado');
+    list = keep; created = true;
+  }
+  if (created) { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); writeSecret(f, JSON.stringify({ keys: list }) + '\n'); }
+  return { keys: list.map(({ pub, priv }) => ({ pub, priv })), created };
+}
+export function tagFile(dir) {
+  const f = path.join(dir, 'tag.key');
+  let t = null;
+  try { t = fs.readFileSync(f, 'utf8').trim(); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  if (t != null) {
+    const k = bytesOf(t, 32);
+    if (!k) throw new Error(`${f} existe pero no vale: bórralo o restáuralo`);
+    return { key: k, created: false };
+  }
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const key = crypto.randomBytes(32);
+  writeSecret(f, key.toString('base64url') + '\n');
+  return { key, created: true };
+}
+export function keyFiles(dir, opts) {
+  const v = vapidFile(dir), s = sealFile(dir, opts), t = tagFile(dir);
+  return { vapid: v.keys, seal: s.keys, tagKey: t.key, created: [v.created && 'vapid.json', s.created && 'seal.json', t.created && 'tag.key'].filter(Boolean) };
+}
+// Lo que hay que copiar a src/push.js (las públicas, en orden: la primera es la actual).
+export const pinLine = seal => `export const RELAY_KEYS = [${seal.map(k => `'${k.pub}'`).join(', ')}];`;
 
 // ---------- configuración por variables de entorno ----------
 export function fromEnv(env = process.env) {
@@ -741,19 +831,25 @@ async function main(args) {
   if (major < 18) { say('Hace falta Node 18 o más reciente.'); process.exit(1); }
   let cfg;
   try { cfg = fromEnv(); } catch (e) { say(`Configuración: ${e.message}`); process.exit(1); }
-  if (args[0] === 'keys') {
-    const { keys, created } = vapidFile(cfg.stateDir);
-    say(created ? `Claves VAPID nuevas en ${path.join(cfg.stateDir, 'vapid.json')} (0600).` : `Ya había claves VAPID en ${path.join(cfg.stateDir, 'vapid.json')}; no se tocan.`);
-    say(`Clave pública: ${keys.publicKey}`);
+  const cmd = args[0] || '';
+  if (cmd === 'keys' || cmd === 'seal-rotate' || cmd === 'seal-drop') {
+    if (cmd === 'seal-drop' && !args[1]) { say('Uso: node server.mjs seal-drop <huella>'); process.exit(2); }
+    const k = keyFiles(cfg.stateDir, { rotate: cmd === 'seal-rotate', drop: cmd === 'seal-drop' ? args.slice(1).join('') : '' });
+    say(k.created.length ? `Escrito en ${cfg.stateDir} (0600): ${k.created.join(', ')}.` : `Ya estaban todas en ${cfg.stateDir}; no se ha tocado nada.`);
+    say(`VAPID (pública): ${k.vapid.publicKey}`);
+    k.seal.forEach((x, i) => say(`Sellado ${i ? '(anterior, aún aceptada)' : '(actual)'}: ${x.pub}\n  huella: ${showFp(fingerprint(x.pub))}`));
+    say('\nLínea para src/push.js (sustituye la que hay):');
+    say(pinLine(k.seal));
+    if (cmd !== 'keys') say('\nReinicia el relé para que la use: sudo systemctl restart live-blocks-relay');
     return;
   }
-  if (args.length) { say('Uso: node server.mjs [keys]'); process.exit(2); }
-  const { keys, created } = vapidFile(cfg.stateDir);
-  if (created) say('No había claves VAPID: creadas en el directorio de estado (vapid.json, 0600).');
-  const relay = createRelay({ ...cfg, vapid: keys, log: say });
+  if (args.length) { say('Uso: node server.mjs [keys | seal-rotate | seal-drop <huella>]'); process.exit(2); }
+  const k = keyFiles(cfg.stateDir);
+  if (k.created.length) say(`Faltaban claves: creadas en el directorio de estado (${k.created.join(', ')}, 0600).`);
+  const relay = createRelay({ ...cfg, vapid: k.vapid, seal: k.seal, tagKey: k.tagKey, log: say });
   const addr = await relay.listen();
   const st = relay.stats();
-  say(`relé de avisos en ${addr.address}:${addr.port} · ${st.subs} suscripciones, ${st.txids} txs · nodo ${new URL(cfg.mempool).host} · origen ${cfg.origins.join(', ')}${cfg.devLocal ? ' + localhost' : ''}`);
+  say(`relé de avisos en ${addr.address}:${addr.port} · ${st.subs} suscripciones, ${st.txids} txs · nodo ${new URL(cfg.mempool).host} · origen ${cfg.origins.join(', ')}${cfg.devLocal ? ' + localhost' : ''} · sellado ${k.seal.map(x => showFp(fingerprint(x.pub)).slice(0, 9)).join(', ')}`);
   let stopping = false;
   const stop = async () => {
     if (stopping) return;

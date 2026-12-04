@@ -5,13 +5,16 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { createRelay } from '../../relay/server.mjs';
 import { genVapid } from '../../relay/push.mjs';
+import { genSeal } from '../../relay/seal.mjs';
 
 const cfg = JSON.parse(process.env.RELAY_TEST_CFG || '{}');
 const pushBase = process.env.RELAY_TEST_PUSH;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lb-relay-load-'));
-const relay = createRelay({ stateDir: dir, vapid: genVapid(), auto: false, lookup: null, ...cfg,
+const sealKey = genSeal();
+const relay = createRelay({ stateDir: dir, vapid: genVapid(), seal: [sealKey], tagKey: crypto.randomBytes(32), auto: false, lookup: null, ...cfg,
   endpointCheck: u => (typeof u === 'string' && u.startsWith(pushBase + '/p/') && u.length < 200 ? u : null) });
 const addr = await relay.listen(0, '127.0.0.1');
 const mem = () => { const m = process.memoryUsage(); return { rss: m.rss, heap: m.heapUsed, ext: m.external }; };
@@ -26,4 +29,4 @@ process.on('message', async ({ id, cmd }) => {
   else if (cmd === 'quit') { await relay.close(); fs.rmSync(dir, { recursive: true, force: true }); process.send({ id, out: true }); process.exit(0); }
   process.send({ id, out, ms: Number(process.hrtime.bigint() - t0) / 1e6, mem: mem() });
 });
-process.send({ ready: true, port: addr.port, mem: mem() });
+process.send({ ready: true, port: addr.port, mem: mem(), seal: sealKey.pub, vapid: relay.publicKey });

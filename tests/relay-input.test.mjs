@@ -1,12 +1,13 @@
 // node --test tests/relay-input.test.mjs — lo que el relé de avisos acepta de fuera: a dónde puede
 // enviar (solo servicios push conocidos: protección contra SSRF), qué IP cuenta como pública, la
-// configuración por variables de entorno y las claves VAPID en disco. Sin red.
+// configuración por variables de entorno y las claves en disco (VAPID, sellado y etiquetas). Sin red.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkEndpoint, pushHost, isPublicIp, safeLookup, fromEnv, vapidFile, DEFAULTS, TXID } from '../relay/server.mjs';
+import { checkEndpoint, pushHost, isPublicIp, safeLookup, fromEnv, vapidFile, keyFiles, pinLine, DEFAULTS, TXID } from '../relay/server.mjs';
+import { fingerprint } from '../relay/seal.mjs';
 
 test('endpoints reales de cada servicio push: aceptados', () => {
   const ok = [
@@ -103,5 +104,35 @@ test('claves VAPID en disco: se crean una vez, con permisos 0600, y no se pisan'
     assert.equal(b.keys.publicKey, a.keys.publicKey, 'la segunda vez se leen, no se regeneran');
     fs.writeFileSync(f, '{"publicKey":"x"}');
     assert.throws(() => vapidFile(dir), /no vale/, 'un archivo roto no se sustituye en silencio');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('las tres claves: cada una en su archivo 0600, se crean una vez, y la de sellado se rota sin cortar', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lb-relay-keys-'));
+  try {
+    const a = keyFiles(dir);
+    assert.deepEqual(a.created, ['vapid.json', 'seal.json', 'tag.key']);
+    for (const f of ['vapid.json', 'seal.json', 'tag.key']) assert.equal(fs.statSync(path.join(dir, f)).mode & 0o777, 0o600, f);
+    assert.equal(a.tagKey.length, 32);
+    assert.notEqual(a.tagKey.toString('base64url'), a.vapid.privateKey, 'la de etiquetas no es la VAPID');
+    const b = keyFiles(dir);
+    assert.deepEqual(b.created, []);
+    assert.deepEqual(b.seal, a.seal); assert.ok(b.tagKey.equals(a.tagKey));
+    assert.equal(pinLine(a.seal), `export const RELAY_KEYS = ['${a.seal[0].pub}'];`);
+    // rotación: la nueva delante, la vieja sigue valiendo hasta quitarla
+    const r = keyFiles(dir, { rotate: true });
+    assert.equal(r.seal.length, 2); assert.equal(r.seal[1].pub, a.seal[0].pub);
+    assert.equal(pinLine(r.seal), `export const RELAY_KEYS = ['${r.seal[0].pub}', '${a.seal[0].pub}'];`);
+    const fp = fingerprint(a.seal[0].pub).match(/.{4}/g).join(' ');
+    const d = keyFiles(dir, { drop: fp });
+    assert.deepEqual(d.seal.map(k => k.pub), [r.seal[0].pub]);
+    assert.throws(() => keyFiles(dir, { drop: fingerprint(r.seal[0].pub) }), /única/);
+    assert.throws(() => keyFiles(dir, { drop: '0000' }), /ninguna/);
+    const raw = fs.readFileSync(path.join(dir, 'seal.json'), 'utf8');
+    fs.writeFileSync(path.join(dir, 'seal.json'), raw.replace(/"priv":"[^"]+"/, '"priv":"AAAA"'));
+    assert.throws(() => keyFiles(dir), /no vale/, 'una clave de sellado rota no se sustituye en silencio');
+    fs.writeFileSync(path.join(dir, 'seal.json'), raw);
+    fs.writeFileSync(path.join(dir, 'tag.key'), 'corta\n');
+    assert.throws(() => keyFiles(dir), /no vale/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

@@ -1,13 +1,14 @@
 // node --test tests/relay-load.test.mjs — carga del relé de avisos con servicios FALSOS locales:
-// 5.000 suscripciones y un bloque de 4.000 txs que confirma 200 de ellas. Mide el tiempo, la memoria
-// del relé (en su propio proceso, con las banderas de producción) y las peticiones al nodo, y
-// comprueba que esas peticiones por bloque son las mismas con 500 que con 5.000.
+// 5.000 suscripciones (cada alta, un sobre sellado como los de la app) y un bloque de 4.000 txs que
+// confirma 200 de ellas. Mide el tiempo, la memoria del relé (en su propio proceso, con las banderas
+// de producción) y las peticiones al nodo, y comprueba que esas peticiones por bloque son las mismas
+// con 500 que con 5.000: calcular la etiqueta (HMAC) de cada txid del bloque no cambia eso.
 // Las cifras salen como diagnóstico (# …) al pasar el test; la memoria depende de la versión de Node.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { fakeNode, fakePush, call, rid } from './helpers/relay-fakes.mjs';
+import { fakeNode, fakePush, op, rid } from './helpers/relay-fakes.mjs';
 
 const CHILD = fileURLToPath(new URL('./helpers/relay-child.mjs', import.meta.url));
 const MB = n => (n / 1048576).toFixed(1);
@@ -24,7 +25,7 @@ async function run(t, n, { confirm = 200, filler = 3800 } = {}) {
   child.on('message', m => { if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); } });
   const ask = cmd => new Promise(r => { const id = ++seq; waiting.set(id, r); child.send({ id, cmd }); });
   t.after(async () => { if (child.connected) await ask('quit'); await node.close(); await push.close(); });
-  const { port } = await ready;
+  const { port, seal, vapid } = await ready;
   const base = `http://127.0.0.1:${port}`;
   await ask('gc');
   const idle = (await ask('stats')).mem;
@@ -36,8 +37,8 @@ async function run(t, n, { confirm = 200, filler = 3800 } = {}) {
   await Promise.all(Array.from({ length: 32 }, async () => {
     while (i < n) {
       const k = i++, s = push.sub();
-      const r = await call(base, 'POST', '/v1/sub', { body: { sub: { endpoint: s.endpoint, keys: s.keys }, tx: txs[k] } });
-      assert.equal(r.status, 200, r.text);
+      const r = await op(base, seal, { op: 'sub', tx: txs[k], e: s.endpoint, p: s.keys.p256dh, a: s.keys.auth, vk: vapid });
+      assert.equal(r.in?.s, 200, r.text);
     }
   }));
   const subMs = Date.now() - t0;
@@ -64,7 +65,7 @@ async function run(t, n, { confirm = 200, filler = 3800 } = {}) {
 test('5.000 suscripciones y un bloque que confirma 200: memoria acotada y 3 peticiones al nodo, como con 500', { timeout: 120e3 }, async t => {
   const big = await run(t, 5000), small = await run(t, 500);
   for (const r of [small, big]) {
-    t.diagnostic(`${r.n} suscripciones: RSS en reposo ${MB(r.idle.rss)} MB · con todas ${MB(r.loaded.rss)} MB (heap ${MB(r.loaded.heap)} MB) · tras el bloque y guardar ${MB(r.after.rss)} MB · altas ${r.subMs} ms · bloque ${r.blockMs.toFixed(0)} ms · 200 avisos ${r.sendMs.toFixed(0)} ms · peticiones al nodo por bloque ${r.perBlock} (${JSON.stringify(r.hits)})`);
+    t.diagnostic(`${r.n} suscripciones: RSS en reposo ${MB(r.idle.rss)} MB · con todas ${MB(r.loaded.rss)} MB (heap ${MB(r.loaded.heap)} MB) · tras el bloque y guardar ${MB(r.after.rss)} MB · altas selladas ${r.subMs} ms · bloque (4.000 HMAC + 200 cifrados) ${r.blockMs.toFixed(0)} ms · 200 avisos ${r.sendMs.toFixed(0)} ms · peticiones al nodo por bloque ${r.perBlock} (${JSON.stringify(r.hits)})`);
   }
   assert.equal(big.perBlock, 3, 'punta + bloque + lista de txids');
   assert.deepEqual(big.hits, small.hits, 'las peticiones al nodo por bloque no dependen de cuántas suscripciones haya');
