@@ -65,6 +65,10 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .logo{display:grid;grid-template-columns:repeat(2,9px);gap:2px;filter:drop-shadow(0 0 6px rgba(247,147,26,.55))}
 .logo i{width:9px;height:9px;border-radius:1.5px;background:var(--or)}
 .logo i:nth-child(2){background:var(--or3)}.logo i:nth-child(3){background:#a93fbd}.logo i:nth-child(4){background:var(--or2)}
+/* con cada bloque el logo da su «tick tock»: los cuatro cuadrados saltan en ronda */
+.logo.tick i{animation:ltick .5s cubic-bezier(.2,1.6,.4,1) backwards}
+.logo.tick i:nth-child(2){animation-delay:.11s}.logo.tick i:nth-child(4){animation-delay:.22s}.logo.tick i:nth-child(3){animation-delay:.33s}
+@keyframes ltick{0%{transform:none}40%{transform:scale(1.45);filter:brightness(1.7)}100%{transform:none}}
 .name{display:flex;flex-direction:column;line-height:1.1}
 .name h1{font:900 16px/1.1 var(--sans);letter-spacing:.14em}
 .name h1 span{color:var(--or);text-shadow:var(--glow)}
@@ -204,8 +208,13 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .seal{font:800 9.5px var(--mono);letter-spacing:.12em;color:var(--or);border:1.5px solid var(--or);border-radius:4px;padding:2px 6px;
   transform:rotate(-4deg);box-shadow:0 0 12px rgba(247,147,26,.35),inset 0 0 8px rgba(247,147,26,.2)}
 .seal.old{color:var(--dim);border-color:var(--line2);box-shadow:none}
-.seal.stamp{animation:stamp .55s cubic-bezier(.2,1.5,.4,1)}
-@keyframes stamp{0%{transform:scale(2.6) rotate(-14deg);opacity:0}100%{transform:rotate(-4deg);opacity:1}}
+/* el sello cae de lejos, golpea (se aplasta un pelo), rebota y suelta un aro de tinta */
+.seal.stamp{animation:stamp .8s cubic-bezier(.3,1.2,.4,1)}
+@keyframes stamp{0%{transform:scale(3.4) rotate(-20deg);opacity:0;filter:blur(3px)}
+  30%{transform:scale(.86) rotate(-3deg);opacity:1;filter:none;box-shadow:0 0 0 0 rgba(247,147,26,.85),inset 0 0 14px rgba(247,147,26,.6)}
+  48%{transform:scale(1.08) rotate(-5.5deg)}
+  85%{box-shadow:0 0 0 13px rgba(247,147,26,0),inset 0 0 8px rgba(247,147,26,.2)}
+  100%{transform:rotate(-4deg);opacity:1}}
 #back{pointer-events:auto;font:700 10px var(--mono);letter-spacing:.04em;color:var(--onor);background:var(--or);border:0;border-radius:4px;padding:3px 8px}
 #back:hover{background:var(--or2)}
 .blockl:not(.side) #back span{display:none}      /* en línea solo «⟲»: con ‹ ›, «Informe» e «Imagen» no cabe el texto */

@@ -1069,6 +1069,7 @@ function celebrate(b) {
   scene.boom();
   sound.play('block');
   if (!reduce.matches) {
+    const lg = document.querySelector('.logo'); lg.classList.remove('tick'); void lg.offsetWidth; lg.classList.add('tick');
     const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
     const m = document.querySelector('main'); m.classList.remove('shake'); void m.offsetWidth; m.classList.add('shake');
   }

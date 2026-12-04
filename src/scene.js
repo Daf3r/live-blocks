@@ -1423,6 +1423,14 @@ export class Scene {
     c.globalCompositeOperation = 'lighter';
     c.fillStyle = g; c.fillRect(R.x, R.y, R.w, R.h);
     c.restore();
+    // y el borde del cubo se enciende al sellarse: un trazo de luz que se apaga
+    const S = this.box, k = (1 - p) * (1 - p);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.shadowColor = '#f7931a'; c.shadowBlur = 18 * k;
+    c.strokeStyle = `rgba(255,190,110,${0.8 * k})`; c.lineWidth = 1 + 2 * k;
+    c.strokeRect(S.x + 0.5, S.y + 0.5, S.w - 1, S.h - 1);
+    c.restore();
   }
 
   // Ondas: 'in' al aterrizar o entrar en la plantilla (más amplia e intensa cuanto más
