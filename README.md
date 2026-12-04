@@ -51,7 +51,7 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   cadenas cortas (menos de 3 KB, vigilado por un test), sin red; apagado, no deja nada en la página.
 - **Copia de seguridad** (Herramientas → Ajustes): «Guardar» descarga un JSON con tus ajustes y las
   txs que sigues; «Restaurar…» lo vuelve a cargar (solo claves conocidas, validadas al leerlas). No
-  incluye la dirección de tu servidor ni la caché, y no sale de tu equipo.
+  incluye la dirección de tu servidor, la caché ni tus búsquedas recientes, y no sale de tu equipo.
 - **Sonido** (Herramientas → Ajustes → Sonido; apagado por defecto): un aviso corto y suave cuando se
   mina un bloque, y otro con los hitos y los cometas si están encendidos. Sintetizado en el navegador
   (Web Audio), sin archivos ni red; como mucho un sonido cada 3 s, nunca con la pestaña oculta ni con
@@ -145,7 +145,18 @@ en el tiempo, ¿cuánto pago?, imagen); debajo, tres pestañas (**Acciones · Ve
 recuerdan la última (`lb.tab`). Al escribir en el filtro queda una sola lista con todo. Con teclado:
 flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
 
-- **Color**: Absoluto / Adaptativo. **Resaltar un tramo de fee** en la leyenda.
+- **Color**: Absoluto / Adaptativo.
+- **Resaltar…** (Ver): atenúa todo menos lo que elijas. Por **tipo** (RBF, CPFP, OP_RETURN) o por
+  **espera** (vistas hace +1 h, +6 h o +1 día; en un bloque, lo que esperaron hasta confirmarse), con
+  las marcas y la hora que el servidor ya manda en cada tx de la plantilla y de cada bloque: ni una
+  petición. Si tu servidor no manda marcas, solo queda la espera (y se dice). O un **tramo de fee**,
+  en la leyenda. Uno cada vez; `Esc` o «Restablecer» lo quitan. El tooltip de cada tx dice sus marcas.
+- **Pausar la escena** (Ver, o `P`): lo que llega (txs, cambios de la plantilla, bloques) espera y la
+  escena se queda quieta para mirarla; las cifras de arriba y la tira de bloques siguen al día. Un
+  aviso «En pausa · +N bloques» con **Volver a lo vivo** la pone al día (el último bloque, con su
+  animación). Como mucho 10 minutos. No se graba vídeo en pausa.
+- **Al señalar una tx** (ratón parado un instante, o flechas del teclado) las demás se atenúan.
+  Cuando se mina una tx que sigues, un hilo une unos segundos su sitio en la cola con el del bloque.
 - **¿Cuánto pago?**: eliges la urgencia (ya, ~30 min, ~1 h, sin prisa) y el tamaño (140, 225, 400 vB
   o el tuyo) y dice cuánto pagar en sat/vB, sats y USD, con las fees que ya recomienda tu servidor.
   Una tx fantasma cae en el mempool donde caería la tuya y la leyenda marca su fee. No pide nada
@@ -191,9 +202,9 @@ Herramientas → **Mempool en el tiempo**: cuánto había en cola en las última
 Si tu servidor guarda histórico (`/api/v1/statistics`, como mempool) se dibuja el suyo; si no, lo que
 la página ha visto desde que la abriste, y lo dice. Solo se pide al abrir la gráfica.
 
-### Alertas de fee
+### Alertas
 
-Herramientas → Acciones → **Alertas de fee**: «avísame si la fee del próximo bloque baja a X sat/vB o
+Herramientas → Acciones → **Alertas**: «avísame si la fee del próximo bloque baja a X sat/vB o
 menos» y/o «si sube a Y o más» (entre 0,1 y 2.000). **Solo funciona con esta pestaña abierta**: lo
 comprueba tu navegador con las fees que ya recibe (la misma cifra «Próximo bloque» de la cabecera),
 sin servidores, sin push y sin una petición más. El permiso de notificaciones se pide al pulsar
@@ -201,6 +212,10 @@ sin servidores, sin push y sin una petición más. El permiso de notificaciones 
 notificar) el aviso sale solo dentro de la página, y el panel lo dice. Hay un aviso por cruce: para
 volver a avisar, la fee tiene que alejarse antes un 10 % del umbral. La primera cifra tras abrir la
 página solo sitúa, no avisa. No hay alertas en la demo ni con la pantalla bloqueada.
+
+En el mismo panel, **Pico de entrada** (apagado por defecto, `lb.spike`): una nota dentro de la
+página si lo que entra (vB/s, la cifra de la cabecera) dobla la media de los últimos 10 minutos.
+Hace falta que la página lleve al menos 4 minutos abierta y, como mucho, avisa una vez cada 10.
 
 ### Modo pantalla
 
@@ -227,7 +242,9 @@ y, si se queda sin conexión, reintenta sola cada minuto.
 ### Buscar y enlazar
 
 El buscador (`/`) acepta un **txid**, una **altura** (`978630`) o un **hash de bloque**. Solo
-consulta al enviar. Enlaces con estado, siempre limpios:
+consulta al enviar. Con la caja vacía ofrece las **recientes** (lo último que abriste desde él: txids
+y alturas, máx. 8, `lb.recent`): se quedan en este navegador, no van en la copia de seguridad y
+«Borrar» las quita de un toque. Enlaces con estado, siempre limpios:
 
 | Enlace | Abre |
 |---|---|
@@ -241,8 +258,10 @@ consulta al enviar. Enlaces con estado, siempre limpios:
 | `&lock=1` | con el modo pantalla: solo mirar (para una tele) |
 | `?demo=1&every=10` | fuente **simulada** (marcada «DEMO»), un bloque cada 10 s |
 
-Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · con el foco
-en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` cerrar.
+Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · `p` pausa ·
+con el foco en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` cerrar. La
+lista entera: Herramientas → Ajustes → **Atajos de teclado** (o «Todos los atajos» en la guía).
+En táctil, deslizar en horizontal sobre el bloque pasa al anterior o al siguiente.
 
 ### Tema
 
@@ -371,7 +390,7 @@ reorgs, timeouts y errores en español.
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
-  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
+  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.
@@ -469,6 +488,7 @@ Antes de desplegar tu propia copia:
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
 - `src/learn.js` – modo aprender: los «?», su globo y el glosario
 - `src/learn-text.js` – sus frases (término, frase corta, «más»), con test de longitud y peso
+- `src/flags.js` – marcas de cada tx (RBF, CPFP, OP_RETURN), rasgos resaltables y la cuenta del pico de entrada; puro, con tests
 - `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
