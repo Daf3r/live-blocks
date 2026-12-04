@@ -618,7 +618,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
 
   // ---------- privacidad: lo que deja ver esta tx (cálculo local, ver privacy.js) ----------
   function privacy(c) {
-    const r = analyze(c.tx);
+    const r = analyze(c.tx, { spends: c.spends });
     if (!r) return null;
     const how = h('details', { class: 'tx-more pv-how' }, h('summary', { text: 'Cómo mejorarlo' }), h('ul', {}, r.tips.map(t => h('li', { text: t }))));
     how.open = !!c.pvHow;

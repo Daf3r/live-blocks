@@ -8,6 +8,7 @@
 //     Una sola no basta: «probable» pide que dos coincidan en la misma salida;
 //   · coinjoin: solo con salidas de valor idéntico y scripts distintos (Schnoering y Vazirgiannis
 //     2023); entonces las dos anteriores se apagan, porque ahí no valen;
+//   · gasto posterior: salidas de esta tx gastadas juntas en otra (con el /outspends ya cargado);
 //   · huella del wallet: solo rasgos raros (nSequence distinto entre entradas, BIP 125), como dato menor.
 // Pesos y umbrales calibrados con 1.050 txs reales (bloques 978704 a 978706): lo que llevan casi
 // todas las txs (locktime 0, nSequence final, versión 1) no distingue a nadie y no se enseña.
@@ -21,6 +22,7 @@ const TIPS = {
   change: 'Paga a direcciones del mismo tipo que las tuyas y, si puedes, evita importes redondos.',
   cj: 'Un payjoin o un coinjoin rompen estas pistas; lo que cuenta es cómo gastas después.',
   wallet: 'Un wallet al día (anti-fee-sniping, orden aleatorio) deja menos huella.',
+  cospend: 'Lo recibido por separado, gástalo por separado: juntarlo después lo enlaza.',
   dust: 'No gastes el polvo que te llegue junto con otras monedas.',
   node: 'Consulta con tu propio nodo: así nadie más ve qué direcciones miras.',
 };
@@ -29,9 +31,11 @@ const zeros = v => { let n = 0; while (v > 0 && v % 10 === 0) { v /= 10; n++; } 
 const keyOf = o => o.address || o.script || '';
 const sats = v => (v >= 1e5 ? String(+(v / 1e8).toFixed(8)).replace('.', ',') + ' ₿' : v.toLocaleString('es-ES') + ' sats');
 
-// analyze(tx) → { score, grade, label, coinjoin, findings: [{ id, sev, text }], tips: [texto] }
-// o null si no hay nada que analizar (sin datos, coinbase o listas incompletas).
-export function analyze(tx) {
+// analyze(tx, { spends }) → { score, grade, label, coinjoin, findings: [{ id, sev, text, ins, outs }], tips: [texto] }
+// o null si no hay nada que analizar (sin datos, coinbase o listas incompletas). `ins` y `outs` son
+// los índices de las entradas y salidas a las que se refiere cada hallazgo. `spends` (opcional) es
+// la respuesta de /outspends que la vista ya tiene: [{ spent, txid }] por salida.
+export function analyze(tx, { spends = null } = {}) {
   if (!tx || !Array.isArray(tx.vin) || !Array.isArray(tx.vout) || !tx.vin.length || !tx.vout.length) return null;
   if (tx.vin.some(i => i.coinbase)) return null;
   if ((tx.nIn ?? tx.vin.length) !== tx.vin.length || (tx.nOut ?? tx.vout.length) !== tx.vout.length) return null;
@@ -40,7 +44,8 @@ export function analyze(tx) {
   const pay = outs.filter(o => o.value > 0 && o.type !== 'anchor' && o.type !== 'p2a');
   const found = [], tips = new Set();
   let score = 100;
-  const add = (id, sev, cost, text, tip) => { found.push({ id, sev, text }); score -= cost; if (tip) tips.add(tip); };
+  const all = l => l.map((_, k) => k), nums = l => l.map(o => o.n);
+  const add = (id, sev, cost, text, tip, ins_ = [], outs_ = []) => { found.push({ id, sev, text, ins: ins_, outs: outs_ }); score -= cost; if (tip) tips.add(tip); };
 
   // --- coinjoin: muchas salidas iguales, cada una a un script distinto, y entradas de varios scripts
   let cj = null;
@@ -55,11 +60,11 @@ export function analyze(tx) {
   // --- reutilización de dirección dentro de la tx
   const inKeys = ins.map(keyOf).filter(Boolean), inSet = new Set(inKeys);
   const back = pay.filter(o => keyOf(o) && inSet.has(keyOf(o)));
-  if (back.length) add('reuse', 'alta', 55, 'Una dirección de entrada vuelve a salir: delata cuál es el cambio.', 'reuse');
-  else if (known && inSet.size < inKeys.length) add('reuse', 'alta', 55, 'Varias entradas gastan de la misma dirección: está reutilizada.', 'reuse');
+  if (back.length) { const bk = new Set(back.map(keyOf)); add('reuse', 'alta', 55, 'Una dirección de entrada vuelve a salir: delata cuál es el cambio.', 'reuse', all(ins).filter(k => bk.has(keyOf(ins[k]))), nums(back)); }
+  else if (known && inSet.size < inKeys.length) { const cnt = new Map(); for (const k of inKeys) cnt.set(k, (cnt.get(k) || 0) + 1); add('reuse', 'alta', 55, 'Varias entradas gastan de la misma dirección: está reutilizada.', 'reuse', all(ins).filter(k => cnt.get(keyOf(ins[k])) > 1)); }
 
   if (cj) {
-    add('coinjoin', 'info', 0, `Parece un coinjoin: ${cj.length} salidas idénticas de ${sats(cj[0].value)}. Aquí no vale unir entradas ni buscar el cambio.`);
+    add('coinjoin', 'info', 0, `Parece un coinjoin: ${cj.length} salidas idénticas de ${sats(cj[0].value)}. Aquí no vale unir entradas ni buscar el cambio.`, null, [], nums(cj));
     add('coinjoin-vis', 'info', 0, 'Haber pasado por un coinjoin se ve; lo privado depende de cómo se gaste después.', 'cj');
     score = back.length || found[0].id === 'reuse' ? 55 : 90;
   } else {
@@ -68,7 +73,7 @@ export function analyze(tx) {
     if (n >= 2 && inSet.size !== 1) {
       const cons = n >= 5 && pay.length <= 2;
       add('join', n >= 4 ? 'alta' : 'media', n >= 10 ? 55 : n >= 4 ? 25 : 10,
-        cons ? `Consolidación: ${n.toLocaleString('es-ES')} entradas quedan enlazadas entre sí.` : `${n.toLocaleString('es-ES')} entradas juntas: quien mire supondrá que son del mismo dueño.`, 'join');
+        cons ? `Consolidación: ${n.toLocaleString('es-ES')} entradas quedan enlazadas entre sí.` : `${n.toLocaleString('es-ES')} entradas juntas: quien mire supondrá que son del mismo dueño.`, 'join', all(ins));
       tips.add('cj');
     }
     // --- cambio: votos por salida (solo con dos salidas; con más, la señal se diluye)
@@ -86,24 +91,35 @@ export function analyze(tx) {
       const [x, y] = [...why].sort((p, q) => q[1].length - p[1].length), d = x[1].length - y[1].length;
       const onlyType = d === 1 && x[1].length === 1 && x[1][0] === 'mismo tipo que las entradas';   // eso lo cuenta el hallazgo de abajo
       changed = d >= 2 || d === 1 && !onlyType;
-      if (d >= 2) add('change', 'media', 25, `Cambio probable: la salida ${x[0] + 1} (${x[1].join(', ')}).`, 'change');
-      else if (d === 1 && !onlyType) add('change', 'baja', 8, `Posible cambio: la salida ${x[0] + 1} (${x[1].join(', ')}).`, 'change');
+      if (d >= 2) add('change', 'media', 25, `Cambio probable: la salida ${x[0] + 1} (${x[1].join(', ')}).`, 'change', [], [x[0]]);
+      else if (d === 1 && !onlyType) add('change', 'baja', 8, `Posible cambio: la salida ${x[0] + 1} (${x[1].join(', ')}).`, 'change', [], [x[0]]);
     }
     // --- tipos de script mezclados entre las salidas
     if (!changed && !back.length && pay.length >= 2 && types.size > 1 && known && inTypes.size === 1 && pay.filter(o => inTypes.has(o.type)).length === 1) {
-      add('mixed', 'media', 10, 'Salidas de tipos distintos: la que coincide con las entradas parece el cambio.', 'change');
+      add('mixed', 'media', 10, 'Salidas de tipos distintos: la que coincide con las entradas parece el cambio.', 'change', [], nums(pay.filter(o => inTypes.has(o.type))));
+    }
+  }
+
+  // --- gasto posterior: salidas de esta tx que acabaron juntas en una misma tx (dato duro)
+  if (Array.isArray(spends)) {
+    const by = new Map();
+    for (const o of pay) { const sp = spends[o.n]; if (sp?.spent && sp.txid) by.set(sp.txid, (by.get(sp.txid) || []).concat(o.n)); }
+    const groups = [...by.values()].filter(g => g.length >= 2).sort((a, b) => b.length - a.length);
+    if (groups.length) {
+      const g = groups[0], list = g.length <= 3 ? `Las salidas ${g.slice(0, -1).map(n => n + 1).join(', ')} y ${g[g.length - 1] + 1}` : `${g.length} salidas`;
+      add('cospend', 'alta', 25, `${list} se gastaron juntas después: quedan enlazadas${cj ? ' y deshacen parte de la mezcla' : ''}.`, 'cospend', [], groups.flat());
     }
   }
 
   // --- datos y polvo
-  if (tx.vout.some(o => o.type === 'op_return')) add('opreturn', 'baja', 5, 'Lleva un OP_RETURN: datos públicos que pueden señalar un servicio.');
-  if (pay.some(o => o.value < DUST)) add('dust', 'baja', 5, 'Tiene una salida de polvo: gastarla con otras monedas las enlazaría.', 'dust');
+  if (tx.vout.some(o => o.type === 'op_return')) add('opreturn', 'baja', 5, 'Lleva un OP_RETURN: datos públicos que pueden señalar un servicio.', null, [], all(tx.vout).filter(k => tx.vout[k].type === 'op_return'));
+  if (pay.some(o => o.value < DUST)) add('dust', 'baja', 5, 'Tiene una salida de polvo: gastarla con otras monedas las enlazaría.', 'dust', [], nums(pay.filter(o => o.value < DUST)));
 
   // --- huella del wallet: un solo hallazgo, como mucho tres rasgos
   // (versión 1, locktime 0 o nSequence final no cuentan: los llevan entre el 20 % y el 90 % de las txs)
   const marks = [], seq = new Set(ins.map(i => i.sequence));
   if (seq.size > 1) marks.push('nSequence distinto entre entradas');
-  if (marks.length) add('wallet', 'baja', Math.min(10, marks.length * 3), `Huella del wallet: ${marks.slice(0, 3).join(', ')}. Puede sugerir qué programa la creó.`, 'wallet');
+  if (marks.length) add('wallet', 'baja', Math.min(10, marks.length * 3), `Huella del wallet: ${marks.slice(0, 3).join(', ')}. Puede sugerir qué programa la creó.`, 'wallet', all(ins));
 
   score = Math.max(5, Math.min(95, Math.round(score / 5) * 5));       // nunca «100»: una tx no demuestra nada
   const grade = score >= 80 ? 'buena' : score >= 50 ? 'media' : 'debil';
