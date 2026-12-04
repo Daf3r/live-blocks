@@ -281,7 +281,10 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .vs-d .up .v{color:var(--or3)}.vs-d .dn .v{color:var(--cool)}.vs-d .na .v{color:var(--mute)}
 .vs-f{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:11px;padding-top:10px;border-top:1px solid var(--line)}
 .vs-f .vs-l:first-child{margin-right:auto;color:var(--dim)}
+/* si no cabe (móvil pequeño), un resplandor al pie avisa de que sigue; al llegar al final, se tapa sola */
+.rep.vs{background:linear-gradient(rgba(var(--r1),0),rgb(var(--r1)) 75%) bottom/100% 30px no-repeat local,linear-gradient(transparent,rgba(247,147,26,.3)) bottom/100% 18px no-repeat scroll,rgba(var(--r1),.96)}
 @media (min-width:761px){.rep.vs{width:340px}}
+@media (min-width:761px) and (max-width:999px){.rep .vs-c dd{display:block;white-space:normal}.rep .vs-c dd small{display:block}}
 @media (max-width:760px){.rep.vs{top:8px;max-height:calc(100% - 16px)}main:has(.rep.vs:not([hidden])) .plabel{visibility:hidden}}
 @media (max-width:360px){.vs-cv{width:72px;height:72px}.rep .vs-c dd small{display:none}.vs-c{column-gap:10px}.vs-get{font-size:10px;padding:3px 7px}}
 @media (min-width:1000px){
@@ -289,7 +292,8 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
   .vs-g{grid-template-columns:minmax(0,1.3fr) minmax(0,.85fr) minmax(0,1.25fr);grid-template-rows:auto auto repeat(6,auto);gap:0 18px}
   .vs-c,.vs-d{display:grid;grid-template-columns:minmax(0,1fr);grid-row:1/-1;grid-template-rows:subgrid;gap:0;border:0;padding:0}
   .rep .vs-c dl,.vs-d ul{grid-row:span 6;display:grid;grid-template-rows:subgrid;gap:0;margin:0}
-  .vs-m{margin:6px 0 10px}.vs-d .vs-m{display:grid;align-content:end;justify-self:stretch}
+  .vs-m{margin:6px 0 10px}.vs-d .vs-m{display:grid;align-content:end;justify-self:stretch;grid-area:2/1}
+  .rep .vs-d h3{grid-area:2/1;align-self:end;margin-bottom:26px}.vs-d ul{grid-area:3/1/span 6}
   .vs-d .vs-m p{margin:0;font:500 11px var(--sans);color:var(--dim)}.vs-d .vs-m i{font-style:normal;font-size:9px;color:var(--mute)}.vs-d .vs-m .up{color:var(--or3)}.vs-d .vs-m .dn{color:var(--cool)}
   .vs-cv{width:104px;height:104px}
   .rep .vs-c .r,.vs-d li{padding:5px 0;border-top:1px solid var(--line)}
