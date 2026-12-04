@@ -36,6 +36,8 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
     const off = !!hidden?.();
     if (off) close();
     for (const [k, d] of dots) {
+      const name = T`¿Qué es «${tr(LEARN[k][0])}»?`;                // el nombre sigue al idioma, que puede cambiar sin recargar
+      if (d.getAttribute('aria-label') !== name) { d.setAttribute('aria-label', name); if (cur === d) close(); }
       const t = off ? null : spot(k);
       d.hidden = !t;
       if (!t) { if (cur === d) close(); continue; }
