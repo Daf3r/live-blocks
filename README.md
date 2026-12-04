@@ -592,11 +592,18 @@ reorgs, timeouts y errores en español.
   entrada Taproot gastada por script publica sus condiciones). No se afirma payjoin, ni se miran la
   posición del cambio, las firmas de R baja o el redondeo de la comisión: con una sola tx no se
   pueden comprobar o no distinguen a nadie.
-  Calibrado con 1.050 txs al azar de los bloques 978.704 a 978.706: el 45 % sale «Débil» (el 44 %
-  reutiliza una dirección dentro de la propia tx), el 32 % «Sin indicios», el 17 % «Buena» y el 5 %
+  Calibrado con las 6.637 txs de los bloques 978.704 a 978.706 (diciembre de 2026): el 50 % sale
+  «Débil» (el 49 % reutiliza alguna dirección), el 26 % «Sin indicios», el 17 % «Buena» y el 7 %
   «Media». Versión, locktime 0 y nSequence final no cuentan como huella: los llevan entre el 20 % y
-  el 90 % de las txs.
-  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node tests/hitos.test.mjs`, `node tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño: pico, energía por encima de 500 Hz, sin chasquidos), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
+  el 90 % de las txs. Dice también qué parece la tx (pago con cambio, consolidación, coinjoin, cierre
+  de canal, multifirma, inscripción…), con su confianza, y cada hallazgo enseña su evidencia: cuánto
+  fiarse, cuándo falla y de dónde sale. «Análisis completo» (se descarga al abrirlo) desglosa la nota,
+  la sitúa frente a esa muestra («referencia, no verdad»), señala en el diagrama quién parece dueño
+  de qué (forma y color), calcula la entropía de Boltzmann bajo demanda, dice qué cambiaría si la tx
+  se hubiera hecho de otra forma, sugiere herramientas (texto sin enlaces, con la fecha en que se
+  comprobaron) y genera un informe que se copia o se descarga: todo en el navegador, sin red.
+  Detalle y fuentes: `docs/analisis-de-cadena.md` y `docs/herramientas-privacidad.md` (no se publican).
+  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node --test tests/txtype.test.mjs tests/boltzmann.test.mjs tests/privacy-more.test.mjs` (txs reales recortadas y los ejemplos publicados de Boltzmann), `node tests/hitos.test.mjs`, `node tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño: pico, energía por encima de 500 Hz, sin chasquidos), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
@@ -655,7 +662,7 @@ Antes de desplegar tu propia copia:
 ## Estructura
 
 - `index.html`, `style.css` – página y estilos
-- `docs/` – capturas y vídeo del README (de la web en producción). No se publican con el sitio (`.assetsignore`)
+- `docs/` – capturas y vídeo del README (de la web en producción) y notas de investigación del panel «Privacidad» (`analisis-de-cadena.md`, `herramientas-privacidad.md`). No se publican con el sitio (`.assetsignore`)
 - `_headers` – cabeceras de seguridad y caché para Cloudflare Pages
 - `favicon.svg` (y `favicon-1…3.svg`, sus versiones según la congestión), `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app
@@ -670,6 +677,10 @@ Antes de desplegar tu propia copia:
 - `src/api.js` – cliente REST/WebSocket: validación, límites, reconexión, respaldo automático y
   peticiones con cobertura
 - `src/tx.js` – vista de transacción
+- `src/privacy.js` – panel «Privacidad»: hallazgos, nota y «qué cambiaría si…»; puro, con tests
+- `src/txtype.js`, `src/script.js` – qué parece una tx (coinjoin, Lightning, multifirma, Runes…) y lo que dicen sus scripts; puros, con tests
+- `src/privacy-more.js` – «Análisis completo» (se carga al abrirlo); `src/boltzmann.js` – entropía de Boltzmann, pura, con tests;
+  `src/privacy-tools.js` – herramientas sugeridas y su fecha de comprobación; `src/privacy-sample.js` – la muestra del percentil
 - `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)
