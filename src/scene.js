@@ -43,7 +43,7 @@ export class Scene {
     this.flight = null;           // coreografía en curso {t0, end, kind}
     this.projMode = false;        // ¿tenemos el próximo bloque proyectado del servidor?
     this.feeHint = null;          // respaldo: fee mínimo del próximo bloque (mempool-blocks)
-    this.bandMin = 0;
+    this.bandMin = 0; this.pick = null;
     this.queue = [];              // txs de /recent esperando a ver si llegan por la proyección
     this.newbies = [];            // txs nuevas a la espera del próximo lote (aún sin hueco)
     this.goners = [];             // las que ya no están en el mempool: se disuelven en el próximo lote
@@ -187,7 +187,7 @@ export class Scene {
   makeEnt(t) {
     const rate = t.rate ?? (t.vsize ? t.fee / t.vsize : 0);
     return {
-      id: t.txid, fee: t.fee, vsize: t.vsize, value: t.value, rate, time: t.time,
+      id: t.txid, fee: t.fee, vsize: t.vsize, value: t.value, rate, time: t.time, flags: t.flags,
       cells: cellsFor(t.vsize || 140), col: feeCss(rate), fcol: '#fff',
       x: 0, y: 0, s: 0, a: 0, vx: 0, vy: 0, z: 1, tx: 0, ty: 0, ts: 0, ta: 1, flash: 0, fd: 1.6, hold: 0,
       born: performance.now(), band: false, vis: true, where: 'pool', fl: null, spawn: null,
@@ -927,7 +927,7 @@ export class Scene {
         this.pool.delete(t.txid);
         this.release(e);
         if (e.mov) { e.mov = false; this.layers.pool.valid = false; }
-        e.fee = t.fee; e.vsize = t.vsize; e.value = t.value; e.rate = t.rate; e.col = feeCss(t.rate);
+        e.fee = t.fee; e.vsize = t.vsize; e.value = t.value; e.rate = t.rate; e.col = feeCss(t.rate); if (t.flags != null) e.flags = t.flags;
         e.fromPool = true; fromPool++;
         // una tx que sigues entra en el bloque: un hilo une unos segundos su sitio en la cola con el del bloque
         if (this.stars.includes(t.txid) && e.vis) this.threads.push({ e, x0: e.x, y0: e.y, t: performance.now() });
@@ -1163,13 +1163,13 @@ export class Scene {
   // skipFlying: true = sin las que vuelan desde el mempool; 2 = sin ninguna que aún no haya
   // llegado (tampoco las que se «imprimen»). flat = sin destello (para la capa cacheada).
   renderEnts(c, arr, only, skipFlying, skipMoving, flat) {
-    const d = this.dpr, B = this.band;
+    const d = this.dpr, B = this.band, K = this.pick;
     let col = null, alpha = -1, flashes = null, bevels = null;
     for (let i = 0; i < arr.length; i++) {
       const e = arr[i];
       if ((only && e.where !== only) || !e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || (skipFlying && e.fl && (skipFlying === 2 || !e.fl.mat))
           || (skipMoving && e.mov)) continue;
-      const off = B && !(e.rate >= B.lo && e.rate < B.hi);      // fuera del tramo resaltado: atenuada
+      const off = (B && !(e.rate >= B.lo && e.rate < B.hi)) || (K && !K(e));      // fuera de lo resaltado (tramo de fee o rasgo): atenuada
       const a = off ? Math.min(1, e.a) * 0.13 : Math.min(1, e.a);
       if (a !== alpha) c.globalAlpha = alpha = a;
       if (e.col !== col) c.fillStyle = col = e.col;
@@ -1706,6 +1706,15 @@ export class Scene {
 
   // Tramo de fee resaltado desde la leyenda ({lo, hi} en sat/vB, o null): el resto se atenúa.
   setBand(b) { this.band = b; this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true; }
+  // Rasgo resaltado (fn(e) → bool, o null): las que no lo cumplen se atenúan, igual que con el tramo.
+  setPick(fn) { this.pick = fn; this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true; }
+  repick() { if (this.pick) { this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true; } }
+  pickStats(fn) {
+    let n = 0, vs = 0, nb = 0, flags = false;
+    for (const e of this.pool.values()) if (!e.dead && e.vis && !e.ghost && e.where === 'pool') { if (e.flags != null) flags = true; if (fn && fn(e)) { n++; vs += e.vsize || 0; } }
+    for (const e of this.block.ents) { if (e.flags != null) flags = true; if (fn && fn(e)) nb++; }
+    return { n, vs, nb, flags };
+  }
   bandStats(lo, hi) {
     let n = 0, vs = 0;
     for (const e of this.pool.values()) if (!e.dead && e.vis && !e.ghost && e.where === 'pool' && e.rate >= lo && e.rate < hi) { n++; vs += e.vsize || 0; }

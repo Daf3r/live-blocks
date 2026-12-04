@@ -69,7 +69,7 @@ export function normTx(t) {
   if (!TXID.test(txid)) return null;
   const fee = num(a ? t[1] : t.fee), vsize = num(a ? t[2] : t.vsize), value = a ? t[3] : t.value;
   return { txid, fee, vsize, value: value == null ? null : num(value),
-           rate: opt(a ? t[4] : t.rate) ?? (vsize ? fee / vsize : 0), time: opt(a ? t[6] : t.time) };
+           rate: opt(a ? t[4] : t.rate) ?? (vsize ? fee / vsize : 0), time: opt(a ? t[6] : t.time), flags: opt(a ? t[5] : t.flags) };
 }
 const normTxs = (list, max = MAX_TXS) => cap(list, max).map(normTx).filter(Boolean);
 const normChange = c => (Array.isArray(c) ? { txid: c[0], rate: opt(c[1]) } : { txid: c?.txid, rate: opt(c?.rate) });

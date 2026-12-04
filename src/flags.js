@@ -1,0 +1,41 @@
+// Marcas de una tx tal como las manda el servidor (mempool, campo «flags» de la plantilla del próximo
+// bloque y del resumen de cada bloque): un número con un bit por rasgo. Pasan de 2^32, así que se leen
+// dividiendo, no con operadores de bits. Puro (sin DOM ni red): tests/flags.test.mjs.
+export const FLAG = { rbf: 1, cpfpParent: 65536, cpfpChild: 131072, replacement: 262144, opReturn: 16777216 };
+export const hasFlag = (flags, bit) => Number.isFinite(flags) && flags >= 0 && Math.floor(flags / bit) % 2 === 1;
+
+// Los rasgos que se pueden resaltar en la escena. `test(e, now)`: e = { flags, time }, now en segundos.
+const older = secs => (e, now) => Number.isFinite(e.time) && e.time > 0 && now - e.time >= secs;
+export const KINDS = [
+  { k: 'rbf', label: 'RBF', group: 'flag', tip: 'Señalan que pueden sustituirse por otra versión con más fee', test: e => hasFlag(e.flags, FLAG.rbf) },
+  { k: 'cpfp', label: 'CPFP', group: 'flag', tip: 'Van en familia: una hija paga para arrastrar a su madre (o son esa madre)', test: e => hasFlag(e.flags, FLAG.cpfpParent) || hasFlag(e.flags, FLAG.cpfpChild) },
+  { k: 'opret', label: 'OP_RETURN', group: 'flag', tip: 'Llevan una salida de datos, que no se puede gastar', test: e => hasFlag(e.flags, FLAG.opReturn) },
+  { k: 'h1', label: '+1 h', group: 'age', tip: 'Vistas por el servidor hace más de una hora', test: older(3600) },
+  { k: 'h6', label: '+6 h', group: 'age', tip: 'Vistas por el servidor hace más de seis horas', test: older(21600) },
+  { k: 'd1', label: '+1 día', group: 'age', tip: 'Vistas por el servidor hace más de un día', test: older(86400) },
+];
+export const kindOf = k => KINDS.find(x => x.k === k) || null;
+
+// Para el tooltip: los rasgos de una tx, en corto. [] si no tiene o el servidor no los manda.
+export function flagTags(flags) {
+  const out = [];
+  if (hasFlag(flags, FLAG.rbf)) out.push('RBF');
+  if (hasFlag(flags, FLAG.replacement)) out.push('sustituye a otra');
+  if (hasFlag(flags, FLAG.cpfpChild)) out.push('CPFP hija'); else if (hasFlag(flags, FLAG.cpfpParent)) out.push('CPFP madre');
+  if (hasFlag(flags, FLAG.opReturn)) out.push('OP_RETURN');
+  return out;
+}
+
+// Pico de entrada: ¿lo que entra ahora (vB/s) dobla la media reciente? `samples` = [{ t (ms), v (vB/s) }]
+// de los últimos minutos, en orden. Hace falta historia (≥ `minSpan` ms y 20 muestras) para no avisar
+// al arrancar, y que la media no sea casi cero. Devuelve { ratio, avg } o null.
+export function inflowSpike(samples, now, { win = 600000, minSpan = 240000, factor = 2, floor = 200 } = {}) {
+  const s = (samples || []).filter(x => x && Number.isFinite(x.v) && x.v >= 0 && now - x.t <= win && now - x.t >= 0);
+  if (s.length < 20 || now - s[0].t < minSpan) return null;
+  const recent = s.filter(x => now - x.t <= 30000), past = s.filter(x => now - x.t > 30000);
+  if (recent.length < 2 || past.length < 10) return null;
+  const mean = a => a.reduce((n, x) => n + x.v, 0) / a.length;
+  const avg = mean(past), cur = mean(recent);
+  if (!(avg >= floor) || cur < avg * factor) return null;
+  return { ratio: cur / avg, avg, cur };
+}

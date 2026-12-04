@@ -26,7 +26,8 @@ export class DemoSource extends Emitter {
       : r < 0.993 ? 700 + Math.random() * 2300 : 3000 + Math.random() * 25000);
     const rate = Math.min(400, Math.max(0.1, Math.exp(Math.log(2.2) + gauss() * 1.25)));
     return { txid: randId(), vsize, fee: Math.round(vsize * rate), rate, value: Math.round(Math.random() ** 3 * 2e9),
-             time: Math.floor(Date.now() / 1000 - ageSec) };
+             time: Math.floor(Date.now() / 1000 - ageSec),
+             flags: (Math.random() < 0.3 ? 1 : 0) + (Math.random() < 0.04 ? 131072 : 0) + (Math.random() < 0.05 ? 16777216 : 0) };      // marcas simuladas (RBF, CPFP, OP_RETURN), con la forma de las del servidor
   }
 
   meta(height, txs, ts) {
@@ -82,7 +83,7 @@ export class DemoSource extends Emitter {
   // El mempool "profundo" simulado: se rellena para que siempre haya ~2,6 MvB esperando.
   refill() {
     let vs = 0; for (const t of this.pending.values()) vs += t.vsize;
-    while (vs < 2.6e6) { const t = this.tx(600 + Math.random() * 7200); this.pending.set(t.txid, t); vs += t.vsize; }
+    while (vs < 2.6e6) { const t = this.tx(60 + Math.random() ** 3 * 30000); this.pending.set(t.txid, t); vs += t.vsize; }
   }
 
   // estimación del ajuste de dificultad, coherente con la altura simulada
@@ -136,7 +137,7 @@ export class DemoSource extends Emitter {
         const old = band.splice(Math.floor(Math.random() * band.length), 1)[0];
         this.pending.delete(old.txid);
         const rate = old.rate * (1.4 + Math.random() * 1.5);
-        const t = { ...old, txid: randId(), rate, fee: Math.round(old.vsize * rate), time: Math.floor(Date.now() / 1000) };
+        const t = { ...old, txid: randId(), rate, fee: Math.round(old.vsize * rate), time: Math.floor(Date.now() / 1000), flags: 1 + 262144 };
         this.pending.set(t.txid, t); fresh.push(t);
       }
       // CPFP: una hija paga por su madre y sube el fee efectivo de alguna que ya estaba dentro

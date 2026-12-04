@@ -22,6 +22,7 @@ import { milestones } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { createVideo } from './video.js';
 import { createSound } from './sound.js';
+import { KINDS, kindOf, flagTags } from './flags.js';
 import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -155,6 +156,7 @@ let band = null, bandPinned = false, dragT = null, kbT = 0.5;
 function setBand(t0, t1, pin = false) {
   if (t0 == null) { band = null; bandPinned = false; }
   else {
+    if (pickK) setPick(null);                           // un resaltado cada vez: o tramo de fee o rasgo
     t0 = Math.max(0, t0); t1 = Math.min(1, t1);
     band = { t0, t1, lo: t0 <= 0.001 ? 0 : posFee(t0), hi: t1 >= 0.999 ? Infinity : posFee(t1) };
     bandPinned = pin;
@@ -164,10 +166,61 @@ function setBand(t0, t1, pin = false) {
   bandEl.hidden = !band;
   renderBand();
 }
+// Resaltar por rasgo (flags.js): con lo que el servidor ya manda en cada tx (sus marcas y cuándo la
+// vio), sin pedir nada. Las demás se atenúan, igual que con el tramo de fee.
+let pickK = null, pickT = 0, pickNow = 0;
+function setPick(k) {
+  const kind = k ? kindOf(k) : null;
+  pickK = kind ? kind.k : null;
+  clearInterval(pickT);
+  if (kind) {
+    if (band) { band = null; bandPinned = false; scene.setBand(null); bandEl.hidden = true; }
+    pickNow = Date.now() / 1000;
+    // en un bloque, la antigüedad es lo que esperó hasta confirmarse
+    scene.setPick(e => kind.test(e, e.where === 'block' ? scene.block.meta?.timestamp || pickNow : pickNow));
+    if (kind.group === 'age') pickT = setInterval(() => { pickNow = Date.now() / 1000; scene.repick(); }, 30000);
+  } else scene.setPick(null);
+  renderBand();
+}
+function pickView() {
+  const box = el('div', 'pk'), sum = el('p', 'pk-sum'), tipP = el('p', 'pk-tip'), btns = [];
+  const row = (title, group) => {
+    const r = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
+    r.setAttribute('role', 'group'); r.setAttribute('aria-label', title);
+    for (const kind of KINDS.filter(x => x.group === group)) {
+      const b = el('button', '', kind.label); b.type = 'button'; b.title = kind.tip;
+      b.onclick = () => { setPick(pickK === kind.k ? null : kind.k); sync(); };
+      btns.push([kind, b]); seg.append(b);
+    }
+    r.append(el('span', 'tl-l', title), seg);
+    return r;
+  };
+  const off = el('button', 'fw-a', 'Quitar el resaltado'), fee = el('button', 'fw-a', 'Tramo de fee: en la leyenda');
+  off.type = fee.type = 'button';
+  off.onclick = () => { setBand(null); setPick(null); sync(); };
+  fee.onclick = () => { tools.close(false); lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); };
+  function sync() {
+    const kind = pickK && kindOf(pickK), s = scene.pickStats(scene.pick);
+    for (const [k, b] of btns) { b.setAttribute('aria-pressed', String(k.k === pickK)); b.disabled = k.group === 'flag' && !s.flags; }
+    tipP.textContent = kind ? kind.tip + '.' : s.flags ? 'Elige un rasgo: las demás se atenúan.' : 'Este servidor no manda las marcas de cada tx: solo se puede resaltar por espera.';
+    sum.textContent = kind ? `${nf.format(s.n)} txs (${fmtVsize(s.vs)}) en el mempool que ves · ${nf.format(s.nb)} en el bloque` : '';
+    sum.hidden = !kind; off.hidden = !kind && !band;
+  }
+  box.append(row('Tipo', 'flag'), row('Esperando', 'age'), tipP, sum, el('div', 'fw-acts', null, off, fee));
+  sync();
+  const t = setInterval(() => { if (box.isConnected) sync(); else clearInterval(t); }, 2000);
+  return box;
+}
 function renderBand() {
   const t = $('lg-t');
-  $('lg-x').hidden = !bandPinned;
+  $('lg-x').hidden = !bandPinned && !pickK;
   lbar.parentNode.classList.toggle('hl', !!band);
+  if (!band && pickK) {
+    const kind = kindOf(pickK), s = scene.pickStats(scene.pick), name = kind.label, txt = `${nf.format(s.n)} txs`;
+    if (t.dataset.k !== name + txt) { t.dataset.k = name + txt; t.replaceChildren(el('b', '', name), ` · ${txt}`); }
+    t.title = `${kind.tip}: ${txt} en el mempool que ves, ${nf.format(s.nb)} en el bloque`;
+    lbar.setAttribute('aria-valuetext', 'sin filtro'); return;
+  }
   if (!band) {
     delete t.dataset.k; t.removeAttribute('title');
     if (colorMode === 'auto') t.replaceChildren('FEE · sat/vB · ', el('b', 'auto', 'adaptativo')); else t.textContent = 'FEE · sat/vB';
@@ -195,7 +248,7 @@ lbar.addEventListener('keydown', ev => {
   if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); kbT = Math.max(HALF, Math.min(1 - HALF, kbT + (ev.key === 'ArrowLeft' ? -0.05 : 0.05))); setBand(kbT - HALF, kbT + HALF, true); }
   else if ((ev.key === 'Escape' || ev.key === 'Delete' || ev.key === 'Backspace') && band) { ev.stopPropagation(); setBand(null); }
 });
-$('lg-x').onclick = () => { setBand(null); lbar.focus(); };
+$('lg-x').onclick = () => { setBand(null); setPick(null); lbar.focus(); };
 if (colorMode === 'auto') renderBand();
 
 // ---------- color: escala absoluta o adaptativa ----------
@@ -1448,7 +1501,7 @@ setInterval(() => {
   $('blk-img').hidden = !viewing?.thumb || !!scene.flight;   // «Imagen» del bloque: cuando ya está montado
   poolLabel();
   markLabel();
-  if (band) renderBand();
+  if (band || pickK) renderBand();
   colorTick();
 }, 1000);
 
@@ -1696,12 +1749,13 @@ function tipNodes(e) {
       el('p', 't-fig', `${nf.format(Math.round(e.vsize))} vB · ${nf.format(e.fee)} sats`), el('span', 'st wait', 'Simulada: aquí caería')];
   }
   const r = e.rate, tag = e.coinbase ? '' : Math.round(r) === 21 ? '21 · respect' : r >= 50 ? '🔥 con prisa' : r > 0 && r <= 0.2 ? '🐢 hodler' : '';
-  const [cls, txt] = status(e), chip = el('i'), eta = etaFor(e);
+  const [cls, txt] = status(e), chip = el('i'), eta = etaFor(e), tags = flagTags(e.flags);
   chip.style.background = e.col;
   return [
     el('div', 't-rate', null, chip, el('b', '', e.coinbase ? 'coinbase' : fmtRate(r), e.coinbase ? '' : el('small', '', ' sat/vB')), tag ? el('em', '', tag) : ''),
     el('p', 't-fig', [`${nf.format(Math.round(e.vsize))} vB`, e.value != null ? fmtBTC(e.value) : ''].filter(Boolean).join(' · ')),
     !e.coinbase && e.fee > 0 ? el('p', 't-fig', [`fee ${nf.format(e.fee)} sats`, usd ? `≈ ${fmtUSD(e.fee / 1e8 * usd)}` : ''].filter(Boolean).join(' · ')) : '',
+    tags.length ? el('p', 't-fig', tags.join(' · ')) : '',
     el('span', 'st ' + cls, txt),
     eta ? el('span', 't-eta', null, el('b', '', eta[0]), ` ${eta[1]} · `, el('i', '', 'estimado')) : '',
   ].filter(Boolean);
@@ -1950,8 +2004,7 @@ tools = createTools({
       { label: 'Paleta', options: [
         { label: 'Normal', on: pal === 'std', run: () => setPal('std'), title: 'Índigo → magenta → naranja → amarillo' },
         { label: 'Daltonismo', on: pal === 'cb', run: () => setPal('cb'), title: 'Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde' }] },
-      band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
-        : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
+      { label: 'Resaltar…', note: pickK ? kindOf(pickK).label : band ? 'tramo de fee' : 'RBF · CPFP · espera', keep: true, run: () => tools.show('Resaltar', pickView()) },
     ].filter(Boolean) },
     { title: 'Aprender', tab: 'ver', items: [
       { label: 'Modo aprender', options: [
@@ -2217,8 +2270,8 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') {
     if (txv.isOpen) { txv.close(); return; }
     if (report.isOpen) { report.close(); return; }
-    const some = pinned || !guide.hidden || typing || band || hlPool || tools.isOpen;
-    if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (hlPool) setPool(null);
+    const some = pinned || !guide.hidden || typing || band || pickK || hlPool || tools.isOpen;
+    if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (pickK) setPick(null); if (hlPool) setPool(null);
     if (!some && kiosk && !document.fullscreenElement) setKiosk(false);       // nada que cerrar: Esc sale del modo pantalla
     return;
   }
