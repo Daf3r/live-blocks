@@ -354,6 +354,15 @@ button.tl-i:focus-visible{box-shadow:inset 0 0 0 1.5px var(--or)}
 .adv-err{padding:18px 4px 16px;text-align:center}.adv-err p{font-size:12.5px;color:var(--dim);margin-bottom:12px}
 .adv-again{background:var(--panel);border:1px solid var(--line2);color:var(--fg);border-radius:8px;padding:7px 14px;font:600 12px var(--sans)}
 .adv-again:hover,.adv-again:focus-visible{border-color:var(--or);color:var(--or);outline:none}
+.al-now{padding:4px 2px 12px;font:13px var(--sans);color:var(--dim)}.al-now b{font:700 14px var(--mono);color:var(--or)}
+.al-row .adv-in input{width:64px}.al-row .adv-in u{min-width:92px}
+.al-err{margin-top:8px;font-size:11.5px;color:var(--err)}
+.al-acts{display:flex;gap:8px;align-items:center;margin-top:12px}
+.al-go{border-color:var(--or);color:var(--or)}
+.al-off{background:none;border:0;color:var(--dim);font:600 12px var(--sans);padding:7px 8px;text-decoration:underline;text-underline-offset:3px}
+.al-off:hover,.al-off:focus-visible{color:var(--fg);outline:none}
+.al-st{margin-top:10px;font-size:11.5px;line-height:1.45;color:var(--amb)}.al-st:empty{display:none}
+.al .adv-n{display:block}
 .adv [hidden]{display:none}
 @media (max-height:620px){.adv-n{display:none}.adv-r{min-height:0;padding:10px 2px 8px}.adv-f b{font-size:30px}.adv-c{margin-top:5px}}
 .sgc{display:inline-flex;flex:0 0 auto;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--panel)}
@@ -871,6 +880,7 @@ body.kiosk.idle,body.kiosk.idle *{cursor:none!important}
 #kexit:focus-visible,#kexit:active{background:var(--or);color:#120800;outline:none}
 @media (hover:hover){#kexit:hover{background:var(--or);color:#120800}}
 #kexit:focus-visible{box-shadow:0 0 0 3px rgba(247,147,26,.35),0 6px 22px rgba(0,0,0,.6)}
+@media (max-width:760px){#kexit{top:4px;right:8px}}      /* móvil: en la fila del reloj, sin tapar las cifras */
 body.kiosk.idle #kexit:not(:focus-visible){opacity:0;pointer-events:none}
 body.kiosk.idle #kexit:focus-visible{cursor:auto!important}
 /* en vertical (tótem) el pie va en dos filas: la escala a lo ancho y debajo la cadena */

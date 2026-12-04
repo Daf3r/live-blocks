@@ -95,6 +95,17 @@ Herramientas → Compartir → «Imagen…», desde «Imagen» en la cabecera de
 y se puede descargar, copiar o compartir. Se dibuja en tu navegador, en un canvas: no es una captura
 ni se sube a ningún sitio (ver *Privacidad*).
 
+### Alertas de fee
+
+Herramientas → Fee → **Alertas de fee**: «avísame si la fee del próximo bloque baja a X sat/vB o
+menos» y/o «si sube a Y o más» (entre 0,1 y 2.000). **Solo funciona con esta pestaña abierta**: lo
+comprueba tu navegador con las fees que ya recibe (la misma cifra «Próximo bloque» de la cabecera),
+sin servidores, sin push y sin una petición más. El permiso de notificaciones se pide al pulsar
+«Activar», nunca antes; sin permiso (o en iPhone, iPad y Android, donde una página no puede
+notificar) el aviso sale solo dentro de la página, y el panel lo dice. Hay un aviso por cruce: para
+volver a avisar, la fee tiene que alejarse antes un 10 % del umbral. La primera cifra tras abrir la
+página solo sitúa, no avisa. No hay alertas en la demo ni en modo kiosco.
+
 ### Modo kiosco
 
 `?kiosk=1` (o Herramientas → Ver → Modo kiosco) deja la pantalla limpia para una tele o un tótem: sin
@@ -212,7 +223,7 @@ reorgs, timeouts y errores en español.
   cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (escala adaptativa), `lb.palette` (paleta para daltonismo), `lb.watch` (los txid que sigues, máx.
-  10), `lb.notify` (aviso al confirmarse), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
+  10), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.
@@ -285,6 +296,7 @@ Antes de desplegar tu propia copia:
 - `src/tx.js` – vista de transacción
 - `src/tools.js` – menú Herramientas y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
+- `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas

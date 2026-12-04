@@ -6,6 +6,7 @@ import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, set
 import { createTxView } from './tx.js';
 import { createTools } from './tools.js';
 import { createAdvisor } from './advisor.js';
+import { createAlerts } from './alerts.js';
 import { createWatch } from './watch.js';
 import { createCard } from './card.js';
 import { createReport } from './report.js';
@@ -372,7 +373,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, watch = null, shot = null, report = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, alerts = null, watch = null, shot = null, report = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
@@ -471,7 +472,7 @@ src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').text
 src.on('fees', f => {
   lastFees = f;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
-  updateTitle(); advisor?.update();
+  updateTitle(); advisor?.update(); alerts?.feed();
 });
 src.on('price', p => {
   if (!(p?.USD > 0)) return;
@@ -1515,7 +1516,8 @@ tools = createTools({
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ] },
-    { title: 'Fee', items: [{ label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open() }] },
+    { title: 'Fee', items: [{ label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open() },
+      alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },
     { title: 'Buscar', items: [{ label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() }] },
     !demo && { title: 'Seguir', empty: 'Abre una tx sin confirmar y pulsa «Seguir».', items: [
       ...watch.list.map(w => ({ label: watch.short(w.id), note: watch.describe(w), run: () => txv.open(w.id), del: () => watch.remove(w.id), delLabel: 'Dejar de seguir' })),
@@ -1556,6 +1558,12 @@ advisor = createAdvisor({
   offline: () => connState === 'error', retry: () => src.refresh(),
   onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
 });
+// Alertas de fee: locales, con las fees que ya llegan (la misma cifra que «Próximo bloque» arriba)
+if (!demo && !kiosk) {                                   // en kiosco, nada de avisos: la pantalla es de todos
+  alerts = createAlerts({ tools, store, note, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh() });
+  window.__alerts = alerts;                              // depuración (como __scene)
+  alerts.feed();
+}
 
 // ---------- modo kiosco ----------
 // Sin menús, guía ni diálogos; reloj discreto; el cursor se esconde a los 3 s. Se sale con Esc o
