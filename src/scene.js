@@ -1441,7 +1441,8 @@ export class Scene {
     const S = this.box, k = (1 - p) * (1 - p);
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.shadowColor = '#f7931a'; c.shadowBlur = 18 * k;
+    c.strokeStyle = `rgba(247,147,26,${0.22 * k})`; c.lineWidth = 9 * k + 2;        // halo (sin shadowBlur: sale caro a pantalla grande)
+    c.strokeRect(S.x + 0.5, S.y + 0.5, S.w - 1, S.h - 1);
     c.strokeStyle = `rgba(255,190,110,${0.8 * k})`; c.lineWidth = 1 + 2 * k;
     c.strokeRect(S.x + 0.5, S.y + 0.5, S.w - 1, S.h - 1);
     c.restore();
