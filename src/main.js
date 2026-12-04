@@ -1858,6 +1858,24 @@ cv.addEventListener('click', ev => {
   if (e) openTx(e); else unpin();
 });
 document.addEventListener('pointerdown', ev => { if (pinned && ev.target !== cv) unpin(); });
+// Táctil: deslizar en horizontal sobre el bloque pasa al anterior o al siguiente (como ← →). Tiene que
+// ser un gesto claro (largo, rápido y casi horizontal) para no confundirse con el scroll de la página
+// ni con un toque; nada se bloquea (escuchas pasivas).
+let sw = null;
+cv.addEventListener('touchstart', ev => {
+  sw = null;
+  if (ev.touches.length !== 1 || kLock) return;
+  const t = ev.touches[0], r = cv.getBoundingClientRect(), z = pageZoom, B = scene.blockRect;
+  const x = (t.clientX - r.left) / z, y = (t.clientY - r.top) / z;
+  if (B && x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8) sw = { x: t.clientX, y: t.clientY, t: ev.timeStamp };
+}, { passive: true });
+cv.addEventListener('touchend', ev => {
+  const s = sw; sw = null;
+  if (!s || ev.touches.length) return;
+  const t = ev.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if (Math.abs(dx) >= 56 && Math.abs(dx) > 2.2 * Math.abs(dy) && ev.timeStamp - s.t < 700) stepBlock(dx < 0 ? -1 : 1);
+}, { passive: true });
+cv.addEventListener('touchcancel', () => { sw = null; }, { passive: true });
 
 // teclado sobre el canvas: flechas para recorrer txs, Enter para abrir su vista.
 // Solo si el foco llega con el teclado (un clic o un toque ya abren la tx que tocan). No se
