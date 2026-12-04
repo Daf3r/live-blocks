@@ -22,7 +22,7 @@ import { milestones } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { createVideo } from './video.js';
 import { createSound } from './sound.js';
-import { KINDS, kindOf, flagTags } from './flags.js';
+import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
 import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -612,6 +612,31 @@ src.on('server', s => {
   $('banner').hidden = true; clearTimeout(errTimer);
   note(!s.backup ? `De vuelta en ${subject === 'Tu nodo' ? 'tu nodo' : host}` : s.why === 'a mano' ? `Respaldo: ${hostTxt()}` : `${subject} ${s.why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo`);
 });
+// Pico de entrada (apagado por defecto, lb.spike): si lo que entra (vB/s, la cifra que ya manda el
+// servidor) dobla la media de los últimos 10 minutos, una nota aquí dentro. Como mucho una cada 10
+// minutos. La cuenta es inflowSpike (flags.js); ninguna petición.
+let spikeOn = store.get('lb.spike') === '1', spikeAt = 0;
+const spikeS = [];
+function spikeFeed(v, t = Date.now()) {
+  spikeS.push({ t, v });
+  while (spikeS.length && t - spikeS[0].t > 600000) spikeS.shift();
+  if (!spikeOn || kLock || demo || t - spikeAt < 600000) return;
+  const s = inflowSpike(spikeS, t);
+  if (!s) return;
+  spikeAt = t;
+  const msg = `Pico de entrada: ${nf.format(Math.round(s.cur))} vB/s, ${fix(s.ratio, 1)}× la media de 10 min`;
+  note(msg); ticker('↑ entrada ×' + fix(s.ratio, 1));
+}
+function spikeRow() {
+  const row = el('div', 'tl-i tl-seg al-spike'), seg = el('span', 'sgc'), no = el('button', '', 'No'), si = el('button', '', 'Sí');
+  row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Pico de entrada');
+  const sync = () => { no.setAttribute('aria-pressed', String(!spikeOn)); si.setAttribute('aria-pressed', String(spikeOn)); };
+  const set = on => { spikeOn = on; if (on) store.set('lb.spike', '1'); else store.del('lb.spike'); sync(); tools.refresh?.(); };
+  no.type = si.type = 'button'; no.onclick = () => set(false); si.onclick = () => set(true);
+  seg.append(no, si); row.append(el('span', 'tl-l', 'Pico de entrada'), seg); sync();
+  return el('div', 'al-x', null, row, el('p', 'adv-n', 'Una nota aquí dentro si lo que entra (vB/s) dobla la media de los últimos 10 minutos. Como mucho, una cada 10 minutos.'));
+}
+window.__spike = spikeFeed;                              // depuración (como __scene)
 // Lento y sin respaldo automático: se dice (una vez cada tanto) y se deja a mano el remedio.
 src.on('slow', () => note(`${subject} va lento. Puedes activar el respaldo en ⚙`));
 // La vuelta al principal espera a un momento tranquilo: nunca a mitad de la animación de un bloque.
@@ -632,7 +657,7 @@ src.on('meminfo', m => {
   if (p !== purging) { purging = p; if (gotData) ticker(p ? `purga: mínimo ${fmtRate(m.minFee)} sat/vB` : 'el mempool ya no purga'); }
   pulse?.update();
 });
-src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').textContent = nf.format(Math.round(v)); });
+src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; spikeFeed(v); $('s-inflow').textContent = nf.format(Math.round(v)); });
 src.on('fees', f => {
   lastFees = f;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
@@ -2044,7 +2069,7 @@ tools = createTools({
       { label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open(), quick: { icon: 'trend', label: 'Mempool 24 h' } },
       { label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open(), quick: { icon: 'fee' } },
       { label: 'Pulso de la red', note: 'ritmo · halving', keep: true, run: () => pulse.open() },
-      alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },
+      alerts && { label: 'Alertas', note: [alerts.on && alerts.summary, spikeOn && 'pico'].filter(Boolean).join(' · ') || 'fee · pico de entrada', keep: true, run: () => alerts.open() }].filter(Boolean) },
     { title: 'Transacciones', tab: 'acc', items: [
       { label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() },
       !demo && { label: 'Siguiendo', note: watch.list.length ? `★ ${watch.list.length} de ${watch.max}` : 'ninguna todavía', keep: true, run: () => follow.open() }].filter(Boolean) },
@@ -2109,7 +2134,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
@@ -2144,7 +2169,7 @@ advisor = createAdvisor({
 trend = createTrend({ tools, src, demo });
 pulse = createPulse({ tools, src, demo, chain: () => chain, da: () => daInfo, meminfo: () => memInfo, fees: () => lastFees });
 if (!demo) {                                             // en kiosco se callan: la pantalla es de todos
-  alerts = createAlerts({ tools, store, note, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh() });
+  alerts = createAlerts({ tools, store, note, extra: spikeRow, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh() });
   window.__alerts = alerts;                              // depuración (como __scene)
   if (!kLock) alerts.feed();
 }

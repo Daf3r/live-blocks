@@ -27,11 +27,11 @@ export function flagTags(flags) {
 }
 
 // Pico de entrada: ¿lo que entra ahora (vB/s) dobla la media reciente? `samples` = [{ t (ms), v (vB/s) }]
-// de los últimos minutos, en orden. Hace falta historia (≥ `minSpan` ms y 20 muestras) para no avisar
+// de los últimos minutos. Hace falta historia (≥ `minSpan` ms y 20 muestras) para no avisar
 // al arrancar, y que la media no sea casi cero. Devuelve { ratio, avg } o null.
 export function inflowSpike(samples, now, { win = 600000, minSpan = 240000, factor = 2, floor = 200 } = {}) {
   const s = (samples || []).filter(x => x && Number.isFinite(x.v) && x.v >= 0 && now - x.t <= win && now - x.t >= 0);
-  if (s.length < 20 || now - s[0].t < minSpan) return null;
+  if (s.length < 20 || now - s.reduce((m, x) => Math.min(m, x.t), now) < minSpan) return null;
   const recent = s.filter(x => now - x.t <= 30000), past = s.filter(x => now - x.t > 30000);
   if (recent.length < 2 || past.length < 10) return null;
   const mean = a => a.reduce((n, x) => n + x.v, 0) / a.length;

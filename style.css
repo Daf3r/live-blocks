@@ -670,6 +670,7 @@ button.tl-i:focus-visible{box-shadow:inset 0 0 0 1.5px var(--or)}
 .al-off:hover,.al-off:focus-visible{color:var(--fg);outline:none}
 .al-st{margin-top:10px;font-size:11.5px;line-height:1.45;color:var(--amb)}.al-st:empty{display:none}
 .al .adv-n{display:block}
+.al-x{margin-top:14px;padding-top:8px;border-top:1px solid var(--line)}.al-x .tl-i{padding-left:2px;padding-right:0}.al-x .adv-n{margin-top:2px}
 .adv [hidden]{display:none}
 @media (max-height:620px){.adv-n{display:none}.adv-r{min-height:0;padding:10px 2px 8px}.adv-f b{font-size:30px}.adv-c{margin-top:5px}}
 .sgc{display:inline-flex;flex:0 0 auto;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--panel)}

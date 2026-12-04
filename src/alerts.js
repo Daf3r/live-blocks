@@ -12,7 +12,7 @@ const clean = v => { v = typeof v === 'number' ? v : NaN; if (!(v >= MIN && v <=
 const parse = s => { s = String(s).trim().replace(',', '.'); return s === '' ? null : /^\d+(\.\d+)?$/.test(s) ? +s : NaN; };
 
 // rate(): fee actual del próximo bloque (sat/vB) o null · note(msg): aviso dentro de la página
-export function createAlerts({ tools, store, rate, note, onChange }) {
+export function createAlerts({ tools, store, rate, note, onChange, extra }) {      // extra(): algo más para el panel (el aviso de pico de entrada)
   // Sin service worker, solo hay notificaciones donde una página puede crearlas ella misma: en iPhone
   // y iPad no existen fuera de una app instalada, y en Android Chrome las rechaza. Ahí se dice, y
   // el aviso se queda dentro de la página.
@@ -79,6 +79,7 @@ export function createAlerts({ tools, store, rate, note, onChange }) {
       row(loI, 'Avísame si baja a', 'sat/vB o menos'), row(hiI, 'Avísame si sube a', 'sat/vB o más'), err,
       el('div', 'al-acts', null, go, off), st,
       el('p', 'adv-n', 'Solo con esta pestaña abierta: lo comprueba tu navegador con las fees que ya recibe, sin servidores ni push. ' + (can ? 'Al activar, el navegador te pedirá permiso para mostrar notificaciones; sin permiso, el aviso solo se ve aquí dentro. ' : '') + 'Un aviso por cruce.'));
+    const more = extra?.(); if (more) root.append(more);
     return { root, lo: loI, hi: hiI, now, err, st, go, off };
   }
 
@@ -106,7 +107,7 @@ export function createAlerts({ tools, store, rate, note, onChange }) {
       ui = build(); open = true;
       ui.lo.value = lo == null ? '' : String(lo).replace('.', ','); ui.hi.value = hi == null ? '' : String(hi).replace('.', ',');
       render();
-      tools.show('Alertas de fee', ui.root, () => { open = false; });
+      tools.show('Alertas', ui.root, () => { open = false; });
     },
   };
 }
