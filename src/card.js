@@ -9,7 +9,7 @@ import { nf, fix, fmtRate, fmtBTC, fmtVsize } from './format.js';
 const SITE = 'live-blocks.polarzero.dev';
 const MAX_BYTES = 1.5e6;                             // más que esto es mucho para compartir en redes
 export const FORMATS = { h: [1200, 630, 'Horizontal'], sq: [1080, 1080, 'Cuadrado'], v: [1080, 1350, 'Vertical'], st: [1080, 1920, 'Historia'] };
-const KINDS = { pool: 'Mempool', block: 'Bloque', tx: 'Transacción' };
+const KINDS = { pool: 'Mempool', block: 'Bloque', tx: 'Transacción', sum: 'Resumen' };
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace';
 const OR = '#f7931a', OR2 = '#ffb347', FG = '#f5f1e8', DIM = '#aea89d', MUTE = '#938d83', OK = '#46d483';
@@ -211,7 +211,17 @@ export function drawCard(cv, fmt, m, px = 1) {
     c.strokeStyle = 'rgba(247,147,26,.28)'; c.lineWidth = 1; c.strokeRect(mx + 0.5, y0 + 0.5, mw - 1, fh - 1);
     my = y0; mh = fh;
   };
-  if (m.solo) {                                        // sin contexto (la tx no está a la vista): su cuadrado, solo
+  if (m.bars) {                                        // resumen: una barra por bloque (alto = cuánto se llenó; color = su fee mediana)
+    frame(mh);
+    const n = m.bars.length, gx = mx + inset + 4, gw = mw - 2 * inset - 8, gy = my + inset + 6, gh = mh - 2 * inset - 12;
+    const step = gw / n, bw2 = Math.max(2, Math.min(step - (step > 9 ? 4 : 1), 46));
+    c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(gx, gy, gw, 1);                       // el tope: bloque lleno
+    m.bars.forEach((b, i) => {
+      const h = Math.max(3, Math.round(gh * Math.min(1, b.fill))), x = Math.round(gx + i * step + (step - bw2) / 2);
+      c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(x, gy, bw2, gh);
+      c.fillStyle = b.col; c.fillRect(x, gy + gh - h, bw2, h);
+    });
+  } else if (m.solo) {                                        // sin contexto (la tx no está a la vista): su cuadrado, solo
     frame(mh);
     const side = Math.min(mw, mh) * Math.max(0.16, Math.min(0.5, m.solo.s / 48));
     spotlight(c, { x: mx + (mw - side) / 2, y: my + (mh - side) / 2, s: side, col: m.solo.col });
@@ -271,6 +281,20 @@ export function buildCard(kind, { scene, get, tx, hideValue = false }) {
       stats: [n && ['Transacciones', nf.format(n), ''], fees != null && ['Fees', fix(fees / 1e8, fees >= 1e8 ? 2 : 3), '₿'],
         med != null && ['Mediana', '~' + fmtRate(med), 'sat/vB'], b.weight && ['Tamaño', fix(b.weight / 4e6, 2), 'MvB']].filter(Boolean), items: blockItems(b.thumb), base: { pos: b.thumb.pos, cols: BLOCK_COLS } };
   }
+  if (kind === 'sum') {                                // los últimos bloques cargados (no un periodo fijo): lo que hay en la tira
+    const bs = S.chain.filter(b => b && b.height != null).slice(0, 36), n = bs.length;
+    if (n < 2) return null;
+    const meds = bs.map(b => b.extras?.medianFee).filter(v => v > 0).sort((a, b) => a - b), med = meds.length ? meds[Math.floor(meds.length / 2)] : null;
+    const fills = bs.map(b => (b.weight > 0 ? Math.min(1, b.weight / 4e6) : null)).filter(v => v != null), fill = fills.length ? fills.reduce((a, b) => a + b, 0) / fills.length : null;
+    const by = new Map(); for (const b of bs) { const p = clean(b.extras?.pool?.name, 22); if (p) by.set(p, (by.get(p) || 0) + 1); }
+    const lead = [...by].sort((a, b) => b[1] - a[1])[0];
+    const txs = bs.reduce((a, b) => a + (b.tx_count || b.txs || 0), 0), span = bs[0].timestamp && bs[n - 1].timestamp ? bs[0].timestamp - bs[n - 1].timestamp : 0;
+    const dur = span > 0 ? (span >= 5400 ? `≈ ${fix(span / 3600, 1)} h` : `≈ ${Math.round(span / 60)} min`) : '';
+    return { time, kicker: `ÚLTIMOS ${n} BLOQUES`, big: med != null ? fmtRate(med) : '—', unit: med != null ? 'sat/vB' : '',
+      sub: [`fee mediana · #${nf.format(bs[n - 1].height)} – #${nf.format(bs[0].height)}`, dur].filter(Boolean).join(' · '),
+      stats: [['Bloques', nf.format(n), ''], lead && ['Pool líder', lead[0], `${lead[1]} de ${n}`], fill != null && ['Relleno medio', nf.format(Math.round(fill * 100)), '%'], txs > 0 && ['Transacciones', nf.format(txs), '']].filter(Boolean),
+      bars: bs.slice().reverse().map(b => ({ fill: b.weight > 0 ? b.weight / 4e6 : 0, col: b.extras?.medianFee > 0 ? feeCss(b.extras.medianFee) : '#3a3a42' })), items: [], foot: 'relleno de cada bloque' };
+  }
   const t = tx();
   if (!t) return null;
   const inBlock = t.confirmed ? (S.viewing?.thumb && scene.blockIds.has(t.txid) ? S.viewing : S.chain.find(b => b.thumb?.ordered.some(x => x.txid === t.txid))) : null;
@@ -285,7 +309,7 @@ export function buildCard(kind, { scene, get, tx, hideValue = false }) {
     items: inBlock ? blockItems(inBlock.thumb, t.txid) : inPool ? poolItems(scene, t.txid) : [], base: inBlock ? { pos: inBlock.thumb.pos, cols: BLOCK_COLS } : null, solo: inBlock || inPool ? null : { col, s: Math.max(4, Math.min(48, Math.round(Math.sqrt(t.vsize / 25)))) },
     foot: short(t.txid) };
 }
-const fileName = (kind, S, t) => `live-blocks-${kind === 'pool' ? `mempool-${S.tip?.height ?? 'ahora'}` : kind === 'block' ? `bloque-${S.viewing?.height}` : `tx-${t?.txid.slice(0, 8)}`}.png`;
+const fileName = (kind, S, t) => `live-blocks-${kind === 'sum' ? `resumen-${S.tip?.height ?? 'ahora'}` : kind === 'pool' ? `mempool-${S.tip?.height ?? 'ahora'}` : kind === 'block' ? `bloque-${S.viewing?.height}` : `tx-${t?.txid.slice(0, 8)}`}.png`;
 
 // ---------- el panel: vista previa, medida y qué hacer con ella ----------
 export function createCard({ scene, get, tx }) {
@@ -300,7 +324,7 @@ export function createCard({ scene, get, tx }) {
 
   function render() {
     const my = ++seq, S = get(), t = tx();
-    const avail = { pool: scene.pool.size > 0, block: !!S.viewing?.thumb, tx: !!t };
+    const avail = { pool: scene.pool.size > 0, block: !!S.viewing?.thumb, tx: !!t, sum: (S.chain?.length || 0) >= 2 };
     if (!avail[kind]) kind = avail.pool ? 'pool' : avail.block ? 'block' : 'tx';
     kindB.forEach(b => { const kd = b.dataset.k; b.setAttribute('aria-pressed', String(kd === kind)); b.disabled = !avail[kd]; b.title = avail[kd] ? '' : kd === 'tx' ? 'Abre antes una transacción' : 'Aún no hay datos'; });
     fmtB.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === fmt)));
