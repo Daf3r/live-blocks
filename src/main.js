@@ -54,6 +54,8 @@ const subject = base === DEFAULT_API || base === PUBLIC_API ? 'El servidor' : 'T
 const askedColor = params.get('color'), badColor = askedColor != null && askedColor !== 'auto' && askedColor !== 'abs';
 if (badColor) params.delete('color');
 let colorMode = !badColor && askedColor ? askedColor : store.get('lb.color') === 'auto' ? 'auto' : 'abs';
+// ¿Lo ha elegido alguien (la URL o lb.color)? Si no, y el mempool sale de un solo color, se adapta solo (autoColor).
+let colorChosen = (!badColor && !!askedColor) || !!store.get('lb.color');
 // Paleta: ?palette=cb|std manda sobre lo guardado (lb.palette). «cb» es la pensada para daltonismo.
 const askedPal = params.get('palette'), badPal = askedPal != null && askedPal !== 'cb' && askedPal !== 'std';
 if (badPal) params.delete('palette');
@@ -247,7 +249,30 @@ function scaleTo(lo, hi, instant = false) {
   scaleRaf = requestAnimationFrame(step);
 }
 // La escala adaptativa sigue al mercado: como mucho cada 5 s y nunca en plena animación de bloque.
+// Con «Absoluto» y fees bajas todo el mempool cae en un mismo tono y deja de decir nada. Si nadie ha
+// elegido modo y el 70 % de la superficie a la vista cabe en una décima del degradé (un tono), se
+// pasa a «Adaptativo» una vez, se dice, y no se guarda: «Absoluto» en Herramientas lo deja fijo.
+function autoColor() {
+  if (colorChosen || colorMode !== 'abs' || performance.now() < 8000 || scene.flight || holding) return;
+  const rs = [];
+  let total = 0;
+  for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) { rs.push(e); total += e.vsize || 0; }
+  if (rs.length < 400 || !total) return;
+  rs.sort((a, b) => a.rate - b.rate);                 // por superficie (vsize), que es lo que se ve: no por número de txs
+  // la ventana de una décima del degradé (un tono) que más superficie reúne
+  let best = 0;
+  for (let i = 0, j = 0, acc = 0; i < rs.length; i++) {
+    acc += rs[i].vsize || 0;
+    while (feePosAbs(rs[i].rate) - feePosAbs(rs[j].rate) > 0.1) acc -= rs[j++].vsize || 0;
+    if (acc > best) best = acc;
+  }
+  if (best < total * 0.7) return;
+  colorChosen = true;
+  setColorMode('auto', false);
+  note('Color adaptativo: casi todo paga lo mismo. «Absoluto» sigue en Herramientas.');
+}
 function colorTick(force = false) {
+  autoColor();
   if (colorMode !== 'auto' || scaleRaf) return;
   const now = performance.now();
   if (!force && (now - scaleAt < 5000 || scene.flight || holding || document.hidden)) return;
@@ -256,13 +281,16 @@ function colorTick(force = false) {
   scaleAt = now;
   scaleTo(m[0], m[1], !scaleTarget && now < 10000);      // al cargar, sin transición: ya nace con su escala
 }
-function setColorMode(mode) {
+function setColorMode(mode, byUser = true) {
+  if (byUser) { colorChosen = true; store.set('lb.color', mode === 'auto' ? 'auto' : 'abs'); }   // «abs» guardado: no vuelve a adaptarse solo
   if (mode === colorMode) return;
   colorMode = mode;
-  if (mode === 'auto') { store.set('lb.color', 'auto'); params.set('color', 'auto'); } else { store.del('lb.color'); params.delete('color'); }
-  const q = new URLSearchParams(location.search);
-  if (mode === 'auto') q.set('color', 'auto'); else q.delete('color');
-  try { history.replaceState(history.state, '', pageUrl(q)); } catch { /* p. ej. file:// */ }
+  if (byUser) {
+    if (mode === 'auto') params.set('color', 'auto'); else params.delete('color');
+    const q = new URLSearchParams(location.search);
+    if (mode === 'auto') q.set('color', 'auto'); else q.delete('color');
+    try { history.replaceState(history.state, '', pageUrl(q)); } catch { /* p. ej. file:// */ }
+  }
   if (mode === 'abs') scaleTo(FEE_MIN, FEE_MAX);
   else { scaleTarget = null; const m = marketScale(); if (m) { scaleAt = performance.now(); scaleTo(m[0], m[1]); } }
   if (!band) renderBand();                              // el rótulo de la leyenda dice en qué modo está
