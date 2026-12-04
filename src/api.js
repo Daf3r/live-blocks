@@ -750,6 +750,10 @@ export class MempoolSource extends Emitter {
   async fetchBlockHash(height) {
     try { const t = (await this.json(`/api/block-height/${height}`, 10000, 'text', 256)).trim(); return TXID.test(t) ? t : null; } catch { return null; }
   }
+  // Las cifras de un bloque por su altura, en una sola petición: la lista de bloques que acaba en él.
+  async fetchBlockAt(height) {
+    try { return normBlocks(await this.json('/api/v1/blocks/' + height, 10000)).find(b => b.height === height) || null; } catch { return null; }
+  }
   async fetchBlockMeta(hash) {
     try { return normBlock(await this.json(`/api/v1/block/${hash}`, 10000)); } catch { return null; }
   }

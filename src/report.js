@@ -10,8 +10,9 @@ const num = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : nu
 const short = id => id.slice(0, 6) + '…' + id.slice(-6);
 
 // box: el <aside>. onTx(txid): abrir una tx. onPool(nombre): resaltar los bloques de ese pool.
-// pools(nombre): [cuántos de los recientes son suyos, cuántos recientes hay].
-export function createReport({ box, onTx, onPool, pools, onClose }) {
+// pools(nombre): [cuántos de los recientes son suyos, cuántos recientes hay]. compare: el comparador
+// (compare.js), que pinta en este mismo panel cuando se le elige un segundo bloque.
+export function createReport({ box, onTx, onPool, pools, onClose, compare }) {
   const body = el('div', 'rep-b'), title = el('h2', '', 'Informe'), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', 'Cerrar el informe'); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
@@ -21,6 +22,9 @@ export function createReport({ box, onTx, onPool, pools, onClose }) {
 
   function render(meta, hl) {
     if (!meta) return;
+    if (compare?.h === meta.height) compare.set(meta.height > 0 ? meta.height - 1 : 1);   // el que se mira ha cambiado: nunca consigo mismo
+    box.classList.toggle('vs', compare?.h != null);
+    if (compare?.h != null) { compare.render(title, body, meta, () => { compare.set(null); render(meta, hl); body.querySelector('.vs-go')?.focus(); }); return; }
     title.replaceChildren('Bloque ', el('b', 'num', '#' + nf.format(meta.height)));
     const pool = clean(meta.extras?.pool?.name, 32), n = num(meta.txs ?? meta.tx_count), w = num(meta.weight);
     const fees = num(meta.extras?.totalFees) ?? num(meta.fees), sub = subsidy(meta.height), med = num(meta.extras?.medianFee);
@@ -52,14 +56,16 @@ export function createReport({ box, onTx, onPool, pools, onClose }) {
       }
       if (!top.length) list.append(el('li', 'none', 'Este servidor no da el tamaño de las txs.'));
     } else list.append(el('li', 'none', 'Cargando el bloque…'));
-    body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', 'Las 3 más grandes'), list);
+    const vs = compare && el('button', 'vs-go', 'Comparar con otro bloque…');
+    if (vs) { vs.type = 'button'; vs.onclick = () => { compare.set(meta.height > 0 ? meta.height - 1 : 1); render(meta, hl); box.scrollTop = 0; body.querySelector('[data-k="p"]:not(:disabled),[data-k="b"]')?.focus({ preventScroll: true }); }; }
+    body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', 'Las 3 más grandes'), list, vs || '');
   }
 
   const api = {
     get isOpen() { return !box.hidden; },
     render,
     open(meta, hl) { box.hidden = false; render(meta, hl); },
-    close() { if (box.hidden) return; box.hidden = true; onClose?.(); },
+    close() { if (box.hidden) return; box.hidden = true; compare?.set(null); box.classList.remove('vs'); onClose?.(); },
   };
   return api;
 }

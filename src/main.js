@@ -12,6 +12,7 @@ import { createWatch } from './watch.js';
 import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
 import { createReport } from './report.js';
+import { createCompare } from './compare.js';
 import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -397,7 +398,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, watch = null, shot = null, report = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, watch = null, shot = null, report = null, compare = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
@@ -690,6 +691,7 @@ setInterval(saveLast, 20000);
 addEventListener('pagehide', saveLast);
 
 let askedBlock = /^(\d{1,8}|[0-9a-f]{64})$/.test(params.get('block') || '') ? params.get('block') : null;
+let askedVs = /^\d{1,8}$/.test(params.get('vs') || '') ? +params.get('vs') : null;
 src.on('blocks', list => {
   fresh();
   mergeHistory(list);
@@ -697,7 +699,10 @@ src.on('blocks', list => {
   if (!viewing && chain.length) {
     showBlock(chain[0], { first: true });
     // enlace con estado (?block=altura|hash): se abre ese bloque; si no existe, se queda el último
-    if (askedBlock) { const q = askedBlock; askedBlock = null; openBlock(q).then(ok => { if (!ok) blockUrl(chain[0]); }); }
+    // …y con ?vs=altura, además, el comparador con ese otro bloque (sin pedirlo: si no está, se ofrece)
+    const vs = askedVs; askedVs = null;
+    const openVs = () => { if (vs != null && !kLock && viewing && vs !== viewing.height && vs <= chain[0].height) startCompare(vs); else blockUrl(viewing); };
+    if (askedBlock) { const q = askedBlock; askedBlock = null; openBlock(q).then(ok => { if (!ok) blockUrl(chain[0]); openVs(); }); } else if (vs != null) openVs();
   }
   updateHeight(false);
 });
@@ -717,6 +722,7 @@ async function openBlock(q) {
 function blockUrl(meta) {
   const q = new URLSearchParams(location.search);
   if (!meta || meta.id === chain[0]?.id) q.delete('block'); else q.set('block', meta.height);
+  if (compare?.h != null && meta) q.set('vs', compare.h); else q.delete('vs');
   const to = pageUrl(q);
   if (to !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', to);
 }
@@ -921,8 +927,36 @@ function setPool(name) {
   if (viewing) { blockLabel(viewing, { sealed: true, keep: true }); }
   if (hlPool) { const [n, all] = poolCount(hlPool); note(`${hlPool}: ${n} de los últimos ${all} bloques`); $('history').querySelector('.hl')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
-report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id),
+// Comparador: el otro bloque sale de la cadena o de los pocos que se han pedido para comparar.
+const vsMem = new Map();
+compare = createCompare({
+  find: h => (h == null ? null : chain.find(b => b.height === h) || vsMem.get(h) || null),
+  canFetch: !demo,
+  fetch: async h => { const m = await src.fetchBlockAt(h); if (m) { vsMem.delete(h); vsMem.set(h, m); cap(vsMem, 4); } return m; },
+  mosaic: async meta => {
+    try {
+      const txs = await summary(meta);
+      if (!txs?.length || txs[0].unknown) return false;
+      await new Promise(r => setTimeout(r));
+      meta.thumb = scene.layout(txs); fetched.delete(meta.id); delete meta.raw;
+      return true;
+    } catch { return false; }
+  },
+  draw: drawThumb, tip: () => chain[0]?.height ?? null,
+  // el enlace lleva solo las dos alturas: ni el servidor ni nada más
+  link: (a, b) => (demo ? null : `${location.origin}${location.pathname}?block=${a.height}&vs=${b.height}`),
+  copy: async url => { try { await navigator.clipboard.writeText(url); note('Enlace copiado ✓'); } catch { note('No se pudo copiar el enlace.'); } },
+  show: (b, a) => { vsMem.set(a.height, a); cap(vsMem, 4); compare.set(a.height); showBlock(chain.find(m => m.id === b.id) || b); },
+  onChange: () => { if (viewing && !askedBlock) blockUrl(viewing); },
+});
+report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id), compare,
   onClose: () => $('blk-rep').setAttribute('aria-expanded', 'false') });
+function startCompare(h) {
+  if (kLock || !viewing) return;
+  toggleReport(true);
+  compare.set(h ?? (viewing.height > 0 ? viewing.height - 1 : 1));
+  report.render(viewing, hlPool);
+}
 function toggleReport(open = !report.isOpen) {
   if (!open || !viewing) { report.close(); return; }
   if (!guide.hidden) showGuide(false);
@@ -1603,6 +1637,9 @@ tools = createTools({
       band ? { label: 'Quitar el resaltado', note: 'tramo de fee', run: () => setBand(null) }
         : { label: 'Resaltar un tramo de fee', note: 'en la leyenda', run: () => { lbar.focus(); setBand(kbT - HALF, kbT + HALF, true); } },
     ].filter(Boolean) },
+    viewing && { title: 'Bloque', items: [
+      { label: 'Informe', note: '#' + nf.format(viewing.height), kbd: 'i', run: () => toggleReport(true) },
+      { label: 'Comparar con otro bloque', run: () => startCompare() }] },
     { title: 'Mempool', items: [{ label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open() }] },
     { title: 'Fee', items: [{ label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open() },
       alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },

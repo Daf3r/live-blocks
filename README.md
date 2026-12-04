@@ -32,6 +32,13 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 - **Informe del bloque** («Informe» o `i`): pool, recompensa (subsidio + fees), cuánto se llenó, fee
   mediana y sus tres txs más grandes (clic para abrirlas). Sale de lo que ya se tiene del bloque: no
   pide nada. Un clic en el **pool** resalta sus bloques entre los recientes de la tira.
+- **Comparar dos bloques** (en el informe, «Comparar con otro bloque…», o en Herramientas): el que
+  miras frente a otro, con sus dos mosaicos en la misma escala de color, sus cifras y lo que cambia
+  escrito en palabras («6.103 txs menos», «2,5 sat/vB más cara»), no solo con color. Abrirlo no pide
+  nada: se compara con lo que ya hay en memoria. Si eliges un bloque que no está (flechas o su
+  altura), sus cifras son una sola petición al servidor; su mosaico es otra descarga y solo se hace
+  si pulsas «↓ Mosaico». «Copiar enlace» da `?block=A&vs=B`: las dos alturas y nada más, nunca el
+  servidor. En móvil va apilado; con la pantalla bloqueada no se abre.
 - **Cabecera**: altura y tiempo desde el último bloque, mempool, ritmo de entrada, fee para el próximo
   bloque y para ~1 h, bloques hasta el halving y *Moscow time* si el servidor da precio. Los detalles
   están en los tooltips.
@@ -155,6 +162,7 @@ consulta al enviar. Enlaces con estado, siempre limpios:
 |---|---|
 | `?tx=<txid>` | esa transacción |
 | `?block=<altura o hash>` | ese bloque |
+| `?vs=<altura>` | el comparador, con ese otro bloque (no lo pide: si no está en memoria, lo ofrece) |
 | `?api=https://tu-mempool` | otro servidor (ver abajo) |
 | `?color=auto` | escala de color adaptativa |
 | `?palette=cb` | paleta para daltonismo (azul → verde → amarillo) |
@@ -384,6 +392,7 @@ Antes de desplegar tu propia copia:
 - `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
+- `src/compare.js` – comparador de dos bloques (cifras, mosaicos y diferencias en palabras)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas
 - `src/scene.js` – lienzo: maquetado del mempool por lotes y animaciones
 - `src/grid.js` – rejilla de huecos del mempool (franja del próximo bloque y cola)
