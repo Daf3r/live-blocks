@@ -114,7 +114,7 @@ export function createTrend({ tools, src, demo }) {
   }
 
   function build() {
-    const seg = el('div', 'tr-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T`Periodo`);
+    const seg = el('div', 'tr-seg sgc'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T`Periodo`);
     const btns = Object.keys(RANGES).map(r => { const b = el('button', '', r === '2h' ? '2 h' : '24 h'); b.type = 'button'; b.onclick = () => { range = r; pick = -1; mark(); load().then(draw); }; seg.append(b); return [r, b]; });
     const mark = () => btns.forEach(([r, b]) => b.setAttribute('aria-pressed', String(r === range)));
     const cv = el('canvas', 'tr-cv'); cv.tabIndex = 0; cv.setAttribute('role', 'img');

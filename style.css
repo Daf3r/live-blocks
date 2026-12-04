@@ -699,9 +699,8 @@ button.tl-i:focus-visible{box-shadow:inset 0 0 0 1.5px var(--or)}
 .adv-again:hover,.adv-again:focus-visible{border-color:var(--or);color:var(--or);outline:none}
 /* mempool en el tiempo */
 .tr-seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
-.tr-seg button{background:none;border:0;padding:6px 14px;font:600 12px var(--sans);color:var(--dim);min-width:52px}
+.tr-seg button{padding:6px 14px;font-size:12px;min-width:52px}   /* el resto, de .sgc: el periodo elegido va relleno, como en todos los selectores */
 .tr-seg button+button{border-left:1px solid var(--line2)}
-.tr-seg button[aria-pressed=true]{background:var(--panel2);color:var(--or)}
 .tr-seg button:focus-visible{outline-offset:-2px}
 .tr-now{margin:12px 2px 8px;font:13px var(--sans);color:var(--dim)}.tr-now b{font:700 16px var(--mono);color:var(--or)}.tr-now span{color:var(--mute);white-space:nowrap}
 .tr-box{position:relative}
@@ -1348,6 +1347,8 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
    es un ::after invisible centrado en el control; donde hay vecinos pegados crece hacia el lado libre. */
 :root{--hit:24px}
 @media (pointer:coarse){:root{--hit:44px}.rep .x{top:8px;right:8px}}
+/* táctil: lo que quedaba por debajo de 40 px de alto */
+@media (pointer:coarse){.gl-q{min-height:44px}.g-learn{min-height:42px}.vs-pick input{padding:12px 0;margin:-12px 0}}
 :where(#blk-rep,#blk-img,#back,.pool,.cmp,.vs-go,.vs-s,.vs-l,.vs-load,.vs-get,.rec button,#cfg-wipe,.about a,#txv-id,.tx-more summary,dialog .more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button){position:relative}
 :where(#blk-rep,#blk-img,#back,.pool,.cmp,.vs-go,.vs-s,.vs-l,.vs-load,.vs-get,.rec button,#cfg-wipe,.about a,#txv-id,.tx-more summary,dialog .more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button)::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--hit));height:max(100%,var(--hit));transform:translate(-50%,-50%)}
 #blk-prev::after{left:auto;right:-1px;transform:translateY(-50%)}      /* ‹ y › están pegados: una crece a la izquierda, la otra a la derecha */
