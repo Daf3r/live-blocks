@@ -16,6 +16,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
   const body = el('div', 'rep-b'), title = el('h2', '', 'Informe'), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', 'Cerrar el informe'); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
+  box.tabIndex = -1;                                   // al abrirse recibe el foco: el teclado y el lector siguen dentro
   box.replaceChildren(x, title, body);
   x.onclick = () => api.close();
   const row = (label, ...kids) => el('div', 'r', null, el('dt', '', label), el('dd', '', null, ...kids));
@@ -67,7 +68,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     get isOpen() { return !box.hidden; },
     render,
     open(meta, hl) { box.hidden = false; render(meta, hl); },
-    close() { if (box.hidden) return; box.hidden = true; compare?.set(null); box.classList.remove('vs'); onClose?.(); },
+    close() { if (box.hidden) return; const had = box.contains(document.activeElement); box.hidden = true; compare?.set(null); box.classList.remove('vs'); onClose?.(had); },
   };
   return api;
 }

@@ -1168,7 +1168,7 @@ html.light main::after{content:"";position:absolute;inset:0;z-index:1;pointer-ev
   :root{--dim:#d6d0c4;--mute:#bdb7ab;--line:#3c3c44;--line2:#6a6a74}
   :focus-visible{outline-width:3px}
   #cfg-ver,.tl-b{color:var(--mute)}
-  dialog,.txv,.tlp,.rep,#note,#toast,#tip{border-color:var(--fg)}dialog{border-top-color:var(--or)}
+  dialog,.txv,.tlp,.rep,.rec,#note,#toast,#tip{border-color:var(--fg)}dialog{border-top-color:var(--or)}
   .watch,body>header,body>footer{border-color:var(--line2)}
   .txv-b{-webkit-mask-image:none;mask-image:none}
   ::placeholder{color:var(--dim);opacity:1}
@@ -1182,12 +1182,13 @@ html.light main::after{content:"";position:absolute;inset:0;z-index:1;pointer-ev
    muestras de color de fee (leyenda, cuadrados, barras) no se tocan. */
 @media (forced-colors:active){
   main{forced-color-adjust:none;background:#050505}
-  .txv,.tlp,.rep,#note,#toast,#tip,#guide,#banner{forced-color-adjust:auto;background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none}
-  .logo,.fdot,.dot,.feed li i,.qh-b i,.qh-1 i,.qb,.chip,#legend-bar,.g-col,.lbar,.tx-sq,.tx-ghost,.ll-run,.mq,.feebar,.mo-tx,.fam-q,.wi input[type=range],.w-r,.blk canvas{forced-color-adjust:none}
+  .txv,.tlp,.rep,.rec,#note,#toast,#tip,#guide,#banner{forced-color-adjust:auto;background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none}
+  .logo,.fdot,.dot,.feed li i,.qh-b i,.qh-1 i,.qb,.chip,#legend-bar,.g-col,.lbar,.tx-sq,.tx-ghost,.ll-run,.mq,.feebar,.mo-tx,.fam-q,.wi input[type=range],.w-r,.blk canvas,.rec-d{forced-color-adjust:none}
+  .blk .hm{background:Highlight;box-shadow:none}
   .txv-b{-webkit-mask-image:none;mask-image:none}
   dialog .sw i{border-color:ButtonText;background:Canvas}dialog .sw i::after{background:ButtonText}
   dialog .sw input:checked+i{background:Highlight;border-color:Highlight}dialog .sw input:checked+i::after{background:HighlightText}
-  .sgc button[aria-pressed="true"],.tr-seg button[aria-pressed=true],dialog .primary{background:Highlight;color:HighlightText;forced-color-adjust:none}
+  .sgc button[aria-pressed="true"],.tr-seg button[aria-pressed=true],dialog .primary,.rec button.primary{background:Highlight;color:HighlightText;forced-color-adjust:none}
   .blk.active,.io-t[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
   .txv-f button[aria-pressed="true"],.pool[aria-pressed="true"]{text-decoration:underline}
   .ll-s.on,.ll-confs i.on{background:Highlight;border-color:Highlight}.ll-s.on span{font-weight:900}

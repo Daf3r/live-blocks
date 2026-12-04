@@ -973,7 +973,13 @@ compare = createCompare({
   onChange: () => { if (viewing && !askedBlock) blockUrl(viewing); },
 });
 report = createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id), compare, hitos: hitosOf,
-  onClose: () => $('blk-rep').setAttribute('aria-expanded', 'false') });
+  onClose: had => {
+    $('blk-rep').setAttribute('aria-expanded', 'false');
+    // el foco vuelve a donde estaba al abrir (o al botón Informe) si seguía dentro del panel
+    if (had) { const to = repFrom?.isConnected && repFrom.getClientRects().length ? repFrom : $('blk-rep'); to.focus({ preventScroll: true }); }
+    repFrom = null;
+  } });
+let repFrom = null;
 function startCompare(h) {
   if (kLock || !viewing) return;
   toggleReport(true);
@@ -985,8 +991,10 @@ function toggleReport(open = !report.isOpen) {
   if (!open || !viewing) { report.close(); return; }
   if (!guide.hidden) showGuide(false);
   closeTx?.(); tools?.close(false);                 // el informe, la guía, una tx y el menú: nunca a la vez
+  const was = report.isOpen, from = document.activeElement;
   report.open(viewing, hlPool);
   $('blk-rep').setAttribute('aria-expanded', 'true');
+  if (!was && !kiosk) { repFrom = from && from !== document.body && !$('rep').contains(from) ? from : null; $('rep').focus({ preventScroll: true }); }
 }
 $('blk-rep').onclick = () => toggleReport();
 
