@@ -457,7 +457,7 @@ body>footer{display:flex;gap:22px;align-items:stretch;padding:8px 18px 10px;bord
 
 .chain{flex:1;min-width:0;display:flex;align-items:stretch;gap:0}
 .seg{display:flex;flex-direction:column;min-width:0;gap:5px}
-.seg.past{flex:1}
+.seg.past{flex:1 1 320px}      /* con base: si falta ancho, «Próximos» cede sitio en vez de echar «Confirmados» fuera de la página */
 .seg h3{font:800 9.5px var(--sans);text-transform:uppercase;letter-spacing:.16em;color:var(--mute)}
 .future h3{text-align:right}
 .row{display:flex;gap:22px;overflow-x:auto;min-width:0;min-height:68px;padding:4px 6px 4px 4px;scrollbar-width:thin;scrollbar-color:#2a2a2e transparent}
@@ -930,7 +930,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .blockl.side .acts .r{display:flex;align-items:center;gap:8px}
   .blockl.side .nav{margin:0 16px 0 6px}
   .blockl.side :is(#blk-prev,#blk-next)::after{top:auto;bottom:0;transform:none}
-  #back{min-width:44px}
+  .blockl.side #back{min-width:44px}
   .blockl.side #back .more{display:none}      /* «⟲ volver» a secas: entero llegaba a tocar el bloque */
   .blockl.side #back::after{top:auto;bottom:0;transform:translateX(-50%)}
   @media (max-height:600px){      /* muy bajas: filas más juntas; las zonas siguen midiendo 44 px */
@@ -945,9 +945,11 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .blockl.side:has(.pool) :is(#blk-rep,#blk-img)::after{top:-12px}
   .blockl.side .pool{margin-top:14px}      /* si con esto no cabe, el pool se cae como siempre (fitBlockSub) */
   .blockl.side .pool::after{top:0;transform:translateX(-50%)}
-  /* etiqueta en línea (tableta): aire entre › y «volver», y las zonas un poco hacia abajo, que arriba acaba el lienzo */
-  .blockl:not(.side) .nav:has(~#back:not([hidden])){margin-right:14px}
+  /* etiqueta en línea (tableta): las zonas un poco hacia abajo, que arriba acaba el lienzo. Aquí no sobra ni un
+     píxel de ancho: «volver» crece hacia la derecha y › se queda con el hueco que hay hasta él (30 px, no 44). */
   .blockl:not(.side) :is(.nav button,#back,#blk-rep,#blk-img)::after{top:calc(50% + 4px)}
+  .blockl:not(.side) #back{padding-left:8px;padding-right:8px}
+  .blockl:not(.side) #back::after{left:0;transform:translateY(-50%)}
   .tl-i{min-height:44px}
   #txv-id::after{top:auto;bottom:0;transform:translateX(-50%)}
   dialog .acts{row-gap:14px}
