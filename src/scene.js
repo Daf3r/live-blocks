@@ -1393,7 +1393,7 @@ export class Scene {
     else if (this.blockMovers.length) this.zoomEnts(c, this.blockMovers, () => true, k, ox, oy, L, T, Rt, Bt);
     c.globalAlpha = 1;
     if (Z.quiet) { c.restore(); return; }
-    // minimapa: el panel entero en pequeño (su capa en caché) y, en naranja, lo que se está viendo
+    // minimapa: el panel entero en pequeño (su capa en caché) y, enmarcado, lo que se está viendo
     const Ly = this.layers[Z.which], mw = Math.round(Math.min(92, Math.max(34, R.w * 0.2)) * d), mh = Math.max(Math.round(12 * d), Math.round(mw * R.h / R.w)), pad = Math.round(8 * d);
     const mwc = mh > R.h * d * 0.45 ? Math.round(mw * (R.h * d * 0.45) / mh) : mw, mhc = Math.min(mh, Math.round(R.h * d * 0.45));
     const mx = Rt - mwc - pad, my = Bt - mhc - pad;
@@ -1401,8 +1401,13 @@ export class Scene {
     if (Ly.valid) { c.imageSmoothingEnabled = true; c.drawImage(Ly.c, Math.round(R.x * d) - Ly.ox, Math.round(R.y * d) - Ly.oy, Math.round(R.w * d), Math.round(R.h * d), mx, my, mwc, mhc); }
     c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 1; c.strokeRect(mx - 1.5, my - 1.5, mwc + 3, mhc + 3);
     const vw = mwc / Z.z, vh = mhc / Z.z, vx = mx + (Z.cx - R.x) / R.w * mwc - vw / 2, vy = my + (Z.cy - R.y) / R.h * mhc - vh / 2;
-    c.fillStyle = 'rgba(247,147,26,0.22)'; c.fillRect(vx, vy, vw, vh);
-    c.strokeStyle = '#f7931a'; c.lineWidth = Math.max(1, Math.round(1.5 * d)); c.strokeRect(Math.round(vx) + 0.5, Math.round(vy) + 0.5, Math.max(2, Math.round(vw)), Math.max(2, Math.round(vh)));
+    // lo que no se ve, velado; lo que se ve, tal cual y con un marco claro sobre halo oscuro (el naranja se perdía sobre txs naranjas)
+    const x0 = Math.max(mx, Math.round(vx)), y0 = Math.max(my, Math.round(vy)), x1 = Math.min(mx + mwc, Math.max(x0 + 2, Math.round(vx + vw))), y1 = Math.min(my + mhc, Math.max(y0 + 2, Math.round(vy + vh)));
+    c.fillStyle = 'rgba(5,5,5,0.6)';
+    c.fillRect(mx, my, mwc, y0 - my); c.fillRect(mx, y1, mwc, my + mhc - y1); c.fillRect(mx, y0, x0 - mx, y1 - y0); c.fillRect(x1, y0, mx + mwc - x1, y1 - y0);
+    const lw = Math.max(1, Math.round(1.5 * d));
+    c.strokeStyle = 'rgba(0,0,0,0.75)'; c.lineWidth = lw + 2; c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+    c.strokeStyle = '#fff'; c.lineWidth = lw; c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
     c.restore();
   }
   // Las marcas (señalada, seguida ★, abierta…) se pintan con el código de siempre: a las txs del
