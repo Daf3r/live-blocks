@@ -868,7 +868,7 @@ export async function probeServer(base) {
     if (e.status) return fail(e.status === 401 || e.status === 403 ? 'auth' : e.status === 404 ? 'notfound' : e.status >= 500 ? 'gateway' : 'http', e.message);
     if (/^no parece/.test(e.message)) return fail('notapi', e.message);
     // ¿hay alguien? Una petición «a ciegas» (sin leer la respuesta) sí pasa aunque falte el permiso CORS
-    try { await get('/api/blocks/tip/height', 0, { mode: 'no-cors' }); return fail('cors', 'contesta, pero no deja leer la respuesta desde esta página'); }
+    try { await get('/api/blocks/tip/height', 0, { mode: 'no-cors' }); return fail('cors', 'contesta, pero falta una cabecera CORS'); }
     catch { return fail('down', 'no se pudo conectar'); }
   }
   const ws = new Promise(res => {

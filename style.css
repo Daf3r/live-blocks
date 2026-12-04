@@ -872,6 +872,11 @@ dialog .more[open] summary::before{transform:rotate(45deg) translate(-1px,-1px)}
 dialog .more summary:hover,dialog .more[open] summary{color:var(--or2)}
 dialog .steps{margin:10px 0 0;padding-left:20px;font-size:12.5px;line-height:1.5;color:var(--fg)}
 dialog .steps li{margin-top:6px;padding-left:2px}dialog .steps li::marker{color:var(--or);font:700 11px var(--mono)}
+dialog .urls-t,dialog .urls-n{margin:12px 0 0;font-size:12px;line-height:1.5;color:var(--dim)}
+dialog .urls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:7px 0 0;font-size:12px;align-items:baseline}
+dialog .urls dt{font:700 9.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+dialog .urls dd{margin:0;min-width:0;overflow-wrap:anywhere;color:var(--dim)}dialog .urls small{font-size:11px;color:var(--mute)}
+dialog .urls code,dialog .urls-n code{font:11.5px var(--mono);color:var(--fg)}
 .see{font-size:12px;line-height:1.45}
 .see-p{margin:10px 0 0;color:var(--dim)}
 .see-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:14px 0 0;font:inherit}
