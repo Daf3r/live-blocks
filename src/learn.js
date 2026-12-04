@@ -135,5 +135,5 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
     return box;
   }
 
-  return { get on() { return on; }, set, place, glossary };
+  return { get on() { return on; }, set, place, glossary, count: Object.keys(LEARN).length };
 }

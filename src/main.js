@@ -2369,7 +2369,7 @@ tools = createTools({
       { label: T`Modo aprender`, options: [
         { label: T`No`, on: !learn.on, run: () => learn.set(false) },
         { label: T`Sí`, on: learn.on, run: () => learn.set(true), title: T`Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica` }] },
-      { label: T`Glosario`, note: T`los términos, en una frase`, keep: true, run: () => tools.show(T`Glosario`, learn.glossary()) }] },
+      { label: T`Glosario`, note: T`${learn.count} términos`, keep: true, run: () => tools.show(T`Glosario`, learn.glossary()) }] },
     !kLock && { title: T`En vivo`, tab: 'acc', items: [
       { label: paused ? T`Volver a lo vivo` : T`Pausar la escena`, note: paused ? T`en pausa` : T`para mirar con calma`, kbd: 'p', run: () => setPause(!paused) }] },
     { title: T`Bloque`, tab: 'acc', items: [

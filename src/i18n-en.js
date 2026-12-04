@@ -1198,7 +1198,7 @@ export default {
   'Modo aprender': 'Learn mode',
   'Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica': 'A “?” next to each key label: tap it for a sentence that explains it',
   'Glosario': 'Glossary',
-  'los términos, en una frase': 'the terms, in one sentence',
+  '{} términos': '{0} terms',
   'En vivo': 'Live',
   'Pausar la escena': 'Pause the scene',
   'en pausa': 'paused',
