@@ -2351,6 +2351,12 @@ async function copyLink() {
 }
 tools = createTools({
   btn: $('tools-btn'),
+  miss: raw => {
+    const q = raw.trim().toLowerCase().replace(/^#/, '').replace(/(\d)[.,\s](?=\d{3}\b)/g, '$1');
+    if (/^[0-9a-f]{64}$/.test(q)) return { label: T`Buscar la tx o el bloque ${q.slice(0, 8)}…${q.slice(-6)}`, kbd: '↵', run: () => find(q) };
+    if (/^\d{1,8}$/.test(q)) return { label: T`Ir al bloque #${nf.format(+q)}`, kbd: '↵', run: () => find(q) };
+    return null;
+  },
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },
   tab: { get: () => store.get('lb.tab'), set: v => { if (v === 'acc') store.del('lb.tab'); else store.set('lb.tab', v); } },
   groups: () => [

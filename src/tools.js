@@ -27,7 +27,8 @@ export function swallow(ev) {
 const TABS = [['acc', N`Acciones`], ['ver', N`Ver`], ['aj', N`Ajustes`]];
 
 // tab: { get(), set(v) } recuerda la última pestaña (solo su nombre)
-export function createTools({ btn, groups, onOpen, tab }) {
+// miss(texto) → un elemento que ofrecer cuando el filtro no encuentra nada (o null)
+export function createTools({ btn, groups, onOpen, tab, miss }) {
   const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back'), top = $('tools-top');
   let opener = null, sub = null, cur = TABS.some(t => t[0] === tab?.get()) ? tab.get() : 'acc';
   const tiles = el('div', 'tl-tiles'), tabs = el('div', 'tl-tabs');
@@ -111,7 +112,12 @@ export function createTools({ btn, groups, onOpen, tab }) {
       if (!items.length) sec.append(el('p', 'tl-empty', g.empty));
       out.push(sec);
     }
-    if (!out.length) out.push(el('p', 'tl-empty', T`Nada con ese nombre.`));
+    if (!out.length) {
+      // nada coincide: si lo escrito parece un txid o una altura, se ofrece buscarlo en la cadena
+      const alt = miss?.(filter.value);
+      out.push(el('p', 'tl-empty', alt ? T`Ninguna herramienta se llama así.` : T`Nada con ese nombre. Prueba «tema», «alertas», «imagen»…`));
+      if (alt) out.push(item(alt));
+    }
     body.replaceChildren(...out);
   }
 

@@ -674,7 +674,8 @@ export default {
   'Ajustes': 'Settings',
   'Rápido': 'Quick',
   'Secciones': 'Sections',
-  'Nada con ese nombre.': 'Nothing with that name.',
+  'Ninguna herramienta se llama así.': 'No tool goes by that name.',
+  'Nada con ese nombre. Prueba «tema», «alertas», «imagen»…': 'Nothing with that name. Try “theme”, “alerts”, “image”…',
   // trend.js
   'Pidiendo el histórico…': 'Requesting the history…',
   'Se irá dibujando con la simulación.': 'It will be drawn as the simulation runs.',
@@ -1168,6 +1169,8 @@ export default {
   'Navegador: {}': 'Browser: {0}',
   'Diagnóstico copiado ✓': 'Diagnostics copied ✓',
   'No se pudo copiar el diagnóstico.': 'Could not copy the diagnostics.',
+  'Buscar la tx o el bloque {}…{}': 'Look up tx or block {0}…{1}',
+  'Ir al bloque #{}': 'Go to block #{0}',
   'Pantalla': 'Screen',
   'inmersivo': 'immersive',
   'Salir de pantalla': 'Exit screen',
