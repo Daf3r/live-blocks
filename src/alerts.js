@@ -14,10 +14,11 @@ const clean = v => { v = typeof v === 'number' ? v : NaN; if (!(v >= MIN && v <=
 const parse = s => { s = String(s).trim().replace(',', '.'); return s === '' ? null : /^\d+(\.\d+)?$/.test(s) ? +s : NaN; };
 
 // rate(): fee actual del próximo bloque (sat/vB) o null · note(msg): aviso dentro de la página
-export function createAlerts({ tools, store, rate, note, onChange, extra }) {      // extra(): algo más para el panel (el aviso de pico de entrada)
+// chime(away): el sonido del aviso (away: no miras la página y no salió notificación)
+export function createAlerts({ tools, store, rate, note, onChange, extra, chime }) {      // extra(): algo más para el panel (el aviso de pico de entrada)
   // Las notificaciones salen de notify.js (show): directas en ordenador, por el service worker sw.js en Android.
   // En iPhone y iPad no existen fuera de una app instalada: ahí se dice, y el aviso se queda dentro de la página.
-    const can = typeof Notification === 'function';                 // en Android la crea el service worker (notify.js: show)
+  const can = typeof Notification === 'function';                 // en Android la crea el service worker (notify.js: show)
   const inside = N` El aviso solo se verá aquí dentro, con la página a la vista.`;
   const why = N`Este navegador no tiene notificaciones.`;
   let lo = null, hi = null, ui = null, open = false;
@@ -30,9 +31,10 @@ export function createAlerts({ tools, store, rate, note, onChange, extra }) {   
 
   function tell(title, body, tag) {
     note(`${title} · ${body}`);
-    // con la pestaña delante basta el aviso de dentro; la notificación es para cuando no la miras
-    if (perm() !== 'granted' || (!document.hidden && document.hasFocus())) return;
-    show(title, { body, tag }).then(ok => { if (!ok && !failed) { failed = true; render(); } });      // si el navegador no la deja, se dice en el panel
+    // con la pestaña delante basta el aviso de dentro (y el sonido, si está encendido); la notificación es para cuando no la miras
+    const away = document.hidden || !document.hasFocus();
+    if (perm() !== 'granted' || !away) { chime?.(away); return; }
+    show(title, { body, tag }).then(r => { if (r.ok) return; chime?.(true); if (!failed) { failed = true; render(); } });      // si el navegador no la deja, se dice en el panel
   }
 
   // Una alerta por cruce: salta al llegar al umbral y no vuelve a armarse hasta que la fee se

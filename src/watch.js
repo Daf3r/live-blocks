@@ -4,7 +4,7 @@
 // banderín ★ en la escena y un punto en el raíl de la banda, que solo se mueven cuando de verdad
 // cambia algo (la cola del servidor o un bloque). Lo único que sale de aquí
 // son las consultas de estado al servidor que ya usas (/api/tx/:txid y /api/tx/:txid/status).
-import { askPermission, permHelp, show, needsInstall, installHelp } from './notify.js';
+import { askPermission, permHelp, show, needsInstall, installHelp, perm, onPermChange, firstTest } from './notify.js';
 import { nf } from './format.js';
 import { TXID } from './api.js';
 import { WATCH_MAX as MAX, byUrgency, etaMinutes, etaText, stuckInfo, cleanNote } from './follow-calc.js';
@@ -19,9 +19,10 @@ const took = w => { const m = w.t > 0 && w.ct > w.t ? Math.round((w.ct - w.t) / 
 // proj(): bloques estimados · flight(): ¿hay un bloque animándose? · openTx(id) · openMenu() ·
 // tip(): altura actual · blockMs(): lo que tarda un bloque en esta época (o null) ·
 // celebrate(id, altura, «tras X min»): la fiesta en la escena · hop(id): acaba de entrar en el próximo bloque · onChange(): algo cambió (para repintar menús)
-export function createWatch({ src, scene, store, demo, proj, tip, blockMs, flight, openTx, openMenu, celebrate, hop, onChange }) {
+// ping(id, { away, shown }): tras confirmarse, lo demás (sonido, vibración, título): away = no la miras; shown = salió la notificación
+export function createWatch({ src, scene, store, demo, proj, tip, blockMs, flight, openTx, openMenu, celebrate, hop, ping, onChange }) {
   const band = $('watch'), text = $('watch-t'), sub = $('watch-n'), when = $('watch-e'), rail = $('watch-r');
-  let list = load(), party = null, partyT = 0, showT = 0, hopT = 0, busy = false;
+  let list = load(), party = null, partyT = 0, showT = 0, hopT = 0, busy = false, swept = 0;
   const dots = new Map();                                        // id → su punto en el raíl
 
   // Lo guardado se valida al leerlo: lista corta de { id: txid, c: altura de confirmación o 0,
@@ -136,9 +137,12 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     w.ct = Date.now(); w.just = true; save();
     party = w; clearTimeout(partyT); partyT = setTimeout(endParty, 12000);
     celebrate(w.id, height > 0 ? height : null, took(w));
-    if (notifyOn() && document.hidden) {
-      show(T`Transacción confirmada`, { body: [w.n || short(w.id), height > 0 ? T`bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · '), tag: w.id });
-    }
+    // La notificación es para cuando no la miras: pestaña oculta, o a la vista pero con otra app delante
+    // (sin foco). Si la miras, basta lo de dentro (banda, nota, sonido). Se queda hasta que la quites.
+    const away = document.hidden || !document.hasFocus();
+    const body = [w.n || short(w.id), height > 0 ? T`bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · ');
+    const sent = notifyOn() && away ? show(T`Transacción confirmada`, { body, tag: w.id, requireInteraction: true, vibrate: [200, 100, 200], data: { tx: w.id } }) : Promise.resolve({ ok: false });
+    sent.then(r => ping?.(w.id, { away, shown: !!r.ok }), () => ping?.(w.id, { away, shown: false }));
   }
   function endParty() {
     if (flight()) { partyT = setTimeout(endParty, 1500); return; }
@@ -164,6 +168,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   // oculta solo si pediste que se te avise.
   async function sweep() {
     if (busy || demo || (document.hidden && !notifyOn())) return;
+    swept = Date.now();
     const pend = list.filter(w => !w.c);
     if (!pend.length) return;
     busy = true;
@@ -172,22 +177,29 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   }
 
   // ---------- notificaciones: apagadas salvo que las enciendas; el permiso se pide con tu clic ----------
+  // lb.notify guarda lo que quieres, no lo que el navegador deja: si la petición no se vio (Brave y
+  // Chrome a veces solo ponen una campana en la barra) y la permites después, ya avisa sin volver aquí.
   const canNotify = typeof Notification === 'function';
-  const notifyOn = () => canNotify && store.get(NKEY) === '1' && Notification.permission === 'granted';
+  const want = () => canNotify && store.get(NKEY) === '1';
+  const notifyOn = () => want() && Notification.permission === 'granted';
   async function setNotify(v) {
-    if (!v || !canNotify) { store.del(NKEY); return false; }
-    const p = await askPermission(store);                        // con tu clic; la primera vez que se concede, una de prueba
-    if (p !== 'granted') { store.del(NKEY); return false; }
+    if (!v || !canNotify) { store.del(NKEY); onChange?.(); return false; }
     store.set(NKEY, '1');
-    return true;
+    const p = await askPermission(store);                        // con tu clic; la primera vez que se concede, una de prueba
+    onChange?.();
+    return p === 'granted';
   }
+  onPermChange(p => { if (p === 'granted' && want()) firstTest(store); onChange?.(); });
 
   band.onclick = () => {
     const pend = list.filter(w => !w.c);
     if (party) openTx(party.id); else if (pend.length === 1) openTx(pend[0].id); else openMenu();     // varias: el panel «Siguiendo»
   };
   setInterval(sweep, POLL);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) sweep(); });
+  // al volver (a la pestaña, a la app, a la red): una ronda ya, sin esperar a los 30 s
+  const soon = () => { if (!document.hidden && Date.now() - swept > 5000) sweep(); };
+  document.addEventListener('visibilitychange', soon);
+  for (const ev of ['pageshow', 'online', 'focus']) addEventListener(ev, soon);
   render();
   if (list.some(w => !w.c)) setTimeout(sweep, 1500);             // tras cargar: ¿se confirmó mientras no mirabas?
 
@@ -230,7 +242,10 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     clear() { list = []; party = null; clearTimeout(partyT); save(); render(); onChange?.(); },
     update: render,                                              // la cola ha cambiado
     onBlock() { setTimeout(sweep, 2500); },                      // un bloque nuevo: ¿ha entrado alguna?
-    notify: { get supported() { return canNotify || needsInstall(); }, get on() { return notifyOn(); }, get blocked() { return canNotify && Notification.permission === 'denied'; },
+    // want: lo pediste · on: además el navegador deja · perm: 'granted' | 'denied' | 'default' | 'unsupported'
+    notify: { get supported() { return canNotify || needsInstall(); }, get on() { return notifyOn(); }, get want() { return want(); }, get perm() { return perm(); },
+      get blocked() { return canNotify && Notification.permission === 'denied'; },
       get help() { return canNotify ? permHelp(Notification.permission) : needsInstall() ? installHelp() : permHelp('default'); }, set: setNotify },
+    get pending() { return list.filter(w => !w.c).length; },
   };
 }

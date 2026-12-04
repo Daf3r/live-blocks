@@ -16,7 +16,8 @@ const brief = id => id.slice(0, 6) + '…' + id.slice(-6);
 
 // watch: la lista (watch.js) · openTx(id) · say(texto): una nota breve · next(): fee para entrar en
 // el próximo bloque (sat/vB) o null · save(nombre, texto, tipo): descarga un archivo local · search(): al buscador
-export function createFollow({ tools, watch, openTx, say, next, save, search }) {
+// check(): abre «Sonido y avisos» (para probarlo)
+export function createFollow({ tools, watch, openTx, say, next, save, search, check }) {
   let open = false, ui = null;
   const cards = new Map();                                        // id → { root, … }
 
@@ -38,11 +39,13 @@ export function createFollow({ tools, watch, openTx, say, next, save, search }) 
     };
     // avisar al confirmarse: una notificación del navegador, solo si tú la enciendes
     u.nf = el('div', 'fw-nf'); u.nf.setAttribute('role', 'group'); u.nf.setAttribute('aria-label', T`Avisar al confirmarse`);
-    u.no = btn('', T`No`); u.si = btn('', T`Sí`); u.si.title = T`Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista`;
+    u.no = btn('', T`No`); u.si = btn('', T`Sí`); u.si.title = T`Una notificación del navegador cuando se confirme una tx que sigues y no estés mirando la página`;
     u.nf.append(el('span', '', T`Avisar al confirmarse`), el('span', 'sgc', null, u.no, u.si));
     u.no.onclick = () => { watch.notify.set(false); update(); };
     u.si.onclick = () => watch.notify.set(true).then(ok => { if (!ok) say(watch.notify.help, 9000); update(); });
-    u.nfh = el('p', 'fw-nfh', quietHint());
+    u.nfh = el('p', 'fw-nfh');
+    u.try = btn('fw-a', T`Probar sonido y avisos…`); u.try.onclick = () => check?.();
+    u.acts.prepend(u.try);
     u.root.append(u.top, u.empty, u.list, u.nf, u.nfh, u.acts);
     return u;
   }
@@ -112,8 +115,10 @@ export function createFollow({ tools, watch, openTx, say, next, save, search }) 
     ui.top.hidden = !n; ui.empty.hidden = !!n; ui.acts.hidden = !n;
     ui.done.hidden = !list.some(d => d.c);
     ui.nf.hidden = !n || !watch.notify.supported || list.every(d => d.c);
-    ui.nfh.hidden = ui.nf.hidden || !watch.notify.on;
-    ui.no.setAttribute('aria-pressed', String(!watch.notify.on)); ui.si.setAttribute('aria-pressed', String(watch.notify.on));
+    // pedido pero sin permiso (la petición no se vio, o está bloqueada): se dice cómo arreglarlo
+    set(ui.nfh, watch.notify.on ? quietHint() : watch.notify.help);
+    ui.nfh.hidden = ui.nf.hidden || !watch.notify.want;
+    ui.no.setAttribute('aria-pressed', String(!watch.notify.want)); ui.si.setAttribute('aria-pressed', String(watch.notify.want));
     const live = new Set();
     for (const d of list) {
       let c = cards.get(d.id);

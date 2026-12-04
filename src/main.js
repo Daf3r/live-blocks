@@ -24,6 +24,8 @@ import { milestones, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { createVideo } from './video.js';
 import { createSound } from './sound.js';
+import { createAvisos, createAwake } from './avisos.js';
+import { perm as notifyPerm } from './notify.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
 import { VERSION, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
 import { T, N, tr, getLang, setLang, autoLang, onLang } from './i18n.js';
@@ -497,7 +499,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null, avisos = null, awake = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
@@ -555,7 +557,7 @@ scene.onLayout = L => {
   place($('lbl-block'), L.labels.block);
   $('lbl-block').classList.toggle('side', !!L.labels.block.side);     // móvil: etiqueta junto al bloque
   fitLabels(L.labels.block.w);
-  $('rec').style.setProperty('--bx', L.labels.block.x + 'px'); $('pz').style.setProperty('--bx', L.labels.block.x + 'px');       // el aviso de vídeo acaba donde empieza el rótulo del bloque
+  for (const id of ['rec', 'pz', 'snd']) $(id).style.setProperty('--bx', L.labels.block.x + 'px');       // el aviso de vídeo acaba donde empieza el rótulo del bloque
   fitBlockSub?.();
   // vertical ancho (tableta de pie): los paneles de la derecha (tx, Informe, Herramientas) acaban encima del cubo, no sobre él
   { const m = $('scene').closest('main'), vb = Math.round(scene.H - L.block.y + 18), vw = L.vertical && !kiosk && innerWidth / pageZoom > 760 && scene.H - vb >= 380;
@@ -809,10 +811,11 @@ const pip = createPip({
 addEventListener('pagehide', () => pip.close());
 
 // Título vivo (pestañas fijadas o en segundo plano): altura y fee; con «⛏» si llegó un bloque sin que miraras.
-let unseen = false;
+// «★ Confirmada ·» delante si una tx que sigues se confirmó sin que miraras (y el número en el icono de la app instalada).
+let unseen = false, confUnseen = 0;
 function updateTitle() {
   const h = chain[0]?.height;
-  document.title = `${unseen ? '⛏ ' : ''}${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
+  document.title = `${confUnseen ? T`★ Confirmada · ` : ''}${unseen ? '⛏ ' : ''}${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
   pip.sync();
 }
 
@@ -1150,6 +1153,15 @@ let awayBlock = false, lateBlock = null;
 // Hitos (hitos.js): marca en la tira, línea en el informe y, al llegar el bloque, una nota. Se
 // apagan en Herramientas; con la pantalla bloqueada no salen.
 const sound = createSound({ store, locked: () => kLock });   // apagado por defecto (sound.js)
+// Encendido pero el navegador aún no deja sonar (hace falta un toque): se dice, y tocar aquí lo arranca y lo prueba.
+// (se va medio segundo después: en el móvil el toque la arranca antes del clic, y el clic tiene que llegarle)
+let sndT = 0;
+sound.subscribe(st => {
+  clearTimeout(sndT);
+  if (st === 'blocked' && !kLock) $('snd').hidden = false; else sndT = setTimeout(() => { $('snd').hidden = true; }, 600);
+  tools?.refresh(); avisos?.update();
+});
+$('snd').onclick = async () => { const r = await sound.test(); note(r.ok ? T`Sonido listo ✓` : T`El navegador sigue sin dejar sonar: Herramientas → Sonido y avisos.`, r.ok ? 3000 : 7000); };
 let hitos = store.get('lb.hitos') !== '0', hitoT = 0;
 const hitosOf = m => (hitos && !kLock && m ? milestones(m, chain) : []);
 function setHitos(on) { hitos = !!on; if (hitos) store.del('lb.hitos'); else store.set('lb.hitos', '0'); clearTimeout(hitoT); renderHistory(); if (report?.isOpen && viewing) report.render(viewing, hlPool); }
@@ -1518,6 +1530,7 @@ function celebrate(b) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
+  if (confUnseen) { confUnseen = 0; updateTitle(); try { navigator.clearAppBadge?.()?.catch?.(() => {}); } catch { /* sin insignia */ } }
   awayBlock = false;
   if (unseen) { unseen = false; updateTitle(); }
   if (paused) return;
@@ -2358,6 +2371,7 @@ function diagText() {
     T`Pantalla: ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}x · ${Math.round(1000 / Math.max(1, scene.lag))} fps · tema ${theme === 'light' ? 'claro' : T`oscuro`} · paleta ${pal === 'cb' ? T`daltonismo` : 'normal'} · color ${colorMode === 'auto' ? T`adaptativo` : T`absoluto`}`,
     T`Preferencias del sistema: movimiento reducido ${reduce.matches ? T`sí` : 'no'} · más contraste ${matchMedia('(prefers-contrast:more)').matches ? T`sí` : 'no'} · táctil ${matchMedia('(pointer:coarse)').matches ? T`sí` : 'no'}`,
     T`Opciones: hitos ${hitos ? T`sí` : 'no'} · cometas ${comets ? T`sí` : 'no'} · sonido ${sound.on ? T`sí` : 'no'}${kiosk ? T` · modo pantalla` : ''}`,
+    ((i, n) => T`Sonido: ${i.status} (audio ${i.state}${i.rate ? ` · ${i.rate} Hz` : ''}${i.session ? ` · sesión ${i.session}` : ''}${i.missed ? T` · ${i.missed} sin sonar` : ''}${i.err ? ` · ${i.err}` : ''}) · notificaciones: permiso ${notifyPerm()}${n ? T` · avisar ${n.want ? T`sí` : 'no'}` : ''} · service worker ${navigator.serviceWorker?.controller ? T`activo` : navigator.serviceWorker ? T`sin activar` : 'no'} · pantalla encendida ${awake?.held ? T`sí` : 'no'}`)(sound.info(), watch?.notify),
     T`Navegador: ${ua}`,
   ].join('\n');
 }
@@ -2428,12 +2442,13 @@ tools = createTools({
         { label: T`Sí`, on: comets, run: () => setComets(true), title: T`Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto` }] },
       sound.supported && { label: T`Sonido`, options: [
         { label: T`No`, on: !sound.on, run: () => sound.set(false) },
-        { label: T`Sí`, on: sound.on, run: () => sound.set(true), title: T`Un aviso corto y suave cuando se mina un bloque (y con los hitos y cometas, si están encendidos). Al encenderlo suena la muestra` }] },
+        { label: T`Sí`, on: sound.on, run: () => sound.set(true).then(r => { if (r && !r.ok) note(T`El navegador no ha dejado sonar: Herramientas → Sonido y avisos.`, 7000); }), title: T`Un aviso corto cuando se mina un bloque (y con los hitos, los cometas y al confirmarse una tx que sigues). Al encenderlo suena la muestra` }] },
     ].filter(Boolean) },
     { title: T`Ajustes`, tab: 'aj', items: [
+      { label: T`Sonido y avisos`, note: avisos.summary, keep: true, run: () => avisos.open() },
       !demo && watch.notify.supported && { label: T`Avisar al confirmarse`, deep: true, options: [
-        { label: T`No`, on: !watch.notify.on, run: () => watch.notify.set(false) },
-        { label: T`Sí`, on: watch.notify.on, title: T`Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista`,
+        { label: T`No`, on: !watch.notify.want, run: () => watch.notify.set(false) },
+        { label: T`Sí`, on: watch.notify.want, title: T`Una notificación del navegador cuando se confirme una tx que sigues y no estés mirando la página`,
           run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.help, 9000); }) }] },
       { label: T`Preferencias`, note: T`idioma · energía`, keep: true, run: () => tools.show(T`Preferencias`, prefsView()) },
       ...prefItems().map(it => ({ ...it, deep: true })),
@@ -2468,8 +2483,21 @@ watch = createWatch({
     note(T`★ Tu tx entra en el próximo bloque`);
     if (!reduce.matches && !document.hidden) scene.find(id, true);
   },
-  onChange: () => { tools.refresh(); txv.onWatch(); follow?.update(); },
+  // tras confirmarse: sin notificación, al menos el sonido (en el ordenador suena también con la pestaña
+  // detrás); a la vista, vibra (Android); sin mirar, el título de la pestaña y el número del icono lo dicen
+  ping: (id, { away, shown }) => {
+    if (!shown) sound.play('conf', { hidden: true });
+    if (!away && (watch.notify.want || sound.on) && navigator.userActivation?.hasBeenActive) { try { navigator.vibrate?.([200, 100, 200]); } catch { /* sin vibración */ } }
+    if (document.hidden) { confUnseen++; updateTitle(); try { navigator.setAppBadge?.(confUnseen)?.catch?.(() => {}); } catch { /* sin insignia */ } }
+  },
+  onChange: () => { tools.refresh(); txv.onWatch(); follow?.update(); awake?.sync(); avisos?.update(); },
 });
+// «Sonido y avisos»: el panel que lo prueba todo, y «Pantalla encendida» mientras esperas (avisos.js)
+awake = createAwake({ store, pending: () => watch.pending, onChange: () => avisos?.update() });
+avisos = createAvisos({ tools, sound, watch, awake, store, demo });
+awake.sync();
+// tocar una notificación de tx (sw.js) con la página abierta: se enseña esa tx
+navigator.serviceWorker?.addEventListener('message', ev => { const id = ev.data?.tx; if (typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) && !kLock) txv.open(id); });
 if (store.get('lb.learn') === '1') learn.set(true, false);     // el modo aprender, si lo dejaste encendido
 // «Siguiendo»: el panel con una tarjeta por tx seguida (follow.js); el CSV se queda en tu equipo
 function saveFile(name, text, type) {
@@ -2479,7 +2507,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
@@ -2503,7 +2531,7 @@ function backupLoad() {
   };
   inp.click();
 }
-follow = createFollow({ tools, watch, openTx: id => txv.open(id), say: note, save: saveFile, search: () => { tools.close(false); $('q').focus(); },
+follow = createFollow({ tools, watch, openTx: id => txv.open(id), say: note, save: saveFile, search: () => { tools.close(false); $('q').focus(); }, check: () => avisos.open(),
   next: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : proj[0]?.feeRange?.[0] ?? null) });
 advisor = createAdvisor({
   tools, scene, fees: () => lastFees, usd: () => usd, proj: () => proj,
@@ -2514,7 +2542,7 @@ advisor = createAdvisor({
 trend = createTrend({ tools, src, demo });
 pulse = createPulse({ tools, src, demo, chain: () => chain, da: () => daInfo, meminfo: () => memInfo, fees: () => lastFees });
 if (!demo) {                                             // en kiosco se callan: la pantalla es de todos
-  alerts = createAlerts({ tools, store, note, extra: spikeRow, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh() });
+  alerts = createAlerts({ tools, store, note, extra: spikeRow, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh(), chime: away => sound.play('hito', { hidden: away }) });
   window.__alerts = alerts;                              // depuración (como __scene)
   if (!kLock) alerts.feed();
 }
