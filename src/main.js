@@ -416,7 +416,7 @@ scene.historyTarget = id => {
 };
 
 // ---------- conexión ----------
-let errTimer, connState = 'connecting', gotData = false, lastStatus = null;
+let errTimer, kioskT = 0, connState = 'connecting', gotData = false, lastStatus = null;
 const onStatus = s => {
   connState = s.state; advisor?.update();
   const dot = $('dot');
@@ -437,7 +437,7 @@ const onStatus = s => {
     acts.append(btn('Reintentar', 'retry'), src.backup && !src.onBackup ? btn(`Usar ${hostOf(src.backup)}`, 'backup') : '', btn('Cambiar servidor', 'cfg'), demoLink);
     b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, kiosk ? 'El servidor' : el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
     b.hidden = false;
-    if (kiosk) setTimeout(() => { if (!b.hidden) location.reload(); }, 60000);   // nadie va a pulsar «Reintentar»
+    if (kiosk) { clearTimeout(kioskT); kioskT = setTimeout(() => { if (!b.hidden) location.reload(); }, 60000); }   // nadie va a pulsar «Reintentar»
   }, 5000);
 };
 src.on('status', onStatus);
@@ -607,7 +607,7 @@ function mergeHistory(list) {
 // ---------- arranque: mosaico fantasma y últimas cifras conocidas ----------
 // Mientras no hay datos, el sitio del mempool y el del bloque enseñan un mosaico fantasma y a quién
 // se espera. El nombre de un servidor propio no se escribe en pantalla (una captura no lo delata).
-const connName = demo ? 'la demo' : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : 'tu servidor';
+const connName = demo ? 'la demo' : kiosk ? 'el servidor' : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : 'tu servidor';
 function ghosts() {
   for (const [id, on] of [['ghost-pool', !scene.pool.size], ['ghost-block', !scene.block.ents.length && !scene.flight]]) {
     const g = $(id);
