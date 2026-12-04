@@ -1,0 +1,33 @@
+# Bloque para el Caddyfile del VPS (relay/README.md): añádelo y `sudo systemctl reload caddy`.
+# El certificado, como en tus otros sitios detrás de Cloudflare (nube naranja, SSL «Full (strict)»).
+push.polarzero.dev {
+	# Sin registro de accesos: ni IP, ni ruta, ni hora. (Sin directiva `log` Caddy tampoco los
+	# escribe; esto lo deja explícito aunque alguien añada un registro global de accesos.)
+	log {
+		output discard
+	}
+
+	# Solo lo que existe; el resto, 404 sin tocar el relé.
+	@api path /v1/health /v1/key /v1/op
+	handle @api {
+		# Sin compresión (el tamaño fijo de los sobres es parte de la privacidad) y sin caché.
+		reverse_proxy 127.0.0.1:8787 {
+			# Caddy no reenvía cookies que no hay; quita además lo que el relé no necesita.
+			header_up -Cookie
+			header_up -Authorization
+			header_up -Referer
+			header_down -Server
+		}
+	}
+	handle {
+		respond 404
+	}
+
+	header {
+		Cache-Control "no-store"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		-Server
+		-Via
+	}
+}

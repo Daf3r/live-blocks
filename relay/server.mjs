@@ -827,6 +827,7 @@ export function fromEnv(env = process.env) {
 
 async function main(args) {
   const say = m => process.stdout.write(`${m}\n`);
+  process.stdout.on('error', () => {});                  // `node server.mjs keys | head` no debe acabar en un error
   const major = Number(process.versions.node.split('.')[0]);
   if (major < 18) { say('Hace falta Node 18 o más reciente.'); process.exit(1); }
   let cfg;

@@ -1,0 +1,76 @@
+# Relé de avisos push de live-blocks (relay/README.md).
+# Copia en /etc/systemd/system/live-blocks-relay.service y:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now live-blocks-relay
+# Escucha solo en 127.0.0.1:8787 (Caddy, delante, pone el https). Ni una línea por petición en el
+# diario: solo el arranque y los fallos del nodo (sin identificadores).
+
+[Unit]
+Description=live-blocks: relé de avisos push
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lbrelay
+Group=lbrelay
+WorkingDirectory=/opt/live-blocks-relay
+# Memoria: montón de V8 pequeño y semiespacio corto (≈ 50 MB en reposo con 0–2.000 suscripciones)
+Environment=MALLOC_ARENA_MAX=2
+ExecStart=/usr/bin/node --max-old-space-size=48 --max-semi-space-size=2 /opt/live-blocks-relay/server.mjs
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=8787
+Environment=MEMPOOL_URL=https://mempool.polarzero.dev
+Environment=ALLOW_ORIGIN=https://live-blocks.polarzero.dev
+Environment=VAPID_SUBJECT=https://live-blocks.polarzero.dev
+Environment=MAX_SUBS=2000
+Environment=MAX_TXIDS=6000
+# La IP del visitante (solo para los límites de ritmo, en memoria): la pone Cloudflare y solo se
+# cree si la petición llega desde 127.0.0.1 (Caddy).
+Environment=IP_HEADER=cf-connecting-ip
+
+# Claves y estado: /var/lib/live-blocks-relay (vapid.json, seal.json, tag.key, state.json; 0600)
+StateDirectory=live-blocks-relay
+StateDirectoryMode=0700
+UMask=0077
+
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+
+# Recursos: un VPS de 1 GB que hace más cosas
+MemoryHigh=64M
+MemoryMax=100M
+MemorySwapMax=0
+Nice=10
+CPUQuota=30%
+TasksMax=64
+LimitNOFILE=4096
+
+# Aislamiento. Sin MemoryDenyWriteExecute: V8 compila JIT y necesita memoria escribible y ejecutable.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RemoveIPC=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
