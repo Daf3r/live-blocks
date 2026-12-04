@@ -177,7 +177,8 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
 - **Lupa**: la rueda del ratón, un pellizco o `+` / `−` acercan el mempool o el bloque (hasta 12×) para
   estudiar una zona; se arrastra para moverse y «1×», `0` o `Esc` la quitan. Los cuadrados se repintan
   a ese aumento (nítidos, no una imagen estirada) y en la esquina un minimapa marca qué parte ves.
-  Señalar, abrir, seguir y las flechas funcionan igual. Al llegar un bloque o cambiar de tamaño vuelve a 1×.
+  Señalar, abrir, seguir y las flechas funcionan igual. Al llegar un bloque o cambiar de tamaño vuelve a 1×. Un panel
+  muy pequeño (menos de ~96 px, como en un móvil de 320 px) no se amplía.
 - **Preferencias** (Ajustes): **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
   se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
   **Contraste** alto (texto y bordes más marcados, txs con contorno) y **Cámara** (apagada por defecto:

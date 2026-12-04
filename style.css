@@ -221,6 +221,7 @@ main.shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97)}
 .zm button{min-width:30px;min-height:24px;padding:2px 8px;border:0;border-radius:6px;background:var(--or);color:var(--onor);font:800 11px var(--mono)}
 .zm button:hover{background:var(--or2)}
 @media (max-width:760px){.zm button{min-width:44px;min-height:36px}}
+.zm.sm span{display:none}.zm.sm button{min-width:34px;min-height:30px}
 
 
 /* las etiquetas las coloca el JS sobre el lienzo: hasta entonces no se pintan (sin saltos al cargar) */

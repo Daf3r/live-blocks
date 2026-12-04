@@ -2009,7 +2009,8 @@ scene.onZoom = Z => {
   if (Z.quiet) return;                              // la cámara: sin controles
   const R = scene.zoomRect();
   $('zm-z').textContent = fix(Z.z, Z.z < 10 ? 1 : 0) + '×';
-  zm.style.left = R.x + 8 + 'px'; zm.style.top = R.y + 8 + 'px';
+  zm.classList.toggle('sm', R.w < 220);            // panel pequeño (el cubo en un móvil): solo el botón
+  zm.style.left = R.x + (R.w < 220 ? 4 : 8) + 'px'; zm.style.top = R.y + (R.w < 220 ? 4 : 8) + 'px';
   if (!pinned) hideTip();
 };
 function zoomBy(f, which, ax, ay) {

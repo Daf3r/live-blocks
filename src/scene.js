@@ -1295,7 +1295,7 @@ export class Scene {
     let lo = Infinity;
     const v = this.vertical;
     for (const e of this.poolArr) if (e.where === 'pool' && e.vis && !e.dead && e.a > 0.1) { const q = (v ? e.y : e.x) - e.s / 2; if (q < lo) lo = q; }
-    const far = v ? P.y + P.h : P.x + P.w, start = Math.max(v ? P.y : P.x, Math.min(far - Math.min(140, v ? P.h : P.w), (lo === Infinity ? far : lo) - 4));
+    const far = v ? P.y + P.h : P.x + P.w, start = Math.max(v ? P.y : P.x, Math.min(far - (v ? 0 : Math.min(140, P.w)), (lo === Infinity ? far : lo) - 4));
     const R = v ? { x: P.x, y: start, w: P.w, h: far - start } : { x: start, y: P.y, w: far - start, h: P.h };
     this.pbox = { t: now, P, R };
     return R;
@@ -1307,7 +1307,8 @@ export class Scene {
   // z: aumento (1–12; ≤ 1 la quita). (ax, ay): el punto de la pantalla que se queda quieto (el del puntero).
   setZoom(which, z = 1, ax = null, ay = null, quiet = false) {      // quiet: sin minimapa (la cámara que se acerca sola al bloque)
     const R = which ? this.zoomRect(which) : null, old = this.zoom;
-    if (!R || !(z > 1.02)) { if (old) { this.zoom = null; this.dirty = true; this.onZoom?.(null); } return; }
+    // (un panel diminuto, como el mempool de un móvil muy bajo, no se amplía: no habría dónde mirar)
+    if (!R || !(z > 1.02) || R.w < 96 || R.h < 96) { if (old) { this.zoom = null; this.dirty = true; this.onZoom?.(null); } return; }
     z = Math.min(12, z);
     const cur = old && old.which === which ? old : { z: 1, cx: R.x + R.w / 2, cy: R.y + R.h / 2, R };
     if (ax == null) { ax = R.x + R.w / 2; ay = R.y + R.h / 2; }
@@ -1391,7 +1392,7 @@ export class Scene {
     c.globalAlpha = 1;
     if (Z.quiet) { c.restore(); return; }
     // minimapa: el panel entero en pequeño (su capa en caché) y, en naranja, lo que se está viendo
-    const Ly = this.layers[Z.which], mw = Math.round(Math.min(92, Math.max(48, R.w * 0.2)) * d), mh = Math.max(Math.round(12 * d), Math.round(mw * R.h / R.w)), pad = Math.round(8 * d);
+    const Ly = this.layers[Z.which], mw = Math.round(Math.min(92, Math.max(34, R.w * 0.2)) * d), mh = Math.max(Math.round(12 * d), Math.round(mw * R.h / R.w)), pad = Math.round(8 * d);
     const mwc = mh > R.h * d * 0.45 ? Math.round(mw * (R.h * d * 0.45) / mh) : mw, mhc = Math.min(mh, Math.round(R.h * d * 0.45));
     const mx = Rt - mwc - pad, my = Bt - mhc - pad;
     c.fillStyle = 'rgba(5,5,5,0.86)'; c.fillRect(mx - 2, my - 2, mwc + 4, mhc + 4);
