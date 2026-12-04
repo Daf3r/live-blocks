@@ -85,6 +85,11 @@ export class DemoSource extends Emitter {
     while (vs < 2.6e6) { const t = this.tx(600 + Math.random() * 7200); this.pending.set(t.txid, t); vs += t.vsize; }
   }
 
+  // estimación del ajuste de dificultad, coherente con la altura simulada
+  da() {
+    const left = 2016 - this.height % 2016;
+    this.emit('da', { progressPercent: (1 - left / 2016) * 100, remainingBlocks: left, estimatedRetargetDate: Date.now() + left * 590000, nextRetargetHeight: this.height + left, timeAvg: 590000, change: 1.7 });
+  }
   refresh() { /* la demo no pide nada */ }
   retryNow() { /* ni reintenta */ }
   // la cola simulada por tramos de fee: lo que se ve, más 21 MvB «profundos» repartidos bajo el corte
@@ -112,6 +117,8 @@ export class DemoSource extends Emitter {
     this.emit('blocks', hist);
     setTimeout(() => this.emitTemplate(true), 700);         // como el WebSocket real, llega un poco después
     this.emit('inflow', 900);
+    this.emit('meminfo', { minFee: 0.1, relayFee: 0.1, usage: 95e6, max: 300e6 });
+    this.da();
 
     setInterval(() => {                                     // llegadas: ~3 tx/s
       const txs = Array.from({ length: Math.floor(Math.random() * 4) + 1 }, () => this.tx());
@@ -161,7 +168,7 @@ export class DemoSource extends Emitter {
       const m = this.meta(this.height, txs, Date.now() / 1000);
       this.mined.set(m.id, txs);
       if (this.mined.size > 30) this.mined.delete(this.mined.keys().next().value);
-      this.emit('block', m);
+      this.emit('block', m); this.da();
       this.refill();
       this.emitTemplate();
     }, this.blockEvery);

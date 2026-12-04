@@ -28,6 +28,7 @@ test('¿está barato?: percentil con empates y veredicto', () => {
   const hi = cheapness(week, 5);
   assert.equal(hi.lt, 0.8); assert.equal(hi.verdict, 'caro'); assert.ok(Math.abs(hi.gt) < 1e-9);
   assert.equal(cheapness(week, 100).lt, 1);
+  assert.equal(cheapness([...Array(95).fill(1), ...Array(5).fill(3)], 1).verdict, 'estable');   // casi siempre igual que ahora
   assert.equal(cheapness([1, 2, 3], 2), null);                         // muy pocas muestras
   assert.equal(cheapness(week, NaN), null);
 });

@@ -9,6 +9,7 @@ import { createAdvisor } from './advisor.js';
 import { createAlerts } from './alerts.js';
 import { createTrend } from './trend.js';
 import { createPip } from './pip.js';
+import { createPulse } from './pulse.js';
 import { createWatch } from './watch.js';
 import { createSees, diagnose } from './node.js';
 import { createCard } from './card.js';
@@ -431,7 +432,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, watch = null, shot = null, report = null, compare = null, video = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, shot = null, report = null, compare = null, video = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
   guide.hidden = !open;
@@ -536,6 +537,7 @@ $('banner').addEventListener('click', ev => {
 // plantilla del servidor nuevo llega entera y la sustituye. Lo retenido del anterior se descarta.
 src.on('server', s => {
   host = hostOf(s.base);
+  daInfo = memInfo = null; purging = false;
   held = []; hist = null; histAsk = performance.now() - 22000;   // el servidor nuevo ya manda sus cifras; si no traen la cola, se pide en 3 s
   serverLabel();
   $('banner').hidden = true; clearTimeout(errTimer);
@@ -551,6 +553,16 @@ src.on('tx', txs => txs.forEach(t => scene.addTx(t)));
 src.on('projection', p => { if (holding) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
 let mem = null, hist = null, histAt = 0, histAsk = performance.now() - 22000, qhSig = '';   // hist: la cola por tramos de fee (si el servidor la da)
 src.on('mempool', m => { if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; trend?.sample(m, inflow); $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
+// Lo que el WebSocket trae de paso: ajuste de dificultad estimado y límites del mempool del nodo.
+// Si el mínimo para entrar sube por encima del de siempre, el nodo está purgando: se dice una vez.
+let daInfo = null, memInfo = null, purging = false;
+src.on('da', d => { daInfo = d; pulse?.update(); });
+src.on('meminfo', m => {
+  memInfo = m;
+  const p = m.relayFee != null && m.minFee > m.relayFee * 1.001;
+  if (p !== purging) { purging = p; if (gotData) ticker(p ? `purga: mínimo ${fmtRate(m.minFee)} sat/vB` : 'el mempool ya no purga'); }
+  pulse?.update();
+});
 src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; $('s-inflow').textContent = nf.format(Math.round(v)); });
 src.on('fees', f => {
   lastFees = f;
@@ -1181,7 +1193,7 @@ function updateHeight(fx) {
   $('s-halving').textContent = nf.format(left);
   $('halv-ring').style.setProperty('--p', ((1 - left / HALVING) * 100).toFixed(1));
   $('st-halving').title = `Halving en el bloque ${nf.format(next)} (≈ ${nf.format(Math.round(left / 144))} días; llevamos el ${nf.format(Math.round((1 - left / HALVING) * 100))} % de la época): el subsidio pasa de ${btc(subsidy(h))} a ${btc(subsidy(next))} ₿`;
-  updateTitle();
+  updateTitle(); pulse?.update();
   if (fx && !reduce.matches) {
     n.classList.remove('roll'); void n.offsetWidth; n.classList.add('roll');
     n.onanimationend = () => n.classList.remove('roll');
@@ -1880,7 +1892,8 @@ tools = createTools({
     viewing && { title: 'Bloque', items: [
       { label: 'Informe', note: '#' + nf.format(viewing.height), kbd: 'i', run: () => toggleReport(true) },
       { label: 'Comparar con otro bloque', run: () => startCompare() }] },
-    { title: 'Mempool', items: [{ label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open() }] },
+    { title: 'Mempool', items: [{ label: 'Mempool en el tiempo', note: '2 h · 24 h', keep: true, run: () => trend.open() },
+      { label: 'Pulso de la red', note: 'ritmo · ajuste · halving', keep: true, run: () => pulse.open() }] },
     { title: 'Fee', items: [{ label: '¿Cuánto pago?', note: lastFees?.fastestFee > 0 ? `ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open() },
       alerts && { label: 'Alertas de fee', note: alerts.on ? alerts.summary : 'aviso local', keep: true, run: () => alerts.open() }].filter(Boolean) },
     { title: 'Buscar', items: [{ label: 'Buscar tx o bloque', kbd: '/', run: () => $('q').focus() }] },
@@ -1934,6 +1947,7 @@ advisor = createAdvisor({
 });
 // Alertas de fee: locales, con las fees que ya llegan (la misma cifra que «Próximo bloque» arriba)
 trend = createTrend({ tools, src, demo });
+pulse = createPulse({ tools, src, demo, chain: () => chain, da: () => daInfo, meminfo: () => memInfo, fees: () => lastFees });
 if (!demo) {                                             // en kiosco se callan: la pantalla es de todos
   alerts = createAlerts({ tools, store, note, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh() });
   window.__alerts = alerts;                              // depuración (como __scene)

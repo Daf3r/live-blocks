@@ -20,14 +20,15 @@ export function cutFromVsizes(vsizes) {
 }
 
 // ¿Está barato? Dónde cae `now` entre los valores de `series`: qué parte del tiempo estuvo más barato
-// (lt), igual (eq) o más caro (gt), y un veredicto prudente. null con menos de 12 muestras.
+// (lt), igual (eq) o más caro (gt), y un veredicto prudente ('barato', 'normal', 'caro' o, si casi todo
+// el periodo estuvo igual que ahora, 'estable'). null con menos de 12 muestras.
 export function cheapness(series, now) {
   const s = (series || []).filter(Number.isFinite);
   if (s.length < 12 || !Number.isFinite(now)) return null;
   let lt = 0, eq = 0;
   for (const v of s) { if (v < now) lt++; else if (v === now) eq++; }
   lt /= s.length; eq /= s.length;
-  return { lt, eq, gt: Math.max(0, 1 - lt - eq), pos: lt + eq / 2, verdict: lt <= 0.25 ? 'barato' : lt >= 0.6 ? 'caro' : 'normal' };
+  return { lt, eq, gt: Math.max(0, 1 - lt - eq), pos: lt + eq / 2, verdict: eq > 0.8 ? 'estable' : lt <= 0.25 ? 'barato' : lt >= 0.6 ? 'caro' : 'normal' };      // casi siempre igual: ni barato ni caro
 }
 
 // Ritmo de los últimos bloques: marcas de tiempo (s) en cualquier orden → nº de intervalos, media en

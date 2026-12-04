@@ -1,0 +1,133 @@
+// «Pulso de la red»: una subvista de Herramientas con lo que se entiende de un vistazo —¿está barato?,
+// ritmo de los bloques, próximo ajuste de dificultad, halving y límites del mempool del nodo—.
+// Casi todo sale de lo que la página ya tiene (bloques recientes y lo que trae el WebSocket). Lo único
+// que se pide, una vez por carga y solo al abrir esta vista, es el histórico de la semana
+// (/api/v1/statistics/1w) para «¿está barato?»; si el servidor no lo da, esa parte no aparece.
+import { nf, fix, fmtRate, HALVING, subsidy } from './format.js';
+import { cheapness, pace, epochs } from './calc.js';
+
+const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const dayFmt = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
+const btc = v => fix(v / 1e8, 4).replace(/0+$/, '').replace(/,$/, '');
+const VERDICT = { barato: ['BARATO', 'Suele ser buen momento para consolidar o mover sin prisa.'], normal: ['NORMAL', ''], caro: ['CARO', 'Si no corre prisa, quizá compense esperar.'], estable: ['COMO SIEMPRE', 'Lleva así casi todo el periodo.'] };
+
+// chain(): bloques recientes · da(): estimación del ajuste o null · meminfo(): límites del mempool o null
+// fees(): fees recomendadas o null · src: origen de datos (fetchStats) · demo: sin histórico del servidor
+export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
+  let open = false, ui = null, week = undefined, asked = false;     // week: undefined = sin pedir · null = no hay · [cortes]
+
+  function build() {
+    const sec = (cls, title) => { const s = el('section', 'pu-s ' + cls, null, el('h3', '', title)); return s; };
+    const ring = () => el('i', 'ring big');
+    const u = {};
+    // ¿está barato?
+    u.cheap = sec('pu-cheap', '¿Está barato?');
+    u.cv = el('b', 'pu-v'); u.cbar = el('div', 'pu-bar', null, el('i')); u.cbar.setAttribute('role', 'img'); u.ct = el('p', 'pu-t'); u.cn = el('p', 'pu-n');
+    u.cwait = el('div', 'adv-wait', null, el('i', 'sk-b'), el('i', 'sk-b'));
+    u.cheap.append(u.cwait, u.cv, u.cbar, u.ct, u.cn);
+    // ritmo
+    u.pace = sec('pu-pace', 'Ritmo');
+    u.pv = el('b', 'pu-v num'); u.pbars = el('div', 'pu-iv'); u.pbars.setAttribute('role', 'img'); u.pt = el('p', 'pu-t');
+    u.pace.append(el('p', 'pu-h', null, u.pv, el('u', '', ' por bloque')), u.pbars, u.pt);
+    // dificultad
+    u.diff = sec('pu-diff', 'Próximo ajuste de dificultad');
+    u.dr = ring(); u.dv = el('b', 'pu-v num'); u.dt = el('p', 'pu-t'); u.dn = el('p', 'pu-n');
+    u.diff.append(el('div', 'pu-row', null, u.dr, el('div', '', null, el('p', 'pu-h', null, u.dv), u.dt)), u.dn);
+    // halving
+    u.halv = sec('pu-halv', 'Halving');
+    u.hr = ring(); u.hv = el('b', 'pu-v num'); u.ht = el('p', 'pu-t');
+    u.halv.append(el('div', 'pu-row', null, u.hr, el('div', '', null, el('p', 'pu-h', null, u.hv, el('u', '', ' bloques')), u.ht)));
+    // mempool del nodo
+    u.mem = sec('pu-mem', 'Mempool del nodo');
+    u.mv = el('b', 'pu-v num'); u.mt = el('p', 'pu-t'); u.mbar = el('div', 'pu-bar mem', null, el('i')); u.mbar.setAttribute('role', 'img'); u.mn = el('p', 'pu-n');
+    u.mem.append(el('p', 'pu-h', null, u.mv, el('u', '', ' sat/vB para entrar')), u.mt, u.mbar, u.mn);
+    u.root = el('div', 'pu', null, u.cheap, u.pace, u.diff, u.halv, u.mem);
+    return u;
+  }
+
+  function ask() {
+    if (asked || demo || !src.fetchStats) { if (week === undefined) week = null; return; }
+    asked = true;
+    src.fetchStats('1w').then(pts => {
+      const cuts = (pts || []).filter(p => p.cut != null);
+      week = cuts.length >= 12 && cuts[cuts.length - 1].t - cuts[0].t >= 86400 ? cuts : null;      // menos de un día no es una referencia
+      render();
+    });
+  }
+
+  function render() {
+    if (!open) return;
+    const C = chain(), top = C[0], D = da(), M = meminfo(), F = fees();
+    // --- ¿está barato? ---
+    const res = week ? cheapness(week.map(p => p.cut), week[week.length - 1].cut) : null;
+    ui.cheap.hidden = week === null || (week && !res);
+    ui.cwait.hidden = week !== undefined;
+    for (const n of [ui.cv, ui.cbar, ui.ct, ui.cn]) n.hidden = !res;
+    if (res) {
+      const days = (week[week.length - 1].t - week[0].t) / 86400, span = days >= 6.5 ? 'la última semana' : `los últimos ${fix(days, days < 3 ? 1 : 0)} días`;
+      ui.cv.textContent = VERDICT[res.verdict][0]; ui.cv.className = 'pu-v ' + res.verdict;
+      ui.cbar.style.setProperty('--x', (res.pos * 100).toFixed(1) + '%');
+      const lt = Math.round(res.lt * 100), gt = Math.round(res.gt * 100);
+      ui.ct.textContent = res.verdict === 'estable' ? `Igual que ahora el ${Math.round(res.eq * 100)} % de ${span}.` : lt === 0 ? `No ha estado más barato en ${span}.` : `Más barato que ahora: el ${lt} % de ${span}.`;
+      ui.cbar.setAttribute('aria-label', `${VERDICT[res.verdict][0].toLowerCase()}: más barato el ${lt} % del tiempo, más caro el ${gt} %`);
+      const now = F?.fastestFee > 0 ? `Próximo bloque ahora: ${fmtRate(F.fastestFee)} sat/vB. ` : '';
+      ui.cn.textContent = now + VERDICT[res.verdict][1];
+    }
+    // --- ritmo ---
+    const ts = C.filter(b => !b.stale && b.timestamp > 0).map(b => b.timestamp), P = pace(ts);
+    ui.pace.hidden = !P;
+    if (P) {
+      ui.pv.textContent = mmss(P.avg);
+      const pct = Math.round(Math.abs(P.luck - 1) * 100);
+      ui.pt.textContent = `últimos ${P.n} bloques · ${pct < 3 ? 'al ritmo esperado (10 min)' : `un ${pct} % más ${P.luck > 1 ? 'rápido' : 'lento'} de lo esperado`}`;
+      const s = [...ts].sort((a, b) => a - b), iv = s.slice(1).map((t, i) => Math.max(0, t - s[i])), max = Math.max(1200, ...iv);
+      ui.pbars.replaceChildren(...iv.map(v => { const b = el('i', v > 600 ? 'slow' : ''); b.style.height = Math.max(4, v / max * 100).toFixed(0) + '%'; b.title = mmss(v); return b; }));
+      ui.pbars.style.setProperty('--ten', (600 / max * 100).toFixed(1) + '%');
+      ui.pbars.setAttribute('aria-label', `Tiempo entre los últimos ${P.n} bloques; la línea marca 10 minutos`);
+    }
+    // --- dificultad ---
+    const E = top ? epochs(top.height) : null;
+    ui.diff.hidden = !D || !E;
+    if (D && E) {
+      ui.dr.style.setProperty('--p', (D.progressPercent ?? E.diffPct * 100).toFixed(1));
+      ui.dv.textContent = `${D.change >= 0 ? '+' : '−'}${fix(Math.abs(D.change), 1)} %`; ui.dv.className = 'pu-v num ' + (D.change >= 0 ? 'up' : 'dn');
+      const left = D.remainingBlocks, when = D.estimatedRetargetDate > Date.now() ? new Date(D.estimatedRetargetDate) : null;
+      ui.dt.textContent = `en ${nf.format(left)} bloques` + (when ? ` · ≈ ${dayFmt.format(when)}` : '');
+      ui.dn.textContent = `Estimación: en esta época los bloques salen cada ${mmss(D.timeAvg / 1000)} de media. Cambia hasta el último bloque.`;
+    }
+    // --- halving ---
+    ui.halv.hidden = !E;
+    if (E) {
+      ui.hr.style.setProperty('--p', (E.halvPct * 100).toFixed(1));
+      ui.hv.textContent = nf.format(E.halvLeft);
+      const h = top.height, days = Math.round(E.halvLeft / 144);
+      ui.ht.textContent = `≈ ${days > 60 ? nf.format(Math.round(days / 30.4)) + ' meses' : nf.format(days) + ' días'} · el subsidio pasará de ${btc(subsidy(h))} a ${btc(subsidy(h + E.halvLeft))} ₿`;
+    }
+    // --- mempool del nodo ---
+    ui.mem.hidden = !M;
+    if (M) {
+      const purge = M.relayFee != null && M.minFee > M.relayFee * 1.001;
+      ui.mv.textContent = fmtRate(M.minFee);
+      ui.mem.classList.toggle('purge', purge);
+      ui.mt.textContent = purge ? 'El nodo está lleno y purga lo que paga menos.' : 'El mínimo de siempre: no se está purgando nada.';
+      const use = M.usage > 0 && M.max > 0 ? Math.min(1, M.usage / M.max) : null;
+      ui.mbar.hidden = ui.mn.hidden = use == null;
+      if (use != null) {
+        ui.mbar.style.setProperty('--x', (use * 100).toFixed(1) + '%');
+        ui.mn.textContent = `Memoria usada: ${Math.round(use * 100)} % de ${nf.format(Math.round(M.max / 1e6))} MB. Al llenarse sube el mínimo.`;
+        ui.mbar.setAttribute('aria-label', ui.mn.textContent);
+      }
+    }
+  }
+
+  return {
+    get isOpen() { return open; },
+    update: render,
+    open() {
+      ui = build(); open = true;
+      ask(); render();
+      tools.show('Pulso de la red', ui.root, () => { open = false; });
+    },
+  };
+}

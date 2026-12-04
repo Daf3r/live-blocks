@@ -20,6 +20,8 @@ export class Emitter {
   emit(e, d) { (this.#h[e] || []).forEach(f => { try { f(d); } catch (err) { console.error(err); } }); }
 }
 
+import { cutFromVsizes } from './calc.js';
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STALE_MS = 60000;             // sin un solo mensaje (ni pong) en este tiempo, el WebSocket se da por colgado
 // Respaldo automático (ver #strike y #probe): el principal se da por caído al sumar FAIL_POINTS
@@ -527,6 +529,16 @@ export class MempoolSource extends Emitter {
     const p = m['projected-block-transactions'];
     if (p && (p.index ?? 0) === 0) this.#projection(p);
     if (m.mempoolInfo) this.#mempool(m.mempoolInfo.size, m.mempoolInfo.bytes);
+    // Lo que el WebSocket ya trae y antes se tiraba (ninguna petición nueva): los límites del mempool
+    // del nodo y la estimación del próximo ajuste de dificultad. Solo cifras, saneadas.
+    if (m.mempoolInfo && typeof m.mempoolInfo === 'object') {
+      const i = numbers(m.mempoolInfo, ['mempoolminfee', 'minrelaytxfee', 'usage', 'maxmempool']);
+      if (i.mempoolminfee != null) this.emit('meminfo', { minFee: i.mempoolminfee * 1e5, relayFee: i.minrelaytxfee != null ? i.minrelaytxfee * 1e5 : null, usage: i.usage ?? null, max: i.maxmempool ?? null });   // BTC/kvB → sat/vB
+    }
+    if (m.da && typeof m.da === 'object') {
+      const d = numbers(m.da, ['progressPercent', 'remainingBlocks', 'estimatedRetargetDate', 'nextRetargetHeight', 'timeAvg']), ch = opt(m.da.difficultyChange);
+      if (ch != null && Math.abs(ch) <= 300 && d.remainingBlocks <= 2016 && d.timeAvg > 0) this.emit('da', { ...d, change: ch });
+    }
     if (m.vBytesPerSecond != null && Number.isFinite(+m.vBytesPerSecond)) this.emit('inflow', +m.vBytesPerSecond);
     if (m.fees) this.#fees(m.fees);
     if (m['mempool-blocks']) this.#projected(m['mempool-blocks']);
@@ -691,16 +703,18 @@ export class MempoolSource extends Emitter {
     } catch { return null; }
   }
   // Histórico del mempool que guarda el servidor (uno por minuto): [{ t, vsize, count, rate }], de
-  // más antiguo a más nuevo, o null si no lo tiene. Solo se pide cuando alguien abre la gráfica.
+  // más antiguo a más nuevo, o null si no lo tiene. Solo se pide cuando alguien abre la gráfica. La
+  // semana ('1w', un punto cada 5 min, ~0,6 MB) lleva además el corte del próximo bloque en cada momento
+  // y solo se pide al abrir «Pulso de la red».
   async fetchStats(range) {
-    if (range !== '2h' && range !== '24h') return null;
+    if (range !== '2h' && range !== '24h' && range !== '1w') return null;
     try {
       const l = await this.hedged(`/api/v1/statistics/${range}`, { max: 3e6 });
       if (!Array.isArray(l)) return null;
       const out = [];
       for (const s of cap(l, 3000)) {
         const t = opt(s?.added), vs = Array.isArray(s?.vsizes) ? cap(s.vsizes, 80).reduce((a, v) => a + (Number.isFinite(+v) && +v > 0 ? +v : 0), 0) : NaN;
-        if (t > 0 && Number.isFinite(vs)) out.push({ t, vsize: vs, count: opt(s.count) ?? 0, rate: opt(s.vbytes_per_second) });
+        if (t > 0 && Number.isFinite(vs)) out.push({ t, vsize: vs, count: opt(s.count) ?? 0, rate: opt(s.vbytes_per_second), cut: range === '1w' ? cutFromVsizes(s.vsizes) : null });
       }
       return out.length > 1 ? out.sort((a, b) => a.t - b.t) : null;
     } catch { return null; }
