@@ -2425,7 +2425,8 @@ tools = createTools({
       alerts && { label: T`Alertas`, note: [alerts.on && alerts.summary, spikeOn && T`pico`].filter(Boolean).join(' · ') || T`fee · pico de entrada`, keep: true, run: () => alerts.open() }].filter(Boolean) },
     { title: T`Transacciones`, tab: 'acc', items: [
       { label: T`Buscar tx o bloque`, kbd: '/', run: () => $('q').focus() },
-      !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, run: () => follow.open() }].filter(Boolean) },
+      !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, run: () => follow.open() },
+      { label: T`Revisar mi tx antes de enviarla`, note: T`PSBT o hex`, keep: true, run: openReview }].filter(Boolean) },
     { title: T`Compartir`, tab: 'acc', items: [
       { label: T`Imagen…`, note: T`PNG para redes`, run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen` } },
       video && !kLock && (video.isOn ? { label: T`Parar la grabación`, run: () => video.stop() }
@@ -2499,6 +2500,14 @@ awake.sync();
 // tocar una notificación de tx (sw.js) con la página abierta: se enseña esa tx
 navigator.serviceWorker?.addEventListener('message', ev => { const id = ev.data?.tx; if (typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) && !kLock) txv.open(id); });
 if (store.get('lb.learn') === '1') learn.set(true, false);     // el modo aprender, si lo dejaste encendido
+// «Revisar mi tx antes de enviarla» (review.js, que solo se descarga al abrirlo): se lee y se analiza
+// aquí; completar las entradas pide las txs anteriores al principal, solo si se confirma
+let reviewMod = null;
+function openReview() {
+  const go = m => { reviewMod = m; tools.show(T`Revisar mi tx`, m.reviewView({ server: () => (demo ? null : { name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, backup: !!src.onBackup }), fetchPrev: id => src.fetchPrevTx(id) })); };
+  if (reviewMod) go(reviewMod);
+  else import('./review.js').then(go).catch(() => note(T`No se ha podido cargar «Revisar mi tx».`, 6000));
+}
 // «Siguiendo»: el panel con una tarjeta por tx seguida (follow.js); el CSV se queda en tu equipo
 function saveFile(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` })), a = document.createElement('a');

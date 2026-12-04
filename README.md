@@ -603,7 +603,14 @@ reorgs, timeouts y errores en español.
   se hubiera hecho de otra forma, sugiere herramientas (texto sin enlaces, con la fecha en que se
   comprobaron) y genera un informe que se copia o se descarga: todo en el navegador, sin red.
   Detalle y fuentes: `docs/analisis-de-cadena.md` y `docs/herramientas-privacidad.md` (no se publican).
-  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node --test tests/txtype.test.mjs tests/boltzmann.test.mjs tests/privacy-more.test.mjs` (txs reales recortadas y los ejemplos publicados de Boltzmann), `node tests/hitos.test.mjs`, `node tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño: pico, energía por encima de 500 Hz, sin chasquidos), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
+- **«Revisar mi tx antes de enviarla»** (Herramientas → Transacciones): pegas una PSBT (v0 o v2, en
+  base64 o hex, o el archivo `.psbt`) o una tx en hex, firmada o no, y se analiza igual que una tx
+  publicada, con la fee, las firmas, el RBF y el locktime. Leerla no pide nada: lo que hace falta se
+  descarga al abrir la herramienta, y al salir se olvida. Una tx en hex no trae los importes de lo
+  que gasta; para completarlos, y solo si lo confirmas tras leer a qué servidor y qué revela (qué
+  monedas vas a gastar), se piden las txs anteriores al principal —nunca al respaldo— y cada una se
+  comprueba contra su txid. Lo pedido sale en «Qué ve tu servidor».
+  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node --test tests/txtype.test.mjs tests/boltzmann.test.mjs tests/privacy-more.test.mjs tests/psbt.test.mjs` (txs reales recortadas, los ejemplos publicados de Boltzmann, los vectores de BIP 174, 370, 173 y 350 y fuzzing del lector de PSBT), `node tests/hitos.test.mjs`, `node tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño: pico, energía por encima de 500 Hz, sin chasquidos), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
@@ -681,6 +688,7 @@ Antes de desplegar tu propia copia:
 - `src/txtype.js`, `src/script.js` – qué parece una tx (coinjoin, Lightning, multifirma, Runes…) y lo que dicen sus scripts; puros, con tests
 - `src/privacy-more.js` – «Análisis completo» (se carga al abrirlo); `src/boltzmann.js` – entropía de Boltzmann, pura, con tests;
   `src/privacy-tools.js` – herramientas sugeridas y su fecha de comprobación; `src/privacy-sample.js` – la muestra del percentil
+- `src/review.js` – «Revisar mi tx antes de enviarla» (se carga al abrirla); `src/psbt.js` – lector de PSBT (BIP 174 y 370) y de txs en hex, con direcciones (base58check, bech32 y bech32m); puro, con límites y tests
 - `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)

@@ -56,7 +56,8 @@ test('el panel avisa de que no es asesoramiento y de cuándo se comprobó', () =
 });
 
 test('sin red y sin HTML: los módulos nuevos no piden nada ni escriben marcado', () => {
-  for (const f of ['privacy-more.js', 'privacy-tools.js', 'privacy-sample.js', 'boltzmann.js', 'txtype.js', 'script.js', 'privacy.js']) {
+  // review.js solo llega a la red por fetchPrev, que le pasa main.js y que solo se llama tras confirmarlo
+  for (const f of ['privacy-more.js', 'privacy-tools.js', 'privacy-sample.js', 'boltzmann.js', 'txtype.js', 'script.js', 'privacy.js', 'psbt.js', 'review.js']) {
     const src = read(f).replace(/^\s*\/\/.*$/gm, '');                       // sin los comentarios
     assert.ok(!/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|new Image\b/.test(src), `${f} hace peticiones`);
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\s*\(|new Function/.test(src), `${f} escribe HTML o evalúa`);

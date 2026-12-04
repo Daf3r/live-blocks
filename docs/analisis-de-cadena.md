@@ -293,6 +293,15 @@ Revisión de lo que había en `src/privacy.js` antes de este cambio:
    cada hallazgo tiene un «Ver evidencia» con su tasa de falsos positivos conocida.
 5. **La nota era opaca**: ahora se desglosa (qué resta cada hallazgo) y se compara con la
    muestra real (percentil), con fecha y tamaño de la muestra.
+6. **Todo llegaba tarde**: el análisis solo se veía con la tx ya en la cadena o en el mempool. Ahora
+   «Revisar mi tx antes de enviarla» (`src/review.js`, `src/psbt.js`) aplica lo mismo a una PSBT
+   (BIP 174 o BIP 370) o a una tx en hex antes de difundirla, que es cuando todavía se puede
+   cambiar algo («qué cambiaría si…» pasa a ser accionable). Sin red al leerla; las txs anteriores
+   que faltan (una tx en hex no trae importes de entrada) solo se piden si se confirma, al servidor
+   principal, y se comprueban contra su txid. Con entradas sin datos no se da nota: en la muestra
+   de la sección 9, quitar los datos de las entradas sube la nota a 3.645 de 6.639 txs (+23 puntos
+   de media), las «Débil» pasan de 3.292 a 255 y la reutilización detectada, de 3.147 a 0.
+   [establecido, medido aquí]
 
 Lo que se descarta, con motivo:
 

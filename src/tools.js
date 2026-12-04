@@ -149,7 +149,7 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     title.textContent = name; back.hidden = false; filter.hidden = true; top.hidden = true;
     body.removeAttribute('role'); body.removeAttribute('aria-labelledby');
     body.replaceChildren(node);
-    ([...node.querySelectorAll('button,input')].find(n => n.offsetParent && !n.disabled) || root).focus();
+    ([...node.querySelectorAll('button,input,textarea')].find(n => n.offsetParent && !n.disabled) || root).focus();
   }
   function home(focus = true) {
     const s = sub; sub = null; s?.onClose?.();
@@ -166,7 +166,7 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
   back.onclick = () => home();
   filter.addEventListener('input', render);
   root.addEventListener('keydown', ev => {
-    const focusable = [...root.querySelectorAll('input:not([hidden]),button:not([hidden]),select')].filter(n => n.offsetParent && n.tabIndex >= 0);
+    const focusable = [...root.querySelectorAll('input:not([hidden]),textarea,button:not([hidden]),select')].filter(n => n.offsetParent && n.tabIndex >= 0);
     const act = document.activeElement, i = focusable.indexOf(act);
     // fichas (rejilla de 3 columnas) y pestañas: también con ← → ; ↑ ↓ saltan de fila
     if (!sub && ev.key.startsWith('Arrow') && (act?.classList.contains('tl-t') || act?.classList.contains('tl-tab'))) {
@@ -189,7 +189,7 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
       (seg ? seg.querySelector('button[aria-pressed="false"]') || first : first)?.click();
     }
     else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-      if (document.activeElement?.type === 'number') return;       // las flechas cambian la cifra
+      if (document.activeElement?.type === 'number' || document.activeElement?.type === 'textarea') return;   // las flechas cambian la cifra o mueven el cursor
       ev.preventDefault();
       focusable[(i + (ev.key === 'ArrowDown' ? 1 : -1) + focusable.length) % focusable.length]?.focus();
     } else if (ev.key === 'Tab' && focusable.length) {             // el foco no se escapa del panel

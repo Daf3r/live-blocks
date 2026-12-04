@@ -21,6 +21,7 @@ const WHO = [
   ['main', N`Principal`, N`Ve tu IP y estas consultas.`],
   ['backup', N`Respaldo · mempool.space`, N`Solo si lo activas o lo pides.`],
   ['beyond', N`«Mirar más allá»`, N`Solo al principal, y solo si lo pulsas.`],
+  ['review', N`«Revisar mi tx»`, N`Solo al principal, y solo si lo confirmas.`],
   ['test', N`«Probar conexión»`, N`A la dirección que escribiste, al pulsarlo.`],
 ];
 const KEEP = [
@@ -28,6 +29,7 @@ const KEEP = [
   N`Tus alertas de fee y lo que calculas en «¿Cuánto pago?» y «¿Y si sube la fee?».`,
   N`Tus ajustes: servidor, paleta, modo pantalla.`,
   N`Las imágenes que generas para compartir.`,
+  N`Lo que pegas en «Revisar mi tx» (si pides completar las entradas, solo salen los txids de lo que gastas).`,
 ];
 
 // Pinta «Qué ve tu servidor» dentro de `box`. Devuelve una función que lo pone al día (solo

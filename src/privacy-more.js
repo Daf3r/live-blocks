@@ -90,9 +90,10 @@ export function report({ tx, r, what, bz, when = new Date() }) {
 
 const bar = p => { const i = h('i'); i.style.setProperty('--p', p + '%'); return h('div', { class: 'pv-bar', 'aria-hidden': 'true' }, i); };
 
-// fill(nodo, { c, tx, r, spends, uses, io }): pinta los detalles dentro de `nodo`. `c` guarda el
-// estado entre repintados (mapa encendido, entropía ya calculada, secciones abiertas).
-export function fill(node, { c, tx, r, spends, uses, io }) {
+// fill(nodo, { c, tx, r, spends, uses, io, list }): pinta los detalles dentro de `nodo`. `c` guarda el
+// estado entre repintados (mapa encendido, entropía ya calculada, secciones abiertas). `list`: las
+// casillas son una lista («Revisar mi tx»), no el diagrama de la vista de tx.
+export function fill(node, { c, tx, r, spends, uses, io, list = false }) {
   const st = c.pvMoreSt || (c.pvMoreSt = {});
   const sec = (title, ...kids) => h('section', { class: 'pv-s' }, h('h4', { text: title }), ...kids);
   const out = [];
@@ -120,7 +121,7 @@ export function fill(node, { c, tx, r, spends, uses, io }) {
   // 3. mapa de enlaces en el diagrama
   const groups = linkGroups(tx, r);
   if (io && groups.size) {
-    const btn = h('button', { type: 'button', class: 'pv-bb', 'aria-pressed': String(!!st.map), text: T`Señalar en el diagrama` });
+    const btn = h('button', { type: 'button', class: 'pv-bb', 'aria-pressed': String(!!st.map), text: list ? T`Señalar en la lista` : T`Señalar en el diagrama` });
     const set = on => { st.map = on; btn.setAttribute('aria-pressed', String(on)); paint(io, on ? groups : null); };
     btn.addEventListener('click', () => set(!st.map));
     const used = new Set(groups.values());
