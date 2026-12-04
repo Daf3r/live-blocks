@@ -2,7 +2,7 @@
 // cuatro medidas. Se dibuja entera en un canvas a partir del estado de la escena (no es una
 // captura del DOM): fuentes del sistema, ninguna imagen externa. El único sello es el dominio
 // público del sitio; nunca aparece el servidor al que estás conectado (ni ?api= ni tu nodo).
-import { pack } from './pack.js';
+import { pack, BLOCK_COLS } from './pack.js';
 import { feeCss, legendGradientStops, scale as feeScale } from './color.js';
 import { nf, fix, fmtRate, fmtBTC, fmtVsize } from './format.js';
 
@@ -20,42 +20,76 @@ const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').sl
 const utc = d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} · ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
 
 // ---------- el mosaico ----------
-// items: [{ s: lado en celdas, col, dim?, hi? }] ya ordenados. Se empaquetan para la forma del
-// hueco (ancho × alto) y se dibujan desde arriba a la izquierda: lo que más paga, primero.
-function mosaic(c, items, x, y, w, h) {
+// items: [{ s: lado en celdas, col, dim?, hi? }] ya ordenados (lo que más paga, primero). Se dibuja
+// como la escena: en píxeles de dispositivo, con la celda de un número entero de píxeles (ni
+// costuras ni bordes borrosos), 1 px de separación y el mismo relieve en los cuadrados con sitio.
+// `d`: píxeles de dispositivo por px de la tarjeta. `base`: { pos, cols } con la maqueta que ya
+// tiene el bloque en la escena, para usarla tal cual cuando llena igual de bien el hueco.
+function mosaic(c, items, x, y, w, h, d = 1, base = null) {
   if (!items.length) return null;
+  const X = Math.round(x * d), Y = Math.round(y * d), Wd = Math.floor(w * d), Hd = Math.floor(h * d);
+  const sizes = items.map(it => it.s);
   let area = 0, big = 1;
-  for (const it of items) { area += it.s * it.s; if (it.s > big) big = it.s; }
-  // las columnas justas para llenar el hueco: se tantean unas cuantas anchuras alrededor de la
-  // estimada y gana la que cabe de alto con menos columnas (cuadrados más grandes, menos marco vacío).
-  // Con txs gigantes el alto no baja de forma regular, así que no vale parar en el primer fallo.
-  const sizes = items.map(it => it.s), est = Math.max(big, Math.ceil(Math.sqrt(area * w / h)));
-  let cols = 0, P = null;
-  for (let k = -5; k <= 14 && !P; k++) {
-    const n = Math.max(big, Math.round(est * (1 + k * 0.04)));
-    if (n === cols) continue;
-    const p = pack(sizes, cols = n);
-    if (p.rows * (w / n) <= h) P = p;
+  for (const s of sizes) { area += s * s; if (s > big) big = s; }
+  // Qué anchura (en celdas) llena mejor el hueco: se tantean muchas alrededor de la estimada, con el
+  // mismo empaquetado de la escena (pack.js), y gana la que deja la celda más grande. Si la maqueta
+  // que el bloque tiene en la escena llena casi igual, se usa esa: la tarjeta sale como en la app.
+  let best = null, own = null;
+  const tryIt = (cols, pos, rows) => {
+    // celda de píxeles enteros si se pierde poco (rejilla perfecta); si no, la que llena, con cada
+    // borde redondeado al píxel como hace la escena
+    // (y si falta un pelo para el entero siguiente, ese: el marco tiene margen de sobra)
+    const real = Math.min(Wd / cols, Hd / rows), up = Math.ceil(real), whole = up - real <= up * 0.025 ? up : Math.floor(real);
+    const k = { cols, pos, rows, cell: whole >= 1 && whole >= real * 0.9 ? whole : Math.max(real, Math.min(1, Wd / cols)) };
+    if (!best || k.cell > best.cell) best = k;
+    return k;
+  };
+  if (base) { let rows = 0; for (let i = 0; i < items.length; i++) rows = Math.max(rows, base.pos[3 * i + 1] + base.pos[3 * i + 2]); own = tryIt(base.cols, base.pos, rows); }
+  const est = Math.sqrt(area * Wd / Hd);
+  for (let k = -10, seen = 0; k <= 24; k++) {
+    const n = Math.max(big, Math.round(est * (1 + k * 0.025)));
+    if (n === seen) continue;
+    const p = pack(sizes, seen = n, -1, true);
+    tryIt(n, p.pos, p.rows);
   }
-  if (!P) P = pack(sizes, cols);
-  const cell = Math.min(w / cols, h / P.rows), ox = x + (w - cols * cell) / 2, gap = cell >= 4 ? Math.min(1.2, cell * 0.12) : 0;
-  y += Math.max(0, (h - P.rows * cell) / 2);           // lo que sobre de alto, repartido arriba y abajo
-  let last = null, hi = null;
+  if (own && own.cell >= best.cell * 0.97) best = own;
+  const { cols, pos, rows, cell } = best;
+  const gap = cell >= 3 ? 1 : 0, ox = X + Math.floor((Wd - cols * cell) / 2), oy = Y + Math.max(0, Math.floor((Hd - rows * cell) / 2));
+  let hi = null;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
   for (const pass of [true, false]) {                 // primero lo atenuado, luego lo que va a plena luz
     c.globalAlpha = pass ? 0.24 : 1;
+    const rel = [];                                   // los que llevan relieve: [x, y, lado, grosor]
+    let last = null;
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       if (!!it.dim !== pass) continue;
-      const [px, py, s] = P.pos[i], side = Math.max(1, s * cell - gap);
+      const cx = pos[3 * i], cy = pos[3 * i + 1], s = pos[3 * i + 2], px = ox + Math.round(cx * cell), py = oy + Math.round(cy * cell);
+      const w = Math.max(1, ox + Math.round((cx + s) * cell) - px - gap), h = Math.max(1, oy + Math.round((cy + s) * cell) - py - gap);
       if (it.col !== last) c.fillStyle = last = it.col;
-      c.fillRect(ox + px * cell, y + py * cell, side, side);
-      if (it.hi) hi = { x: ox + px * cell, y: y + py * cell, s: side, col: it.col };
+      c.fillRect(px, py, w, h);
+      if (w >= 6) rel.push(px, py, w, h);
+      if (it.hi) hi = { x: px / d, y: py / d, s: w / d, col: it.col };
+    }
+    // el relieve de la escena: luz arriba y a la izquierda, sombra abajo y a la derecha; y en los
+    // grandes, un degradado suave para que dos vecinos del mismo color no se fundan en una mancha
+    c.fillStyle = '#ffffff'; c.globalAlpha = (pass ? 0.24 : 1) * 0.22;
+    for (let i = 0; i < rel.length; i += 4) { const px = rel[i], py = rel[i + 1], w = rel[i + 2], h = rel[i + 3], t = Math.max(1, w >> 4); c.fillRect(px, py, w, t); c.fillRect(px, py + t, t, h - t); }
+    c.fillStyle = '#000000'; c.globalAlpha = (pass ? 0.24 : 1) * 0.25;
+    for (let i = 0; i < rel.length; i += 4) { const px = rel[i], py = rel[i + 1], w = rel[i + 2], h = rel[i + 3], t = Math.max(1, w >> 4); c.fillRect(px + t, py + h - t, w - t, t); c.fillRect(px + w - t, py + t, t, h - 2 * t); }
+    c.globalAlpha = pass ? 0.24 : 1;
+    for (let i = 0; i < rel.length; i += 4) {
+      const px = rel[i], py = rel[i + 1], w = rel[i + 2], h = rel[i + 3], t = Math.max(1, w >> 4);
+      if (w < 20) continue;
+      const g = c.createLinearGradient(0, py + t, 0, py + h - t);
+      g.addColorStop(0, 'rgba(255,255,255,.10)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.16)');
+      c.fillStyle = g; c.fillRect(px + t, py + t, w - 2 * t, h - 2 * t);
     }
   }
-  c.globalAlpha = 1;
-  return { hi, bottom: y + P.rows * cell };
+  c.restore();
+  return { hi, cols, rows, cell, own: best === own, fill: area / (cols * rows) };
 }
-// La tx señalada: halo de su color, borde blanco y esquinas (como el marcador de la escena).
+
 function spotlight(c, t) {
   const m = Math.max(t.s, 10), cx = t.x + t.s / 2, cy = t.y + t.s / 2, r = m / 2 + 7, L = Math.max(6, Math.min(16, r * 0.5));
   c.save();
@@ -91,12 +125,21 @@ export function drawCard(cv, fmt, m, px = 1) {
     return w;
   };
   // fondo: negro con el mismo resplandor del sitio
-  c.fillStyle = '#050505'; c.fillRect(0, 0, W, H);
-  // por anillos de color plano y no con un degradado: el navegador los tramaría (ruido), y un PNG con
-  // ruido de fondo pesa el doble
-  const glow = (cx, cy, R, rgb, a, n) => { c.fillStyle = `rgba(${rgb},${a / n})`; for (let i = n; i > 0; i--) { c.beginPath(); c.arc(cx, cy, R * i / n, 0, 7); c.fill(); } };
-  glow(W * 0.78, H * 0.42, Math.max(W, H) * 0.7, '247,147,26', 0.13, 16);
-  glow(W * 0.06, H, Math.max(W, H) * 0.5, '169,63,189', 0.10, 12);
+  // píxel a píxel y sin tramar: un degradado del navegador lleva ruido (el PNG pesaría el triple) y
+  // por anillos se notan las bandas; así cada escalón es de un solo nivel de color
+  {
+    const w = cv.width, h = cv.height, img = c.createImageData(w, h), d = img.data, R = Math.max(w, h);
+    const glows = [[w * 0.78, h * 0.42, R * 0.7, 247, 147, 26, 0.13], [w * 0.06, h, R * 0.5, 169, 63, 189, 0.10]];
+    for (let yy = 0, i = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++, i += 4) {
+      let r = 5, g = 5, b = 5;
+      for (const [gx, gy, gr, cr, cg, cb, ga] of glows) {
+        const a = ga * (1 - Math.hypot(xx - gx, yy - gy) / gr);
+        if (a > 0) { r += (cr - r) * a; g += (cg - g) * a; b += (cb - b) * a; }
+      }
+      d[i] = r + 0.5; d[i + 1] = g + 0.5; d[i + 2] = b + 0.5; d[i + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+  }
   // esquinas
   c.strokeStyle = 'rgba(247,147,26,.55)'; c.lineWidth = 2; c.lineCap = 'square';
   const k = 22, q = 26; c.beginPath();
@@ -143,7 +186,7 @@ export function drawCard(cv, fmt, m, px = 1) {
     const vw = text(value, x, y + vs + (wide ? 8 : 12), { font: MONO, weight: 700, size: vs, max: w - 10 - uw, track: -0.5 });
     if (unit) text(unit, x + vw + 7, y + vs + (wide ? 8 : 12), { font: MONO, weight: 500, size: vs * 0.55, color: MUTE, max: uw });
   };
-  let mx, my, mw, mh;
+  let mx, my, mw, mh, mos = null;
   if (wide) {
     const gy = sy + 56, cw = 250;
     stats.forEach((s, i) => stat(s, tx0 + (i % 2) * cw, gy + Math.floor(i / 2) * 78, cw));
@@ -161,8 +204,8 @@ export function drawCard(cv, fmt, m, px = 1) {
     const side = Math.min(mw, mh) * Math.max(0.16, Math.min(0.5, m.solo.s / 48));
     spotlight(c, { x: mx + (mw - side) / 2, y: my + (mh - side) / 2, s: side, col: m.solo.col });
   } else {
-    const r = mosaic(c, m.items, mx + inset, my + inset, mw - 2 * inset, mh - 2 * inset);
-    if (r?.hi) spotlight(c, r.hi);
+    mos = mosaic(c, m.items, mx + inset, my + inset, mw - 2 * inset, mh - 2 * inset, px, m.base);
+    if (mos?.hi) spotlight(c, mos.hi);
   }
   // leyenda mínima bajo el mosaico: de qué fee a qué fee va el degradé
   const [lo, hiF] = feeScale(), ly2 = my + mh + (wide ? 22 : 26), lw = wide ? 150 : 200, ls = wide ? 12 : 15;
@@ -174,8 +217,13 @@ export function drawCard(cv, fmt, m, px = 1) {
   c.fillStyle = lgr; c.fillRect(lx2, ly2 - ls * 0.62, lw, wide ? 6 : 8);
   text(loT, lx2 - 10 - lw0, ly2, { font: MONO, weight: 500, size: ls, color: MUTE, max: lw0 + 2 });
   text(hiT, mx + mw - hw, ly2, { font: MONO, weight: 500, size: ls, color: MUTE, max: hw + 2 });
+  // con la escala adaptativa el color no significa lo mismo en dos tarjetas: se dice
+  if (Math.abs(lo - 0.1) > 1e-6 || Math.abs(hiF - 100) > 1e-6) {
+    const below = wide && m.foot;                      // junto al txid no cabe: va debajo
+    text('escala adaptativa', below ? mx + mw : lx2 - 10 - lw0 - 14, below ? ly2 + ls + 7 : ly2, { weight: 500, size: ls - 1, color: MUTE, align: 'right', max: below ? mw : lx2 - 10 - lw0 - 14 - mx - (m.foot ? 190 : 0) });
+  }
   if (m.foot) text(m.foot, mx, ly2, { font: MONO, weight: 500, size: ls, color: DIM, max: lx2 - 10 - lw0 - mx - 16 });
-  return { W, H, texts };
+  return { W, H, texts, mosaic: mos && { cols: mos.cols, rows: mos.rows, cell: mos.cell, own: mos.own, fill: mos.fill } };
 }
 
 // ---------- los tres contenidos ----------
@@ -207,7 +255,7 @@ export function buildCard(kind, { scene, get, tx, hideValue = false }) {
     const when = b.timestamp ? utc(new Date(b.timestamp * 1000)) : '';
     return { time, kicker: 'BLOQUE', chip: b.id === S.tip?.id ? ['EL ÚLTIMO', OR] : null, big: '#' + nf.format(b.height), sub: [pool, when].filter(Boolean).join(' · '),
       stats: [n && ['Transacciones', nf.format(n), ''], fees != null && ['Fees', fix(fees / 1e8, fees >= 1e8 ? 2 : 3), '₿'],
-        med != null && ['Mediana', '~' + fmtRate(med), 'sat/vB'], b.weight && ['Tamaño', fix(b.weight / 4e6, 2), 'MvB']].filter(Boolean), items: blockItems(b.thumb) };
+        med != null && ['Mediana', '~' + fmtRate(med), 'sat/vB'], b.weight && ['Tamaño', fix(b.weight / 4e6, 2), 'MvB']].filter(Boolean), items: blockItems(b.thumb), base: { pos: b.thumb.pos, cols: BLOCK_COLS } };
   }
   const t = tx();
   if (!t) return null;
@@ -220,7 +268,7 @@ export function buildCard(kind, { scene, get, tx, hideValue = false }) {
     big: t.cb ? 'Coinbase' : fmtRate(t.rate), unit: t.cb ? '' : 'sat/vB', sub: where + (t.confs > 0 ? ` · ${nf.format(t.confs)} ${t.confs === 1 ? 'confirmación' : 'confirmaciones'}` : ''),
     stats: [!t.cb && ['Comisión', nf.format(t.fee), 'sats'], ['Tamaño', nf.format(t.vsize), 'vB'],
       t.value != null && ['Mueve', hideValue ? '•••' : fmtBTC(t.value).replace(/\s*₿$/, ''), hideValue ? '' : '₿']].filter(Boolean),
-    items: inBlock ? blockItems(inBlock.thumb, t.txid) : inPool ? poolItems(scene, t.txid) : [], solo: inBlock || inPool ? null : { col, s: Math.max(4, Math.min(48, Math.round(Math.sqrt(t.vsize / 25)))) },
+    items: inBlock ? blockItems(inBlock.thumb, t.txid) : inPool ? poolItems(scene, t.txid) : [], base: inBlock ? { pos: inBlock.thumb.pos, cols: BLOCK_COLS } : null, solo: inBlock || inPool ? null : { col, s: Math.max(4, Math.min(48, Math.round(Math.sqrt(t.vsize / 25)))) },
     foot: short(t.txid) };
 }
 const fileName = (kind, S, t) => `live-blocks-${kind === 'pool' ? `mempool-${S.tip?.height ?? 'ahora'}` : kind === 'block' ? `bloque-${S.viewing?.height}` : `tx-${t?.txid.slice(0, 8)}`}.png`;
@@ -250,8 +298,8 @@ export function createCard({ scene, get, tx }) {
     if (!model) { say('Aún no hay datos para la imagen.', 'ko'); return; }
     try {
       const [W, H] = FORMATS[fmt];
-      // Las de 1080 px salen a su tamaño (el nativo de las redes: más píxeles solo es más peso). La
-      // horizontal se intenta al doble y, si pasa de MAX_BYTES, se queda en su tamaño.
+      // Al doble de su medida (el mosaico se ve nítido aunque la red la reescale) y, si así pasa de
+      // MAX_BYTES o el aparato va justo de memoria, a su tamaño.
       const draw = px => { last = { kind, fmt, px, ...drawCard(cv, fmt, model, px) }; };
       const done = (b, px) => {
         if (my !== seq) return;
@@ -263,7 +311,7 @@ export function createCard({ scene, get, tx }) {
         ready(true); say(`${W * px}×${H * px} px · ${b.size >= 1e6 ? fix(b.size / 1e6, 1) + ' MB' : Math.round(b.size / 1e3) + ' kB'}`);
         clearTimeout(sayT);
       };
-      const px = fmt === 'h' && !(navigator.deviceMemory && navigator.deviceMemory < 4) ? 2 : 1;
+      const px = navigator.deviceMemory && navigator.deviceMemory < 4 ? 1 : 2;
       draw(px);
       cv.setAttribute('aria-label', `Vista previa: ${KINDS[kind]}, ${FORMATS[fmt][2]} ${W}×${H}`);
       name = fileName(kind, S, t);

@@ -76,7 +76,9 @@ que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja
 
 Una tarjeta PNG del **mempool**, del **bloque** que miras o de la **transacción** abierta (con su
 cuadrado señalado y «Ocultar el importe»), en cuatro medidas: horizontal 1200×630, cuadrada
-1080×1080, vertical 1080×1350 e historia 1080×1920. Se abre desde
+1080×1080, vertical 1080×1350 e historia 1080×1920 (sale al doble de píxeles para que el mosaico
+se vea nítido; si así pasara de 1,5 MB, a su medida). El mosaico se dibuja como en la app: píxel a
+píxel, con el mismo empaquetado y relieve. Se abre desde
 Herramientas → Compartir → «Imagen…», desde «Imagen» en la cabecera del bloque o en el pie de la tx,
 y se puede descargar, copiar o compartir. Se dibuja en tu navegador, en un canvas: no es una captura
 ni se sube a ningún sitio (ver *Privacidad*).
