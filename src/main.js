@@ -85,6 +85,7 @@ window.__scene = scene; window.__src = src;                // depuración
 const chain = [];                                         // metadatos de bloques, el más nuevo primero
 let viewing = null, token = 0, usd = null, inflow = null, lastFees = null, proj = [];
 let holding = false, held = [], holdToken = 0, holdTimer;
+let paused = false, pauseTx = [], pauseCut = 0, pauseN = 0, pauseT = 0;   // escena en pausa: lo que llega espera (ver setPause)
 let fitBlockSub = null;                                     // reajusta el subtítulo del bloque a su hueco
 
 document.body.classList.toggle('is-demo', demo);
@@ -463,7 +464,7 @@ scene.onLayout = L => {
   place($('lbl-block'), L.labels.block);
   $('lbl-block').classList.toggle('side', !!L.labels.block.side);     // móvil: etiqueta junto al bloque
   for (const [c, w] of [['nA', 470], ['nB', 450], ['nC', 340]]) $('lbl-block').classList.toggle(c, L.labels.block.w < w);   // rótulo estrecho: se aprieta (ver style.css)
-  $('rec').style.setProperty('--bx', L.labels.block.x + 'px');       // el aviso de vídeo acaba donde empieza el rótulo del bloque
+  $('rec').style.setProperty('--bx', L.labels.block.x + 'px'); $('pz').style.setProperty('--bx', L.labels.block.x + 'px');       // el aviso de vídeo acaba donde empieza el rótulo del bloque
   fitBlockSub?.();
   const box = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   Object.assign($('thermo').style, { top: L.pool.y + 'px', height: L.pool.h + 'px' });
@@ -564,8 +565,8 @@ src.on('slow', () => note(`${subject} va lento. Puedes activar el respaldo en �
 setInterval(() => { if (src.returnReady && !holding && !scene.flight && !document.hidden) src.restore(); }, 1000);
 
 // ---------- datos en vivo ----------
-src.on('tx', txs => txs.forEach(t => scene.addTx(t)));
-src.on('projection', p => { if (holding) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
+src.on('tx', txs => { if (paused) { if (pauseTx.length < 6000) pauseTx.push(...txs); } else txs.forEach(t => scene.addTx(t)); });
+src.on('projection', p => { if (holding || paused) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
 let mem = null, hist = null, histAt = 0, histAsk = performance.now() - 22000, qhSig = '';   // hist: la cola por tramos de fee (si el servidor la da)
 src.on('mempool', m => { if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; trend?.sample(m, inflow); $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
 // Lo que el WebSocket trae de paso: ajuste de dificultad estimado y límites del mempool del nodo.
@@ -914,6 +915,7 @@ src.on('block', b => {
   renderHistory();
   // Con la pestaña oculta solo se prepara el primer bloque que llega (su animación espera a que
   // vuelvas); los siguientes no se descargan (~1 MB cada uno): al volver se muestra el último.
+  if (paused) { lateBlock = b; pauseCut = held.length; pauseN++; updateHeight(false); pauseUI(); return; }   // en pausa: espera a que vuelvas a lo vivo
   if (document.hidden) {
     if (awayBlock) { lateBlock = b; unseen = true; updateHeight(false); return; }
     awayBlock = true;
@@ -937,7 +939,42 @@ function arrive(b) {
   showBlock(b, { animate: true });
 }
 
-function release() { holding = false; clearTimeout(holdTimer); const q = held; held = []; q.forEach(p => scene.applyProjection(p)); }
+function release() { holding = false; clearTimeout(holdTimer); if (paused) return; const q = held; held = []; q.forEach(p => scene.applyProjection(p)); }
+
+// ---------- pausa de la escena ----------
+// Para mirar con calma: lo que llega (txs, cambios de la plantilla, bloques) espera y la escena se
+// queda como está; las cifras de la cabecera y la tira de bloques siguen al día. Al volver se pone
+// al día de golpe: primero lo anterior al último bloque, luego ese bloque con su animación.
+// Como mucho 10 minutos: más allá, lo guardado crecería sin fin.
+const pz = $('pz'), pzN = el('span', 'pz-n'), pzGo = el('button', 'primary', 'Volver a lo vivo');
+pzGo.type = 'button'; pzGo.onclick = () => setPause(false);
+pz.append(el('i', 'pz-i'), el('span', 'rec-t', 'En pausa'), pzN, pzGo);
+function pauseUI() {
+  pz.hidden = !paused;
+  pzN.textContent = pauseN ? `+${pauseN} bloque${pauseN > 1 ? 's' : ''}` : '';
+  pzN.hidden = !pauseN;
+  document.body.classList.toggle('paused', paused);
+}
+function setPause(on) {
+  on = !!on;
+  if (on === paused) return;
+  if (on && (kLock || !viewing)) return;
+  if (on && !$('rec').hidden) { note('Termina antes el vídeo'); return; }
+  paused = on; clearTimeout(pauseT);
+  if (on) {
+    pauseN = 0; pauseCut = 0;
+    pauseT = setTimeout(() => { setPause(false); note('10 min en pausa: de vuelta a lo vivo'); }, 600000);
+    pauseUI(); $('sr').textContent = 'Escena en pausa. Pulsa P para volver a lo vivo.';
+    return;
+  }
+  const late = lateBlock && (chain.find(h => h.id === lateBlock.id) || chain[0]);
+  lateBlock = null;
+  const tx = pauseTx; pauseTx = [];
+  if (late) held.splice(0, pauseCut).forEach(p => scene.applyProjection(p));
+  tx.forEach(t => scene.addTx(t));
+  pauseN = 0; pauseUI(); $('sr').textContent = 'De vuelta a lo vivo.';
+  if (late) arrive(late); else if (!holding) release();
+}
 
 // Lo que cuesta traer un bloque (~1 MB, y en un nodo propio un bloque antiguo puede tardar
 // mucho) no se tira: un mismo bloque no se pide dos veces a la vez, lo que llega cuando ya se
@@ -1192,6 +1229,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   awayBlock = false;
   if (unseen) { unseen = false; updateTitle(); }
+  if (paused) return;
   const late = lateBlock && (chain.find(h => h.id === lateBlock.id) || chain[0]);
   lateBlock = null;
   if (late) arrive(late);                          // llegaron más bloques mientras no mirabas: el último, ahora
@@ -1901,6 +1939,7 @@ tools = createTools({
       { label: kiosk ? 'Salir del modo pantalla' : 'Modo pantalla', note: kiosk ? '' : 'inmersivo', kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? 'Salir de pantalla' : 'Modo pantalla', on: kiosk } },
       canFull && { label: document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa', kbd: 'f', run: toggleFull },
       pip.supported && !kLock && { label: pip.open ? 'Cerrar la ventana flotante' : 'Ventana flotante', note: pip.open ? '' : 'siempre encima', run: () => pip.toggle() },
+      !kLock && { label: paused ? 'Volver a lo vivo' : 'Pausar la escena', note: paused ? 'en pausa' : 'para mirar con calma', kbd: 'p', run: () => setPause(!paused) },
       kiosk && { label: 'Bloquear la pantalla', note: 'solo mirar · Esc sale', run: () => setKiosk(true, true) },
       { label: 'Color', options: [
         { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },
@@ -1933,7 +1972,7 @@ tools = createTools({
     { title: 'Compartir', tab: 'acc', items: [
       { label: 'Imagen…', note: 'PNG para redes', run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: 'Imagen' } },
       video?.supported && (video.isOn ? { label: 'Parar la grabación', run: () => video.stop() }
-        : { label: 'Vídeo de 10 s', note: `${video.ext.toUpperCase()} · local`, run: () => video.start() }),
+        : { label: 'Vídeo de 10 s', note: `${video.ext.toUpperCase()} · local`, run: () => { setPause(false); video.start(); } }),
       { label: 'Copiar enlace de esta vista', run: copyLink }].filter(Boolean) },
     { title: 'Escena', tab: 'aj', items: [
       { label: 'Hitos', options: [
@@ -2126,7 +2165,7 @@ function setKiosk(on, lock = false) {
   if (lock && shot.isOpen) return;
   const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
   if (!on) kAlias = false;
-  kiosk = on; kLock = lock; syncComets(); if (kLock) { video?.stop(); video?.discard(); }
+  kiosk = on; kLock = lock; if (kLock) setPause(false); syncComets(); if (kLock) { video?.stop(); video?.discard(); }
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
   B.classList.add('kswap');
@@ -2188,6 +2227,7 @@ document.addEventListener('keydown', ev => {
   else if (ev.key === '?') showGuide(guide.hidden);
   else if (ev.key === 'i' && !txv.isOpen) toggleReport();
   else if (ev.key === 'k' && !tools.isOpen) setKiosk(!kiosk);
+  else if (ev.key === 'p' && !tools.isOpen && !txv.isOpen) setPause(!paused);
   else if (ev.key === 'f' && !tools.isOpen) toggleFull();
   else if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.shiftKey && !ev.defaultPrevented && !pinned && !txv.isOpen && !tools.isOpen && ev.target !== lbar && !ev.target.closest?.('dialog,[role="menu"],[role="listbox"],.adv')) {
     ev.preventDefault(); stepBlock(ev.key === 'ArrowRight' ? -1 : 1);
