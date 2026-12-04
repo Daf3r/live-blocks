@@ -180,7 +180,9 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   Señalar, abrir, seguir y las flechas funcionan igual. Al llegar un bloque o cambiar de tamaño vuelve a 1×.
 - **Preferencias** (Ajustes): **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
   se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
-  **Contraste** alto (texto y bordes más marcados, txs con contorno). También ahí «Copiar diagnóstico»
+  **Contraste** alto (texto y bordes más marcados, txs con contorno) y **Cámara** (apagada por defecto:
+  al sellarse un bloque nuevo la escena se acerca a él un momento y vuelve; no actúa con «reducir
+  movimiento», en modo pantalla ni con algo abierto, y cualquier gesto la corta). También ahí «Copiar diagnóstico»
   e «Instalar app», que solo aparece si el navegador lo ofrece.
 - **Compartir → La escena → Captura PNG**: la escena entera tal como la ves, con sus rótulos y la
   franja del dominio. Se guarda en tu equipo; no se sube.
@@ -425,7 +427,7 @@ reorgs, timeouts y errores en español.
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.watch` (los txid que sigues, máx.
-  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
+  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙.

@@ -1293,7 +1293,7 @@ export class Scene {
     return null;
   }
   // z: aumento (1–12; ≤ 1 la quita). (ax, ay): el punto de la pantalla que se queda quieto (el del puntero).
-  setZoom(which, z = 1, ax = null, ay = null) {
+  setZoom(which, z = 1, ax = null, ay = null, quiet = false) {      // quiet: sin minimapa (la cámara que se acerca sola al bloque)
     const R = which ? this.zoomRect(which) : null, old = this.zoom;
     if (!R || !(z > 1.02)) { if (old) { this.zoom = null; this.dirty = true; this.onZoom?.(null); } return; }
     z = Math.min(12, z);
@@ -1301,7 +1301,7 @@ export class Scene {
     if (ax == null) { ax = R.x + R.w / 2; ay = R.y + R.h / 2; }
     // el punto de la escena bajo (ax, ay) antes del cambio sigue bajo (ax, ay) después
     const lx = cur.cx + (ax - R.x - R.w / 2) / cur.z, ly = cur.cy + (ay - R.y - R.h / 2) / cur.z;
-    this.zoom = { which, z, cx: lx - (ax - R.x - R.w / 2) / z, cy: ly - (ay - R.y - R.h / 2) / z, R: cur.R };
+    this.zoom = { which, z, cx: lx - (ax - R.x - R.w / 2) / z, cy: ly - (ay - R.y - R.h / 2) / z, R: cur.R, quiet };
     this.clampZoom(); this.dirty = true; this.onZoom?.(this.zoom);
   }
   clampZoom() {
@@ -1359,6 +1359,7 @@ export class Scene {
       c.stroke();
     }
     c.globalAlpha = 1;
+    if (Z.quiet) { c.restore(); return; }
     // minimapa: el panel entero en pequeño (su capa en caché) y, en naranja, lo que se está viendo
     const Ly = this.layers[Z.which], mw = Math.round(Math.min(92, Math.max(48, R.w * 0.2)) * d), mh = Math.max(Math.round(12 * d), Math.round(mw * R.h / R.w)), pad = Math.round(8 * d);
     const mwc = mh > R.h * d * 0.45 ? Math.round(mw * (R.h * d * 0.45) / mh) : mw, mhc = Math.min(mh, Math.round(R.h * d * 0.45));

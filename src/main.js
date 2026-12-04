@@ -809,12 +809,35 @@ let feedTimer = 0, grp = null;
 //   Se enciende solo si el navegador pide ahorrar datos (Save-Data o prefers-reduced-data).
 // · Hora (lb.utc): fechas y horas en UTC en vez de en la hora local.
 // · Contraste (lb.contrast): bordes y textos más marcados y cada tx con su contorno.
+// · Cámara (lb.cine): al sellarse un bloque nuevo, la escena se acerca a él un momento y vuelve (cineShot).
 const ecoAuto = navigator.connection?.saveData === true || matchMedia('(prefers-reduced-data: reduce)').matches;
-let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') === '1';
+let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') === '1', cine = store.get('lb.cine') === '1';
 setUtc(store.get('lb.utc') === '1');
 const applyPrefs = () => { scene.eco = eco; scene.setOutline(hc); document.documentElement.classList.toggle('hc', hc); };
 function setEco(on) { if (!on && ecoAuto) { note('Tu navegador pide ahorrar datos: se queda encendido.'); return; } eco = !!on; if (eco) store.set('lb.eco', '1'); else store.del('lb.eco'); applyPrefs(); syncComets(); }
 function setHc(on) { hc = !!on; if (hc) store.set('lb.contrast', '1'); else store.del('lb.contrast'); applyPrefs(); }
+function setCine(on) { cine = !!on; if (cine) store.set('lb.cine', '1'); else store.del('lb.cine'); if (!cine) cineStop(); }
+// La cámara usa la lupa (scene.setZoom, sin minimapa): se acerca al bloque recién sellado, espera y
+// vuelve. No actúa con «reducir movimiento», con la pantalla bloqueada o en modo pantalla, con la
+// escena en pausa, ni si hay una lupa, una repetición, una tx o el informe abiertos. Cualquier gesto la corta.
+let cineRun = null;
+function cineStop() { if (!cineRun) return; cineRun = null; if (scene.zoom?.quiet) scene.setZoom(null); }
+function cineShot() {
+  if (!cine || cineRun || reduce.matches || kLock || kiosk || paused || document.hidden || scene.zoom || rp || txv.isOpen || report.isOpen || tools.isOpen || pinned) return;
+  const run = cineRun = { t0: performance.now() }, IN = 1100, HOLD = 1500, OUT = 1000, Z = 0.6;
+  const ease = k => k * k * (3 - 2 * k);
+  const tick = now => {
+    if (cineRun !== run) return;
+    const t = now - run.t0, k = t < IN ? ease(t / IN) : t < IN + HOLD ? 1 : 1 - ease(Math.min(1, (t - IN - HOLD) / OUT));
+    if (t >= IN + HOLD + OUT || (run.set && !scene.zoom?.quiet) || scene.flight) { cineStop(); return; }      // acabó, o alguien quitó la lupa, o llega otro bloque
+    const B = scene.blockRect;
+    scene.zoom = null;                              // (cada fotograma se fija el aumento entero, siempre desde el centro)
+    scene.setZoom('block', 1 + Z * k, B.x + B.w / 2, B.y + B.h * 0.3, true);
+    run.set = !!scene.zoom;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 function setZone(on) {
   setUtc(on); if (on) store.set('lb.utc', '1'); else store.del('lb.utc');
   renderHistory(); kTick();
@@ -858,6 +881,9 @@ const prefItems = () => [
   { label: 'Contraste', options: [
     { label: 'Normal', on: !hc, run: () => setHc(false) },
     { label: 'Alto', on: hc, run: () => setHc(true), title: 'Textos y bordes más marcados y cada tx con su contorno' }] },
+  { label: 'Cámara', options: [
+    { label: 'Quieta', on: !cine, run: () => setCine(false) },
+    { label: 'Se acerca', on: cine, run: () => setCine(true), title: 'Al sellarse un bloque nuevo, la escena se acerca a él un momento y vuelve. No actúa con «reducir movimiento» ni en modo pantalla' }] },
 ];
 let comets = store.get('lb.comets') !== '0';
 const syncComets = () => { scene.comets = comets && !demo && !kLock && !eco; };
@@ -1405,6 +1431,7 @@ $('blk-rep').onclick = () => toggleReport();
 
 scene.onSettle = kind => {
   if (kind !== 'fly') return;
+  cineShot();
   const seal = $('seal');
   seal.hidden = false; seal.classList.remove('stamp'); void seal.offsetWidth; seal.classList.add('stamp');
   const m = viewing;
@@ -1975,8 +2002,9 @@ function openTx(e) { if (kLock) return; kbEnt = kbd ? e : null; unpin(); if (!e.
 const zm = $('zm'), cvXY = p => { const r = cv.getBoundingClientRect(), z = pageZoom; return [(p.clientX - r.left) / z, (p.clientY - r.top) / z]; };
 let zPanel = 'pool', zDrag = null, zMoved = false, zTouch = null;      // último panel bajo el puntero · arrastre con ratón · ¿hubo arrastre? (ese clic no abre nada) · gesto táctil
 scene.onZoom = Z => {
-  zm.hidden = !Z; cv.classList.toggle('zoomed', !!Z);
+  zm.hidden = !Z || !!Z.quiet; cv.classList.toggle('zoomed', !!Z && !Z.quiet);
   if (!Z) { cv.style.cursor = ''; return; }
+  if (Z.quiet) return;                              // la cámara: sin controles
   const R = scene.zoomRect();
   $('zm-z').textContent = fix(Z.z, Z.z < 10 ? 1 : 0) + '×';
   zm.style.left = R.x + 8 + 'px'; zm.style.top = R.y + 8 + 'px';
@@ -1984,6 +2012,7 @@ scene.onZoom = Z => {
 };
 function zoomBy(f, which, ax, ay) {
   if (kLock || kiosk) return;
+  cineStop();
   const Z = scene.zoom; which ||= Z?.which || zPanel;
   if (Z && Z.which !== which) scene.setZoom(null);
   scene.setZoom(which, (scene.zoom?.z || 1) * f, ax, ay);
@@ -1999,7 +2028,7 @@ cv.addEventListener('wheel', ev => {
 }, { passive: false });
 cv.addEventListener('pointerdown', ev => {
   zMoved = false;
-  if (ev.pointerType !== 'mouse' || ev.button !== 0 || !scene.zoom) return;
+  if (ev.pointerType !== 'mouse' || ev.button !== 0 || !scene.zoom || scene.zoom.quiet) return;
   if (scene.panelAt(...cvXY(ev)) !== scene.zoom.which) return;
   zDrag = { x: ev.clientX, y: ev.clientY, on: false }; cv.setPointerCapture(ev.pointerId);
 });
@@ -2377,7 +2406,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
