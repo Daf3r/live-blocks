@@ -27,14 +27,14 @@ export function createVideo({ scene, box, info, locked, say, seconds = 10 }) {
   for (const b of [bStop, bSave, bX]) b.type = 'button';
   bX.setAttribute('aria-label', 'Descartar el vídeo'); bX.title = 'Descartar';
   box.replaceChildren(dot, txt, bStop, bSave, bX);
-  let rec = null, stream = null, raf = 0, tick = 0, t0 = 0, chunks = [], blob = null, name = '', took = 0;
+  let rec = null, stream = null, raf = 0, tick = 0, t0 = 0, chunks = [], blob = null, name = '';
 
   function ui() {
     box.hidden = !rec && !blob;
     box.classList.toggle('on', !!rec);
     bStop.hidden = !rec; bSave.hidden = bX.hidden = !blob || !!rec;
     if (rec) txt.textContent = `Grabando · ${Math.max(0, Math.ceil(seconds - (performance.now() - t0) / 1000))} s`;
-    else if (blob) txt.textContent = `Vídeo listo · ${took} s · ${blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB'}`;
+    else if (blob) txt.textContent = `Listo · ${blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB'}`;
   }
   function discard() { blob = null; chunks = []; ui(); }
 
@@ -106,7 +106,6 @@ export function createVideo({ scene, box, info, locked, say, seconds = 10 }) {
       rec.ondataavailable = ev => { if (ev.data?.size) chunks.push(ev.data); };
       rec.onerror = () => { stop(); say?.('No se pudo grabar el vídeo.'); };
       rec.onstop = () => {
-        took = Math.max(1, Math.round((performance.now() - t0) / 1000));
         blob = chunks.length ? new Blob(chunks, { type: type[0].split(';')[0] }) : null;
         chunks = []; rec = null; ui();
         if (!blob) say?.('No se pudo grabar el vídeo.'); else bSave.focus({ preventScroll: true });

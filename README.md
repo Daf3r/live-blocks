@@ -36,7 +36,8 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   pie que dice qué se ve, la fecha y el dominio público— y te deja descargarla. Todo en tu
   navegador (`canvas.captureStream()` + `MediaRecorder`): no se sube ni se guarda nada, y el servidor
   al que estás conectado no aparece. MP4 o WebM según lo que sepa grabar el navegador (si no sabe, la
-  opción no sale), como mucho 30 fps y 1080p. Cuenta atrás a la vista y botón «Parar». Con la
+  opción no sale), como mucho 30 fps y 1080p. Depende del navegador: está probado en Chromium; en
+  Safari y Firefox el formato y la calidad pueden variar. Cuenta atrás a la vista y botón «Parar». Con la
   pantalla bloqueada no se graba.
 - **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
   en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
