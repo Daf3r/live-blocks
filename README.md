@@ -392,7 +392,8 @@ python3 -m http.server 8000   # y abre http://localhost:8000
 
 **Cloudflare Pages**: conecta el repositorio, deja el *build command* vacío y pon `/` como
 *output directory*. Cada push a la rama conectada redespliega. `_headers` aplica las cabeceras de
-arriba; otros servidores lo ignoran (copia las cabeceras a tu nginx o similar).
+arriba; otros servidores lo ignoran (copia las cabeceras a tu nginx o similar). `.assetsignore` deja
+`tests/` fuera de lo que se publica (con Cloudflare Workers Builds; en otros servidores, no copies esa carpeta).
 
 Antes de desplegar tu propia copia:
 
@@ -431,3 +432,7 @@ Antes de desplegar tu propia copia:
 - `src/color.js` – escala de color por fee
 - `src/format.js` – números, fechas y URL limpia
 - `src/demo.js` – fuente simulada para `?demo`
+
+## Licencia
+
+[MIT](LICENSE). Úsalo, cámbialo y compártelo; solo conserva el aviso de copyright.

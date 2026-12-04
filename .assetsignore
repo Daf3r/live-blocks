@@ -1,0 +1,3 @@
+# Lo que no se publica en el sitio (Cloudflare Workers Builds, sintaxis de .gitignore).
+tests/
+.assetsignore
