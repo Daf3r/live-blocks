@@ -2431,7 +2431,7 @@ tools = createTools({
       !demo && watch.notify.supported && { label: T`Avisar al confirmarse`, deep: true, options: [
         { label: T`No`, on: !watch.notify.on, run: () => watch.notify.set(false) },
         { label: T`Sí`, on: watch.notify.on, title: T`Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista`,
-          run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.blocked ? T`El navegador tiene bloqueadas las notificaciones de esta página.` : T`Sin permiso, sin aviso.`); }) }] },
+          run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.help, 9000); }) }] },
       { label: T`Preferencias`, note: T`idioma · energía`, keep: true, run: () => tools.show(T`Preferencias`, prefsView()) },
       ...prefItems().map(it => ({ ...it, deep: true })),
       { label: T`Servidores`, note: demo ? 'demo' : host, run: () => $('settings').click() },

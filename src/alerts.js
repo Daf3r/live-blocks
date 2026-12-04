@@ -2,6 +2,7 @@
 // navegador: se compara con las fees que ya llegan del servidor (ni una petición más), el umbral
 // se guarda en localStorage (lb.alert) y el aviso es una notificación del navegador, con el permiso
 // pedido al pulsar «Activar». Sin servidores ni push: solo funciona con esta pestaña abierta.
+import { askPermission, permHelp, quietHint } from './notify.js';
 import { fmtRate, numStr } from './format.js';
 import { T, N, tr } from './i18n.js';
 
@@ -61,9 +62,10 @@ export function createAlerts({ tools, store, rate, note, onChange, extra }) {   
     if (badA || badB || cross) { (badA || cross ? ui.lo : ui.hi).focus(); return; }
     lo = clean(a); hi = clean(b); save(); seen = false; feed();
     // el permiso se pide aquí, con tu clic, y solo si hay algo de lo que avisar
-    if ((lo != null || hi != null) && perm() === 'default') { try { await Notification.requestPermission(); } catch { /* se queda sin permiso */ } }
+    // (la primera vez que se concede sale una de prueba; si el navegador no lo da, se dice cómo arreglarlo)
+    const on = lo != null || hi != null, p = on && can ? await askPermission(store) : 'granted';
     onChange?.(); render();
-    if (open) note(lo == null && hi == null ? T`Alertas de fee quitadas.` : T`Alerta guardada: solo con esta pestaña abierta.`);
+    if (open) { if (p === 'granted') note(on ? T`Alerta guardada: solo con esta pestaña abierta.` : T`Alertas de fee quitadas.`); else note(permHelp(p), 9000); }
   }
 
   function build() {
@@ -95,7 +97,7 @@ export function createAlerts({ tools, store, rate, note, onChange, extra }) {   
       if (hi != null && !armHi) parts.push(T`Ya está en ${fmtRate(hi)} o más: avisaré la próxima vez que suba hasta ahí.`);
     }
     if (!can) parts.push(tr(why) + tr(inside));
-    else if (on) parts.push(failed ? T`Este navegador no ha dejado mostrar la notificación.` + tr(inside) : p === 'granted' ? T`Notificaciones permitidas.` : (p === 'denied' ? T`El navegador tiene bloqueadas las notificaciones de esta página.` : T`Sin permiso de notificaciones.`) + tr(inside));
+    else if (on) parts.push(failed ? T`Este navegador no ha dejado mostrar la notificación.` + tr(inside) : p === 'granted' ? T`Notificaciones permitidas.` + ' ' + quietHint() : permHelp(p) + tr(inside));
     ui.st.textContent = parts.join(' ');
   }
 

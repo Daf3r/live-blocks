@@ -228,8 +228,8 @@ export default {
   'próximo bloque a {} sat/vB (tu aviso: {} o más)': 'next block at {0} sat/vB (your alert: {1} or more)',
   'Entre 0,1 y 2.000 sat/vB.': 'Between 0.1 and 2,000 sat/vB.',
   '«Baja a» tiene que ser menor que «sube a».': '“Drops to” must be lower than “rises to”.',
-  'Alertas de fee quitadas.': 'Fee alerts removed.',
   'Alerta guardada: solo con esta pestaña abierta.': 'Alert saved: only while this tab is open.',
+  'Alertas de fee quitadas.': 'Fee alerts removed.',
   'Avisar si la fee baja a esta cifra o menos, en sat/vB': 'Alert me if the fee drops to this figure or less, in sat/vB',
   'Avisar si la fee sube a esta cifra o más, en sat/vB': 'Alert me if the fee rises to this figure or more, in sat/vB',
   'Activar': 'Turn on',
@@ -246,8 +246,6 @@ export default {
   'Ya está en {} o más: avisaré la próxima vez que suba hasta ahí.': 'It is already at {0} or more: I will alert you the next time it rises that far.',
   'Este navegador no ha dejado mostrar la notificación.': 'This browser did not allow the notification to be shown.',
   'Notificaciones permitidas.': 'Notifications allowed.',
-  'El navegador tiene bloqueadas las notificaciones de esta página.': 'The browser has notifications blocked for this page.',
-  'Sin permiso de notificaciones.': 'No notification permission.',
   'Alertas': 'Alerts',
   // api.js
   'respuesta no válida en {} (¿es una API de mempool?)': 'invalid response at {0} (is it a mempool API?)',
@@ -398,7 +396,6 @@ export default {
   'Avisar al confirmarse': 'Notify on confirmation',
   'Sí': 'Yes',
   'Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista': 'A browser notification when a tx you follow confirms, only if the tab is not in view',
-  'Sin permiso, sin aviso.': 'No permission, no notification.',
   'Ver la transacción': 'View the transaction',
   'Ver la transacción {}': 'View transaction {0}',
   'Dejar de seguir': 'Unfollow',
@@ -442,8 +439,8 @@ export default {
   '{} min desde el bloque anterior. Es normal: minar es cuestión de azar.': '{0} min since the previous block. That is normal: mining is a matter of chance.',
   '{} s tras el bloque anterior. Es azar: la media son 10 min.': '{0} s after the previous block. It is chance: the average is 10 min.',
   // learn.js
-  'Más': 'More',
   '¿Qué es «{}»?': 'What is “{0}”?',
+  'Más': 'More',
   'Ningún término con ese nombre.': 'No term with that name.',
   'Filtrar términos…': 'Filter terms…',
   'Filtrar el glosario': 'Filter the glossary',
@@ -512,6 +509,11 @@ export default {
   'Deja pasar el WebSocket en tu proxy (Caddy lo hace solo).': 'Let the WebSocket through your proxy (Caddy does it on its own).',
   'Cómo arreglarlo': 'How to fix it',
   'Probable: ': 'Likely: ',
+  // notify.js
+  'El navegador tiene bloqueadas las notificaciones de esta página. Pulsa el candado junto a la dirección → Notificaciones → Permitir.': 'The browser has notifications blocked for this page. Use the padlock next to the address → Notifications → Allow.',
+  'El navegador no mostró la petición. Pulsa el candado junto a la dirección → Notificaciones → Permitir.': 'The browser did not show the prompt. Use the padlock next to the address → Notifications → Allow.',
+  'El aviso suena según el sistema: revisa «No molestar» y los avisos del navegador.': 'Whether it sounds is up to the system: check “Do not disturb” and the browser’s notifications.',
+  'Notificaciones activadas': 'Notifications on',
   // privacy.js
   'Una dirección nueva para cada cobro, y deja que el wallet genere la del cambio (casi todos lo hacen solos).': 'A new address for every payment you receive, and let the wallet generate the change address (almost all do it by themselves).',
   'Con control de monedas (coin control), paga con una sola moneda cuando alcance; consolida aparte, sabiendo que las enlazas.': 'With coin control, pay with a single coin when it is enough; consolidate separately, knowing that you link them.',

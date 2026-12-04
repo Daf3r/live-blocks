@@ -4,6 +4,7 @@
 // banderín ★ en la escena y un punto en el raíl de la banda, que solo se mueven cuando de verdad
 // cambia algo (la cola del servidor o un bloque). Lo único que sale de aquí
 // son las consultas de estado al servidor que ya usas (/api/tx/:txid y /api/tx/:txid/status).
+import { askPermission, permHelp } from './notify.js';
 import { nf } from './format.js';
 import { TXID } from './api.js';
 import { WATCH_MAX as MAX, byUrgency, etaMinutes, etaText, stuckInfo, cleanNote } from './follow-calc.js';
@@ -175,8 +176,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   const notifyOn = () => canNotify && store.get(NKEY) === '1' && Notification.permission === 'granted';
   async function setNotify(v) {
     if (!v || !canNotify) { store.del(NKEY); return false; }
-    let p = Notification.permission;
-    if (p === 'default') { try { p = await Notification.requestPermission(); } catch { p = 'denied'; } }
+    const p = await askPermission(store);                        // con tu clic; la primera vez que se concede, una de prueba
     if (p !== 'granted') { store.del(NKEY); return false; }
     store.set(NKEY, '1');
     return true;
@@ -230,6 +230,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     clear() { list = []; party = null; clearTimeout(partyT); save(); render(); onChange?.(); },
     update: render,                                              // la cola ha cambiado
     onBlock() { setTimeout(sweep, 2500); },                      // un bloque nuevo: ¿ha entrado alguna?
-    notify: { get supported() { return canNotify; }, get on() { return notifyOn(); }, get blocked() { return canNotify && Notification.permission === 'denied'; }, set: setNotify },
+    notify: { get supported() { return canNotify; }, get on() { return notifyOn(); }, get blocked() { return canNotify && Notification.permission === 'denied'; },
+      get help() { return permHelp(canNotify ? Notification.permission : 'default'); }, set: setNotify },
   };
 }

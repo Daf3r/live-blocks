@@ -7,6 +7,7 @@ import { cpfpChild } from './calc.js';
 import { etaText, watchCsv, NOTE_MAX, nextStep, nextStepText } from './follow-calc.js';
 import { icon } from './icons.js';
 import { T } from './i18n.js';
+import { quietHint } from './notify.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids); return n; };
 const btn = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } return b; };
@@ -40,8 +41,9 @@ export function createFollow({ tools, watch, openTx, say, next, save, search }) 
     u.no = btn('', T`No`); u.si = btn('', T`Sí`); u.si.title = T`Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista`;
     u.nf.append(el('span', '', T`Avisar al confirmarse`), el('span', 'sgc', null, u.no, u.si));
     u.no.onclick = () => { watch.notify.set(false); update(); };
-    u.si.onclick = () => watch.notify.set(true).then(ok => { if (!ok) say(watch.notify.blocked ? T`El navegador tiene bloqueadas las notificaciones de esta página.` : T`Sin permiso, sin aviso.`); update(); });
-    u.root.append(u.top, u.empty, u.list, u.nf, u.acts);
+    u.si.onclick = () => watch.notify.set(true).then(ok => { if (!ok) say(watch.notify.help, 9000); update(); });
+    u.nfh = el('p', 'fw-nfh', quietHint());
+    u.root.append(u.top, u.empty, u.list, u.nf, u.nfh, u.acts);
     return u;
   }
 
@@ -110,6 +112,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search }) 
     ui.top.hidden = !n; ui.empty.hidden = !!n; ui.acts.hidden = !n;
     ui.done.hidden = !list.some(d => d.c);
     ui.nf.hidden = !n || !watch.notify.supported || list.every(d => d.c);
+    ui.nfh.hidden = ui.nf.hidden || !watch.notify.on;
     ui.no.setAttribute('aria-pressed', String(!watch.notify.on)); ui.si.setAttribute('aria-pressed', String(watch.notify.on));
     const live = new Set();
     for (const d of list) {
