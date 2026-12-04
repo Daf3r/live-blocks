@@ -37,6 +37,7 @@
 <link rel="modulepreload" href="src/tools.js">
 <link rel="modulepreload" href="src/advisor.js">
 <link rel="modulepreload" href="src/watch.js">
+<link rel="modulepreload" href="src/card.js">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -83,7 +84,7 @@
     <p id="pool-sub" aria-live="off"></p>
   </div>
   <div id="lbl-block" class="plabel blockl">
-    <h2>BLOQUE <b id="blk-h" class="num">#—</b> <span id="seal" class="seal" hidden>✓ SELLADO</span> <button id="back" type="button" title="Volver al último bloque" hidden>⟲<span> volver al último</span></button></h2>
+    <h2>BLOQUE <b id="blk-h" class="num">#—</b> <span id="seal" class="seal" hidden>✓ SELLADO</span> <button id="back" type="button" title="Volver al último bloque" hidden>⟲<span> volver al último</span></button> <button id="blk-img" type="button" title="Imagen de este bloque para compartir" hidden>Imagen</button></h2>
     <p id="blk-sub"></p>
   </div>
 
@@ -118,6 +119,7 @@
     <footer class="txv-f">
       <span id="txv-live" class="txv-live" title="Se actualiza sola: al cambiar la cola y al confirmarse" hidden><i></i>en vivo</span>
       <button id="txv-watch" type="button" aria-pressed="false" hidden>☆ Seguir</button>
+      <button id="txv-img" type="button" title="Imagen de esta transacción para compartir" hidden>Imagen</button>
       <button id="txv-share" type="button" title="Copia el enlace a esta transacción">Compartir</button>
       <a id="txv-ext" target="_blank" rel="noopener noreferrer">Explorador ↗</a>
     </footer>
@@ -171,6 +173,17 @@
     </div>
     <p class="priv">El servidor al que consultas ve lo que buscas. Sin cookies ni rastreo: tus ajustes se quedan en tu navegador. <button id="cfg-wipe" type="button">Borrar mis datos locales</button></p>
   </form>
+</dialog>
+
+<dialog id="card" aria-labelledby="card-t">
+  <div class="card-h"><h2 id="card-t">Imagen para compartir</h2><button id="card-x" class="x" type="button" aria-label="Cerrar" title="Cerrar">×</button></div>
+  <div class="card-o">
+    <div id="card-kind" class="sgc" role="group" aria-label="Qué se ve"><button type="button" data-k="pool">Mempool</button><button type="button" data-k="block">Bloque</button><button type="button" data-k="tx">Transacción</button></div>
+    <div id="card-fmt" class="sgc" role="group" aria-label="Medida"><button type="button" data-f="h" title="1200×630 · X, LinkedIn, vista previa de enlaces">Horizontal</button><button type="button" data-f="sq" title="1080×1080 · feed">Cuadrado</button><button type="button" data-f="v" title="1080×1350 · Instagram, X en el móvil">Vertical</button><button type="button" data-f="st" title="1080×1920 · historias">Historia</button></div>
+  </div>
+  <div id="card-pv" class="card-pv wait"><canvas id="card-cv" role="img" width="0" height="0"></canvas></div>
+  <label class="sw" hidden><input id="card-hide" type="checkbox" role="switch"><i aria-hidden="true"></i><span>Ocultar el importe</span></label>
+  <div class="acts"><output id="card-st" aria-live="polite"></output><button id="card-share" type="button" hidden>Compartir</button><button id="card-copy" type="button">Copiar</button><button id="card-save" type="button" class="primary">Descargar</button></div>
 </dialog>
 
 <noscript><p class="nojs">live-blocks necesita JavaScript para dibujar el mempool.</p></noscript>

@@ -47,6 +47,8 @@ export const feeCss = rate => CSS[Math.round(feePos(rate) * BINS)];
 export const feeGlow = rate => GLOW[Math.round(feePos(rate) * BINS)];
 export const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 
+// los mismos tramos, para pintar el degradé en un canvas: [posición 0..1, color]
+export const legendGradientStops = STOPS.map(([, h], i) => [POS[i], h]);
 export const legendGradient = `linear-gradient(90deg, ${STOPS.map(([, h], i) => `${h} ${(POS[i] * 100).toFixed(1)}%`).join(', ')})`;
 // Marcas de la leyenda para la escala actual: [valor, etiqueta, principal]. Extremos siempre con
 // cifra («≤0,1», «100+»); dentro, 1-2-5 por década, y se rotulan las que no se pisan (potencias

@@ -40,6 +40,9 @@ Solo con datos reales y solo cuando aplica:
 
 - Junto a «MEMPOOL» aparece **CON COLA / SATURADA / EN LLAMAS** según los bloques de cola
   (vsize ÷ 1 MvB) y la fee de corte del próximo bloque.
+- En el hueco de la cola, bajo «+N txs», la **cola por fee**: una barra con lo que espera fuera del
+  próximo bloque, por tramos (`<N`, `≥N` sat/vB) y sus MvB. Solo si el servidor da `fee_histogram`
+  en `/api/mempool` (un mempool propio sin backend esplora lo deja vacío: entonces no se pinta).
 - Junto a «Próximos», una **escalera de fees** con los bloques +4…+N de la cola. El último tramo que
   manda el servidor es el «resto» (todo lo demás junto): se marca como tal y no se le pone hora.
 
@@ -66,7 +69,17 @@ que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja
   Mientras alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse
   se celebra. «Avisar al confirmarse» (apagado por defecto) pide permiso de notificaciones al
   activarlo y solo avisa si la pestaña no está a la vista.
+- **Compartir → Imagen…**: ver *Imagen para compartir*.
 - **Copiar enlace de esta vista**, **Servidores** y **Cómo leerlo**.
+
+### Imagen para compartir
+
+Una tarjeta PNG del **mempool**, del **bloque** que miras o de la **transacción** abierta (con su
+cuadrado señalado y «Ocultar el importe»), en cuatro medidas: horizontal 1200×630, cuadrada
+1080×1080, vertical 1080×1350 e historia 1080×1920 (al doble de resolución). Se abre desde
+Herramientas → Compartir → «Imagen…», desde «Imagen» en la cabecera del bloque o en el pie de la tx,
+y se puede descargar, copiar o compartir. Se dibuja en tu navegador, en un canvas: no es una captura
+ni se sube a ningún sitio (ver *Privacidad*).
 
 ### Buscar y enlazar
 
@@ -169,6 +182,10 @@ reorgs, timeouts y errores en español.
 - **El asesor de fee** no envía nada: calcula con las fees que ya tiene la página.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
+- **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
+  sello es `live-blocks.polarzero.dev`; nunca lleva el servidor al que estás conectado. En la de
+  una tx puedes ocultar el importe. Lo que hagas después con ella (descargar, copiar, compartir) es
+  cosa tuya.
 - **Nada interno del nodo**: «Probar conexión» muestra altura, latencia y WebSocket; no se consultan
   versión, peers ni rutas de administración.
 - Las peticiones van sin credenciales ni `Referer`.
@@ -227,6 +244,7 @@ Antes de desplegar tu propia copia:
 - `src/tools.js` – menú Herramientas y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
+- `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas
 - `src/scene.js` – lienzo: maquetado del mempool por lotes y animaciones
 - `src/grid.js` – rejilla de huecos del mempool (franja del próximo bloque y cola)
 - `src/pack.js` – empaquetado de cuadrados (1 celda = 25 vB)

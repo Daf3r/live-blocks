@@ -55,9 +55,9 @@ function coinbaseText(hex) {
   return txt ? txt.join(' ').trim().slice(0, 120) : '';
 }
 
-export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch }) {
+export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage }) {
   const $ = id => document.getElementById(id);
-  const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live'), watchBtn = $('txv-watch');
+  const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live'), watchBtn = $('txv-watch'), imgBtn = $('txv-img');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = document.querySelector('main'), flow = document.getElementById('flow');
   let cur = null, seq = 0, opener = null, sideVotes = 0, hideTimer;
@@ -270,8 +270,8 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
       : st.confirmed ? ['ok', '✓ CONFIRMADA'] : ['pend', 'SIN CONFIRMAR'];
     badge.className = 'txv-badge ' + cls + (c.boom ? ' stamp' : '');
     badge.textContent = txt;
-    ext.hidden = demo;
-    ext.parentNode.hidden = demo;                   // en la demo el pie se queda vacío
+    ext.hidden = shareBtn.hidden = demo;            // en la demo no hay enlace que valga fuera de aquí
+    imgBtn.hidden = !onImage || c.phase !== 'ok';
     if (!demo) ext.href = `${src.explorer}/tx/${c.txid}`;      // servidor ya validado (http/https) + txid hexadecimal
     live.hidden = !(c.phase === 'ok' && !demo && !st.confirmed);
     // Seguir: para las que aún esperan (o para dejar de seguir una que ya sigues)
@@ -654,6 +654,7 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     if (navigator.share && narrow.matches) { try { await navigator.share({ title: 'Transacción de Bitcoin · live-blocks', url: link }); } catch { /* cancelado */ } return; }
     try { await navigator.clipboard.writeText(link); say('Enlace copiado ✓', 'ok'); } catch { say('No se pudo copiar', 'ko'); }
   };
+  imgBtn.onclick = () => onImage?.();
   // Seguir / dejar de seguir (lista local, máx. 10)
   watchBtn.onclick = () => {
     if (!cur?.tx) return;
@@ -690,6 +691,15 @@ export function createTxView({ src, scene, demo, usd, proj, tip, viewing, findBl
     get txid() { return cur?.txid || null; },
     // la escala de color ha cambiado: se repinta lo que lleve color de fee
     recolor() { if (cur?.phase === 'ok') render(false); },
+    // Lo que la tarjeta para compartir necesita saber de la tx abierta (o null si no hay)
+    card() {
+      if (!cur || cur.phase !== 'ok') return null;
+      const v = demo ? demoTx(cur) : view(cur);
+      if (!v) return null;
+      const st = v.status || {}, t = tip();
+      return { txid: cur.txid, cb: !!v.cb, rate: v.eff, fee: v.fee, vsize: v.vsize, value: v.sumOut ?? v.value ?? null, confirmed: !!st.confirmed, height: st.height ?? null,
+        confs: st.confirmed && st.height != null && t != null ? Math.max(1, t - st.height + 1) : 0, pos: st.confirmed ? null : position(v.eff) };
+    },
     // la lista de seguidas ha cambiado (p. ej. desde el menú): el botón se pone al día
     onWatch() { if (cur) head(); },
     // cada segundo: la tx puede haber aparecido en pantalla, haberse movido o (demo) minado

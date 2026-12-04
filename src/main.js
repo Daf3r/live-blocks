@@ -7,6 +7,7 @@ import { createTxView } from './tx.js';
 import { createTools } from './tools.js';
 import { createAdvisor } from './advisor.js';
 import { createWatch } from './watch.js';
+import { createCard } from './card.js';
 import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -305,7 +306,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, watch = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = null, advisor = null, watch = null, shot = null;                   // se enlazan al crear la vista de tx y el menú
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); }   // la guía, una tx y el menú: nunca a la vez
   guide.hidden = !open;
@@ -945,6 +946,7 @@ setInterval(() => {
   if (top?.timestamp) $('s-ago').textContent = clock(top.timestamp);
   if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
   txv.tick();
+  $('blk-img').hidden = !viewing?.thumb || !!scene.flight;   // «Imagen» del bloque: cuando ya está montado
   poolLabel();
   markLabel();
   if (band) renderBand();
@@ -1094,6 +1096,7 @@ const txv = createTxView({
   onOpen: () => { if (!guide.hidden) showGuide(false); },      // la guía y una tx nunca a la vez
   onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
   keyboard: () => kbd,
+  onImage: () => shot.open('tx'),
   watch: { has: id => !!watch?.has(id), toggle: (id, info) => watch.toggle(id, info) },
   // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
   shareUrl: txid => viewUrl(txid),
@@ -1320,13 +1323,19 @@ tools = createTools({
         { label: 'Borrar la lista', note: `${watch.list.length} de 10`, keep: true, run: () => watch.clear() },
       ] : []),
     ].filter(Boolean) },
-    { title: 'Compartir', items: [{ label: 'Copiar enlace de esta vista', run: copyLink }] },
+    { title: 'Compartir', items: [
+      { label: 'Imagen…', note: 'PNG para redes', run: () => shot.open(txv.isOpen ? 'tx' : 'pool') },
+      { label: 'Copiar enlace de esta vista', run: copyLink }] },
     { title: 'Ajustes', items: [
       { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
     ] },
   ].filter(Boolean),
 });
+// Imagen para compartir (mempool, bloque o tx): se dibuja aquí, con el dominio público como único sello
+shot = createCard({ scene, get: () => ({ mem, fees: lastFees, proj, tip: chain[0], chain, viewing, usd }), tx: () => txv.card() });
+window.__card = shot;                                    // depuración (como __scene)
+$('blk-img').onclick = () => shot.open('block');
 // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
 watch = createWatch({
   src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,
@@ -1345,7 +1354,7 @@ advisor = createAdvisor({
 });
 
 document.addEventListener('keydown', ev => {
-  if (cfg.open) return;                             // el diálogo de ajustes gestiona sus teclas
+  if (cfg.open || shot.isOpen) return;              // los diálogos gestionan sus teclas
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {   // paleta
     ev.preventDefault();
     if (tools.isOpen) tools.close(); else tools.open({ palette: true });

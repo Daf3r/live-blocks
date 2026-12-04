@@ -176,6 +176,10 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 @keyframes stamp{0%{transform:scale(2.6) rotate(-14deg);opacity:0}100%{transform:rotate(-4deg);opacity:1}}
 #back{pointer-events:auto;font:700 10px var(--mono);letter-spacing:.04em;color:#120800;background:var(--or);border:0;border-radius:4px;padding:3px 8px}
 #back:hover{background:var(--or2)}
+#blk-img{pointer-events:auto;margin-left:auto;font:700 10px var(--mono);letter-spacing:.04em;color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:2px 8px;transition:color .15s,border-color .15s}
+#blk-img:hover,#blk-img:focus-visible{color:var(--or);border-color:var(--or)}
+#blk-img[hidden]{display:none}
+.blockl.side #blk-img{margin-left:0}
 /* móvil: la etiqueta del bloque va a su izquierda, en columna */
 .blockl.side h2{flex-wrap:wrap;height:auto;gap:7px 8px}
 .blockl.side p{margin-top:8px;line-height:1.55}
@@ -439,6 +443,20 @@ dialog .primary{background:var(--or);border-color:var(--or);color:#120800}
 dialog .priv{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--mute);line-height:1.5}
 dialog .priv button{background:none;border:0;padding:0;font:inherit;color:var(--dim);text-decoration:underline;text-underline-offset:2px}
 dialog .priv button:hover{color:var(--or)}
+/* imagen para compartir: vista previa, qué y en qué medida */
+#card{width:min(720px,calc(100% - 24px))}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card-h .x{background:none;border:0;color:var(--dim);font-size:22px;line-height:1;width:32px;height:32px;padding:0;border-radius:8px}
+.card-h .x:hover{color:var(--or);background:rgba(247,147,26,.1)}
+.card-o{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:14px}
+.card-pv{display:grid;place-items:center;margin:12px 0 4px;padding:8px;background:#000;border:1px solid var(--line);border-radius:8px;min-height:180px}
+#card-cv{display:block;max-width:100%;max-height:min(50dvh,460px);width:auto;height:auto;border-radius:3px}
+.card-pv.wait{background:linear-gradient(90deg,rgba(255,255,255,.035) 25%,rgba(247,147,26,.13) 50%,rgba(255,255,255,.035) 75%) 0 0/220% 100%;animation:shim 1.25s linear infinite}
+.card-pv.wait canvas{visibility:hidden}
+#card .sw[hidden]{display:none}#card .sw{margin-top:10px}
+#card .acts{align-items:center;margin-top:14px}
+#card-st{margin-right:auto}#card-st.ok{color:var(--ok)}#card-st.ko{color:#ff9a8c}
+#card button:disabled{opacity:.45;cursor:default}#card button[hidden]{display:none}
 
 /* ---------- vista de transacción (tx.js) ---------- */
 /* Panel propio: la tx como su cuadrado, su línea de vida y sus sats por dentro.
@@ -490,6 +508,8 @@ main.txl :is(#lbl-pool,#feed,#deep,#pool-empty),main.txr :is(#lbl-block,#blk-msg
 .txv-f button{margin-left:auto}.txv-f button:not([hidden])~button{margin-left:0}.txv-f button[hidden]{display:none}.txv-f button[aria-pressed="true"]{color:var(--or)}.txv-f button:hover{color:var(--or)}.txv-f button.ok{color:var(--ok)}.txv-f button.ko{color:#ff9a8c}
 .txv-f a:hover{color:var(--or)}
 .txv-live{display:inline-flex;align-items:center;gap:6px}
+.txv-f{white-space:nowrap}
+@media (max-width:360px){.txv-f{gap:8px;padding:8px 12px}}      /* 320 px: los cinco del pie en una línea */
 .txv-live i{width:6px;height:6px;border-radius:50%;background:var(--ok);animation:beat 2.4s infinite}
 .txv .ct{display:flex;align-items:center;gap:10px;font:800 9.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
 .txv .ct::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
@@ -696,6 +716,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   #search:focus-within input::placeholder{color:var(--mute)}
   #search:focus-within .q-i{inset:0 auto 0 11px;color:var(--or)}
   dialog{padding:18px 16px}dialog .acts{gap:6px}dialog button{padding:7px 10px}
+  .card-o .sgc{display:flex;width:100%}.card-o .sgc button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:11px;min-height:36px}#card .acts button{min-height:40px}
   #search kbd{display:none}
   #settings{width:31px;padding:6px 0}
   .tpl{gap:4px}.tpl b{padding:2px 5px}
