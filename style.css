@@ -1248,7 +1248,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .st dd,.st.hero dd{min-height:1.2em}
   .st dd{font-size:14px;line-height:1.2;margin:1px 0 0}.st.hero dd{font-size:16px}
   .st dd small{font-size:10px}#s-vsize{display:none}
-  .st dt{overflow:hidden;text-overflow:ellipsis}
+  .st dt{overflow:hidden;text-overflow:ellipsis;padding-top:2px;margin-top:-2px}   /* el hueco es para la tilde de «PRÓXIMO»: sin él se recorta */
   .st dd{flex-wrap:wrap}
   .brand{gap:8px;flex:0 0 auto}.name h1{font-size:13px;letter-spacing:.08em}
   .tagline,#api-label,#tools-btn .lbl{display:none}
