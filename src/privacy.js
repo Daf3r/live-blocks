@@ -22,21 +22,37 @@
 const DUST = 546;                     // sats: umbral de polvo clásico (P2PKH) de Bitcoin Core
 const SEV = { alta: 0, media: 1, baja: 2, info: 3 };
 const TIPS = {
-  reuse: 'No reutilices direcciones: una nueva para cada cobro y para cada cambio.',
-  join: 'Elige qué monedas gastas (control de monedas) y no juntes las de orígenes distintos si no hace falta.',
-  change: 'Paga a direcciones del mismo tipo que las tuyas y, si puedes, evita importes redondos.',
-  cj: 'Un payjoin o un coinjoin rompen estas pistas; lo que cuenta es cómo gastas después.',
-  wallet: 'Un wallet al día (anti-fee-sniping, orden aleatorio) deja menos huella.',
+  reuse: 'Una dirección nueva para cada cobro, y deja que el wallet genere la del cambio (casi todos lo hacen solos).',
+  join: 'Con control de monedas (coin control), paga con una sola moneda cuando alcance; consolida aparte, sabiendo que las enlazas.',
+  change: 'Paga a direcciones del mismo tipo que las tuyas (bc1q con bc1q, bc1p con bc1p) y evita importes redondos si puedes.',
+  cj: 'Un payjoin o un coinjoin rompen estas pistas; después, no juntes lo que salió de ahí.',
+  wallet: 'Un wallet al día (orden aleatorio, mismo nSequence en todas las entradas) deja menos huella.',
   cospend: 'Lo recibido por separado, gástalo por separado: juntarlo después lo enlaza.',
-  dust: 'No gastes el polvo que te llegue junto con otras monedas.',
-  node: 'Consulta con tu propio nodo: así nadie más ve qué direcciones miras.',
+  tap: 'Con Taproot, si puedes gastar con la clave no se ve qué condiciones tenía la moneda.',
+  dust: 'No gastes el polvo junto con otras monedas: muchos wallets permiten apartarlo o congelarlo.',
+  node: 'Consulta con tu propio nodo: así nadie más ve qué txs y direcciones miras.',
+};
+// El porqué de cada hallazgo: en qué se apoya y qué haría con él quien analiza la cadena.
+const WHY = {
+  'reuse-back': 'La salida que vuelve a una dirección de entrada es del que paga: quien analiza sabe cuánto se pagó de verdad y sigue ese saldo.',
+  'reuse-in': 'Lo que se cobra en una misma dirección es del mismo dueño, sin margen de duda: se suman sus cobros y se sigue su saldo.',
+  join: 'Para gastar varias entradas hay que firmar con todas sus claves; por eso se asume un solo dueño y se agrupan sus direcciones. Falla en coinjoin y payjoin.',
+  change: 'Sabiendo cuál es el cambio se sabe cuánto se pagó y por dónde sigue el dinero del que paga. Cada pista sola falla a menudo; coincidiendo, menos.',
+  mixed: 'Un wallet se devuelve el cambio a su mismo tipo de dirección; la salida del otro tipo sería entonces el pago.',
+  cospend: 'Gastar dos monedas en una misma tx las atribuye al mismo dueño: lo que esta tx separó, la siguiente lo volvió a juntar.',
+  coinjoin: 'Varias personas aportan entradas y se llevan salidas iguales: no se puede decir cuál es de quién.',
+  'coinjoin-vis': 'Hay servicios que marcan las monedas que salen de un coinjoin, y juntarlas después deshace la mezcla.',
+  tapscript: 'Gastada con la clave, una salida Taproot no se distingue de un pago corriente. Al enseñar el script se ve qué era: multifirma, inscripción, bloqueo temporal…',
+  opreturn: 'Suele ser la marca de un protocolo o servicio (tokens, sellos de tiempo, puentes): acota quién pudo crear la tx.',
+  dust: 'Una salida tan pequeña cuesta casi más gastarla que lo que vale; cuando se gasta, suele ser junto a otras monedas, y las enlaza.',
+  wallet: 'Pocos programas dejan este rasgo: acorta la lista de wallets posibles y ayuda a reconocer otras txs del mismo.',
 };
 
 const zeros = v => { let n = 0; while (v > 0 && v % 10 === 0) { v /= 10; n++; } return n; };
 const keyOf = o => o.address || o.script || '';
 const sats = v => (v >= 1e5 ? String(+(v / 1e8).toFixed(8)).replace('.', ',') + ' ₿' : v.toLocaleString('es-ES') + ' sats');
 
-// analyze(tx, { spends }) → { score, grade, label, coinjoin, findings: [{ id, sev, text, ins, outs }], tips: [texto] }
+// analyze(tx, { spends }) → { score, grade, label, coinjoin, findings: [{ id, sev, text, why, ins, outs }], tips: [texto] }
 // o null si no hay nada que analizar (sin datos, coinbase o listas incompletas). `ins` y `outs` son
 // los índices de las entradas y salidas a las que se refiere cada hallazgo. `spends` (opcional) es
 // la respuesta de /outspends que la vista ya tiene: [{ spent, txid }] por salida.
@@ -50,7 +66,7 @@ export function analyze(tx, { spends = null } = {}) {
   const found = [], tips = new Set();
   let score = 100;
   const all = l => l.map((_, k) => k), nums = l => l.map(o => o.n);
-  const add = (id, sev, cost, text, tip, ins_ = [], outs_ = []) => { found.push({ id, sev, text, ins: ins_, outs: outs_ }); score -= cost; if (tip) tips.add(tip); };
+  const add = (id, sev, cost, text, tip, ins_ = [], outs_ = [], why = WHY[id]) => { found.push({ id, sev, text, why, ins: ins_, outs: outs_ }); score -= cost; if (tip) tips.add(tip); };
 
   // --- coinjoin: muchas salidas iguales, cada una a un script distinto, y entradas de varios scripts
   let cj = null;
@@ -65,12 +81,12 @@ export function analyze(tx, { spends = null } = {}) {
   // --- reutilización de dirección dentro de la tx
   const inKeys = ins.map(keyOf).filter(Boolean), inSet = new Set(inKeys);
   const back = pay.filter(o => keyOf(o) && inSet.has(keyOf(o)));
-  if (back.length) { const bk = new Set(back.map(keyOf)); add('reuse', 'alta', 55, 'Una dirección de entrada vuelve a salir: delata cuál es el cambio.', 'reuse', all(ins).filter(k => bk.has(keyOf(ins[k]))), nums(back)); }
-  else if (known && inSet.size < inKeys.length) { const cnt = new Map(); for (const k of inKeys) cnt.set(k, (cnt.get(k) || 0) + 1); add('reuse', 'alta', 55, 'Varias entradas gastan de la misma dirección: está reutilizada.', 'reuse', all(ins).filter(k => cnt.get(keyOf(ins[k])) > 1)); }
+  if (back.length) { const bk = new Set(back.map(keyOf)); add('reuse', 'alta', 55, 'Una dirección de entrada vuelve a salir: delata cuál es el cambio.', 'reuse', all(ins).filter(k => bk.has(keyOf(ins[k]))), nums(back), WHY['reuse-back']); }
+  else if (known && inSet.size < inKeys.length) { const cnt = new Map(); for (const k of inKeys) cnt.set(k, (cnt.get(k) || 0) + 1); add('reuse', 'alta', 55, 'Varias entradas gastan de la misma dirección: está reutilizada.', 'reuse', all(ins).filter(k => cnt.get(keyOf(ins[k])) > 1), [], WHY['reuse-in']); }
 
   if (cj) {
     add('coinjoin', 'info', 0, `Parece un coinjoin: ${cj.length} salidas idénticas de ${sats(cj[0].value)}. Aquí no vale unir entradas ni buscar el cambio.`, null, [], nums(cj));
-    add('coinjoin-vis', 'info', 0, 'Haber pasado por un coinjoin se ve; lo privado depende de cómo se gaste después.', 'cj');
+    add('coinjoin-vis', 'info', 0, 'Haber pasado por un coinjoin se ve; lo privado depende de cómo se gaste después.', 'cj', [], nums(cj));
     score = back.length || found[0].id === 'reuse' ? 55 : 90;
   } else {
     // --- propiedad común de las entradas
@@ -118,7 +134,7 @@ export function analyze(tx, { spends = null } = {}) {
 
   // --- Taproot gastado enseñando un script (BIP 341): con la clave no se habría visto nada
   const taps = all(ins).filter(k => ins[k].tap === 'script');
-  if (taps.length) add('tapscript', 'baja', 5, taps.length === 1 ? 'Una entrada Taproot se gasta enseñando su script: sus condiciones quedan publicadas.' : `${taps.length} entradas Taproot se gastan enseñando su script: sus condiciones quedan publicadas.`, null, taps);
+  if (taps.length) add('tapscript', 'baja', 5, taps.length === 1 ? 'Una entrada Taproot se gasta enseñando su script: sus condiciones quedan publicadas.' : `${taps.length} entradas Taproot se gastan enseñando su script: sus condiciones quedan publicadas.`, 'tap', taps);
 
   // --- datos y polvo
   if (tx.vout.some(o => o.type === 'op_return')) add('opreturn', 'baja', 5, 'Lleva un OP_RETURN: datos públicos que pueden señalar un servicio.', null, [], all(tx.vout).filter(k => tx.vout[k].type === 'op_return'));

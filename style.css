@@ -668,13 +668,18 @@ main.txl :is(#lbl-pool,#feed,#deep,#pool-empty),main.txr :is(#lbl-block,#blk-msg
 .pv-l li::before{content:"";position:absolute;left:1px;top:.5em;width:6px;height:6px;border-radius:1px;background:var(--mute)}
 .pv-l li.pv-alta::before{background:var(--err)}.pv-l li.pv-media::before{background:var(--amb)}.pv-l li.pv-info::before{background:var(--ok)}
 .pv-f{display:block;width:100%;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;line-height:inherit}
-button.pv-f{cursor:pointer;border-radius:4px;text-decoration:underline dotted var(--line2);text-underline-offset:3px;transition:color .15s}
-button.pv-f:hover,button.pv-f:focus-visible{color:var(--or2);text-decoration-color:currentColor}
-button.pv-f[aria-pressed=true]{color:var(--or);text-decoration:underline solid;text-underline-offset:3px}
+button.pv-f{cursor:pointer;border-radius:4px;transition:color .15s}
+.pv-l li:has(>button.pv-f){padding-right:18px}
+button.pv-f::after{content:"";position:absolute;right:3px;top:.42em;width:5px;height:5px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:rotate(-45deg);transition:transform .2s}
+button.pv-f:hover,button.pv-f:focus-visible{color:var(--or2)}
+button.pv-f[aria-expanded=true]{color:var(--or)}
+button.pv-f[aria-expanded=true]::after{transform:rotate(45deg);border-color:currentColor}
 .in-c .io-t{transition:background .15s,border-color .15s,opacity .18s}
 .in-c.pv-on .io-t:not(.pv-hit){opacity:.3}
 .in-c .io-t.pv-hit{border-color:var(--fg);background:rgba(255,255,255,.06)}
 @media (pointer:coarse){button.pv-f{padding:5px 0;margin:-5px 0}}
+.pv-why{margin:5px 0 3px;padding-left:9px;border-left:2px solid var(--line2);font:11.5px/1.45 var(--sans);color:var(--dim)}
+.txv-b:not(.still) .pv-why:not([hidden]){animation:secIn .25s ease both}
 .tx-more.pv-how{border-top:0;padding-top:0;margin-top:11px}
 .pv-how ul{margin:8px 0 0;padding-left:16px;display:grid;gap:5px;font:12px/1.4 var(--sans);color:var(--dim)}
 .pv-note{margin-top:10px;font:11px/1.4 var(--sans);color:var(--mute)}
