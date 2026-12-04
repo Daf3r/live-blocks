@@ -20,10 +20,13 @@ const DEFAULT_API = 'https://mempool.polarzero.dev';   // instancia propia por d
 const PUBLIC_API = 'https://mempool.space';
 const demo = params.has('demo');
 // localStorage puede faltar o estar bloqueado (cookies desactivadas, iframe aislado): nunca debe tumbar la página
+// Modo kiosco (?kiosk=1): pantalla limpia para dejarla puesta. Solo vive en la URL y, mientras dura,
+// no se escribe nada en este navegador (lo guardado antes sí se lee: tu servidor, la paleta).
+const kiosk = params.get('kiosk') === '1';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
-  del(k) { try { localStorage.removeItem(k); } catch { /* sin almacenamiento */ } },
+  set(k, v) { if (kiosk) return false; try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { if (kiosk) return; try { localStorage.removeItem(k); } catch { /* sin almacenamiento */ } },
 };
 // El servidor: ?api= manda sobre lo guardado con ⚙; ambos se validan (solo http/https) y se
 // normalizan sin barras finales ni sufijo /api. Si ?api= no vale, se ignora y se avisa.
@@ -36,6 +39,7 @@ const hostOf = u => u.replace(/^https?:\/\//, '');
 const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
 const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
 let host = demo ? 'demo' : hostOf(base);
+const hostTxt = () => (kiosk && !demo ? (src.onBackup ? 'el respaldo' : 'el servidor') : host);   // en kiosco el nombre del servidor no sale en pantalla
 const subject = base === DEFAULT_API || base === PUBLIC_API ? 'El servidor' : 'Tu nodo';   // de quién se habla en los avisos
 // Color: ?color=auto|abs manda sobre lo guardado; cualquier otro valor se ignora (y sale de la URL).
 const askedColor = params.get('color'), badColor = askedColor != null && askedColor !== 'auto' && askedColor !== 'abs';
@@ -50,6 +54,14 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- estado ----------
 const src = demo ? new DemoSource() : new MempoolSource({ base, backup: PUBLIC_API, auto: autoBackup });
+// En kiosco y pantalla grande todo crece a la vez (1080p ≈ ×1,25 · 4K ≈ ×2,45) para leerse desde lejos.
+// Las medidas del DOM llegan en px de pantalla: cssBox() las devuelve en px de CSS.
+let pageZoom = 1;
+if (kiosk) {
+  const fit = () => { pageZoom = Math.max(1, Math.min(3, Math.round((innerWidth >= innerHeight ? Math.min(innerWidth / 1560, innerHeight / 880) : Math.min(innerWidth / 780, innerHeight / 1300)) * 20) / 20)); document.documentElement.style.zoom = pageZoom === 1 ? '' : String(pageZoom); };
+  fit(); addEventListener('resize', fit);
+}
+const cssBox = n => { const r = n.getBoundingClientRect(), z = pageZoom; return z === 1 ? r : { left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z, width: r.width / z, height: r.height / z }; };
 const scene = new Scene($('scene'));
 window.__scene = scene; window.__src = src;                // depuración
 const chain = [];                                         // metadatos de bloques, el más nuevo primero
@@ -61,12 +73,12 @@ document.body.classList.toggle('is-demo', demo);
 // Indicador de servidor de la cabecera: host + (en ámbar) «respaldo» mientras se usa el secundario.
 function serverLabel() {
   const bk = !demo && src.onBackup, b = $('settings');
-  $('api-label').textContent = bk ? `respaldo · ${host}` : host;
+  $('api-label').textContent = bk ? `respaldo · ${hostTxt()}` : hostTxt();
   b.classList.toggle('bk', bk);
   $('api-label').classList.toggle('keep', bk);
   requestAnimationFrame(() => queueFit());          // el rótulo cambia de ancho: la cabecera se reajusta
-  b.title = bk ? `${hostOf(base)} ${src.health().why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo y reintentando` : demo ? 'Servidores (ahora: demo)' : `Servidores · ${host}`;
-  b.setAttribute('aria-label', demo ? 'Modo demo. Servidores' : bk ? `Usando el respaldo ${host}: ${hostOf(base)} no responde. Servidores` : `Servidor: ${host}. Cambiar`);
+  b.title = bk ? `${kiosk ? 'El servidor' : hostOf(base)} ${src.health().why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo y reintentando` : demo ? 'Servidores (ahora: demo)' : `Servidores · ${hostTxt()}`;
+  b.setAttribute('aria-label', demo ? 'Modo demo. Servidores' : bk ? `Usando el respaldo ${hostTxt()}: ${kiosk ? 'el servidor' : hostOf(base)} no responde. Servidores` : `Servidor: ${hostTxt()}. Cambiar`);
   $('dot').classList.toggle('bk', bk);
 }
 serverLabel();
@@ -97,13 +109,13 @@ function legendMark(rate) {
 // La cifra de la marca va sobre la barra, a la altura del rótulo: se corre lo justo para no
 // pisar «FEE · sat/vB» ni «corte» (si entre los dos no cabe, se queda sobre su marca).
 function markLabel() {
-  const m = $('legend-mark'), bar = $('lbar').getBoundingClientRect();
+  const m = $('legend-mark'), bar = cssBox($('lbar'));
   if (m.hidden || markRate == null || !bar.width) return;
   const w = m.dataset.v.length * 6.2 + 8, x = feePos(markRate) * bar.width;
   let lo = w / 2, hi = bar.width - w / 2;
-  const t = $('lg-t').getBoundingClientRect();
+  const t = cssBox($('lg-t'));
   if (t.width) lo = Math.max(lo, t.right - bar.left + 5 + w / 2);
-  for (const n of [$('lg-x'), $('lg-cut')]) { const b = n.getBoundingClientRect(); if (b.width) hi = Math.min(hi, b.left - bar.left - 5 - w / 2); }
+  for (const n of [$('lg-x'), $('lg-cut')]) { const b = cssBox(n); if (b.width) hi = Math.min(hi, b.left - bar.left - 5 - w / 2); }
   m.style.setProperty('--dx', (lo <= hi ? Math.max(lo, Math.min(hi, x)) - x : 0).toFixed(1) + 'px');
 }
 let lastCut = null;
@@ -366,7 +378,7 @@ function showGuide(open, remember = !open) {
   guide.hidden = !open;
   if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
 }
-showGuide(!store.get('lb.guide') && innerWidth >= 760 && !params.has('tx'), false);   // nunca a la vez que una tx
+showGuide(!kiosk && !store.get('lb.guide') && innerWidth >= 760 && !params.has('tx'), false);   // nunca a la vez que una tx
 $('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
 
 // ---------- etiquetas sobre el canvas ----------
@@ -398,7 +410,7 @@ document.querySelector('main').classList.add('ready');
 scene.historyTarget = id => {
   const c = cards.get(id)?.cv || document.querySelector('#history .blk canvas');
   if (!c) return null;
-  const a = c.getBoundingClientRect(), b = $('scene').getBoundingClientRect();
+  const a = cssBox(c), b = cssBox($('scene'));
   if (!a.width) return null;
   return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
 };
@@ -411,20 +423,21 @@ const onStatus = s => {
   // verde solo con conexión viva Y algún dato real en pantalla; hasta entonces, a la espera
   dot.className = 'dot ' + ({ ok: gotData ? 'on' : 'wait', degraded: 'warn', error: 'err' }[s.state] || 'wait') + (src.onBackup ? ' bk' : '');
   lastStatus = s;
-  const txt = { ok: !gotData ? 'Conectando…' : src.onBackup ? `En vivo por el respaldo (${host})` : 'Conectado en vivo', degraded: 'Conexión parcial: reintentando', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
+  const txt = { ok: !gotData ? 'Conectando…' : src.onBackup ? `En vivo por el respaldo (${hostTxt()})` : 'Conectado en vivo', degraded: 'Conexión parcial: reintentando', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
   dot.title = s.error ? `${txt} · ${s.error}` : txt;
   dot.setAttribute('aria-label', dot.title);
   clearTimeout(errTimer);
   if (s.state === 'ok' || s.state === 'degraded') { $('banner').hidden = true; return; }
   if (s.state !== 'error') return;
   errTimer = setTimeout(() => {
-    if (scene.block.ents.length) { note(`Sin conexión con ${host}. Reintentando…`); return; }
+    if (scene.block.ents.length) { note(`Sin conexión con ${hostTxt()}. Reintentando…`); return; }
     const b = $('banner'), acts = el('div', 'acts');
     const btn = (t, a) => { const x = el('button', '', t); x.type = 'button'; x.dataset.a = a; return x; };
     const demoLink = el('a', '', 'Ver la demo'); demoLink.href = '?demo=1';
     acts.append(btn('Reintentar', 'retry'), src.backup && !src.onBackup ? btn(`Usar ${hostOf(src.backup)}`, 'backup') : '', btn('Cambiar servidor', 'cfg'), demoLink);
-    b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
+    b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, kiosk ? 'El servidor' : el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
     b.hidden = false;
+    if (kiosk) setTimeout(() => { if (!b.hidden) location.reload(); }, 60000);   // nadie va a pulsar «Reintentar»
   }, 5000);
 };
 src.on('status', onStatus);
@@ -442,7 +455,7 @@ src.on('server', s => {
   held = []; hist = null; histAsk = performance.now() - 22000;   // el servidor nuevo ya manda sus cifras; si no traen la cola, se pide en 3 s
   serverLabel();
   $('banner').hidden = true; clearTimeout(errTimer);
-  note(!s.backup ? `De vuelta en ${subject === 'Tu nodo' ? 'tu nodo' : host}` : s.why === 'a mano' ? `Respaldo: ${host}` : `${subject} ${s.why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo`);
+  note(!s.backup ? `De vuelta en ${subject === 'Tu nodo' ? 'tu nodo' : host}` : s.why === 'a mano' ? `Respaldo: ${hostTxt()}` : `${subject} ${s.why === 'lento' ? 'va lento' : 'no responde'}: usando el respaldo`);
 });
 // Lento y sin respaldo automático: se dice (una vez cada tanto) y se deja a mano el remedio.
 src.on('slow', () => note(`${subject} va lento. Puedes activar el respaldo en ⚙`));
@@ -467,7 +480,7 @@ src.on('price', p => {
   const sats = Math.round(1e8 / usd);
   $('st-moscow').hidden = false;
   $('s-moscow').textContent = sats >= 10000 ? nf.format(sats) : `${Math.floor(sats / 100)}:${String(sats % 100).padStart(2, '0')}`;
-  $('st-moscow').title = `Sats por dólar: 1 $ = ${nf.format(sats)} sats (precio de ${host})`;
+  $('st-moscow').title = `Sats por dólar: 1 $ = ${nf.format(sats)} sats (precio de ${hostTxt()})`;
   if (first && viewing?.thumb && !scene.flight) blockLabel(viewing);   // añade el ≈ USD a la cabecera
   advisor?.update();
 });
@@ -543,7 +556,7 @@ function feedRate() {
   const avg = recentVs.length >= 5 ? recentVs.reduce((a, b) => a + b, 0) / recentVs.length : 0;
   if (inflow != null && avg) {
     setKids(box, [el('em', '', fix(inflow / avg, 1)), ' tx/s']);
-    box.title = `${nf.format(Math.round(inflow))} vB/s según ${host}; tx/s estimado con el tamaño medio (${nf.format(Math.round(avg))} vB) de las txs que ves llegar. La lista es una muestra.`;
+    box.title = `${nf.format(Math.round(inflow))} vB/s según ${hostTxt()}; tx/s estimado con el tamaño medio (${nf.format(Math.round(avg))} vB) de las txs que ves llegar. La lista es una muestra.`;
   } else {
     setKids(box, [el('em', '', '+' + nf.format(scene.arrivalsPerMin())), '/min']);
     box.title = 'Txs que has visto llegar en el último minuto (una muestra).';
@@ -995,7 +1008,7 @@ const cards = new Map();                                   // id del bloque → 
 let lastTop = null, lastActive = null;
 function renderHistory() {
   const box = $('history');
-  const was = !reduce.matches && box.children.length ? [...box.children].map(el => [el, el.getBoundingClientRect().left]) : null;
+  const was = !reduce.matches && box.children.length ? [...box.children].map(el => [el, cssBox(el).left]) : null;
   const els = chain.map((m, i) => {
     let c = cards.get(m.id);
     if (!c) {
@@ -1031,7 +1044,7 @@ function renderHistory() {
   // la cadena avanza: las tarjetas que ya estaban se deslizan a su nuevo sitio
   if (was) for (const [el, x] of was) {
     if (!el.isConnected) continue;
-    const dx = x - el.getBoundingClientRect().left;
+    const dx = x - cssBox(el).left;
     if (Math.abs(dx) > 1) el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 560, easing: flipEase });
   }
   // que el bloque que se está viendo (o el recién llegado) quede a la vista en la cadena
@@ -1340,7 +1353,7 @@ function showTip(e, x, y) {
   legendMark(e.coinbase ? null : e.rate);
 }
 function hideTip() { tip.hidden = true; legendMark(null); }
-function entScreen(e) { const r = cv.getBoundingClientRect(); return [r.left + e.x + e.s / 2, r.top + e.y + e.s / 2]; }
+function entScreen(e) { const r = cssBox(cv); return [r.left + e.x + e.s / 2, r.top + e.y + e.s / 2]; }
 // con el teclado la tx queda «fijada» (se recorre con las flechas) y se anuncia a los lectores de pantalla
 function pin(e) {
   pinned = e; scene.select(e);
@@ -1350,7 +1363,7 @@ function pin(e) {
 function unpin() { pinned = null; scene.select(null); hideTip(); }
 let kbd = false, kbEnt = null;                      // ¿se maneja con el teclado? · la tx abierta desde él
 function entAt(ev, tol) { const r = cv.getBoundingClientRect(); return scene.hit(ev.clientX - r.left, ev.clientY - r.top, tol); }
-function openTx(e) { kbEnt = kbd ? e : null; unpin(); if (!e.ghost) txv.open(e.id); }
+function openTx(e) { if (kiosk) return; kbEnt = kbd ? e : null; unpin(); if (!e.ghost) txv.open(e.id); }
 
 cv.addEventListener('pointermove', ev => {
   if (ev.pointerType !== 'mouse') return;
@@ -1409,7 +1422,7 @@ async function find(raw) {
     return;
   }
   // primera búsqueda: una línea, una vez. Lo que buscas lo ve el servidor al que preguntas.
-  if (!demo && !toldPriv && !store.get('lb.priv')) { store.set('lb.priv', '1'); note(`${host} ve lo que buscas.`); }
+  if (!demo && !toldPriv && !store.get('lb.priv')) { store.set('lb.priv', '1'); note(`${hostTxt()} ve lo que buscas.`); }
   toldPriv = true;
   if (isH || /^0{8}/.test(q)) {                     // altura, o hash con pinta de bloque
     const my = ++finding, form = $('search');
@@ -1492,6 +1505,7 @@ tools = createTools({
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },
   groups: () => [
     { title: 'Ver', items: [
+      { label: 'Modo kiosco', note: 'pantalla limpia', run: () => { const q = new URLSearchParams(location.search); q.delete('tx'); q.set('kiosk', '1'); location.assign(pageUrl(q)); } },
       { label: 'Color', options: [
         { label: 'Absoluto', on: colorMode === 'abs', run: () => setColorMode('abs'), title: 'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo' },
         { label: 'Adaptativo', on: colorMode === 'auto', run: () => setColorMode('auto'), title: 'El degradé se reparte entre las fees que hay ahora en el mempool' }] },
@@ -1543,6 +1557,29 @@ advisor = createAdvisor({
   onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
 });
 
+// ---------- modo kiosco ----------
+// Sin menús, guía ni diálogos; reloj discreto; el cursor se esconde a los 3 s. Se sale con Esc o
+// manteniendo pulsado ~1,2 s (vuelve a la misma página sin ?kiosk).
+if (kiosk) {
+  document.body.classList.add('kiosk', 'idle');
+  const exit = () => { const q = new URLSearchParams(location.search); q.delete('kiosk'); location.assign(pageUrl(q)); };
+  const ck = $('kclock'), tick = () => { const d = new Date(); setText(ck, `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
+  ck.hidden = false; tick(); setInterval(tick, 1000);
+  let idleT = 0, holdT = 0, hx = 0, hy = 0;
+  const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); };
+  addEventListener('pointermove', ev => { wake(); if (holdT && Math.hypot(ev.clientX - hx, ev.clientY - hy) > 12) { clearTimeout(holdT); holdT = 0; } }, { passive: true });
+  addEventListener('pointerdown', ev => { wake(); hx = ev.clientX; hy = ev.clientY; clearTimeout(holdT); holdT = setTimeout(exit, 1200); }, { passive: true });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { clearTimeout(holdT); holdT = 0; }, { passive: true });
+  addEventListener('contextmenu', ev => ev.preventDefault());           // la pulsación larga en táctil no abre el menú
+  // el teclado no abre nada: solo Esc (y los atajos del navegador: recargar, pantalla completa…)
+  addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') { exit(); return; }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || /^F\d+$/.test(ev.key)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+  }, true);
+  setTimeout(() => note('Modo kiosco · Esc o mantén pulsado para salir'), 1200);
+}
+
 document.addEventListener('keydown', ev => {
   if (cfg.open || shot.isOpen) return;              // los diálogos gestionan sus teclas
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {   // paleta
@@ -1571,11 +1608,11 @@ document.addEventListener('keydown', ev => {
   lastKey = ev.key;
 });
 
-if (badApi) note(`?api= no válida: usando ${host}.`);
+if (badApi) note(`?api= no válida: usando ${hostTxt()}.`);
 loadLast();
 src.start();
 // enlace directo a una transacción: ?tx=<txid>
-if (params.get('tx') && !txv.open(params.get('tx'), { push: false })) {
+if (kiosk) { /* en kiosco no se abre nada: ni la tx de la URL */ } else if (params.get('tx') && !txv.open(params.get('tx'), { push: false })) {
   params.delete('tx');                              // txid no válido (o ya no está en la demo): fuera de la URL
   window.history.replaceState(null, '', pageUrl(params));
 } else if (badColor || badPal || location.href.split('#')[0].endsWith('?')) {

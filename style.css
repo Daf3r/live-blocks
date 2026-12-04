@@ -859,3 +859,13 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   #back span{display:none}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- modo kiosco (?kiosk=1): pantalla limpia para dejarla puesta ---------- */
+#kclock{font:700 22px var(--mono);letter-spacing:-.02em;color:var(--dim);margin-left:auto;align-self:center;padding:0 4px}
+#kclock[hidden]{display:none}
+body.kiosk .tools,body.kiosk #guide,body.kiosk .rep,body.kiosk .blockl .nav,body.kiosk #blk-rep,body.kiosk #blk-img,body.kiosk #back,body.kiosk #banner .acts{display:none!important}
+body.kiosk header,body.kiosk main,body.kiosk footer{pointer-events:none}
+body.kiosk header *,body.kiosk main *,body.kiosk footer *{pointer-events:none!important}
+body.kiosk.idle,body.kiosk.idle *{cursor:none!important}
+/* en vertical (tótem) el pie va en dos filas: la escala a lo ancho y debajo la cadena */
+@media (orientation:portrait) and (min-width:761px){body.kiosk>footer{flex-wrap:wrap;row-gap:10px;padding-top:12px}body.kiosk .legend{width:100%}body.kiosk .chain{flex:1 0 100%}body.kiosk #queue,body.kiosk #projected>:nth-last-child(n+3){display:none}}

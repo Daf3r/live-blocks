@@ -95,6 +95,15 @@ Herramientas → Compartir → «Imagen…», desde «Imagen» en la cabecera de
 y se puede descargar, copiar o compartir. Se dibuja en tu navegador, en un canvas: no es una captura
 ni se sube a ningún sitio (ver *Privacidad*).
 
+### Modo kiosco
+
+`?kiosk=1` (o Herramientas → Ver → Modo kiosco) deja la pantalla limpia para una tele o un tótem: sin
+menús, guía ni diálogos, con un reloj discreto y el cursor escondido a los 3 s. En pantallas grandes
+todo crece a la vez (1080p ≈ ×1,25, 4K ≈ ×2,45) y en vertical el pie va en dos filas. Se sale con
+**Esc** o **manteniendo pulsado** algo más de un segundo. Mientras dura no se escribe nada en el
+navegador (lo ya guardado, como tu servidor o la paleta, sí se usa), el nombre del servidor no sale
+en pantalla y, si se queda sin conexión, reintenta sola cada minuto.
+
 ### Buscar y enlazar
 
 El buscador (`/`) acepta un **txid**, una **altura** (`978630`) o un **hash de bloque**. Solo
@@ -107,6 +116,7 @@ consulta al enviar. Enlaces con estado, siempre limpios:
 | `?api=https://tu-mempool` | otro servidor (ver abajo) |
 | `?color=auto` | escala de color adaptativa |
 | `?palette=cb` | paleta para daltonismo (azul → verde → amarillo) |
+| `?kiosk=1` | modo kiosco: pantalla limpia para dejarla puesta |
 | `?demo=1&every=10` | fuente **simulada** (marcada «DEMO»), un bloque cada 10 s |
 
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · con el foco

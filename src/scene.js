@@ -80,9 +80,12 @@ export class Scene {
 
   // ---------- geometría ----------
   resize() {
-    const r = this.cv.getBoundingClientRect();
+    // con zoom de página (modo kiosco) la escena sigue midiendo en px de CSS y el zoom se suma a la
+    // densidad del lienzo: todo crece a la vez y los píxeles siguen siendo los de la pantalla
+    const z = +document.documentElement.style.zoom || 1, b = this.cv.getBoundingClientRect();
+    const r = { width: b.width / z, height: b.height / z };
     if (!r.width || !r.height) return;
-    const dpr = Math.min(3, window.devicePixelRatio || 1, Math.max(1, Math.sqrt(MAX_PIXELS / (r.width * r.height))));
+    const dpr = Math.min(3, (window.devicePixelRatio || 1) * z, Math.max(1, Math.sqrt(MAX_PIXELS / (r.width * r.height))));
     if (r.width === this.W && r.height === this.H && dpr === this.dpr) return;
     this.dpr = dpr; this.W = r.width; this.H = r.height;
     this.cv.width = Math.round(r.width * dpr);
