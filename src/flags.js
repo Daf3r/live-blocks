@@ -1,3 +1,4 @@
+import { T } from './i18n.js';
 // Marcas de una tx tal como las manda el servidor (mempool, campo «flags» de la plantilla del próximo
 // bloque y del resumen de cada bloque): un número con un bit por rasgo. Pasan de 2^32, así que se leen
 // dividiendo, no con operadores de bits. Puro (sin DOM ni red): tests/flags.test.mjs.
@@ -7,12 +8,12 @@ export const hasFlag = (flags, bit) => Number.isFinite(flags) && flags >= 0 && M
 // Los rasgos que se pueden resaltar en la escena. `test(e, now)`: e = { flags, time }, now en segundos.
 const older = secs => (e, now) => Number.isFinite(e.time) && e.time > 0 && now - e.time >= secs;
 export const KINDS = [
-  { k: 'rbf', label: 'RBF', group: 'flag', tip: 'Señalan que pueden sustituirse por otra versión con más fee', test: e => hasFlag(e.flags, FLAG.rbf) },
-  { k: 'cpfp', label: 'CPFP', group: 'flag', tip: 'Van en familia: una hija paga para arrastrar a su madre (o son esa madre)', test: e => hasFlag(e.flags, FLAG.cpfpParent) || hasFlag(e.flags, FLAG.cpfpChild) },
-  { k: 'opret', label: 'OP_RETURN', group: 'flag', tip: 'Llevan una salida de datos, que no se puede gastar', test: e => hasFlag(e.flags, FLAG.opReturn) },
-  { k: 'h1', label: '+1 h', group: 'age', tip: 'Vistas por el servidor hace más de una hora', test: older(3600) },
-  { k: 'h6', label: '+6 h', group: 'age', tip: 'Vistas por el servidor hace más de seis horas', test: older(21600) },
-  { k: 'd1', label: '+1 día', group: 'age', tip: 'Vistas por el servidor hace más de un día', test: older(86400) },
+  { k: 'rbf', label: 'RBF', group: 'flag', get tip() { return T`Señalan que pueden sustituirse por otra versión con más fee`; }, test: e => hasFlag(e.flags, FLAG.rbf) },
+  { k: 'cpfp', label: 'CPFP', group: 'flag', get tip() { return T`Van en familia: una hija paga para arrastrar a su madre (o son esa madre)`; }, test: e => hasFlag(e.flags, FLAG.cpfpParent) || hasFlag(e.flags, FLAG.cpfpChild) },
+  { k: 'opret', label: 'OP_RETURN', group: 'flag', get tip() { return T`Llevan una salida de datos, que no se puede gastar`; }, test: e => hasFlag(e.flags, FLAG.opReturn) },
+  { k: 'h1', label: '+1 h', group: 'age', get tip() { return T`Vistas por el servidor hace más de una hora`; }, test: older(3600) },
+  { k: 'h6', label: '+6 h', group: 'age', get tip() { return T`Vistas por el servidor hace más de seis horas`; }, test: older(21600) },
+  { k: 'd1', get label() { return T`+1 día`; }, group: 'age', get tip() { return T`Vistas por el servidor hace más de un día`; }, test: older(86400) },
 ];
 export const kindOf = k => KINDS.find(x => x.k === k) || null;
 
@@ -20,8 +21,8 @@ export const kindOf = k => KINDS.find(x => x.k === k) || null;
 export function flagTags(flags) {
   const out = [];
   if (hasFlag(flags, FLAG.rbf)) out.push('RBF');
-  if (hasFlag(flags, FLAG.replacement)) out.push('sustituye a otra');
-  if (hasFlag(flags, FLAG.cpfpChild)) out.push('CPFP hija'); else if (hasFlag(flags, FLAG.cpfpParent)) out.push('CPFP madre');
+  if (hasFlag(flags, FLAG.replacement)) out.push(T`sustituye a otra`);
+  if (hasFlag(flags, FLAG.cpfpChild)) out.push(T`CPFP hija`); else if (hasFlag(flags, FLAG.cpfpParent)) out.push(T`CPFP madre`);
   if (hasFlag(flags, FLAG.opReturn)) out.push('OP_RETURN');
   return out;
 }

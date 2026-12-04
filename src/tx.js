@@ -15,6 +15,7 @@ import { analyze, beyondTargets } from './privacy.js';
 import { nf, fix, fmtRate, fmtBTC, fmtUSD, ago, fmtDate, subsidy, pageUrl } from './format.js';
 import { cpfpChild } from './calc.js';
 import { nextStep, nextStepText } from './follow-calc.js';
+import { T, N, tr } from './i18n.js';
 const CHILD_VB = 140;      // una hija típica: una entrada y una salida SegWit
 
 const MAX_IO = 17;                    // cuadrados por lado; el resto se agrupa en uno «+N» (18 = 3 filas de 6)
@@ -40,8 +41,8 @@ const fmtAmt = v => (v < 1e5 ? nf.format(v) + ' sats' : fmtBTC(v));
 const fmtFull = v => fix(v / 1e8, 8) + ' ₿';
 // ₿ con 4 cifras significativas (0,2047 · 0,014 · 1,78 · 0,0003186): misma unidad, sin ceros de relleno
 const TYPES = { v0_p2wpkh: 'P2WPKH', v0_p2wsh: 'P2WSH', v1_p2tr: 'P2TR', p2pkh: 'P2PKH', p2sh: 'P2SH', p2pk: 'P2PK',
-  op_return: 'OP_RETURN', multisig: 'MULTISIG', anchor: 'P2A', p2a: 'P2A', unknown: 'SCRIPT', nonstandard: 'NO ESTÁNDAR', empty: 'VACÍO' };
-const typeName = t => TYPES[t] || (t ? t.replace(/^v\d_/, '').toUpperCase().slice(0, 12) : 'SCRIPT');
+  op_return: 'OP_RETURN', multisig: 'MULTISIG', anchor: 'P2A', p2a: 'P2A', unknown: 'SCRIPT', nonstandard: N`NO ESTÁNDAR`, empty: N`VACÍO` };
+const typeName = k => tr(TYPES[k]) || (k ? k.replace(/^v\d_/, '').toUpperCase().slice(0, 12) : 'SCRIPT');
 const hexBytes = hex => new Uint8Array((hex.match(/../g) || []).map(b => parseInt(b, 16)));
 
 // Dato de un OP_RETURN: el texto si es legible; si no, el hexadecimal.
@@ -269,11 +270,11 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const c = cur, pre = !v && !c.tx && !demo && (c.phase === 'loading' || c.phase === 'error') ? sceneTx(c) : null;
     const st = v?.status || c.tx?.status || (demo && c.phase === 'ok' ? demoTx(c)?.status : null) || pre?.status || {};
     if (idEl.dataset.id !== c.txid) { idEl.dataset.id = c.txid; idEl.setAttribute('aria-expanded', 'false'); idEl.textContent = short(c.txid, 12, 12); }
-    idEl.setAttribute('aria-label', `txid ${c.txid}. Pulsa para verlo entero`);
-    const [cls, txt] = pre ? (st.confirmed ? ['ok', '✓ CONFIRMADA'] : ['pend', 'SIN CONFIRMAR'])
-      : c.phase === 'loading' ? ['wait', 'BUSCANDO…']
-      : c.phase === 'missing' ? ['bad', 'NO ENCONTRADA'] : c.phase === 'gone' ? ['bad', 'FUERA DEL MEMPOOL'] : c.phase === 'error' ? ['bad', 'SIN RESPUESTA']
-      : st.confirmed ? ['ok', '✓ CONFIRMADA'] : ['pend', 'SIN CONFIRMAR'];
+    idEl.setAttribute('aria-label', T`txid ${c.txid}. Pulsa para verlo entero`);
+    const [cls, txt] = pre ? (st.confirmed ? ['ok', T`✓ CONFIRMADA`] : ['pend', T`SIN CONFIRMAR`])
+      : c.phase === 'loading' ? ['wait', T`BUSCANDO…`]
+      : c.phase === 'missing' ? ['bad', T`NO ENCONTRADA`] : c.phase === 'gone' ? ['bad', T`FUERA DEL MEMPOOL`] : c.phase === 'error' ? ['bad', T`SIN RESPUESTA`]
+      : st.confirmed ? ['ok', T`✓ CONFIRMADA`] : ['pend', T`SIN CONFIRMAR`];
     badge.className = 'txv-badge ' + cls + (c.boom ? ' stamp' : '');
     badge.textContent = txt;
     ext.hidden = shareBtn.hidden = demo;            // en la demo no hay enlace que valga fuera de aquí
@@ -284,8 +285,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const on = !!watch?.has(c.txid);
     watchBtn.hidden = demo || !watch || !(c.phase === 'ok' && c.tx) || (st.confirmed && !on);
     watchBtn.setAttribute('aria-pressed', String(on));
-    if (!watchBtn.t) watchBtn.textContent = on ? '★ Siguiendo' : '☆ Seguir';
-    watchBtn.title = on ? 'Dejar de seguirla' : 'La marco con ★ en la escena y te aviso aquí cuando se confirme (se guarda solo en este navegador)';
+    if (!watchBtn.t) watchBtn.textContent = on ? T`★ Siguiendo` : T`☆ Seguir`;
+    watchBtn.title = on ? T`Dejar de seguirla` : T`La marco con ★ en la escena y te aviso aquí cuando se confirme (se guarda solo en este navegador)`;
   }
 
   // ---------- cuerpo ----------
@@ -309,7 +310,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!v) return body.replaceChildren(problem({ ...c, phase: 'simgone' }));
     const io = !demo && inside(c);
     const rest = [io, !demo && family(c), !demo && privacy(c, io), !demo && more(c, v),
-      demo && h('p', { class: 'sim-note', text: 'Simulada: con un servidor real (⚙) se ve por dentro.' })].filter(Boolean);
+      demo && h('p', { class: 'sim-note', text: T`Simulada: con un servidor real (⚙) se ve por dentro.` })].filter(Boolean);
     if (c.pre) { c.pre = false; if (!anim) rest.forEach(n => n.classList.add('late')); }       // lo recién llegado entra con un fundido
     body.replaceChildren(hero(v), life(c, v, anim), ...rest);
     body.scrollTop = keep;
@@ -318,9 +319,9 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // Mientras llega: si la tx está en la escena ya se sabe su color y su tamaño (su cuadrado).
   // rest = true: solo lo que falta (el interior), debajo del avance.
   function skeleton(rest) {
-    const e = cur.from, slow = h('p', { class: 'sk-t slow', text: 'Es de las gordas o el nodo va con calma. Tick tock.' });
-    if (rest) return h('div', { class: 'sk', 'aria-label': 'Buscando el detalle…', role: 'status' }, h('i', { class: 'sk-b sk-flow' }), slow);
-    return h('div', { class: 'sk', 'aria-label': 'Buscando la transacción…', role: 'status' },
+    const e = cur.from, slow = h('p', { class: 'sk-t slow', text: T`Es de las gordas o el nodo va con calma. Tick tock.` });
+    if (rest) return h('div', { class: 'sk', 'aria-label': T`Buscando el detalle…`, role: 'status' }, h('i', { class: 'sk-b sk-flow' }), slow);
+    return h('div', { class: 'sk', 'aria-label': T`Buscando la transacción…`, role: 'status' },
       h('div', { class: 'sk-hero' }, e ? h('div', { class: 'tx-sqw' }, square(e.col, e.vsize, 'pend')) : h('i', { class: 'sk-b sk-sq' }),
         h('div', {}, h('i', { class: 'sk-b sk-l1' }), h('i', { class: 'sk-b sk-l2' }))),
       h('i', { class: 'sk-b sk-life' }), h('i', { class: 'sk-b sk-flow' }), slow);
@@ -328,8 +329,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
 
   // El cuadrado de la tx: color = lo que paga, lado según sus vbytes (de 38 a 84 px).
   function square(col, vsize, state) {
-    const sq = h('button', { type: 'button', class: 'tx-sq ' + state + (cur.flying ? ' held' : cur.landed ? ' landed' : ''), title: 'Localizarla en la escena',
-      'aria-label': 'Localizar la transacción en la escena', onclick: () => { mark(true); } });
+    const sq = h('button', { type: 'button', class: 'tx-sq ' + state + (cur.flying ? ' held' : cur.landed ? ' landed' : ''), title: T`Localizarla en la escena`,
+      'aria-label': T`Localizar la transacción en la escena`, onclick: () => { mark(true); } });
     const side = 34 + Math.min(14, cellsFor(vsize)) * 3.6;
     sq.style.setProperty('--c', col); sq.style.width = sq.style.height = side + 'px';
     return sq;
@@ -339,27 +340,27 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // (puede ser uno privado). mini = debajo del avance: sin el dibujo, que ya hay bastante.
   function problem(c, mini) {
     const e = c.err, alt = src.backup && !src.onBackup ? src.backup.replace(/^https?:\/\//, '') : null;
-    const why = navigator.onLine === false ? 'Parece que no hay conexión.'
-      : e?.status === 429 ? 'Demasiadas consultas seguidas: dale un momento.'
-      : e?.both ? 'Y el respaldo tampoco.'
-      : e?.late ? 'Tarda demasiado en contestar.'
-      : e?.status ? `Contesta con un error (HTTP ${e.status}).`
-      : e?.kind === 'format' ? 'No se entiende su respuesta.' : 'No se pudo conectar.';
+    const why = navigator.onLine === false ? T`Parece que no hay conexión.`
+      : e?.status === 429 ? T`Demasiadas consultas seguidas: dale un momento.`
+      : e?.both ? T`Y el respaldo tampoco.`
+      : e?.late ? T`Tarda demasiado en contestar.`
+      : e?.status ? T`Contesta con un error (HTTP ${e.status}).`
+      : e?.kind === 'format' ? T`No se entiende su respuesta.` : T`No se pudo conectar.`;
     const [icon, title, text] = c.phase === 'missing'
-      ? ['∅', 'Este nodo no la conoce', 'Reemplazada (RBF), descartada o aún sin propagar. Revisa el txid.']
+      ? ['∅', T`Este nodo no la conoce`, T`Reemplazada (RBF), descartada o aún sin propagar. Revisa el txid.`]
       : c.phase === 'gone'
-      ? ['✕', 'Salió del mempool', 'Sin confirmar: reemplazada (RBF) o descartada.']
+      ? ['✕', T`Salió del mempool`, T`Sin confirmar: reemplazada (RBF) o descartada.`]
       : c.phase === 'simgone'
-      ? ['∅', 'Ya no está en la simulación', 'Se minó y salió de pantalla.']
-      : ['⚠', c.via && alt ? `${alt} no responde` : 'El nodo no responde', why];
+      ? ['∅', T`Ya no está en la simulación`, T`Se minó y salió de pantalla.`]
+      : ['⚠', c.via && alt ? T`${alt} no responde` : T`El nodo no responde`, why];
     // con el respaldo apagado no se consulta a nadie más… salvo que lo pida quien mira, con este botón
     const other = c.phase === 'error' && alt && !src.auto;
     return h('div', { class: 'prob ' + c.phase + (mini ? ' mini' : ''), role: 'alert' },
       !mini && h('div', { class: 'prob-i', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}), h('i', {}), h('b', { text: icon })),
       h('h3', { text: title }), h('p', { text }),
       c.phase !== 'simgone' && h('div', { class: 'prob-a' },
-        h('button', { type: 'button', class: 'btn', text: 'Reintentar', onclick: () => retry(cur) }),
-        other && h('button', { type: 'button', class: 'btn ghost', text: `Probar con ${alt}`, title: `Pedirle esta transacción a ${alt}`, onclick: () => retry(cur, 'backup') })));
+        h('button', { type: 'button', class: 'btn', text: T`Reintentar`, onclick: () => retry(cur) }),
+        other && h('button', { type: 'button', class: 'btn ghost', text: T`Probar con ${alt}`, title: T`Pedirle esta transacción a ${alt}`, onclick: () => retry(cur, 'backup') })));
   }
 
   const feeRate = tx => (tx.weight ? tx.fee / (tx.weight / 4) : 0);
@@ -398,38 +399,38 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const u = usd(), sq = square(v.cb ? '#ffffff' : feeCss(v.eff), v.vsize, v.status.confirmed ? 'ok' : 'pend');
     const kv = (k, val, sub) => h('div', {}, h('dt', { text: k }), h('dd', {}, h('b', { class: 'num', text: val }), sub ? h('small', { text: sub }) : null));
     const sub = v.cb && v.status.height != null ? subsidy(v.status.height) : 0;
-    const tags = v.sim ? [['Simulada', 'sim']] : v.pre ? [] : [
-      [v.cb ? 'Coinbase' : v.taproot ? 'Taproot' : v.segwit ? 'SegWit' : 'Legacy', 'hi', 'Tipo de transacción'],
-      !v.cb && !v.status.confirmed && v.rbf ? ['RBF', '', 'Señaliza RBF: puede reemplazarse por otra con más comisión'] : null,
+    const tags = v.sim ? [[T`Simulada`, 'sim']] : v.pre ? [] : [
+      [v.cb ? T`Coinbase` : v.taproot ? 'Taproot' : v.segwit ? 'SegWit' : 'Legacy', 'hi', T`Tipo de transacción`],
+      !v.cb && !v.status.confirmed && v.rbf ? ['RBF', '', T`Señaliza RBF: puede reemplazarse por otra con más comisión`] : null,
     ].filter(Boolean);
     return h('section', { class: 'tx-hero' },
       h('div', { class: 'tx-sqw' }, sq),
       h('div', { class: 'tx-fig' },
         h('p', { class: 'tx-rate' },
-          v.cb ? h('b', { text: 'Coinbase' }) : [h('b', { class: 'num', text: fmtRate(v.eff) }), h('u', { text: 'sat/vB' })],
-          !v.cb && Math.abs(v.eff - v.rate) > 0.05 && h('small', { title: `Sola paga ${fmtRate(v.rate)} sat/vB; con su familia (CPFP), ${fmtRate(v.eff)}`, text: 'CPFP' }),
+          v.cb ? h('b', { text: T`Coinbase` }) : [h('b', { class: 'num', text: fmtRate(v.eff) }), h('u', { text: 'sat/vB' })],
+          !v.cb && Math.abs(v.eff - v.rate) > 0.05 && h('small', { title: T`Sola paga ${fmtRate(v.rate)} sat/vB; con su familia (CPFP), ${fmtRate(v.eff)}`, text: 'CPFP' }),
           h('span', { class: 'tx-tags' }, tags.map(([t, cls, tt]) => h('i', { class: 'tchip ' + (cls || ''), title: tt, text: t })))),
         h('dl', { class: 'tx-kv' },
-          v.cb ? [kv('Subsidio', fmtBTC(sub)), kv('Comisiones', fmtBTC(Math.max(0, v.sumOut - sub)))]
-            : kv('Comisión', `${nf.format(v.fee)} sats`, u ? `≈ ${fmtUSD(v.fee / 1e8 * u)}` : ''),
-          kv('Tamaño', `${nf.format(v.vsize)} vB`),
-          !v.cb && (v.sim ? v.value != null && kv('Mueve', fmtBTC(v.value))
-            : v.pre ? v.value > 0 && kv('Mueve', fmtBTC(v.value), u ? `≈ ${fmtUSD(v.value / 1e8 * u)}` : '')
-            : kv('Mueve', fmtBTC(v.sumOut), u ? `≈ ${fmtUSD(v.sumOut / 1e8 * u)}` : '')))));
+          v.cb ? [kv(T`Subsidio`, fmtBTC(sub)), kv(T`Comisiones`, fmtBTC(Math.max(0, v.sumOut - sub)))]
+            : kv(T`Comisión`, `${nf.format(v.fee)} sats`, u ? `≈ ${fmtUSD(v.fee / 1e8 * u)}` : ''),
+          kv(T`Tamaño`, `${nf.format(v.vsize)} vB`),
+          !v.cb && (v.sim ? v.value != null && kv(T`Mueve`, fmtBTC(v.value))
+            : v.pre ? v.value > 0 && kv(T`Mueve`, fmtBTC(v.value), u ? `≈ ${fmtUSD(v.value / 1e8 * u)}` : '')
+            : kv(T`Mueve`, fmtBTC(v.sumOut), u ? `≈ ${fmtUSD(v.sumOut / 1e8 * u)}` : '')))));
   }
 
   // Lo secundario, plegado: quien lo quiera lo abre.
   function more(c, v) {
     const e = scene.pool.get(c.txid), st = v.status;
     const rows = [
-      ['Peso', `${nf.format(v.weight)} WU`], ['Bytes', nf.format(v.size)], ['Versión', String(v.version)],
-      ['Locktime', v.locktime ? nf.format(v.locktime) : 'no'], v.cb ? null : ['Señal RBF', v.rbf ? 'sí' : 'no'],
-      ['Entradas', nf.format(v.nIn)], ['Salidas', nf.format(v.nOut)],
-      v.cb ? null : ['Entra', fmtFull(v.sumIn)], ['Sale', fmtFull(v.sumOut)],
-      st.confirmed && st.time ? ['Minada', fmtDate(st.time)] : null,
-      !st.confirmed && e?.time ? ['Vista', fmtDate(e.time)] : null,
+      [T`Peso`, `${nf.format(v.weight)} WU`], ['Bytes', nf.format(v.size)], [T`Versión`, String(v.version)],
+      ['Locktime', v.locktime ? nf.format(v.locktime) : 'no'], v.cb ? null : [T`Señal RBF`, v.rbf ? T`sí` : 'no'],
+      [T`Entradas`, nf.format(v.nIn)], [T`Salidas`, nf.format(v.nOut)],
+      v.cb ? null : [T`Entra`, fmtFull(v.sumIn)], [T`Sale`, fmtFull(v.sumOut)],
+      st.confirmed && st.time ? [T`Minada`, fmtDate(st.time)] : null,
+      !st.confirmed && e?.time ? [T`Vista`, fmtDate(e.time)] : null,
     ].filter(Boolean);
-    const d = h('details', { class: 'tx-more' }, h('summary', { text: 'Más detalles' }),
+    const d = h('details', { class: 'tx-more' }, h('summary', { text: T`Más detalles` }),
       h('dl', {}, rows.map(([k, val]) => h('div', {}, h('dt', { text: k }), h('dd', { class: 'num', text: val })))));
     d.open = !!c.more;
     d.addEventListener('toggle', () => { c.more = d.open; });
@@ -466,7 +467,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       const run = h('i', { class: 'll-run' });
       c.life = h('section', { class: 'll', 'aria-live': 'polite' },
         h('div', { class: 'll-track', 'aria-hidden': 'true' }, h('i', { class: 'll-fill' }),
-          ['MEMPOOL', 'PRÓXIMO BLOQUE', 'CADENA'].map((t, i) => h('i', { class: 'll-s s' + i }, h('span', { text: t }))), run),
+          ['MEMPOOL', T`PRÓXIMO BLOQUE`, T`CADENA`].map((t, i) => h('i', { class: 'll-s s' + i }, h('span', { text: t }))), run),
         h('div', { class: 'll-cap' }));
       c.life.style.setProperty('--p', '0%');
       if (anim && !reduce.matches) requestAnimationFrame(() => requestAnimationFrame(() => { if (c === cur) life(c, model(c) || v, false); }));
@@ -480,13 +481,13 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       p = 100;
       cap = [
         h('div', { class: 'll-h' },
-          h('b', { text: `${c.boom ? '¡Confirmada! ' : ''}Bloque #${nf.format(st.height ?? 0)}` }),
-          here ? h('span', { class: 'll-here', text: 'en pantalla' })
-            : !demo && st.hash && h('button', { type: 'button', class: 'btn sm', text: 'Ver el bloque ▸', 'aria-label': `Ver el bloque ${nf.format(st.height)}`, onclick: () => goBlock(st) })),
+          h('b', { text: T`${c.boom ? T`¡Confirmada! ` : ''}Bloque #${nf.format(st.height ?? 0)}` }),
+          here ? h('span', { class: 'll-here', text: T`en pantalla` })
+            : !demo && st.hash && h('button', { type: 'button', class: 'btn sm', text: T`Ver el bloque ▸`, 'aria-label': T`Ver el bloque ${nf.format(st.height)}`, onclick: () => goBlock(st) })),
         h('p', { class: 'll-confs' },
-          confs != null && h('span', { class: 'cf', role: 'img', title: 'Con 6 confirmaciones se da por enterrada', 'aria-label': `${nf.format(confs)} ${confs === 1 ? 'confirmación' : 'confirmaciones'}` },
+          confs != null && h('span', { class: 'cf', role: 'img', title: T`Con 6 confirmaciones se da por enterrada`, 'aria-label': `${nf.format(confs)} ${confs === 1 ? T`confirmación` : T`confirmaciones`}` },
             [0, 1, 2, 3, 4, 5].map(i => h('i', { class: i < confs ? 'on' : '' }))),
-          confs != null && h('span', {}, h('b', { class: 'num', text: confs < 6 ? `${confs}/6` : nf.format(confs) }), ' confirmaciones'),
+          confs != null && h('span', {}, h('b', { class: 'num', text: confs < 6 ? `${confs}/6` : nf.format(confs) }), T` confirmaciones`),
           st.time ? h('span', { class: 'ago', 'data-ts': String(st.time), title: fmtDate(st.time), text: ago(st.time) }) : null),
         h('p', { class: 'll-now', text: nextStepText(nextStep({ conf: confs ?? true }), confs) }),
       ];
@@ -495,7 +496,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       waits = i > 0;
       p = i === 0 ? 50 : i < 0 ? 8 : rest ? 4 : 50 - (i / n) * 40;
       queue = n > 1 ? P.slice(1).map((b, k) => ({ at: 50 - ((k + 1) / n) * 40, col: feeCss(b.medianFee), rest: k + 1 === n - 1 && b.blockVSize > 1.5e6, me: k + 1 === i })) : [];
-      const bar = h('div', { class: 'feebar', role: 'img', 'aria-label': `Paga ${fmtRate(v.eff)} sat/vB${cut != null ? `; el corte del próximo bloque está en ${fmtRate(cut)} sat/vB` : ''}` });
+      const bar = h('div', { class: 'feebar', role: 'img', 'aria-label': T`Paga ${fmtRate(v.eff)} sat/vB${cut != null ? T`; el corte del próximo bloque está en ${fmtRate(cut)} sat/vB` : ''}` });
       const scale = h('i', { class: 'feebar-g' }); scale.style.background = legendGradient;
       const me = h('i', { class: 'me' }); me.style.left = (feePos(v.eff) * 100).toFixed(1) + '%';
       bar.append(scale, me);
@@ -503,21 +504,21 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       // lo que le falta para el próximo bloque (solo informativo)
       const gap = i > 0 && cut > v.eff ? cut - v.eff : 0, more = Math.ceil(gap * v.vsize), u = usd();
       const step = nextStepText(nextStep({ i, rest, low: gap > 0, rbf: !!v.rbf }));
-      const title = i < 0 ? (demo ? '◂ A la cola' : 'En el mempool') : i === 0 ? '▸ Próximo bloque' : rest ? '◂ Al fondo de la cola' : `◂ En cola: bloque +${i + 1}`;
+      const title = i < 0 ? (demo ? T`◂ A la cola` : T`En el mempool`) : i === 0 ? T`▸ Próximo bloque` : rest ? T`◂ Al fondo de la cola` : T`◂ En cola: bloque +${i + 1}`;
       cap = [
         h('div', { class: 'll-h' }, h('b', { text: title }),
-          i >= 0 && h('span', { class: 'll-eta num', title: rest ? `Más allá de los ${n - 1} bloques estimados: ≈ ${nf.format(deep)} bloques más de cola a fee mínima. Nadie puede prometer una hora` : 'A un bloque cada ~10 minutos, si nada se le cuela por delante',
-            text: rest ? `+${nf.format(n - 1 + deep)} bloques · sin hora` : eta(i + 1) })),
+          i >= 0 && h('span', { class: 'll-eta num', title: rest ? T`Más allá de los ${n - 1} bloques estimados: ≈ ${nf.format(deep)} bloques más de cola a fee mínima. Nadie puede prometer una hora` : T`A un bloque cada ~10 minutos, si nada se le cuela por delante`,
+            text: rest ? T`+${nf.format(n - 1 + deep)} bloques · sin hora` : eta(i + 1) })),
         !v.cb && bar,
         h('p', { class: 'll-sub' },
-          h('span', {}, 'paga ', h('b', { class: 'num', text: fmtRate(v.eff) })),
-          cut != null && h('span', {}, 'corte ', h('b', { class: 'num', text: fmtRate(cut) })),
+          h('span', {}, T`paga `, h('b', { class: 'num', text: fmtRate(v.eff) })),
+          cut != null && h('span', {}, T`corte `, h('b', { class: 'num', text: fmtRate(cut) })),
           ratio != null && h('span', { class: 'num ' + (ratio >= 1 ? 'up' : 'down'), text: `${ratio >= 10 ? nf.format(Math.round(ratio)) : fix(ratio, ratio < 0.1 ? 2 : 1)}×` })),
         gap > 0 && h('p', { class: 'll-tip' },
-          h('span', {}, 'Próximo bloque: ', h('b', { class: 'num', text: `≥ ${fmtRate(cut)} sat/vB` }), ' · le faltan ', h('b', { class: 'num', text: `${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : '')),
+          h('span', {}, T`Próximo bloque: `, h('b', { class: 'num', text: `≥ ${fmtRate(cut)} sat/vB` }), T` · le faltan `, h('b', { class: 'num', text: `${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : '')),
         // «¿y ahora qué?»: una línea según el estado (follow-calc.js); de una tx que aún no se ha enviado no se aconseja nada
         !v.pre && !v.cb && step && h('p', { class: 'll-now', text: step,
-          title: !waits ? '' : v.rbf ? 'Señaliza RBF: quien la envió puede reemplazarla por otra con más comisión' : 'No señaliza RBF: lo seguro es CPFP, gastar una de sus salidas con una hija que pague por las dos' }),
+          title: !waits ? '' : v.rbf ? T`Señaliza RBF: quien la envió puede reemplazarla por otra con más comisión` : T`No señaliza RBF: lo seguro es CPFP, gastar una de sus salidas con una hija que pague por las dos` }),
       ];
     }
     el.className = 'll ' + (st.confirmed ? 'ok' : p === 50 ? 'next' : 'wait') + (c.boom ? ' boom' : '');
@@ -544,12 +545,12 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   function whatIf(c, v, on) {
     if (!on) { if (c.wi) { c.wi.root.remove(); c.wi = null; onRate?.(null); } return; }
     if (!c.wi) {
-      const inp = h('input', { type: 'range', min: '0', max: '1000', step: '1', value: '0', 'aria-label': 'Fee hipotética, en sat/vB' });
+      const inp = h('input', { type: 'range', min: '0', max: '1000', step: '1', value: '0', 'aria-label': T`Fee hipotética, en sat/vB` });
       const out = h('p', { class: 'wi-o', 'aria-live': 'polite' }), cost = h('p', { class: 'wi-c' });
-      const next = h('button', { type: 'button', class: 'pv-bb', text: 'Lo justo para el próximo bloque' });
+      const next = h('button', { type: 'button', class: 'pv-bb', text: T`Lo justo para el próximo bloque` });
       const cp = h('p', { class: 'wi-c wi-k' });
       const note = h('p', { class: 'pv-note' });
-      const w = c.wi = { inp, out, cost, cp, next, note, rate: null, root: h('details', { class: 'tx-more wi' }, h('summary', { text: '¿Y si sube la fee?' }), h('div', { class: 'wi-b' }, inp, out, cost, cp, next, note)) };
+      const w = c.wi = { inp, out, cost, cp, next, note, rate: null, root: h('details', { class: 'tx-more wi' }, h('summary', { text: T`¿Y si sube la fee?` }), h('div', { class: 'wi-b' }, inp, out, cost, cp, next, note)) };
       inp.oninput = () => { if (cur === c) { w.rate = Math.max(w.v.eff, posFee(+inp.value / 1000)); paintIf(c); } };
       next.onclick = () => { if (cur === c) { w.rate = w.just; paintIf(c); inp.focus({ preventScroll: true }); } };
       w.root.ontoggle = () => { if (cur !== c) return; if (w.root.open && w.rate == null) w.rate = w.just ?? w.v.eff; paintIf(c); if (w.root.open) w.root.scrollIntoView({ block: 'nearest' }); };
@@ -562,28 +563,28 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const w = c.wi, v = w.v, P = proj(), cut = P[0]?.feeRange[0], u = usd();
     w.just = cut > v.eff ? Math.ceil(cut * 100) / 100 : null;                       // lo mínimo que hoy entra en el próximo
     w.next.hidden = w.just == null;
-    w.note.textContent = 'Solo es un cálculo: aquí no se firma ni se envía nada.' + (v.rbf ? '' : ' Sin RBF, la subida la pagaría una hija (CPFP).');
+    w.note.textContent = T`Solo es un cálculo: aquí no se firma ni se envía nada.` + (v.rbf ? '' : T` Sin RBF, la subida la pagaría una hija (CPFP).`);
     if (!w.root.open) { onRate?.(null); return; }
     const rate = Math.max(v.eff, w.rate ?? v.eff), same = rate <= v.eff * 1.0005;
     const { i, n, rest, deep } = place(rate, P);
-    const where = i < 0 ? 'en el mempool' : i === 0 ? '▸ próximo bloque · ' + eta(1) : rest ? `◂ al fondo de la cola (+${nf.format(n - 1 + deep)} bloques) · sin hora` : `◂ bloque +${i + 1} · ${eta(i + 1)}`;
+    const where = i < 0 ? T`en el mempool` : i === 0 ? T`▸ próximo bloque · ` + eta(1) : rest ? T`◂ al fondo de la cola (+${nf.format(n - 1 + deep)} bloques) · sin hora` : T`◂ bloque +${i + 1} · ${eta(i + 1)}`;
     const more = Math.ceil((rate - v.eff) * v.vsize), total = Math.ceil(rate * v.vsize);
     w.inp.value = String(Math.round(feePos(rate) * 1000));
     w.inp.setAttribute('aria-valuetext', `${fmtRate(rate)} sat/vB`);
     w.inp.style.setProperty('--c', feeCss(rate));
     const at = (feePos(v.eff) * 100).toFixed(1);                                  // por debajo de lo que ya paga no se puede bajar: ese tramo, apagado
     w.inp.style.setProperty('--g', `linear-gradient(90deg,rgba(12,12,13,.7) 0 ${at}%,transparent ${at}%),${legendGradient}`);
-    w.out.replaceChildren(same ? 'Lo que paga ahora, ' : 'Con ', h('b', { class: 'num', text: fmtRate(rate) }), ' sat/vB: ', h('b', { text: where }));
+    w.out.replaceChildren(same ? T`Lo que paga ahora, ` : T`Con `, h('b', { class: 'num', text: fmtRate(rate) }), ' sat/vB: ', h('b', { text: where }));
     w.cost.hidden = same;
-    w.cost.replaceChildren(h('b', { class: 'num', text: `+${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : '', ' de más · ', h('span', { class: 'num', text: `${nf.format(total)} sats` }), ' en total');
+    w.cost.replaceChildren(h('b', { class: 'num', text: `+${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : '', T` de más · `, h('span', { class: 'num', text: `${nf.format(total)} sats` }), T` en total`);
     // Asistente CPFP: si no puedes (o no quieres) reemplazarla, lo que debería pagar una hija que gaste
     // una de sus salidas para que el conjunto llegue a esa fee. Cuenta también los padres que aún esperan.
     const anc = (c.cpfp?.ancestors || []).filter(a => a.fee >= 0 && a.weight > 0);
     const pack = { fee: v.fee + anc.reduce((t, a) => t + a.fee, 0), vsize: v.vsize + anc.reduce((t, a) => t + Math.ceil(a.weight / 4), 0) };
     const kid = same ? null : cpfpChild(pack, rate, CHILD_VB);
     w.cp.hidden = !kid;
-    if (kid) w.cp.replaceChildren('Con una hija (CPFP) de ~', h('span', { class: 'num', text: String(CHILD_VB) }), ' vB: debería pagar ≈ ', h('b', { class: 'num', text: `${fmtRate(kid.rate)} sat/vB` }),
-      ' (', h('span', { class: 'num', text: `${nf.format(kid.fee)} sats` }), u ? `, ${fmtUSD(kid.fee / 1e8 * u)}` : '', ')', anc.length ? `, contando ${anc.length === 1 ? 'su padre' : `sus ${anc.length} padres`} sin confirmar.` : '.');
+    if (kid) w.cp.replaceChildren(T`Con una hija (CPFP) de ~`, h('span', { class: 'num', text: String(CHILD_VB) }), T` vB: debería pagar ≈ `, h('b', { class: 'num', text: `${fmtRate(kid.rate)} sat/vB` }),
+      ' (', h('span', { class: 'num', text: `${nf.format(kid.fee)} sats` }), u ? `, ${fmtUSD(kid.fee / 1e8 * u)}` : '', ')', anc.length ? T`, contando ${anc.length === 1 ? T`su padre` : T`sus ${anc.length} padres`} sin confirmar.` : '.');
     onRate?.(same ? null : rate);
   }
 
@@ -617,22 +618,22 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const amt = v => (inSats ? nf.format(v) : v > 0 && v < least / 2 ? '<' + fix(least / 1e8, dec) : fix(v / 1e8, dec));
 
     const read = h('div', { class: 'io-read', 'aria-live': 'off' });
-    const idle = () => read.replaceChildren(h('p', { class: 'io-hint', text: 'Toca un cuadrado para verlo entero.' }));
+    const idle = () => read.replaceChildren(h('p', { class: 'io-hint', text: T`Toca un cuadrado para verlo entero.` }));
     let picked = null, pickedShow = null;
     const show = (r, left) => {
       const amount = h('p', { class: 'io-v' }, h('b', { class: 'num', text: fmtFull(r.value) }), u ? h('small', { text: ` ≈ ${fmtUSD(r.value / 1e8 * u)}` }) : null);
       let kicker, main = null, chips = [], act = null;
-      if (r.kind === 'cb') { kicker = 'Sats nuevos'; main = r.msg ? `El minero dejó escrito: «${r.msg}»` : 'Subsidio más las comisiones del bloque.'; chips = [['Coinbase', 'hi']]; }
-      else if (r.kind === 'fee') { kicker = 'Comisión'; main = `Para el minero: ${fmtRate(r.rate)} sat/vB.`; }
-      else if (r.kind === 'more') { kicker = `${nf.format(r.n)} ${left ? 'entradas' : 'salidas'} más`; main = 'Agrupadas en un solo cuadrado.'; }
-      else if (r.kind === 'opret') { kicker = `Salida ${r.n + 1}`; main = r.data.text ? `«${r.data.text.slice(0, 240)}»` : r.data.hex ? '0x' + r.data.hex.slice(0, 160) : 'Sin datos.'; chips = [['OP_RETURN', 'op']]; }
+      if (r.kind === 'cb') { kicker = T`Sats nuevos`; main = r.msg ? T`El minero dejó escrito: «${r.msg}»` : T`Subsidio más las comisiones del bloque.`; chips = [[T`Coinbase`, 'hi']]; }
+      else if (r.kind === 'fee') { kicker = T`Comisión`; main = T`Para el minero: ${fmtRate(r.rate)} sat/vB.`; }
+      else if (r.kind === 'more') { kicker = T`${nf.format(r.n)} ${left ? T`entradas` : T`salidas`} más`; main = T`Agrupadas en un solo cuadrado.`; }
+      else if (r.kind === 'opret') { kicker = T`Salida ${r.n + 1}`; main = r.data.text ? `«${r.data.text.slice(0, 240)}»` : r.data.hex ? '0x' + r.data.hex.slice(0, 160) : T`Sin datos.`; chips = [['OP_RETURN', 'op']]; }
       else {
         const spent = r.spend?.spent;
-        kicker = left ? `Entrada ${r.n + 1} de ${nf.format(tx.nIn)}` : `Salida ${r.n + 1} de ${nf.format(tx.nOut)}`;
-        main = r.address || 'Script sin dirección estándar';
-        chips = [[typeName(r.type)], !left && r.spend ? [spent ? 'Gastada' : 'Sin gastar', spent ? 'spent' : 'utxo'] : null].filter(Boolean);
-        if (left && r.link) act = ['De dónde viene ▸', () => open(r.link)];
-        else if (spent && r.spend.txid) act = ['Dónde se gastó ▸', () => open(r.spend.txid)];
+        kicker = left ? T`Entrada ${r.n + 1} de ${nf.format(tx.nIn)}` : T`Salida ${r.n + 1} de ${nf.format(tx.nOut)}`;
+        main = r.address || T`Script sin dirección estándar`;
+        chips = [[typeName(r.type)], !left && r.spend ? [spent ? T`Gastada` : T`Sin gastar`, spent ? 'spent' : 'utxo'] : null].filter(Boolean);
+        if (left && r.link) act = [T`De dónde viene ▸`, () => open(r.link)];
+        else if (spent && r.spend.txid) act = [T`Dónde se gastó ▸`, () => open(r.spend.txid)];
       }
       read.replaceChildren(
         h('p', { class: 'io-k' }, h('span', { text: kicker }), chips.map(([t, cls]) => h('i', { class: 'tchip ' + (cls || ''), text: t }))),
@@ -643,17 +644,17 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     // una fila de cuadrados rotulados; `left` = entradas
     const sideOf = r => (r.kind === 'more' ? 22 : Math.max(5, Math.round(Math.sqrt(r.value / top) * SQ)));
     const tiles = (list, left) => {
-      const g = h('div', { class: 'io-g', role: 'group', 'aria-label': left ? 'Entradas' : 'Salidas' }, list.map((r, k) => tile(r, k, left)));
+      const g = h('div', { class: 'io-g', role: 'group', 'aria-label': left ? T`Entradas` : T`Salidas` }, list.map((r, k) => tile(r, k, left)));
       g.style.setProperty('--h', Math.max(14, ...list.map(sideOf)) + 'px');      // la fila mide lo que su cuadrado mayor
       return g;
     };
     const tile = (r, k, left) => {
       const side = sideOf(r);
-      const label = r.kind === 'cb' ? 'nuevos' : r.kind === 'fee' ? 'fee' : r.kind === 'more' ? `${nf.format(r.n)} más` : r.kind === 'opret' ? 'OP_RETURN' : r.address ? short(r.address, 5, 4) : typeName(r.type).toLowerCase();
-      const what = r.kind === 'cb' ? 'Coinbase' : r.kind === 'fee' ? 'Comisión' : r.kind === 'more' ? `${nf.format(r.n)} más` : r.kind === 'opret' ? `Salida ${r.n + 1}, OP_RETURN` : `${left ? 'Entrada' : 'Salida'} ${r.n + 1}, ${r.address || typeName(r.type)}`;
+      const label = r.kind === 'cb' ? T`nuevos` : r.kind === 'fee' ? 'fee' : r.kind === 'more' ? T`${nf.format(r.n)} más` : r.kind === 'opret' ? 'OP_RETURN' : r.address ? short(r.address, 5, 4) : typeName(r.type).toLowerCase();
+      const what = r.kind === 'cb' ? T`Coinbase` : r.kind === 'fee' ? T`Comisión` : r.kind === 'more' ? T`${nf.format(r.n)} más` : r.kind === 'opret' ? T`Salida ${r.n + 1}, OP_RETURN` : `${left ? T`Entrada` : T`Salida`} ${r.n + 1}, ${r.address || typeName(r.type)}`;
       const sq = h('i', { class: `mq ${r.kind}${r.spend ? (r.spend.spent ? ' spent' : ' utxo') : ''}` }, r.kind === 'more' ? '+' : null);
       sq.style.width = sq.style.height = side + 'px';
-      const b = h('button', { type: 'button', class: 'io-t', 'aria-label': `${what}: ${fmtAmt(r.value)}${r.spend ? (r.spend.spent ? ', gastada' : ', sin gastar') : ''}`, 'aria-pressed': 'false' },
+      const b = h('button', { type: 'button', class: 'io-t', 'aria-label': `${what}: ${fmtAmt(r.value)}${r.spend ? (r.spend.spent ? T`, gastada` : T`, sin gastar`) : ''}`, 'aria-pressed': 'false' },
         h('span', { class: 'io-sq' }, sq),
         h('b', { class: 'num', text: amt(r.value) }),
         h('small', { text: label }));
@@ -672,12 +673,12 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const headRow = (t, n, v) => h('p', { class: 'io-h' }, h('span', {}, t, n != null ? h('em', { class: 'num', text: nf.format(n) }) : null), h('b', { class: 'num', text: `${amt(v)} ${unit}` }));
     // leyenda mínima: solo lo que de verdad aparece dibujado
     const has = k => outs.some(o => (k === 'utxo' ? o.spend && !o.spend.spent : k === 'spent' ? o.spend?.spent : o.kind === k));
-    const key = [has('utxo') && ['out utxo', 'sin gastar'], has('spent') && ['out spent', 'gastada'], has('opret') && ['opret', 'dato'], has('fee') && ['fee', 'fee al minero']].filter(Boolean);
+    const key = [has('utxo') && ['out utxo', T`sin gastar`], has('spent') && ['out spent', T`gastada`], has('opret') && ['opret', T`dato`], has('fee') && ['fee', T`fee al minero`]].filter(Boolean);
     return h('section', { class: 'in-c' },
-      h('h3', { class: 'ct' }, 'Por dentro'),
-      headRow(cb ? 'Nacen' : 'Entran', cb ? null : tx.nIn, cb ? sumOut : sumIn), tiles(ins, true),
+      h('h3', { class: 'ct' }, T`Por dentro`),
+      headRow(cb ? T`Nacen` : T`Entran`, cb ? null : tx.nIn, cb ? sumOut : sumIn), tiles(ins, true),
       mid,
-      headRow('Salen', tx.nOut, sumOut), tiles(outs, false),
+      headRow(T`Salen`, tx.nOut, sumOut), tiles(outs, false),
       key.length > 1 && h('p', { class: 'io-key', 'aria-hidden': 'true' }, key.map(([cls, t]) => h('span', {}, h('i', { class: 'mq ' + cls }), t))),
       read);
   }
@@ -693,14 +694,14 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const hits = f => { const set = new Set(); if (f) for (const [side, l] of [['in', f.ins], ['out', f.outs]]) for (const n of l) set.add(`${side}:${n < MAX_IO ? n : 'more'}`); return set; };
     const mark = f => { const set = hits(f); io?.classList.toggle('pv-on', set.size > 0); for (const t of tiles) t.classList.toggle('pv-hit', set.has(t.dataset.io)); };
     const pinned = () => r.findings.find(f => f.id === c.pvPick && (f.ins.length || f.outs.length)) || null;
-    const where = f => { const part = (l, one, many) => (l.length ? `${l.length === 1 ? one : many} ${l.length > 6 ? `${l.slice(0, 5).map(n => n + 1).join(', ')} y ${l.length - 5} más` : l.map(n => n + 1).join(', ')}` : ''); return [part(f.ins, 'entrada', 'entradas'), part(f.outs, 'salida', 'salidas')].filter(Boolean).join('; '); };
+    const where = f => { const part = (l, one, many) => (l.length ? `${l.length === 1 ? one : many} ${l.length > 6 ? T`${l.slice(0, 5).map(n => n + 1).join(', ')} y ${l.length - 5} más` : l.map(n => n + 1).join(', ')}` : ''); return [part(f.ins, T`entrada`, T`entradas`), part(f.outs, T`salida`, T`salidas`)].filter(Boolean).join('; '); };
     const item = (f, k) => {
       // con el modo aprender encendido, el porqué de cada hallazgo está a la vista sin tener que pulsarlo
       const refs = !!io && (f.ins.length || f.outs.length) > 0, open = c.pvPick === f.id || !!learn?.();
-      const why = h('p', { class: 'pv-why', id: 'pv-why-' + k, hidden: !open }, h('b', { text: 'Qué significa: ' }), f.why,
-        f.tip && h('span', {}, h('b', { text: 'Qué puedes hacer: ' }), f.tip));
-      const b = h('button', { type: 'button', class: 'pv-f', 'aria-expanded': String(open), 'aria-controls': why.id, title: refs ? 'Por qué, y señalarlo en el diagrama' : 'Por qué' },
-        f.text, refs && h('span', { class: 'sr', text: ` Señala en el diagrama: ${where(f)}.` }));
+      const why = h('p', { class: 'pv-why', id: 'pv-why-' + k, hidden: !open }, h('b', { text: T`Qué significa: ` }), f.why,
+        f.tip && h('span', {}, h('b', { text: T`Qué puedes hacer: ` }), f.tip));
+      const b = h('button', { type: 'button', class: 'pv-f', 'aria-expanded': String(open), 'aria-controls': why.id, title: refs ? T`Por qué, y señalarlo en el diagrama` : T`Por qué` },
+        f.text, refs && h('span', { class: 'sr', text: T` Señala en el diagrama: ${where(f)}.` }));
       btns.set(f, { b, why });
       if (refs) {
         b.addEventListener('mouseenter', () => mark(f));
@@ -721,16 +722,16 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     };
     const list = r.findings.length ? h('ul', { class: 'pv-l' }, r.findings.map(item)) : null;
     mark(pinned());
-    const how = h('details', { class: 'tx-more pv-how' }, h('summary', { text: 'Cómo mejorarlo' }), h('ul', {}, r.tips.map(t => h('li', { text: t }))));
+    const how = h('details', { class: 'tx-more pv-how' }, h('summary', { text: T`Cómo mejorarlo` }), h('ul', {}, r.tips.map(t => h('li', { text: t }))));
     how.open = !!c.pvHow;
     how.addEventListener('toggle', () => { c.pvHow = how.open; });
     return h('section', { class: 'pv-c pv-' + r.grade },
-      h('h3', { class: 'ct' }, 'Privacidad'),
+      h('h3', { class: 'ct' }, T`Privacidad`),
       h('p', { class: 'pv-g' }, h('i', { class: 'pv-i', 'aria-hidden': 'true' }), h('b', { text: r.label }),
-        h('span', { text: r.findings.length ? 'lo que deja ver esta tx' : 'nada llamativo en esta tx' })),
+        h('span', { text: r.findings.length ? T`lo que deja ver esta tx` : T`nada llamativo en esta tx` })),
       list,
       r.tips.length ? how : null,
-      h('p', { class: 'pv-note', text: c.beyond?.uses ? 'Indicios estadísticos, no pruebas.' : 'Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.' }),
+      h('p', { class: 'pv-note', text: c.beyond?.uses ? T`Indicios estadísticos, no pruebas.` : T`Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.` }),
       beyond(c));
   }
 
@@ -743,7 +744,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const targets = st.targets || beyondTargets(c.tx, analyze(c.tx, { spends: c.spends }));
     const sv = server?.();
     if (!sv || !src.fetchAddrUses || (!targets.length && st.phase === 'idle')) return null;
-    const n = targets.length, dirs = n === 1 ? 'una dirección' : `${n} direcciones`;
+    const n = targets.length, dirs = n === 1 ? T`una dirección` : T`${n} direcciones`;
     const go = (phase, focus) => { st.phase = phase; render(false); body.querySelector(focus || '.pv-b')?.focus({ preventScroll: true }); body.querySelector('.pv-b')?.scrollIntoView({ block: 'nearest' }); };
     const btn = (text, cls, fn) => h('button', { type: 'button', class: cls, text, onclick: fn });
     const ask = async () => {
@@ -755,20 +756,20 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       st.uses = uses; st.asked = uses.size; st.reused = [...uses.values()].filter(v => v > 1).length;
       go('done');
     };
-    if (st.phase === 'idle') return h('div', { class: 'pv-b' }, btn('Mirar más allá…', 'pv-bb', () => go('ask', '.pv-b .pv-bb')),
-      h('span', { text: '¿se han usado más veces estas direcciones?' }));
+    if (st.phase === 'idle') return h('div', { class: 'pv-b' }, btn(T`Mirar más allá…`, 'pv-bb', () => go('ask', '.pv-b .pv-bb')),
+      h('span', { text: T`¿se han usado más veces estas direcciones?` }));
     if (st.phase === 'ask') {
-      if (sv.backup) return h('div', { class: 'pv-b ask', role: 'group', 'aria-label': 'Mirar más allá' }, h('p', { text: 'Ahora mismo responde el respaldo, y a ese no se le pregunta por direcciones.' }), h('div', { class: 'pv-ba' }, btn('Cerrar', 'pv-bb', () => go('idle', '.pv-b .pv-bb'))));
+      if (sv.backup) return h('div', { class: 'pv-b ask', role: 'group', 'aria-label': T`Mirar más allá` }, h('p', { text: T`Ahora mismo responde el respaldo, y a ese no se le pregunta por direcciones.` }), h('div', { class: 'pv-ba' }, btn(T`Cerrar`, 'pv-bb', () => go('idle', '.pv-b .pv-bb'))));
       const text = sv.own
-        ? `Se le preguntará a ${sv.name}, el servidor que tú elegiste, cuántas veces se han usado ${dirs} de esta tx (entradas y cambio). Aquí no se guarda nada.`
-        : `${sv.name} no es tu servidor: si preguntas, sabrá que te interesan ${dirs} de esta tx (entradas y cambio). Aquí no se guarda nada.`;
-      return h('div', { class: 'pv-b ask', role: 'group', 'aria-label': 'Mirar más allá' }, h('p', { text }),
-        h('div', { class: 'pv-ba' }, sv.own ? [btn('Preguntar', 'pv-bb main', ask), btn('Cancelar', 'pv-bb', () => go('idle', '.pv-b .pv-bb'))]
-          : [btn('Cancelar', 'pv-bb main', () => go('idle', '.pv-b .pv-bb')), btn('Preguntar igualmente', 'pv-bb', ask)]));
+        ? T`Se le preguntará a ${sv.name}, el servidor que tú elegiste, cuántas veces se han usado ${dirs} de esta tx (entradas y cambio). Aquí no se guarda nada.`
+        : T`${sv.name} no es tu servidor: si preguntas, sabrá que te interesan ${dirs} de esta tx (entradas y cambio). Aquí no se guarda nada.`;
+      return h('div', { class: 'pv-b ask', role: 'group', 'aria-label': T`Mirar más allá` }, h('p', { text }),
+        h('div', { class: 'pv-ba' }, sv.own ? [btn(T`Preguntar`, 'pv-bb main', ask), btn(T`Cancelar`, 'pv-bb', () => go('idle', '.pv-b .pv-bb'))]
+          : [btn(T`Cancelar`, 'pv-bb main', () => go('idle', '.pv-b .pv-bb')), btn(T`Preguntar igualmente`, 'pv-bb', ask)]));
     }
-    if (st.phase === 'loading') return h('div', { class: 'pv-b', role: 'status', tabindex: '-1' }, h('span', { text: `Preguntando a ${sv.name}…` }));
-    if (st.phase === 'error') return h('div', { class: 'pv-b' }, h('span', { text: `${sv.name} no ha respondido.` }), btn('Reintentar', 'pv-bb', ask));
-    return h('div', { class: 'pv-b', role: 'status', tabindex: '-1' }, h('span', { text: `Más allá de esta tx, según ${sv.name}: ${st.asked === 1 ? (st.reused ? 'la dirección consultada se ha usado más de una vez.' : 'la dirección consultada solo se ha usado aquí.') : `de ${st.asked} direcciones, ${st.reused ? (st.reused === 1 ? 'una se ha usado más de una vez.' : `${st.reused} se han usado más de una vez.`) : 'ninguna se ha usado más de una vez.'}`}` }));
+    if (st.phase === 'loading') return h('div', { class: 'pv-b', role: 'status', tabindex: '-1' }, h('span', { text: T`Preguntando a ${sv.name}…` }));
+    if (st.phase === 'error') return h('div', { class: 'pv-b' }, h('span', { text: T`${sv.name} no ha respondido.` }), btn(T`Reintentar`, 'pv-bb', ask));
+    return h('div', { class: 'pv-b', role: 'status', tabindex: '-1' }, h('span', { text: T`Más allá de esta tx, según ${sv.name}: ${st.asked === 1 ? (st.reused ? T`la dirección consultada se ha usado más de una vez.` : T`la dirección consultada solo se ha usado aquí.`) : T`de ${st.asked} direcciones, ${st.reused ? (st.reused === 1 ? T`una se ha usado más de una vez.` : T`${st.reused} se han usado más de una vez.`) : T`ninguna se ha usado más de una vez.`}`}` }));
   }
 
   // ---------- familia sin confirmar (CPFP): también son cuadrados ----------
@@ -777,16 +778,16 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!r || !(r.ancestors.length || r.descendants.length)) return null;
     const sq = (a, who) => {
       const rate = a.weight ? a.fee / (a.weight / 4) : 0;
-      const b = h('button', { type: 'button', class: 'fam-q', title: `${who}: ${fmtRate(rate)} sat/vB · ${short(a.txid)}`, 'aria-label': `${who} ${a.txid}, ${fmtRate(rate)} sat/vB. Abrir`, onclick: () => open(a.txid) });
+      const b = h('button', { type: 'button', class: 'fam-q', title: `${who}: ${fmtRate(rate)} sat/vB · ${short(a.txid)}`, 'aria-label': T`${who} ${a.txid}, ${fmtRate(rate)} sat/vB. Abrir`, onclick: () => open(a.txid) });
       b.style.setProperty('--c', feeCss(rate));
       return b;
     };
-    const me = h('i', { class: 'fam-q me', title: 'Esta transacción' }); me.style.setProperty('--c', feeCss(feeRate(c.tx)));
+    const me = h('i', { class: 'fam-q me', title: T`Esta transacción` }); me.style.setProperty('--c', feeCss(feeRate(c.tx)));
     return h('section', { class: 'fam' },
-      h('h3', { class: 'ct', title: 'Las hijas pagan por sus madres (CPFP)' }, 'Familia'),
-      h('div', { class: 'fam-row' }, r.ancestors.map(a => sq(a, 'Ancestro')), r.ancestors.length ? h('u', { text: '›' }) : null, me,
-        r.descendants.length ? h('u', { text: '›' }) : null, r.descendants.map(a => sq(a, 'Descendiente'))),
-      r.rate != null && h('p', { class: 'fam-t' }, 'Juntas: ', h('b', { class: 'num', text: fmtRate(r.rate) }), ' sat/vB'));
+      h('h3', { class: 'ct', title: T`Las hijas pagan por sus madres (CPFP)` }, T`Familia`),
+      h('div', { class: 'fam-row' }, r.ancestors.map(a => sq(a, T`Ancestro`)), r.ancestors.length ? h('u', { text: '›' }) : null, me,
+        r.descendants.length ? h('u', { text: '›' }) : null, r.descendants.map(a => sq(a, T`Descendiente`))),
+      r.rate != null && h('p', { class: 'fam-t' }, T`Juntas: `, h('b', { class: 'num', text: fmtRate(r.rate) }), ' sat/vB'));
   }
 
   // ---------- eventos ----------
@@ -794,9 +795,9 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   copyBtn.onclick = () => {
     const done = ok => {
       copyBtn.classList.toggle('ok', ok); copyBtn.classList.toggle('ko', !ok);
-      copyBtn.title = ok ? 'Copiado' : 'No se pudo copiar'; copyBtn.setAttribute('aria-label', copyBtn.title);
+      copyBtn.title = ok ? T`Copiado` : T`No se pudo copiar`; copyBtn.setAttribute('aria-label', copyBtn.title);
       clearTimeout(copyBtn.t);
-      copyBtn.t = setTimeout(() => { copyBtn.classList.remove('ok', 'ko'); copyBtn.title = 'Copiar el txid'; copyBtn.setAttribute('aria-label', copyBtn.title); }, 1600);
+      copyBtn.t = setTimeout(() => { copyBtn.classList.remove('ok', 'ko'); copyBtn.title = T`Copiar el txid`; copyBtn.setAttribute('aria-label', copyBtn.title); }, 1600);
     };
     if (navigator.clipboard && cur) navigator.clipboard.writeText(cur.txid).then(() => done(true), () => done(false)); else done(false);
   };
@@ -807,10 +808,10 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!cur) return;
     const link = shareUrl(cur.txid), say = (t, cls) => {
       shareBtn.textContent = t; shareBtn.className = cls;
-      clearTimeout(shareBtn.t); shareBtn.t = setTimeout(() => { shareBtn.textContent = 'Compartir'; shareBtn.className = ''; }, 1800);
+      clearTimeout(shareBtn.t); shareBtn.t = setTimeout(() => { shareBtn.textContent = T`Compartir`; shareBtn.className = ''; }, 1800);
     };
-    if (navigator.share && narrow.matches) { try { await navigator.share({ title: 'Transacción de Bitcoin · live-blocks', url: link }); } catch { /* cancelado */ } return; }
-    try { await navigator.clipboard.writeText(link); say('Enlace copiado ✓', 'ok'); } catch { say('No se pudo copiar', 'ko'); }
+    if (navigator.share && narrow.matches) { try { await navigator.share({ title: T`Transacción de Bitcoin · live-blocks`, url: link }); } catch { /* cancelado */ } return; }
+    try { await navigator.clipboard.writeText(link); say(T`Enlace copiado ✓`, 'ok'); } catch { say(T`No se pudo copiar`, 'ko'); }
   };
   imgBtn.onclick = () => onImage?.();
   // Seguir / dejar de seguir (lista local, máx. 20)
@@ -818,7 +819,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!cur?.tx) return;
     const v = view(cur), r = watch.toggle(cur.txid, { rate: v.eff, fee: v.fee, vsize: v.vsize, confirmed: v.status.confirmed, height: v.status.height });
     clearTimeout(watchBtn.t); watchBtn.t = 0;
-    if (r === 'full') { watchBtn.textContent = 'Máximo 20: quita alguna'; watchBtn.t = setTimeout(() => { watchBtn.t = 0; if (cur) head(); }, 2200); return; }
+    if (r === 'full') { watchBtn.textContent = T`Máximo 20: quita alguna`; watchBtn.t = setTimeout(() => { watchBtn.t = 0; if (cur) head(); }, 2200); return; }
     head();
   };
   idEl.onclick = () => {                            // el txid, abreviado o entero

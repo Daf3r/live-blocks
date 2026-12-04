@@ -6,6 +6,7 @@ import { nf, fix, fmtRate } from './format.js';
 import { cpfpChild } from './calc.js';
 import { etaText, watchCsv, NOTE_MAX, nextStep, nextStepText } from './follow-calc.js';
 import { icon } from './icons.js';
+import { T } from './i18n.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids); return n; };
 const btn = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } return b; };
@@ -21,22 +22,22 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
   function build() {
     const u = { root: el('div', 'fw') };
     u.top = el('p', 'fw-top'); u.list = el('div', 'fw-list'); u.list.setAttribute('role', 'list');
-    u.empty = el('p', 'fw-empty', 'Nada que vigilar todavía: abre una tx y pulsa «☆ Seguir», o pega su txid en el buscador.');
-    u.csv = btn('fw-a', 'Exportar CSV'); u.done = btn('fw-a', 'Quitar confirmadas'); u.wipe = btn('fw-a', 'Vaciar');
+    u.empty = el('p', 'fw-empty', T`Nada que vigilar todavía: abre una tx y pulsa «☆ Seguir», o pega su txid en el buscador.`);
+    u.csv = btn('fw-a', T`Exportar CSV`); u.done = btn('fw-a', T`Quitar confirmadas`); u.wipe = btn('fw-a', T`Vaciar`);
     u.acts = el('div', 'fw-acts', null, u.csv, u.done, u.wipe);
-    u.csv.onclick = () => { save(`live-blocks-seguidas-${new Date().toISOString().slice(0, 10)}.csv`, watchCsv(watch.list.map(w => ({ ...w, gone: w.st === 'gone' }))), 'text/csv'); say('CSV guardado en tu equipo ✓'); };
+    u.csv.onclick = () => { save(`live-blocks-seguidas-${new Date().toISOString().slice(0, 10)}.csv`, watchCsv(watch.list.map(w => ({ ...w, gone: w.st === 'gone' }))), 'text/csv'); say(T`CSV guardado en tu equipo ✓`); };
     u.done.onclick = () => { watch.clearDone(); u.root.closest('section')?.focus(); };
     let arm = 0;                                                  // «Vaciar» pide un segundo toque
     u.wipe.onclick = () => {
-      if (!arm) { u.wipe.textContent = '¿Seguro? Vaciar'; u.wipe.classList.add('warn'); arm = setTimeout(() => { arm = 0; u.wipe.textContent = 'Vaciar'; u.wipe.classList.remove('warn'); }, 3000); return; }
-      clearTimeout(arm); arm = 0; u.wipe.textContent = 'Vaciar'; u.wipe.classList.remove('warn'); watch.clear(); u.root.closest('section')?.focus();
+      if (!arm) { u.wipe.textContent = T`¿Seguro? Vaciar`; u.wipe.classList.add('warn'); arm = setTimeout(() => { arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); }, 3000); return; }
+      clearTimeout(arm); arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); watch.clear(); u.root.closest('section')?.focus();
     };
     // avisar al confirmarse: una notificación del navegador, solo si tú la enciendes
-    u.nf = el('div', 'fw-nf'); u.nf.setAttribute('role', 'group'); u.nf.setAttribute('aria-label', 'Avisar al confirmarse');
-    u.no = btn('', 'No'); u.si = btn('', 'Sí'); u.si.title = 'Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista';
-    u.nf.append(el('span', '', 'Avisar al confirmarse'), el('span', 'sgc', null, u.no, u.si));
+    u.nf = el('div', 'fw-nf'); u.nf.setAttribute('role', 'group'); u.nf.setAttribute('aria-label', T`Avisar al confirmarse`);
+    u.no = btn('', T`No`); u.si = btn('', T`Sí`); u.si.title = T`Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista`;
+    u.nf.append(el('span', '', T`Avisar al confirmarse`), el('span', 'sgc', null, u.no, u.si));
     u.no.onclick = () => { watch.notify.set(false); update(); };
-    u.si.onclick = () => watch.notify.set(true).then(ok => { if (!ok) say(watch.notify.blocked ? 'El navegador tiene bloqueadas las notificaciones de esta página.' : 'Sin permiso, sin aviso.'); update(); });
+    u.si.onclick = () => watch.notify.set(true).then(ok => { if (!ok) say(watch.notify.blocked ? T`El navegador tiene bloqueadas las notificaciones de esta página.` : T`Sin permiso, sin aviso.`); update(); });
     u.root.append(u.top, u.empty, u.list, u.nf, u.acts);
     return u;
   }
@@ -45,19 +46,19 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
     const c = { root: el('article', 'fw-c') };
     c.root.setAttribute('role', 'listitem');
     c.id = btn('fw-id'); c.id.append(icon('star', 14), el('span', 'num', brief(id)));
-    c.id.title = 'Ver la transacción'; c.id.setAttribute('aria-label', `Ver la transacción ${watch.short(id)}`); c.id.onclick = () => { tools.close(false); openTx(id); };
+    c.id.title = T`Ver la transacción`; c.id.setAttribute('aria-label', T`Ver la transacción ${watch.short(id)}`); c.id.onclick = () => { tools.close(false); openTx(id); };
     c.st = el('span', 'fw-st');
-    c.x = btn('fw-x', '×', 'Dejar de seguir'); c.x.onclick = () => { watch.remove(id); (ui.list.querySelector('button') || ui.root.closest('section'))?.focus(); };
+    c.x = btn('fw-x', '×', T`Dejar de seguir`); c.x.onclick = () => { watch.remove(id); (ui.list.querySelector('button') || ui.root.closest('section'))?.focus(); };
     c.rail = el('div', 'fw-rail', null, el('i')); c.rail.setAttribute('role', 'img');
-    c.eta = el('b', 'num'); c.fee = el('span', 'num'); c.fee.title = 'Lo que paga y la fee mínima para entrar en el próximo bloque, en sat/vB'; c.line = el('p', 'fw-l', null, c.eta, c.fee);
+    c.eta = el('b', 'num'); c.fee = el('span', 'num'); c.fee.title = T`Lo que paga y la fee mínima para entrar en el próximo bloque, en sat/vB`; c.line = el('p', 'fw-l', null, c.eta, c.fee);
     c.warn = el('p', 'fw-w');
-    c.help = el('details', 'fw-help', null, el('summary', '', '¿Y si corre prisa?')); c.helpT = el('p'); c.help.append(c.helpT);
+    c.help = el('details', 'fw-help', null, el('summary', '', T`¿Y si corre prisa?`)); c.helpT = el('p'); c.help.append(c.helpT);
     c.seal = el('span', 'fw-seal', '✓'); c.seal.setAttribute('aria-hidden', 'true'); c.okT = el('span'); c.ok = el('p', 'fw-ok', null, c.seal, c.okT);
-    c.note = el('input', 'fw-n'); c.note.type = 'text'; c.note.maxLength = NOTE_MAX; c.note.placeholder = 'Añadir una nota…'; c.note.spellcheck = false; c.note.autocomplete = 'off';
-    c.note.setAttribute('aria-label', `Nota para ${watch.short(id)} (solo en este navegador)`);
+    c.note = el('input', 'fw-n'); c.note.type = 'text'; c.note.maxLength = NOTE_MAX; c.note.placeholder = T`Añadir una nota…`; c.note.spellcheck = false; c.note.autocomplete = 'off';
+    c.note.setAttribute('aria-label', T`Nota para ${watch.short(id)} (solo en este navegador)`);
     c.note.onchange = () => { c.note.value = watch.setNote(id, c.note.value); };
     // la nota vive plegada tras un lápiz: solo ocupa sitio si hay algo escrito o se está escribiendo
-    c.pen = btn('fw-pen', '✎', 'Añadir o cambiar la nota'); c.pen.setAttribute('aria-expanded', 'false');
+    c.pen = btn('fw-pen', '✎', T`Añadir o cambiar la nota`); c.pen.setAttribute('aria-expanded', 'false');
     c.pen.onclick = () => { c.note.hidden = false; c.pen.setAttribute('aria-expanded', 'true'); c.note.focus(); };
     c.note.onblur = () => { if (!c.note.value.trim()) { c.note.hidden = true; c.pen.setAttribute('aria-expanded', 'false'); } };
     c.note.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); c.note.blur(); } };
@@ -70,29 +71,29 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
   function paint(c, d) {
     const st = d.c ? 'conf' : d.gone ? 'gone' : d.stuck ? 'stuck' : d.i == null ? 'new' : d.i === 0 ? 'next' : 'queue';
     c.root.dataset.st = st;
-    set(c.st, { conf: 'Confirmada', gone: 'No está', stuck: 'Atascada', new: 'Buscándola…', next: 'Próximo bloque', queue: 'En cola' }[st]);
+    set(c.st, { conf: T`Confirmada`, gone: T`No está`, stuck: T`Atascada`, new: T`Buscándola…`, next: T`Próximo bloque`, queue: T`En cola` }[st]);
     const pend = !d.c && !d.gone && d.i != null;
     c.rail.hidden = !pend; c.line.hidden = !pend && !(d.rate > 0 && !d.c);
     if (pend) {
       const n = d.blocks, x = (n - Math.min(d.i, n - 1) - 0.5) / n * 100;
       c.rail.style.setProperty('--n', String(n)); c.rail.style.setProperty('--x', x.toFixed(1) + '%');
-      c.rail.setAttribute('aria-label', d.i === 0 ? 'Entra en el próximo bloque' : d.rest ? 'Al fondo de la cola' : `Le faltan unos ${d.i + 1} bloques`);
+      c.rail.setAttribute('aria-label', d.i === 0 ? T`Entra en el próximo bloque` : d.rest ? T`Al fondo de la cola` : T`Le faltan unos ${d.i + 1} bloques`);
     }
-    set(c.eta, pend ? (d.rest ? 'al fondo de la cola' : d.i === 0 ? etaText(d.eta) : `~${d.i + 1} bloques · ${etaText(d.eta)}`) : '');
-    set(c.fee, d.rate > 0 && !d.c ? `${fmtRate(d.rate)} sat/vB${d.cut > 0 ? ` · corte ${fmtRate(d.cut)}` : ''}` : '');
+    set(c.eta, pend ? (d.rest ? T`al fondo de la cola` : d.i === 0 ? etaText(d.eta) : T`~${d.i + 1} bloques · ${etaText(d.eta)}`) : '');
+    set(c.fee, d.rate > 0 && !d.c ? `${fmtRate(d.rate)} sat/vB${d.cut > 0 ? T` · corte ${fmtRate(d.cut)}` : ''}` : '');
     // avisos prudentes: qué pasa, sin prometer nada
-    const w = d.gone ? 'No está en el mempool de este servidor: reemplazada, descartada o aún sin propagar.'
-      : d.stuck ? `Lleva ${d.waited} bloques esperando${d.low ? ' y paga menos que el corte' : ''}.`
+    const w = d.gone ? T`No está en el mempool de este servidor: reemplazada, descartada o aún sin propagar.`
+      : d.stuck ? T`Lleva ${d.waited} bloques esperando${d.low ? T` y paga menos que el corte` : ''}.`
         : '';
     set(c.warn, w); c.warn.hidden = !w;
     const help = !d.c && !d.gone && (d.stuck || d.low);
     c.help.hidden = !help;
     if (help) {
       const target = next(), kid = d.fee != null && d.vsize > 0 && target > 0 ? cpfpChild({ fee: d.fee, vsize: d.vsize }, target, CHILD_VB) : null;
-      set(c.helpT, `Desde tu monedero: subir la fee (RBF, si lo permite) o gastar una de sus salidas con una hija que pague por las dos (CPFP)${kid ? `: de ~${CHILD_VB} vB, a ≈ ${fmtRate(kid.rate)} sat/vB (${nf.format(kid.fee)} sats)` : ''}. Es una estimación: nadie puede asegurar cuándo entrará.`);
+      set(c.helpT, T`Desde tu monedero: subir la fee (RBF, si lo permite) o gastar una de sus salidas con una hija que pague por las dos (CPFP)${kid ? T`: de ~${CHILD_VB} vB, a ≈ ${fmtRate(kid.rate)} sat/vB (${nf.format(kid.fee)} sats)` : ''}. Es una estimación: nadie puede asegurar cuándo entrará.`);
     } else c.help.open = false;
     c.ok.hidden = !d.c;
-    if (d.c) set(c.okT, [d.c > 1 ? `Confirmada en #${nf.format(d.c)}` : 'Confirmada', d.took].filter(Boolean).join(' · '));
+    if (d.c) set(c.okT, [d.c > 1 ? T`Confirmada en #${nf.format(d.c)}` : T`Confirmada`, d.took].filter(Boolean).join(' · '));
     const step = nextStepText(nextStep({ conf: d.c ? d.confs || true : 0, gone: d.gone, i: d.i, rest: d.rest, stuck: d.stuck, low: d.low }), d.confs);
     set(c.adv, step); c.adv.hidden = !step;
     if (d.c && watch.fresh(d.id)) { c.root.classList.remove('just'); void c.root.offsetWidth; c.root.classList.add('just'); c.scroll = true; }
@@ -102,7 +103,7 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
   function update() {
     if (!open || !ui) return;
     const list = watch.cards(), n = list.length;
-    set(ui.top, n ? `${n} de ${watch.max} · solo en este navegador` : '');
+    set(ui.top, n ? T`${n} de ${watch.max} · solo en este navegador` : '');
     ui.top.hidden = !n; ui.empty.hidden = !!n; ui.acts.hidden = !n;
     ui.done.hidden = !list.some(d => d.c);
     ui.nf.hidden = !n || !watch.notify.supported || list.every(d => d.c);
@@ -127,7 +128,7 @@ export function createFollow({ tools, watch, openTx, say, next, save }) {
       if (!ui) ui = build();
       if (!tools.isOpen) tools.open();
       open = true; update();
-      tools.show('Siguiendo', ui.root, () => { open = false; });
+      tools.show(T`Siguiendo`, ui.root, () => { open = false; });
     },
   };
 }

@@ -7,12 +7,13 @@
 import { nf } from './format.js';
 import { TXID } from './api.js';
 import { WATCH_MAX as MAX, byUrgency, etaMinutes, etaText, stuckInfo, cleanNote } from './follow-calc.js';
+import { T } from './i18n.js';
 
 const KEY = 'lb.watch', NKEY = 'lb.notify', POLL = 30000;
 const $ = id => document.getElementById(id);
 const short = id => id.slice(0, 8) + '…' + id.slice(-8);
 // «tras 25 min», «tras 3 h»: lo que pasó entre seguirla y verla confirmada (si se sabe)
-const took = w => { const m = w.t > 0 && w.ct > w.t ? Math.round((w.ct - w.t) / 60000) : 0; return !m ? '' : m < 90 ? `tras ${m} min` : m < 2880 ? `tras ${Math.round(m / 60)} h` : `tras ${Math.round(m / 1440)} días`; };
+const took = w => { const m = w.t > 0 && w.ct > w.t ? Math.round((w.ct - w.t) / 60000) : 0; return !m ? '' : m < 90 ? T`tras ${m} min` : m < 2880 ? T`tras ${Math.round(m / 60)} h` : T`tras ${Math.round(m / 1440)} días`; };
 
 // proj(): bloques estimados · flight(): ¿hay un bloque animándose? · openTx(id) · openMenu() ·
 // tip(): altura actual · blockMs(): lo que tarda un bloque en esta época (o null) ·
@@ -64,10 +65,10 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
       waited: s.waited, stuck: !gone && s.stuck, low: !gone && s.low, eta: a ? etaMinutes(a.i, blockMs?.() ?? undefined, a.rest) : null };
   }
   function describe(w) {
-    if (w.c) return w.c > 1 ? `✓ bloque #${nf.format(w.c)}` : '✓ confirmada';
-    if (w.st === 'gone') return 'no está en el mempool';
+    if (w.c) return w.c > 1 ? T`✓ bloque #${nf.format(w.c)}` : T`✓ confirmada`;
+    if (w.st === 'gone') return T`no está en el mempool`;
     const a = ahead(w);
-    return !a ? 'buscándola…' : a.i === 0 ? 'entra en el próximo bloque' : a.rest ? 'al fondo de la cola' : `faltan ~${a.i + 1} bloques`;
+    return !a ? T`buscándola…` : a.i === 0 ? T`entra en el próximo bloque` : a.rest ? T`al fondo de la cola` : T`faltan ~${a.i + 1} bloques`;
   }
 
   // La banda ocupa su propia fila: al aparecer o irse cambia el alto de la escena, así que
@@ -83,15 +84,15 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     setShown(!!party || pend.length > 0);
     band.classList.toggle('ok', !!party);
     let t = '', s = '', e = '', label = '';
-    if (party) { t = `✓ ${short(party.id)} confirmada`; s = [party.c > 1 ? `bloque #${nf.format(party.c)}` : '', took(party)].filter(Boolean).join(' · '); label = 'Ver la transacción'; }
+    if (party) { t = T`✓ ${short(party.id)} confirmada`; s = [party.c > 1 ? T`bloque #${nf.format(party.c)}` : '', took(party)].filter(Boolean).join(' · '); label = T`Ver la transacción`; }
     else if (pend.length === 1) {
       const w = pend[0], a = ahead(w);
-      t = `Sigues ${short(w.id)}`; s = describe(w); e = a && w.st !== 'gone' ? etaText(etaMinutes(a.i, blockMs?.() ?? undefined, a.rest)) : ''; label = 'Ver la transacción';
+      t = T`Sigues ${short(w.id)}`; s = describe(w); e = a && w.st !== 'gone' ? etaText(etaMinutes(a.i, blockMs?.() ?? undefined, a.rest)) : ''; label = T`Ver la transacción`;
     } else if (pend.length) {
       // la que antes entra, primero
       const best = pend.map(w => ({ w, a: ahead(w) })).filter(x => x.a && x.w.st !== 'gone').sort((x, y) => x.a.i - y.a.i)[0];
-      t = `Sigues ${pend.length} txs`; s = best ? (best.a.i === 0 ? 'la primera, en el próximo bloque' : best.a.rest ? 'al fondo de la cola' : `la primera, a ~${best.a.i + 1} bloques`) : 'buscándolas…';
-      label = 'Ver las transacciones que sigues';
+      t = T`Sigues ${pend.length} txs`; s = best ? (best.a.i === 0 ? T`la primera, en el próximo bloque` : best.a.rest ? T`al fondo de la cola` : T`la primera, a ~${best.a.i + 1} bloques`) : T`buscándolas…`;
+      label = T`Ver las transacciones que sigues`;
     }
     travel(pend);
     if (text.textContent !== t) text.textContent = t;
@@ -135,7 +136,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     party = w; clearTimeout(partyT); partyT = setTimeout(endParty, 12000);
     celebrate(w.id, height > 0 ? height : null, took(w));
     if (notifyOn() && document.hidden) {
-      try { new Notification('Transacción confirmada', { body: [w.n || short(w.id), height > 0 ? `bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · '), tag: w.id }); } catch { /* p. ej. Android: solo desde un service worker */ }
+      try { new Notification(T`Transacción confirmada`, { body: [w.n || short(w.id), height > 0 ? T`bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · '), tag: w.id }); } catch { /* p. ej. Android: solo desde un service worker */ }
     }
   }
   function endParty() {

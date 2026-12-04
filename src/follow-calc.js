@@ -3,6 +3,7 @@
 // próximo; null = aún no se sabe.
 
 import { nf } from './format.js';
+import { T } from './i18n.js';
 
 export const WATCH_MAX = 20, NOTE_MAX = 40;
 
@@ -62,15 +63,15 @@ export function nextStep(s) {
 // Las frases: 14 palabras o menos, sin prometer plazos. n: confirmaciones (para 'conf' y 'done').
 export function nextStepText(key, n = 0) {
   switch (key) {
-    case 'mined': return 'Listo: ya está en un bloque.';
-    case 'conf': return `Listo: ${n} ${n === 1 ? 'confirmación' : 'confirmaciones'}. Con 6 se suele dar por definitiva.`;
-    case 'done': return `Listo: ${nf.format(n)} confirmaciones. No hay nada más que hacer.`;
-    case 'gone': return 'Mira en tu monedero: pudo ser reemplazada o descartada.';
-    case 'next': return 'Espera: entra en el próximo bloque si nada se le adelanta.';
-    case 'queue': return 'Espera: avanza en la cola con cada bloque.';
-    case 'rbf': return 'Si corre prisa, sube la fee desde tu monedero (RBF). Si no, espera.';
-    case 'cpfp': return 'No señaliza RBF. Si corre prisa, una hija puede pagar por ella (CPFP).';
-    case 'bump': return 'Si corre prisa: subir la fee (RBF, si lo permite) o CPFP.';
+    case 'mined': return T`Listo: ya está en un bloque.`;
+    case 'conf': return T`Listo: ${n} ${n === 1 ? T`confirmación` : T`confirmaciones`}. Con 6 se suele dar por definitiva.`;
+    case 'done': return T`Listo: ${nf.format(n)} confirmaciones. No hay nada más que hacer.`;
+    case 'gone': return T`Mira en tu monedero: pudo ser reemplazada o descartada.`;
+    case 'next': return T`Espera: entra en el próximo bloque si nada se le adelanta.`;
+    case 'queue': return T`Espera: avanza en la cola con cada bloque.`;
+    case 'rbf': return T`Si corre prisa, sube la fee desde tu monedero (RBF). Si no, espera.`;
+    case 'cpfp': return T`No señaliza RBF. Si corre prisa, una hija puede pagar por ella (CPFP).`;
+    case 'bump': return T`Si corre prisa: subir la fee (RBF, si lo permite) o CPFP.`;
     default: return '';
   }
 }
@@ -85,9 +86,9 @@ export function cleanNote(s) {
 // y las que empezarían una fórmula (= + - @) llevan un apóstrofo delante.
 const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export function watchCsv(list) {
-  const rows = [['txid', 'estado', 'bloque', 'seguida_desde', 'confirmada', 'nota']];
+  const rows = [['txid', T`estado`, T`bloque`, T`seguida_desde`, T`confirmada`, T`nota`]];
   const iso = t => (t > 0 ? new Date(t).toISOString() : '');
-  for (const w of list) rows.push([w.id, w.c ? 'confirmada' : w.gone ? 'no está en el mempool' : 'sin confirmar', w.c > 1 ? w.c : '', iso(w.t), iso(w.ct), w.n || '']);
+  for (const w of list) rows.push([w.id, w.c ? T`confirmada` : w.gone ? T`no está en el mempool` : T`sin confirmar`, w.c > 1 ? w.c : '', iso(w.t), iso(w.ct), w.n || '']);
   return rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
