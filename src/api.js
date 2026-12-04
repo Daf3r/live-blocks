@@ -288,7 +288,7 @@ export class MempoolSource extends Emitter {
   // Para el panel de estado de ⚙. Sin nombres de servidor: solo cifras.
   health() {
     return { state: this.lastState || 'connecting', onBackup: this.onBackup, auto: this.auto, why: this.onBackup ? this.why : null,
-      ws: !!this.wsOk, wsMs: this.wsOk ? this.wsMs ?? null : null, restMs: this.restMs == null ? null : Math.round(this.restMs),
+      ws: !!this.wsOk, wsMs: this.wsOk ? this.wsMs ?? null : null, restMs: this.restMs == null ? null : Math.round(this.restMs), restAge: this.restAt ? Date.now() - this.restAt : null,
       slow: this.restMs != null && this.restMs >= SLOW_MS, height: this.tip?.height ?? null };
   }
   // La altura del otro servidor (el respaldo, o el principal si se está en el respaldo), para saber

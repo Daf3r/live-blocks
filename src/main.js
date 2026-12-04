@@ -416,7 +416,7 @@ function cfgState() {
   const what = h.why === 'lento' ? 'va lento' : 'no responde';
   if (h.state === 'ok' && h.onBackup) set('st-now', 'warn', 'Por el respaldo', h.why === 'a mano' ? '' : `${subject.toLowerCase()} ${what}`);
   else set('st-now', { ok: 'ok', degraded: 'warn', error: 'ko' }[h.state] || '', { ok: gotData ? '● En vivo' : 'Conectando…', degraded: 'Conexión parcial', error: 'Sin conexión' }[h.state] || 'Conectando…');
-  set('st-lat', h.slow ? 'warn' : '', h.restMs == null ? '—' : `${nf.format(h.restMs)} ms`, h.slow ? 'lento' : '');
+  set('st-lat', h.slow || lag ? 'warn' : '', h.restMs == null ? '—' : `${nf.format(h.restMs)} ms`, h.slow || lag ? 'lento' : '');
   set('st-ws', h.ws ? '' : 'warn', h.ws ? '✓ en vivo' : '✗ reconectando', h.ws && h.wsMs != null ? `${nf.format(h.wsMs)} ms` : '');
   // Con qué se compara la altura: estando en el respaldo, con el principal (el tuyo: se le pregunta
   // sin más). Con el principal en uso, al respaldo solo se le pregunta si lo pides («Comparar»);
@@ -581,14 +581,14 @@ scene.historyTarget = id => {
 };
 
 // ---------- conexión ----------
-let errTimer, kioskT = 0, connState = 'connecting', gotData = false, lastStatus = null;
+let errTimer, kioskT = 0, connState = 'connecting', gotData = false, lastStatus = null, lag = false, lagSaid = 0;
 const onStatus = s => {
   connState = s.state; advisor?.update();
   const dot = $('dot');
   // verde solo con conexión viva Y algún dato real en pantalla; hasta entonces, a la espera
-  dot.className = 'dot ' + ({ ok: gotData ? 'on' : 'wait', degraded: 'warn', error: 'err' }[s.state] || 'wait') + (src.onBackup ? ' bk' : '');
+  dot.className = 'dot ' + ({ ok: gotData ? (lag ? 'lag' : 'on') : 'wait', degraded: 'warn', error: 'err' }[s.state] || 'wait') + (src.onBackup ? ' bk' : '');
   lastStatus = s;
-  const txt = { ok: !gotData ? 'Conectando…' : src.onBackup ? `En vivo por el respaldo (${hostTxt()})` : 'En vivo · tick tock', degraded: 'Conexión a medias: insistiendo…', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
+  const txt = lag && s.state === 'ok' && gotData ? `Conectado, pero ${src.onBackup ? 'el respaldo' : subject.toLowerCase()} responde despacio (${nf.format(src.health().restMs)} ms)` : { ok: !gotData ? 'Conectando…' : src.onBackup ? `En vivo por el respaldo (${hostTxt()})` : 'En vivo · tick tock', degraded: 'Conexión a medias: insistiendo…', error: 'Sin conexión', connecting: 'Conectando…' }[s.state];
   dot.title = s.error ? `${txt} · ${s.error}` : txt;
   dot.setAttribute('aria-label', dot.title);
   clearTimeout(errTimer);
@@ -623,6 +623,19 @@ function showBanner(s) {
     if (kLock) kioskT = setTimeout(() => { if (kLock && !b.hidden) src.retryNow(); }, 60000);   // nadie va a pulsar «Reintentar»
 }
 src.on('status', onStatus);
+// Servidor que responde pero despacio: el punto de la cabecera pasa a ámbar parpadeante (con la cifra en
+// su título y en ⚙), sin esperar a que sea tan lento como para pasar al respaldo. Entra a 2 s y sale a 1,2 s
+// (para que no parpadee), y solo con una medida reciente: la media se renueva con cada petición ligera.
+function lagTick() {
+  if (demo || document.hidden || !lastStatus) return;
+  const h = src.health(), ms = h.restMs;
+  const on = h.state === 'ok' && ms != null && h.restAge != null && h.restAge < 150000 && (lag ? ms >= 1200 : ms >= 2000);
+  if (on === lag) return;
+  lag = on; onStatus(lastStatus);
+  if (cfg.open) cfgState();
+  if (on && Date.now() - lagSaid > 600000) { lagSaid = Date.now(); note(`${subject} responde despacio (${nf.format(ms)} ms)`); }
+}
+setInterval(lagTick, 5000);
 $('banner').addEventListener('click', ev => {
   const a = ev.target.closest('[data-a]')?.dataset.a;
   if (a === 'retry') {                               // sin recargar: sin red, la página se quedaría en blanco

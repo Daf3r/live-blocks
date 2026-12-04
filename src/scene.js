@@ -1364,8 +1364,9 @@ export class Scene {
       for (let i = 0; i < bevels.length; i += 3) { const b = Math.max(1, Math.min(6, bevels[i + 2] >> 4)); c.fillRect(bevels[i], bevels[i + 1] + bevels[i + 2] - b, bevels[i + 2], b); c.fillRect(bevels[i] + bevels[i + 2] - b, bevels[i + 1], b, bevels[i + 2]); }
     }
     if (lines) {
-      c.globalAlpha = 0.45; c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath();
-      for (let i = 0; i < lines.length; i += 3) c.rect(lines[i] + 0.5, lines[i + 1] + 0.5, lines[i + 2] - 1, lines[i + 2] - 1);
+      const lw = Math.min(3, Math.max(1, Math.round(Z.z / 3))), hl = lw / 2;      // con lupa, el contorno crece con ella: si no, se pierde en cuadrados grandes
+      c.globalAlpha = 0.85; c.strokeStyle = '#fff'; c.lineWidth = lw; c.beginPath();
+      for (let i = 0; i < lines.length; i += 3) c.rect(lines[i] + hl, lines[i + 1] + hl, lines[i + 2] - lw, lines[i + 2] - lw);
       c.stroke();
     }
     c.globalAlpha = 1;

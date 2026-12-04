@@ -80,6 +80,7 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .dot.on{background:var(--ok);animation:beat 2.4s infinite}
 .dot.wait{background:#6b5a3a;animation:blink 1.6s ease-in-out infinite}      /* a la espera del primer dato: ni gris muerto ni verde */
 .dot.warn{background:var(--or)}
+.dot.lag{background:var(--amb);animation:blink 1.6s ease-in-out infinite}      /* responde, pero despacio */
 .dot.err{background:var(--err);box-shadow:0 0 0 3px rgba(255,90,79,.22)}
 .dot.bk.on,.dot.bk.warn{background:var(--amb)}
 @keyframes beat{0%{box-shadow:0 0 0 0 rgba(70,212,131,.5)}70%,100%{box-shadow:0 0 0 8px rgba(70,212,131,0)}}
