@@ -3,12 +3,11 @@
 // Casi todo sale de lo que la página ya tiene (bloques recientes y lo que trae el WebSocket). Lo único
 // que se pide, una vez por carga y solo al abrir esta vista, es el histórico de la semana
 // (/api/v1/statistics/1w) para «¿está barato?»; si el servidor no lo da, esa parte no aparece.
-import { nf, fix, fmtRate, HALVING, subsidy } from './format.js';
+import { nf, fix, fmtRate, HALVING, subsidy, fmtDayMonth } from './format.js';
 import { cheapness, pace, epochs } from './calc.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-const dayFmt = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
 const btc = v => fix(v / 1e8, 4).replace(/0+$/, '').replace(/,$/, '');
 const VERDICT = { barato: ['BARATO', 'Suele ser buen momento para consolidar o mover sin prisa.'], normal: ['NORMAL', ''], caro: ['CARO', 'Si no corre prisa, quizá compense esperar.'], estable: ['COMO SIEMPRE', 'Lleva así casi todo el periodo.'] };
 
@@ -93,7 +92,7 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
       ui.dr.style.setProperty('--p', (D.progressPercent ?? E.diffPct * 100).toFixed(1));
       ui.dv.textContent = `${D.change >= 0 ? '+' : '−'}${fix(Math.abs(D.change), 1)} %`; ui.dv.className = 'pu-v num ' + (D.change >= 0 ? 'up' : 'dn');
       const left = D.remainingBlocks, when = D.estimatedRetargetDate > Date.now() ? new Date(D.estimatedRetargetDate) : null;
-      ui.dt.textContent = `en ${nf.format(left)} bloques` + (when ? ` · ≈ ${dayFmt.format(when)}` : '');
+      ui.dt.textContent = `en ${nf.format(left)} bloques` + (when ? ` · ≈ ${fmtDayMonth(when)}` : '');
       ui.dn.textContent = `Estimación · media de la época: ${mmss(D.timeAvg / 1000)} por bloque`;
     }
     // --- halving ---

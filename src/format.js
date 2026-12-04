@@ -17,8 +17,19 @@ export function ago(ts) {
 }
 // Cronómetro desde el último bloque (m:ss); pasadas 3 h deja de ser un cronómetro: «hace 5 h».
 export const clock = ts => { const s = Math.max(0, Math.floor(Date.now() / 1000 - ts)); return s >= 10800 ? ago(ts) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const dateFmt = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
-export const fmtDate = ts => dateFmt.format(new Date(ts * 1000));
+// Fechas y horas: en la hora local o, si se elige (lb.utc), en UTC y diciéndolo. «hace N min» no cambia.
+let utc = false;
+export const setUtc = on => { utc = !!on; };
+export const isUtc = () => utc;
+const mk = o => [new Intl.DateTimeFormat('es', o), new Intl.DateTimeFormat('es', { ...o, timeZone: 'UTC' })];
+const F = { date: mk({ dateStyle: 'medium', timeStyle: 'short' }), short: mk({ day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), day: mk({ dateStyle: 'medium' }),
+  dm: mk({ day: 'numeric', month: 'short' }), hm: mk({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) };
+const fmt = (k, d, tag = true) => F[k][utc ? 1 : 0].format(d) + (utc && tag ? ' UTC' : '');
+export const fmtDate = ts => fmt('date', new Date(ts * 1000));
+export const fmtShort = ts => fmt('short', new Date(ts * 1000));            // «3 dic, 14:05»
+export const fmtDay = ts => fmt('day', new Date(ts * 1000), false);         // solo el día: sin etiqueta
+export const fmtDayMonth = d => fmt('dm', d, false);
+export const fmtHM = (d, tag = false) => fmt('hm', d, tag);                 // «14:05»
 
 // Halving: puro protocolo (210 000 bloques por era), nada inventado.
 export const HALVING = 210_000;

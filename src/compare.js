@@ -3,7 +3,7 @@
 // cuando tú lo pides (botón, flechas o escribir su altura), se hace UNA petición por sus cifras; su
 // mosaico es otra descarga aparte y también se pide con un botón. Las diferencias van escritas,
 // no solo coloreadas. Los textos del servidor entran por textContent.
-import { nf, fix, fmtRate, fmtBTC, fmtVsize, subsidy } from './format.js';
+import { nf, fix, fmtRate, fmtBTC, fmtVsize, subsidy, fmtShort, fmtDay } from './format.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const btn = (cls, text, title, run) => { const b = el('button', cls, text); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = run; return b; };
@@ -11,8 +11,7 @@ const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').sl
 const num = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 const H = h => '#' + nf.format(h);
 // fecha corta: «4 dic, 8:03»; de otro año, solo el día («4 dic 2024»)
-const dShort = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), dOld = new Intl.DateTimeFormat('es', { dateStyle: 'medium' });
-const when = ts => { const d = new Date(ts * 1000); return (d.getFullYear() === new Date().getFullYear() ? dShort : dOld).format(d); };
+const when = ts => (new Date(ts * 1000).getFullYear() === new Date().getFullYear() ? fmtShort(ts) : fmtDay(ts));
 
 // Las cifras de un bloque que se comparan (null: el servidor no la da).
 function facts(m) {

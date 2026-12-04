@@ -600,10 +600,11 @@ button.tl-i:focus-visible{box-shadow:inset 0 0 0 1.5px var(--or)}
 .tl-del{flex:0 0 32px;height:32px;border:0;border-radius:8px;background:none;color:var(--mute);font-size:18px;line-height:1}
 .tl-del:hover,.tl-del:focus-visible{color:var(--err);background:rgba(255,90,79,.1);outline:none}
 .tl-empty{color:var(--mute);font-size:12px;padding:4px 8px 6px}
+.pf-n{color:var(--mute);font-size:11.5px;line-height:1.4;padding:0 8px 10px}
 /* Resaltar por rasgo (Herramientas → Ver) */
 .pk-tip{color:var(--dim);font-size:12.5px;line-height:1.45;padding:8px 8px 0}
 .pk-sum{font:11.5px var(--mono);color:var(--mute);padding:6px 8px 0}.pk-sum[hidden]{display:none}
-.pk .fw-acts{padding:0 8px}
+.pk .fw-acts,.pf .fw-acts{padding:0 8px}.pf .fw-acts{margin:2px 0 8px}
 /* elección entre opciones (segmentos) */
 /* asesor de fee (subvista del menú) */
 /* «Pulso de la red»: cinco datos que se leen de un vistazo (cifra grande, una línea, un dibujo) */
@@ -1390,6 +1391,20 @@ html.light main::after{content:"";position:absolute;inset:0;z-index:1;pointer-ev
   html.light,html.light main :is(.txv,.tlp,.rep,#tip,#note,#guide){--dim:#39342c;--mute:#48423a;--line:#a59d8e;--line2:#6e675a;--faint:#48423a}
   html.light main{--dim:#d6d0c4;--mute:#bdb7ab;--line:#3c3c44;--line2:#6a6a74}
 }
+
+/* ---------- alto contraste propio (Preferencias → Contraste: Alto, lb.contrast) ----------
+   Lo mismo que con prefers-contrast:more y un paso más: bordes de 2 px en lo que flota, foco grueso
+   y, en la escena, cada tx con su contorno (scene.outline). Textos secundarios a 7:1 o más. */
+html.hc{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
+html.hc :focus-visible{outline-width:3px}
+html.hc :is(#cfg-ver,.tl-b){color:var(--mute)}
+html.hc :is(dialog,.txv,.tlp,.rep,.rec,#note,#toast,#tip,#guide,.q-rec,.q-act){border-color:var(--fg);border-width:2px}html.hc dialog{border-top-color:var(--or)}
+html.hc :is(.watch,body>header,body>footer){border-color:var(--line2)}
+html.hc .txv-b{-webkit-mask-image:none;mask-image:none}
+html.hc ::placeholder{color:var(--dim);opacity:1}
+html.hc :is(.sgc,.tl-t,.fw-a,#search input,#tools-btn,#settings,.blk){border-color:var(--line2)}
+html.hc.light,html.hc.light main :is(.txv,.tlp,.rep,#tip,#note,#guide){--dim:#2b2721;--mute:#3a352e;--line:#8f8778;--line2:#57514a;--faint:#3a352e}
+html.hc.light main{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
 
 /* ---------- colores forzados (alto contraste del sistema) ----------
    El sistema impone fondo, texto y bordes. La escena es un gráfico y sus colores son el dato:

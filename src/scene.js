@@ -44,7 +44,7 @@ export class Scene {
     this.flight = null;           // coreografía en curso {t0, end, kind}
     this.projMode = false;        // ¿tenemos el próximo bloque proyectado del servidor?
     this.feeHint = null;          // respaldo: fee mínimo del próximo bloque (mempool-blocks)
-    this.bandMin = 0; this.pick = null;
+    this.bandMin = 0; this.pick = null; this.eco = false; this.outline = false;
     this.queue = [];              // txs de /recent esperando a ver si llegan por la proyección
     this.newbies = [];            // txs nuevas a la espera del próximo lote (aún sin hueco)
     this.goners = [];             // las que ya no están en el mempool: se disuelven en el próximo lote
@@ -1037,6 +1037,7 @@ export class Scene {
   // ---------- bucle ----------
   frame(now) {
     requestAnimationFrame(this.loop);
+    if (this.eco && now - this.last < 30) return;      // ahorro de energía: la mitad de fotogramas (30 por segundo)
     const raw = now - this.last, dt = Math.min(0.05, Math.max(0, raw / 1000));
     this.last = now;
     if (document.hidden) return;
@@ -1099,7 +1100,7 @@ export class Scene {
     if (this.fGlow > 0) this.fGlow = Math.max(0, this.fGlow - dt * 0.9);
     // una luz lenta recorre la línea del corte cada pocos segundos; entre pasada y pasada no se repinta nada
     if (this.fLight) { if (now - this.fLight > 2600 || !this.frontier) { this.fLight = 0; this.fRest = now; } }
-    else if (this.frontier && !this.flight && !reduceMotion.matches && now - (this.fRest || 0) > 6500) this.fLight = now;
+    else if (this.frontier && !this.flight && !reduceMotion.matches && !this.eco && now - (this.fRest || 0) > 6500) this.fLight = now;
 
     // velo del resaltado: entra tras una pausa corta sobre la misma zona y sale al apartar el puntero
     const hE = this.hoverEnt || this.selEnt, hT = hE && !this.flight && (this.hv > 0 || now - this.hovAt > 450) ? 1 : 0;
@@ -1165,8 +1166,8 @@ export class Scene {
   // skipFlying: true = sin las que vuelan desde el mempool; 2 = sin ninguna que aún no haya
   // llegado (tampoco las que se «imprimen»). flat = sin destello (para la capa cacheada).
   renderEnts(c, arr, only, skipFlying, skipMoving, flat) {
-    const d = this.dpr, B = this.band, K = this.pick;
-    let col = null, alpha = -1, flashes = null, bevels = null;
+    const d = this.dpr, B = this.band, K = this.pick, O = this.outline;
+    let col = null, alpha = -1, flashes = null, bevels = null, lines = null;
     for (let i = 0; i < arr.length; i++) {
       const e = arr[i];
       if ((only && e.where !== only) || !e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || (skipFlying && e.fl && (skipFlying === 2 || !e.fl.mat))
@@ -1178,7 +1179,8 @@ export class Scene {
       const h = e.s / 2, x0 = Math.round((e.x - h) * d), y0 = Math.round((e.y - h) * d);
       const w = Math.round((e.x + h) * d) - x0, g = e.s * d > 3.6 ? 1 : 0;
       c.fillRect(x0, y0, Math.max(1, w - g), Math.max(1, w - g));
-      if (w >= 12 && !off && a > 0.6) (bevels ||= []).push(x0, y0, w - g);        // (las apagadas de la cola, sin relieve)
+      if (w >= 12 && !off && a > 0.6) (bevels ||= []).push(x0, y0, w - g);
+      if (O && w >= 9 && !off && a > 0.6) (lines ||= []).push(x0, y0, w - g);        // (las apagadas de la cola, sin relieve)
       if (e.flash > 0.02 && !flat) (flashes ||= []).push(e);
     }
     if (bevels) {                       // canto superior iluminado en los cuadrados grandes
@@ -1186,6 +1188,12 @@ export class Scene {
       for (let i = 0; i < bevels.length; i += 3) { const b = Math.max(1, bevels[i + 2] >> 4); c.fillRect(bevels[i], bevels[i + 1], bevels[i + 2], b); c.fillRect(bevels[i], bevels[i + 1], b, bevels[i + 2]); }
       c.globalAlpha = 0.25; c.fillStyle = '#000';
       for (let i = 0; i < bevels.length; i += 3) { const b = Math.max(1, bevels[i + 2] >> 4); c.fillRect(bevels[i], bevels[i + 1] + bevels[i + 2] - b, bevels[i + 2], b); c.fillRect(bevels[i] + bevels[i + 2] - b, bevels[i + 1], b, bevels[i + 2]); }
+    }
+    if (lines) {                        // alto contraste: cada tx con su contorno claro
+      c.globalAlpha = 0.45; c.strokeStyle = '#fff'; c.lineWidth = 1;
+      c.beginPath();
+      for (let i = 0; i < lines.length; i += 3) c.rect(lines[i] + 0.5, lines[i + 1] + 0.5, lines[i + 2] - 1, lines[i + 2] - 1);
+      c.stroke();
     }
     if (flashes) {
       let fc = null;
@@ -1723,6 +1731,7 @@ export class Scene {
   setBand(b) { this.band = b; this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true; }
   // Rasgo resaltado (fn(e) → bool, o null): las que no lo cumplen se atenúan, igual que con el tramo.
   setPick(fn) { this.pick = fn; this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true; }
+  setOutline(on) { this.outline = !!on; this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true; }
   repick() { if (this.pick) { this.layers.pool.valid = this.layers.block.valid = false; this.dirty = true; } }
   pickStats(fn) {
     let n = 0, vs = 0, nb = 0, flags = false;

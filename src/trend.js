@@ -2,13 +2,13 @@
 // histórico (/api/v1/statistics/2h y /24h, como las instancias de mempool) se dibuja el suyo; si no
 // lo da, lo que esta página ha ido viendo desde que se abrió, y se dice. Solo se pide al abrir el
 // panel o cambiar de periodo (y como mucho una vez por minuto); cerrado no pide nada.
-import { nf, fix } from './format.js';
+import { nf, fix, fmtHM } from './format.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const RANGES = { '2h': 7200, '24h': 86400 };
 const STEP = 30, KEEP = 86400 / STEP, FRESH = 60000;         // muestra propia cada 30 s, 24 h como mucho
 const mvb = v => fix(v / 1e6, v >= 1e7 ? 1 : 2);
-const hhmm = t => { const d = new Date(t * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const hhmm = t => fmtHM(new Date(t * 1000));
 
 // src.fetchStats(range) → [{ t, vsize, count, rate }] o null · demo: sin servidor, solo la sesión
 export function createTrend({ tools, src, demo }) {

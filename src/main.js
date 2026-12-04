@@ -23,7 +23,7 @@ import { poolIndex } from './calc.js';
 import { createVideo } from './video.js';
 import { createSound } from './sound.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
-import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl } from './format.js';
+import { VERSION, nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
 
 const $ = id => document.getElementById(id);
 // Nodo con clase y texto. Las cadenas que vienen del servidor o de la URL (pool, errores, host,
@@ -786,10 +786,52 @@ const recentVs = [], feedQ = [];
 let feedTimer = 0, grp = null;
 // Cometas (scene.maybeComet): una tx real que entra pagando muchísimo o enorme cruza el mempool con
 // una estela y una nota. En la demo no hay (no son txs reales); con la pantalla bloqueada, tampoco.
+// Preferencias (Herramientas → Ajustes → Preferencias). Cada clave solo existe si se enciende.
+// · Ahorro de energía (lb.eco): la escena a 30 fotogramas por segundo, sin la luz del corte ni cometas.
+//   Se enciende solo si el navegador pide ahorrar datos (Save-Data o prefers-reduced-data).
+// · Hora (lb.utc): fechas y horas en UTC en vez de en la hora local.
+// · Contraste (lb.contrast): bordes y textos más marcados y cada tx con su contorno.
+const ecoAuto = navigator.connection?.saveData === true || matchMedia('(prefers-reduced-data: reduce)').matches;
+let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') === '1';
+setUtc(store.get('lb.utc') === '1');
+const applyPrefs = () => { scene.eco = eco; scene.setOutline(hc); document.documentElement.classList.toggle('hc', hc); };
+function setEco(on) { if (!on && ecoAuto) { note('Tu navegador pide ahorrar datos: se queda encendido.'); return; } eco = !!on; if (eco) store.set('lb.eco', '1'); else store.del('lb.eco'); applyPrefs(); syncComets(); }
+function setHc(on) { hc = !!on; if (hc) store.set('lb.contrast', '1'); else store.del('lb.contrast'); applyPrefs(); }
+function setZone(on) {
+  setUtc(on); if (on) store.set('lb.utc', '1'); else store.del('lb.utc');
+  renderHistory(); kTick();
+  document.querySelectorAll('.ago[data-ts]').forEach(n => { if (n.title) n.title = fmtDate(+n.dataset.ts); });
+}
+// la subvista: las mismas tres elecciones, con una línea que dice qué hace cada una
+function prefsView() {
+  const box = el('div', 'pf'), diag = el('button', 'fw-a', 'Copiar diagnóstico');
+  diag.type = 'button'; diag.title = 'Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda'; diag.onclick = copyDiag;
+  const draw = () => box.replaceChildren(...prefItems().flatMap(it => {
+    const row = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', it.label);
+    it.options.forEach((o, k) => { const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on)); b.dataset.k = it.label + k;
+      b.onclick = () => { o.run(); draw(); box.querySelector(`[data-k="${it.label + k}"]`)?.focus(); }; seg.append(b); });
+    row.append(el('span', 'tl-l', it.label), seg);
+    return [row, el('p', 'pf-n', it.options[1].title + '.')];
+  }), el('div', 'fw-acts', null, diag));
+  draw();
+  return box;
+}
+const prefItems = () => [
+  { label: 'Ahorro de energía', options: [
+    { label: 'No', on: !eco, run: () => setEco(false) },
+    { label: 'Sí', on: eco, run: () => setEco(true), title: 'La escena a 30 fotogramas por segundo, sin la luz del corte ni cometas' + (ecoAuto ? '. Encendido porque tu navegador pide ahorrar datos' : '') }] },
+  { label: 'Hora', options: [
+    { label: 'Local', on: !isUtc(), run: () => setZone(false) },
+    { label: 'UTC', on: isUtc(), run: () => setZone(true), title: 'Fechas y horas en UTC. Las imágenes para compartir van siempre en UTC' }] },
+  { label: 'Contraste', options: [
+    { label: 'Normal', on: !hc, run: () => setHc(false) },
+    { label: 'Alto', on: hc, run: () => setHc(true), title: 'Textos y bordes más marcados y cada tx con su contorno' }] },
+];
 let comets = store.get('lb.comets') !== '0';
-const syncComets = () => { scene.comets = comets && !demo && !kLock; };
+const syncComets = () => { scene.comets = comets && !demo && !kLock && !eco; };
 function setComets(on) { comets = !!on; if (comets) store.del('lb.comets'); else store.set('lb.comets', '0'); syncComets(); }
-syncComets();
+syncComets(); applyPrefs();
 scene.onComet = (e, why, med) => {
   if (kLock || document.hidden) return;
   sound.play('comet');
@@ -1182,7 +1224,7 @@ function blockLabel(meta, o = {}) {
     const bits = [];
     if (pool && drop < 1) { const b = el('button', 'pool', pool); b.type = 'button'; b.title = 'Resaltar sus bloques recientes'; b.setAttribute('aria-pressed', String(hlPool === pool)); b.onclick = () => setPool(pool); b.dataset.p = poolIndex(pool); bits.push(b); }
     if (n) bits.push(el('span', '', null, num = el('span', 'num', nf.format(Math.round(n * k))), n === 1 ? ' tx' : ' txs'));
-    if (meta.timestamp) { const a = el('span', 'ago', ago(meta.timestamp)); a.dataset.ts = +meta.timestamp || 0; bits.push(a); }
+    if (meta.timestamp) { const a = el('span', 'ago', ago(meta.timestamp)); a.dataset.ts = +meta.timestamp || 0; a.title = fmtDate(meta.timestamp); bits.push(a); }
     if (o.loading) bits.push(el('span', 'loading', '…'));
     sub.replaceChildren(...bits.flatMap((b, i) => { b.classList.add('bit'); return i ? [el('i', 'sep', '·'), b] : [b]; }));
   };
@@ -2135,10 +2177,12 @@ tools = createTools({
         { label: 'No', on: !watch.notify.on, run: () => watch.notify.set(false) },
         { label: 'Sí', on: watch.notify.on, title: 'Una notificación del navegador cuando se confirme una tx que sigues, solo si la pestaña no está a la vista',
           run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.blocked ? 'El navegador tiene bloqueadas las notificaciones de esta página.' : 'Sin permiso, sin aviso.'); }) }] },
+      { label: 'Preferencias', note: 'energía · hora · contraste', keep: true, run: () => tools.show('Preferencias', prefsView()) },
+      ...prefItems().map(it => ({ ...it, deep: true })),
       { label: 'Servidores', note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: 'Cómo leerlo', kbd: '?', run: () => showGuide(true) },
       hasKeys.matches && { label: 'Atajos de teclado', keep: true, run: () => tools.show('Atajos de teclado', keysView()) },
-      { label: 'Copiar diagnóstico', note: 'sin datos personales', run: copyDiag },
+      { label: 'Copiar diagnóstico', note: 'sin datos personales', deep: true, run: copyDiag },      // en Preferencias (y en el filtro)
       !demo && !kLock && { label: 'Copia de seguridad', options: [
         { label: 'Guardar', act: true, run: backupSave, title: 'Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)' },
         { label: 'Restaurar…', act: true, run: backupLoad, title: 'Elige un archivo de copia de live-blocks' }] },
@@ -2176,7 +2220,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
@@ -2229,7 +2273,7 @@ let kIdleT = 0, kFootT = 0, kHoldT = 0, kTickT = 0, kNoteT = 0, kSwapT = 0, kHx 
 let kFootAt = -1e9;                                          // el toque que hace salir el pie no pulsa lo que aparece debajo del dedo
 document.querySelector('body>footer').addEventListener('click', ev => { if (kiosk && performance.now() - kFootAt < 500) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 let kAttT = 0, kAttEndT = 0, kAttN = 0, kAttOn = null;       // paseo: temporizadores, turno y lo que está enseñando
-const kTick = () => { const d = new Date(); setText(kClock, `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
+function kTick() { setText(kClock, fmtHM(new Date(), true)); }
 const canHover = matchMedia('(hover: hover)');
 const kBusy = () => !kLock && (txv.isOpen || tools.isOpen || cfg.open || shot.isOpen || report.isOpen && kAttOn !== 'rep' || !guide.hidden
   || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || canHover.matches && !!document.querySelector('body>header:hover,body>footer:hover'));   // en táctil «:hover» se queda pegado al último toque
