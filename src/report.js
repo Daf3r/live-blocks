@@ -92,7 +92,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     }
     if (med != null) rows.push(row(T`Fee mediana`, `~${fmtRate(med)} sat/vB`, range.length > 1 ? el('small', '', T`de ${fmtRate(range[0])} a ${fmtRate(range[range.length - 1])}`) : ''));
     const opr = opReturnShare(meta.thumb?.ordered);      // de las marcas que ya llegaron con el bloque: sin pedir nada
-    if (opr) rows.push(row('OP_RETURN', T`${nf.format(opr.n)} txs`, el('small', '', T`${fix(opr.pct, opr.pct >= 10 || !opr.n ? 0 : 1)} % de las txs, sin la coinbase`)));
+    if (opr) rows.push(row('OP_RETURN', T`${nf.format(opr.n)} txs`, el('small', '', T`${fix(opr.pct, opr.pct >= 10 || !opr.n ? 0 : 1)} % de las txs, sin coinbase`)));
     const hs = hitos?.(meta) || [];
     if (hs.length) rows.push(el('div', 'r hito', null, el('dt', '', hs.length > 1 ? T`◆ Hitos` : T`◆ Hito`), el('dd', '', null, ...hs.map(h => el('span', '', h)))));
     // las tres más grandes (por vbytes), sin la coinbase: salen de la maqueta, cuando ya está

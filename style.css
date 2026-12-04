@@ -1289,6 +1289,8 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   #guide{left:10px;right:10px;top:78px;bottom:auto;width:auto}#guide .keys{display:none}
   .rep{left:10px;right:10px;top:78px;bottom:auto;width:auto;max-height:calc(100% - 88px)}.rep .x{width:40px;height:40px}
   @media (max-height:600px){#guide{top:46px;padding-top:9px;padding-bottom:8px}#guide ul{gap:6px}}      /* pantalla muy baja: sube sobre la fila «ENTRANDO» */
+  /* y el informe ocupa todo el alto de la escena (los rótulos del mempool quedan debajo, como al comparar) */
+  @media (max-height:700px){.rep{top:8px;max-height:calc(100% - 16px)}main:has(.rep:not([hidden])) .plabel{visibility:hidden}}
   .queue{display:none}
   /* la vista de transacción es una hoja que sube desde abajo; lo de detrás se atenúa */
   .txv,.txv.left{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:88dvh;z-index:12;border-radius:18px 18px 0 0;border-bottom:0;

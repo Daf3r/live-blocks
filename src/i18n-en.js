@@ -652,7 +652,7 @@ export default {
   '{} de los últimos {}': '{0} of the last {1}',
   'subsidio {} + fees {}': 'subsidy {0} + fees {1}',
   'de {} a {}': 'from {0} to {1}',
-  '{} % de las txs, sin la coinbase': '{0} % of txs, excl. coinbase',
+  '{} % de las txs, sin coinbase': '{0} % of txs, excl. coinbase',
   '◆ Hitos': '◆ Milestones',
   '◆ Hito': '◆ Milestone',
   'Abrir la transacción': 'Open the transaction',
