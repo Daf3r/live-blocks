@@ -21,6 +21,7 @@ export class Emitter {
 }
 
 import { cutFromVsizes, poolShare } from './calc.js';
+import { T } from './i18n.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STALE_MS = 60000;             // sin un solo mensaje (ni pong) en este tiempo, el WebSocket se da por colgado
@@ -49,7 +50,7 @@ const TX_TTL = 20000, TX_TTL_OK = 600000;   // caché en memoria de txs: breve s
 const TX_KEEP = 48;                 // …y acotada
 const MAX_IO = 20000;               // entradas o salidas de una tx
 const cap = (list, max) => (Array.isArray(list) ? (list.length > max ? list.slice(0, max) : list) : []);
-const badFormat = path => Object.assign(new Error(`respuesta no válida en ${path} (¿es una API de mempool?)`), { kind: 'format' });
+const badFormat = path => Object.assign(new Error(T`respuesta no válida en ${path} (¿es una API de mempool?)`), { kind: 'format' });
 
 // Las txs llegan como objetos o (instancias recientes) como arrays comprimidos:
 // [txid, fee, vsize, value, rate, flags, time, …]. Devuelve null si no hay txid.
@@ -60,7 +61,7 @@ export const TXID = /^[0-9a-f]{64}$/;
 // que aquí nunca queda ninguno. quién: 'main' (principal), 'backup' (respaldo), 'beyond' («Mirar
 // más allá») o 'test' («Probar conexión»).
 const asked = new Map();
-const shape = p => String(p).split('?')[0].replace(/\/address\/[^/]+/, '/address/:dirección').replace(/[0-9a-f]{64}/gi, ':id').replace(/\/\d+(?=\/|$)/g, '/:n').slice(0, 60);
+const shape = p => String(p).split('?')[0].replace(/\/address\/[^/]+/, T`/address/:dirección`).replace(/[0-9a-f]{64}/gi, ':id').replace(/\/\d+(?=\/|$)/g, '/:n').slice(0, 60);
 function noted(who, path) { const k = who + ' ' + shape(path); if (asked.size < 200 || asked.has(k)) asked.set(k, (asked.get(k) || 0) + 1); }
 export const requestLog = () => [...asked].map(([k, n]) => ({ who: k.slice(0, k.indexOf(' ')), path: k.slice(k.indexOf(' ') + 1), n }));
 export function normTx(t) {
@@ -184,7 +185,7 @@ export class MempoolSource extends Emitter {
   async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http, stop = null) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
-    const late = () => Object.assign(new Error(`sin respuesta en ${ms / 1000} s (${path})`), stop?.aborted ? { kind: 'network', stopped: true } : { kind: 'network', late: true });
+    const late = () => Object.assign(new Error(T`sin respuesta en ${ms / 1000} s (${path})`), stop?.aborted ? { kind: 'network', stopped: true } : { kind: 'network', late: true });
     const halt = () => ctl.abort();
     if (stop?.aborted) halt(); else stop?.addEventListener('abort', halt, { once: true });
     const t0 = performance.now();
@@ -197,12 +198,12 @@ export class MempoolSource extends Emitter {
         // una página https no puede hablar con un servidor http (salvo localhost): lo bloquea el navegador
         const mixed = location.protocol === 'https:' && /^http:\/\/(?!localhost[:/]|127\.)/i.test(base + '/');
         throw Object.assign(new Error(mixed
-          ? 'el navegador bloquea un servidor http:// desde una página https:// (usa https)'
-          : 'no se pudo conectar (servidor caído, URL incorrecta o CORS bloqueado)'), { kind: 'network' });
+          ? T`el navegador bloquea un servidor http:// desde una página https:// (usa https)`
+          : T`no se pudo conectar (servidor caído, URL incorrecta o CORS bloqueado)`), { kind: 'network' });
       }
-      if (!r.ok) throw Object.assign(new Error(`el servidor respondió HTTP ${r.status} en ${path}`), { status: r.status, retryAfter: retryAfter(r) });
+      if (!r.ok) throw Object.assign(new Error(T`el servidor respondió HTTP ${r.status} en ${path}`), { status: r.status, retryAfter: retryAfter(r) });
       if (base === this.http && LIGHT.test(path)) this.#took(performance.now() - t0);
-      const big = () => Object.assign(new Error(`respuesta demasiado grande en ${path}`), { kind: 'format' });
+      const big = () => Object.assign(new Error(T`respuesta demasiado grande en ${path}`), { kind: 'format' });
       if (+r.headers.get('content-length') > max) { ctl.abort(); throw big(); }
       try {
         const text = await limited(r, max, ctl);
@@ -420,7 +421,7 @@ export class MempoolSource extends Emitter {
       this.alive = Date.now(); got = true;
       this.retry = 0;                                 // solo una conexión que habla reinicia el backoff
       try {
-        if (typeof ev.data !== 'string' || ev.data.length > MAX_WS) throw new Error('mensaje no válido o demasiado grande');
+        if (typeof ev.data !== 'string' || ev.data.length > MAX_WS) throw new Error(T`mensaje no válido o demasiado grande`);
         this.#message(JSON.parse(ev.data));
       }
       catch (e) { if (!this.warned) { this.warned = true; console.warn('live-blocks: mensaje del WebSocket ignorado:', e.message); } }
@@ -852,7 +853,7 @@ export function parseApi(raw) {
 export async function probeServer(base) {
   const out = { ok: false, ms: null, height: null, ws: false, error: null, why: null };
   const fail = (why, error) => { out.why = why; out.error = error; return out; };
-  if (globalThis.location?.protocol === 'https:' && /^http:\/\/(?!localhost[:/]|127\.|\[::1\])/i.test(base + '/')) return fail('mixed', 'el navegador no deja hablar con http:// desde una página https://');
+  if (globalThis.location?.protocol === 'https:' && /^http:\/\/(?!localhost[:/]|127\.|\[::1\])/i.test(base + '/')) return fail('mixed', T`el navegador no deja hablar con http:// desde una página https://`);
   const get = async (path, max, opt = {}) => {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
     try {
@@ -867,15 +868,15 @@ export async function probeServer(base) {
     const t0 = performance.now();
     const h = +(await get('/api/blocks/tip/height', 32));
     out.ms = Math.round(performance.now() - t0);
-    if (!Number.isInteger(h) || h < 0) throw new Error('no parece una API de mempool');
+    if (!Number.isInteger(h) || h < 0) throw new Error(T`no parece una API de mempool`);
     out.height = h; out.ok = true;
   } catch (e) {
-    if (e.name === 'AbortError') return fail('timeout', 'sin respuesta en 8 s');
+    if (e.name === 'AbortError') return fail('timeout', T`sin respuesta en 8 s`);
     if (e.status) return fail(e.status === 401 || e.status === 403 ? 'auth' : e.status === 404 ? 'notfound' : e.status >= 500 ? 'gateway' : 'http', e.message);
     if (/^no parece/.test(e.message)) return fail('notapi', e.message);
     // ¿hay alguien? Una petición «a ciegas» (sin leer la respuesta) sí pasa aunque falte el permiso CORS
-    try { await get('/api/blocks/tip/height', 0, { mode: 'no-cors' }); return fail('cors', 'contesta, pero falta una cabecera CORS'); }
-    catch { return fail('down', 'no se pudo conectar'); }
+    try { await get('/api/blocks/tip/height', 0, { mode: 'no-cors' }); return fail('cors', T`contesta, pero falta una cabecera CORS`); }
+    catch { return fail('down', T`no se pudo conectar`); }
   }
   const ws = new Promise(res => {
     let s; const end = v => { clearTimeout(t); try { s?.close(); } catch { /* nada */ } res(v); };

@@ -4,6 +4,7 @@
 // su sitio), pero con posición fija: no ocupa hueco ni mueve nada, y se coloca midiendo el final
 // del texto del rótulo. Sin red: todo son cadenas cortas.
 import { LEARN, SPOTS } from './learn-text.js';
+import { T, tr } from './i18n.js';
 
 const GAP = 21;                                                  // el punto (≤16 px) y su aire
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -53,8 +54,8 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
   function open(d) {
     if (cur === d) return;
     close();
-    const [term, short, more] = LEARN[d.dataset.k];
-    const p2 = more ? el('p', 'lq-m', more) : null, btn = more ? el('button', 'lq-more', 'Más') : null;
+    const [term, short, more] = LEARN[d.dataset.k].map(tr);
+    const p2 = more ? el('p', 'lq-m', more) : null, btn = more ? el('button', 'lq-more', T`Más`) : null;
     // «Más»: con el puntero, su botón; con teclado, otra pulsación sobre el mismo «?»
     if (more) { p2.hidden = true; btn.type = 'button'; btn.tabIndex = -1; btn.onclick = () => { p2.hidden = false; btn.hidden = true; aim(); }; }
     pop.replaceChildren(el('b', '', term), el('p', '', short), ...(more ? [p2, btn] : []));
@@ -89,7 +90,7 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
       const home = [anchors[k]?.()].flat()[0];
       if (!home?.isConnected) continue;
       const d = el('button', 'lq', '?'); d.type = 'button'; d.dataset.k = k; d.hidden = true;
-      d.setAttribute('aria-label', `¿Qué es «${LEARN[k][0]}»?`); d.setAttribute('aria-expanded', 'false'); d.setAttribute('aria-controls', 'lq-pop');
+      d.setAttribute('aria-label', T`¿Qué es «${tr(LEARN[k][0])}»?`); d.setAttribute('aria-expanded', 'false'); d.setAttribute('aria-controls', 'lq-pop');
       // un toque abre y otro cierra; si llegaste con teclado (ya está abierto), Enter enseña el «Más»
       d.onclick = ev => { if (yieldTo(d, ev)) return; const more = cur === d && pop.querySelector('.lq-more:not([hidden])'); if (more && d.matches(':focus-visible')) more.click(); else if (cur === d) close(); else open(d); };
       d.onfocus = () => { if (d.matches(':focus-visible')) open(d); };           // con teclado, al llegar
@@ -120,10 +121,10 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
 
   // El glosario: todos los términos, cada uno con su frase (y la segunda, si la tiene)
   function glossary() {
-    const box = el('div', 'gl-w'), dl = el('dl', 'gl'), q = el('input', 'gl-q'), none = el('p', 'tl-empty', 'Ningún término con ese nombre.'), rows = [];
-    q.type = 'search'; q.placeholder = 'Filtrar términos…'; q.setAttribute('aria-label', 'Filtrar el glosario'); q.spellcheck = false; q.autocomplete = 'off';
+    const box = el('div', 'gl-w'), dl = el('dl', 'gl'), q = el('input', 'gl-q'), none = el('p', 'tl-empty', T`Ningún término con ese nombre.`), rows = [];
+    q.type = 'search'; q.placeholder = T`Filtrar términos…`; q.setAttribute('aria-label', T`Filtrar el glosario`); q.spellcheck = false; q.autocomplete = 'off';
     const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    for (const [term, short, more] of Object.values(LEARN)) {
+    for (const [term, short, more] of Object.values(LEARN).map(l => l.map(tr))) {
       const dt = el('dt', '', term), dd = el('dd', '', short);
       if (more) dd.append(el('small', '', more));
       rows.push([plain(`${term} ${short} ${more || ''}`), dt, dd]); dl.append(dt, dd);

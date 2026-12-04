@@ -9,6 +9,7 @@
 // filtrar, porque ya vive en otro panel), { label, options: [{ label,
 // on, run }] } (elección entre varias) o { label, note?, run, del, delLabel } (acción con «quitar»).
 import { icon } from './icons.js';
+import { T, N, tr } from './i18n.js';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -23,17 +24,18 @@ export function swallow(ev) {
   addEventListener('click', eat, true); addEventListener('pointerup', later, true); addEventListener('pointercancel', done, true);
 }
 
-const TABS = [['acc', 'Acciones'], ['ver', 'Ver'], ['aj', 'Ajustes']];
+const TABS = [['acc', N`Acciones`], ['ver', N`Ver`], ['aj', N`Ajustes`]];
 
 // tab: { get(), set(v) } recuerda la última pestaña (solo su nombre)
 export function createTools({ btn, groups, onOpen, tab }) {
   const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back'), top = $('tools-top');
   let opener = null, sub = null, cur = TABS.some(t => t[0] === tab?.get()) ? tab.get() : 'acc';
   const tiles = el('div', 'tl-tiles'), tabs = el('div', 'tl-tabs');
-  tiles.setAttribute('role', 'group'); tiles.setAttribute('aria-label', 'Rápido');
-  tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Secciones');
+  tiles.setAttribute('role', 'group'); tiles.setAttribute('aria-label', T`Rápido`);
+  tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', T`Secciones`);
   const tabBtn = new Map();
-  for (const [k, name] of TABS) {
+  for (const [k, name0] of TABS) {
+    const name = tr(name0);
     const b = el('button', 'tl-tab', name); b.type = 'button'; b.id = 'tl-tab-' + k; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'tools-body');
     b.onclick = () => setTab(k, true);
     tabBtn.set(k, b); tabs.append(b);
@@ -82,7 +84,7 @@ export function createTools({ btn, groups, onOpen, tab }) {
     b.onclick = () => { if (!it.keep) close(); it.run(); if (it.keep) { render(); if (!root.contains(document.activeElement)) (body.querySelector('button') || root).focus(); } done?.(); };
     if (!it.del) return b;
     const row = el('div', 'tl-row'), x = el('button', 'tl-del', '×'); x.type = 'button';
-    x.title = it.delLabel || 'Quitar'; x.setAttribute('aria-label', x.title);
+    x.title = it.delLabel || T`Quitar`; x.setAttribute('aria-label', x.title);
     x.onclick = () => { it.del(); render(); (body.querySelector('button') || filter).focus(); };
     row.append(b, x);
     return row;
@@ -109,7 +111,7 @@ export function createTools({ btn, groups, onOpen, tab }) {
       if (!items.length) sec.append(el('p', 'tl-empty', g.empty));
       out.push(sec);
     }
-    if (!out.length) out.push(el('p', 'tl-empty', 'Nada con ese nombre.'));
+    if (!out.length) out.push(el('p', 'tl-empty', T`Nada con ese nombre.`));
     body.replaceChildren(...out);
   }
 
@@ -146,7 +148,7 @@ export function createTools({ btn, groups, onOpen, tab }) {
   function home(focus = true) {
     const s = sub; sub = null; s?.onClose?.();
     root.classList.remove('see');
-    title.textContent = 'Herramientas'; back.hidden = true; filter.hidden = false;
+    title.textContent = T`Herramientas`; back.hidden = true; filter.hidden = false;
     render();
     if (focus) filter.focus();
   }

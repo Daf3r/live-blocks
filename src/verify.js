@@ -1,3 +1,4 @@
+import { T } from './i18n.js';
 // «No confíes, verifica»: comprobar un bloque en el navegador, con las cuentas de Bitcoin y sin
 // fiarse de lo que el servidor dice de él. Módulo puro (sin DOM ni red): recibe el encabezado
 // (80 bytes en hex) y la lista de txids, y hace las cuentas con crypto.subtle.
@@ -8,7 +9,7 @@
 // Lo que NO hace: validar firmas, scripts, importes ni reglas de consenso. Eso es trabajo de un nodo.
 const HEX = /^[0-9a-f]*$/;
 export const hexToBytes = hex => {
-  if (typeof hex !== 'string' || hex.length % 2 || !HEX.test(hex)) throw new Error('hex no válido');
+  if (typeof hex !== 'string' || hex.length % 2 || !HEX.test(hex)) throw new Error(T`hex no válido`);
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
   return out;
@@ -66,8 +67,8 @@ export function bitsToTarget(bits) {
 // nivel, el último se empareja consigo mismo. onStep(hechos, total) avisa cada pocos cientos de
 // hashes y, de paso, deja respirar a la página.
 export async function merkleRoot(txids, onStep) {
-  if (!Array.isArray(txids) || !txids.length) throw new Error('sin txids');
-  let level = txids.map(id => { if (typeof id !== 'string' || id.length !== 64) throw new Error('txid no válido'); return flip(hexToBytes(id)); });
+  if (!Array.isArray(txids) || !txids.length) throw new Error(T`sin txids`);
+  let level = txids.map(id => { if (typeof id !== 'string' || id.length !== 64) throw new Error(T`txid no válido`); return flip(hexToBytes(id)); });
   const total = Math.max(1, level.length - 1);
   let done = 0;
   while (level.length > 1) {
@@ -90,7 +91,7 @@ export async function verifyBlock({ id, header, txids, prevId = null, isGenesis 
   const out = { hash: { ok: null }, pow: { ok: null }, merkle: { ok: null }, prev: { ok: null } };
   const h = parseHeader(header);
   if (!h) {
-    const why = header == null ? 'sin encabezado' : 'encabezado no válido';
+    const why = header == null ? T`sin encabezado` : T`encabezado no válido`;
     for (const k in out) out[k].why = why;
     return out;
   }
@@ -100,13 +101,13 @@ export async function verifyBlock({ id, header, txids, prevId = null, isGenesis 
   // puede tener su prueba de trabajo en regla): se deja sin comprobar.
   if (!out.hash.ok) { for (const k of ['pow', 'merkle', 'prev']) out[k].why = 'encabezado ajeno'; return out; }
   const target = bitsToTarget(h.bits);
-  out.pow = target == null ? { ok: false, why: 'bits no válidos' } : { ok: BigInt('0x' + hash) <= target, zeros: hash.length - hash.replace(/^0+/, '').length };
+  out.pow = target == null ? { ok: false, why: T`bits no válidos` } : { ok: BigInt('0x' + hash) <= target, zeros: hash.length - hash.replace(/^0+/, '').length };
   if (Array.isArray(txids) && txids.length) {
     try { const root = await merkleRoot(txids, onStep); out.merkle = { ok: root === h.merkle, n: txids.length }; }
-    catch { out.merkle = { ok: false, why: 'lista de txs no válida', n: txids.length }; }
-  } else out.merkle.why = 'sin lista de txs';
+    catch { out.merkle = { ok: false, why: T`lista de txs no válida`, n: txids.length }; }
+  } else out.merkle.why = T`sin lista de txs`;
   if (isGenesis) out.prev = { ok: /^0{64}$/.test(h.prev), genesis: true };
   else if (prevId) out.prev = { ok: h.prev === prevId };
-  else out.prev = { ok: null, why: 'anterior no cargado', prev: h.prev };
+  else out.prev = { ok: null, why: T`anterior no cargado`, prev: h.prev };
   return out;
 }

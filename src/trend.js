@@ -3,6 +3,7 @@
 // lo da, lo que esta página ha ido viendo desde que se abrió, y se dice. Solo se pide al abrir el
 // panel o cambiar de periodo (y como mucho una vez por minuto); cerrado no pide nada.
 import { nf, fix, fmtHM } from './format.js';
+import { T, getLang } from './i18n.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const RANGES = { '2h': 7200, '24h': 86400 };
@@ -57,23 +58,23 @@ export function createTrend({ tools, src, demo }) {
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
     const ok = pts.length > 1;
     ui.box.classList.toggle('empty', !ok);
-    ui.msg.textContent = ok ? '' : loading ? 'Pidiendo el histórico…' : demo ? 'Se irá dibujando con la simulación.' : 'Aún no hay datos: se irá dibujando mientras tengas la página abierta.';
-    ui.srcl.textContent = loading && mine ? '' : demo ? 'Simulación: lo visto desde que abriste la página.' : mine ? 'Tu servidor no da histórico: es lo visto desde que abriste la página.' : 'Histórico de tu servidor.';
-    if (!ok) { ui.now.replaceChildren(); ui.read.textContent = ''; cv.setAttribute('aria-label', 'Mempool en el tiempo: sin datos todavía'); return; }
+    ui.msg.textContent = ok ? '' : loading ? T`Pidiendo el histórico…` : demo ? T`Se irá dibujando con la simulación.` : T`Aún no hay datos: se irá dibujando mientras tengas la página abierta.`;
+    ui.srcl.textContent = loading && mine ? '' : demo ? T`Simulación: lo visto desde que abriste la página.` : mine ? T`Tu servidor no da histórico: es lo visto desde que abriste la página.` : T`Histórico de tu servidor.`;
+    if (!ok) { ui.now.replaceChildren(); ui.read.textContent = ''; cv.setAttribute('aria-label', T`Mempool en el tiempo: sin datos todavía`); return; }
     let lo = Infinity, hi = -Infinity;
     for (const p of pts) { if (p.vsize < lo) lo = p.vsize; if (p.vsize > hi) hi = p.vsize; }
     // tramo vertical: con aire, y nunca menor que el 8 % del valor medio (lo plano se ve plano)
     const mid = (hi + lo) / 2, half = Math.max((hi - lo) * 0.62, mid * 0.04, 1), y0 = Math.max(0, mid - half), y1 = y0 + half * 2;
     g.font = '10px ui-monospace,Menlo,Consolas,monospace';
     // la escala va en un margen propio a la izquierda: los rótulos nunca pisan el trazo
-    const [t0, t1] = axis(), L = Math.ceil(Math.max(g.measureText(mvb(hi)).width, g.measureText(mvb(lo)).width)) + 10, R = W - 4, T = 8, B = H - 18;
-    const X = t => L + (t - t0) / (t1 - t0) * (R - L), Y = v => B - (v - y0) / (y1 - y0) * (B - T);
+    const [t0, t1] = axis(), L = Math.ceil(Math.max(g.measureText(mvb(hi)).width, g.measureText(mvb(lo)).width)) + 10, R = W - 4, Tp = 8, B = H - 18;
+    const X = t => L + (t - t0) / (t1 - t0) * (R - L), Y = v => B - (v - y0) / (y1 - y0) * (B - Tp);
     // rejilla: tres líneas de tiempo, rotuladas abajo
     g.fillStyle = dim; g.strokeStyle = line; g.lineWidth = 1; g.textBaseline = 'alphabetic';
     for (let i = 0; i <= 4; i++) {
       const t = t0 + (t1 - t0) * i / 4, x = Math.round(X(t)) + 0.5;
-      g.globalAlpha = 0.6; g.beginPath(); g.moveTo(x, T); g.lineTo(x, B); g.stroke(); g.globalAlpha = 1;
-      g.textAlign = i === 4 ? 'right' : 'center'; g.fillText(i === 4 ? 'ahora' : hhmm(t), x, H - 4);
+      g.globalAlpha = 0.6; g.beginPath(); g.moveTo(x, Tp); g.lineTo(x, B); g.stroke(); g.globalAlpha = 1;
+      g.textAlign = i === 4 ? 'right' : 'center'; g.fillText(i === 4 ? T`ahora` : hhmm(t), x, H - 4);
     }
     // la serie: línea y relleno suave; los huecos largos (página en segundo plano) no se unen
     const gap = ((t1 - t0) / 60) * 4;
@@ -92,7 +93,7 @@ export function createTrend({ tools, src, demo }) {
     }
     fills.push([start, prev]);
     g.strokeStyle = or; g.lineWidth = 1.6; g.lineJoin = 'round'; g.stroke();
-    const grad = g.createLinearGradient(0, T, 0, B); grad.addColorStop(0, or); grad.addColorStop(1, 'transparent');
+    const grad = g.createLinearGradient(0, Tp, 0, B); grad.addColorStop(0, or); grad.addColorStop(1, 'transparent');
     g.globalAlpha = 0.16; g.fillStyle = grad;
     for (const [a, b] of fills) {
       g.beginPath(); g.moveTo(X(a.t), B);
@@ -105,15 +106,15 @@ export function createTrend({ tools, src, demo }) {
     for (const v of Y(lo) - Y(hi) >= 13 ? [hi, lo] : [hi]) { const y = Math.round(Y(v)) + 0.5; g.fillText(mvb(v), L - 6, y); g.beginPath(); g.moveTo(L - 3, y); g.lineTo(L, y); g.stroke(); }
     g.textBaseline = 'alphabetic';
     const last = pts[pts.length - 1], sel = pick >= 0 ? pts[pick] : null, dot = sel || last;
-    if (sel) { g.strokeStyle = dim; g.beginPath(); const x = Math.round(X(sel.t)) + 0.5; g.moveTo(x, T); g.lineTo(x, B); g.stroke(); }
+    if (sel) { g.strokeStyle = dim; g.beginPath(); const x = Math.round(X(sel.t)) + 0.5; g.moveTo(x, Tp); g.lineTo(x, B); g.stroke(); }
     g.fillStyle = or; g.beginPath(); g.arc(X(dot.t), Y(dot.vsize), 3.2, 0, Math.PI * 2); g.fill();
-    ui.now.replaceChildren(el('b', 'num', mvb(last.vsize)), ' MvB en cola', el('span', '', mvb(lo) === mvb(hi) ? ' · estable' : ` · entre ${mvb(lo)} y ${mvb(hi)}`));
-    ui.read.textContent = sel ? `${hhmm(sel.t)} · ${mvb(sel.vsize)} MvB${sel.count ? ` · ${nf.format(Math.round(sel.count))} txs` : ''}${sel.rate ? ` · +${nf.format(Math.round(sel.rate))} vB/s` : ''}` : (matchMedia('(pointer:coarse)').matches ? 'Toca la gráfica para ver un momento.' : 'Pasa por la gráfica para ver un momento.');
-    cv.setAttribute('aria-label', `Mempool en las últimas ${range === '2h' ? '2 horas' : '24 horas'}: ahora ${mvb(last.vsize)} MvB; mínimo ${mvb(lo)}, máximo ${mvb(hi)}. Flechas para recorrerla.`);
+    ui.now.replaceChildren(el('b', 'num', mvb(last.vsize)), T` MvB en cola`, el('span', '', mvb(lo) === mvb(hi) ? T` · estable` : T` · entre ${mvb(lo)} y ${mvb(hi)}`));
+    ui.read.textContent = sel ? `${hhmm(sel.t)} · ${mvb(sel.vsize)} MvB${sel.count ? T` · ${nf.format(Math.round(sel.count))} txs` : ''}${sel.rate ? ` · +${nf.format(Math.round(sel.rate))} vB/s` : ''}` : (matchMedia('(pointer:coarse)').matches ? T`Toca la gráfica para ver un momento.` : T`Pasa por la gráfica para ver un momento.`);
+    cv.setAttribute('aria-label', T`Mempool en las últimas ${range === '2h' ? T`2 horas` : T`24 horas`}: ahora ${mvb(last.vsize)} MvB; mínimo ${mvb(lo)}, máximo ${mvb(hi)}. Flechas para recorrerla.`);
   }
 
   function build() {
-    const seg = el('div', 'tr-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Periodo');
+    const seg = el('div', 'tr-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T`Periodo`);
     const btns = Object.keys(RANGES).map(r => { const b = el('button', '', r === '2h' ? '2 h' : '24 h'); b.type = 'button'; b.onclick = () => { range = r; pick = -1; mark(); load().then(draw); }; seg.append(b); return [r, b]; });
     const mark = () => btns.forEach(([r, b]) => b.setAttribute('aria-pressed', String(r === range)));
     const cv = el('canvas', 'tr-cv'); cv.tabIndex = 0; cv.setAttribute('role', 'img');
@@ -151,11 +152,11 @@ export function createTrend({ tools, src, demo }) {
     if (m.length < 2 || m[m.length - 1].t - m[0].t < 240) return false;      // menos de 4 min no es una tendencia
     if (!box.firstChild) box.append(el('small', '', ''), el('canvas'), el('p'));
     const [cap, cv, txt] = box.children, H = 56, k = (window.devicePixelRatio || 1) * (+document.documentElement.style.zoom || 1);
-    const sig = `${m.length}|${m[m.length - 1].t}|${W}|${k}|${getComputedStyle(document.documentElement).getPropertyValue('--or')}`;
+    const sig = `${getLang()}|${m.length}|${m[m.length - 1].t}|${W}|${k}|${getComputedStyle(document.documentElement).getPropertyValue('--or')}`;
     if (sig === miniSig) return true;
     miniSig = sig;
     const span = m[m.length - 1].t - m[0].t, mins = Math.round(span / 60);
-    cap.textContent = `cola · ${mins >= 110 ? 'últimas 2 h' : mins >= 60 ? 'última hora larga' : `últimos ${mins} min`}`;
+    cap.textContent = T`cola · ${mins >= 110 ? T`últimas 2 h` : mins >= 60 ? T`última hora larga` : T`últimos ${mins} min`}`;
     box.style.setProperty('--tw', W + 'px');
     cv.width = Math.round(W * k); cv.height = Math.round(H * k);
     const g = cv.getContext('2d'), or = getComputedStyle(document.documentElement).getPropertyValue('--or').trim() || '#f7931a';
@@ -172,8 +173,8 @@ export function createTrend({ tools, src, demo }) {
     const last = m[m.length - 1];
     g.fillStyle = or; g.beginPath(); g.arc(X(last.t), Y(last.vsize), 2.5, 0, 7); g.fill();
     const d = last.vsize - m[0].vsize, flat = Math.abs(d) < Math.max(50_000, m[0].vsize * 0.02);
-    txt.replaceChildren(el('b', flat ? '' : d > 0 ? 'up' : 'down', flat ? '≈ estable' : `${d > 0 ? '▲ +' : '▼ −'}${mvb(Math.abs(d))} MvB`), flat ? '' : ` en ${mins >= 110 ? '2 h' : mins + ' min'}`, ` · ahora ${mvb(last.vsize)} MvB`);
-    box.setAttribute('aria-label', `Cola en ${mins >= 110 ? 'las últimas 2 horas' : 'los últimos ' + mins + ' minutos'}: ${flat ? 'estable' : (d > 0 ? 'sube ' : 'baja ') + mvb(Math.abs(d)) + ' MvB'}, ahora ${mvb(last.vsize)} MvB`);
+    txt.replaceChildren(el('b', flat ? '' : d > 0 ? 'up' : 'down', flat ? T`≈ estable` : `${d > 0 ? '▲ +' : '▼ −'}${mvb(Math.abs(d))} MvB`), flat ? '' : T` en ${mins >= 110 ? '2 h' : mins + ' min'}`, T` · ahora ${mvb(last.vsize)} MvB`);
+    box.setAttribute('aria-label', T`Cola en ${mins >= 110 ? T`las últimas 2 horas` : T`los últimos ` + mins + T` minutos`}: ${flat ? T`estable` : (d > 0 ? T`sube ` : T`baja `) + mvb(Math.abs(d)) + ' MvB'}, ahora ${mvb(last.vsize)} MvB`);
     return true;
   }
 
@@ -182,7 +183,7 @@ export function createTrend({ tools, src, demo }) {
     sample, mini,
     open() {
       ui = build(); open = true; pick = -1;
-      tools.show('Mempool en el tiempo', ui.root, () => { open = false; ui = null; removeEventListener('resize', onResize); });
+      tools.show(T`Mempool en el tiempo`, ui.root, () => { open = false; ui = null; removeEventListener('resize', onResize); });
       addEventListener('resize', onResize);
       load().then(draw); draw();
     },

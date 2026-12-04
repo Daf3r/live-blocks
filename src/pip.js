@@ -25,7 +25,7 @@ export function createPip({ data, onChange }) {
     let w;
     try { w = await api.requestWindow({ width: 300, height: 150 }); } catch { return; }   // sin gesto o denegada: no pasa nada
     const D = w.document, mk = (tag, cls, ...kids) => { const e = D.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
-    D.documentElement.lang = 'es'; D.title = 'live-blocks';
+    D.documentElement.lang = document.documentElement.lang; D.title = 'live-blocks';
     // Los estilos: las reglas del style.css ya cargado, copiadas a una hoja construida (CSSOM: ni
     // red ni <style> en línea, que la CSP no dejaría). Si el navegador no puede, un <link> al mismo archivo.
     try {

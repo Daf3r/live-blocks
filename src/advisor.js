@@ -3,10 +3,11 @@
 // una tx fantasma cae en el mempool donde caería la tuya. No pide nada nuevo a la red y nada
 // de lo que eliges sale del navegador.
 import { nf, fmtRate, fmtUSD } from './format.js';
+import { T, N, tr } from './i18n.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
-const URG = [['fastestFee', 'Ya'], ['halfHourFee', '~30 min'], ['hourFee', '~1 h'], ['economyFee', 'Sin prisa']];
-const SIZES = [[140, 'Pago simple (SegWit)'], [225, 'Pago simple antiguo (legacy)'], [400, 'Con varias entradas']];
+const URG = [['fastestFee', N`Ya`], ['halfHourFee', '~30 min'], ['hourFee', '~1 h'], ['economyFee', N`Sin prisa`]];
+const SIZES = [[140, N`Pago simple (SegWit)`], [225, N`Pago simple antiguo (legacy)`], [400, N`Con varias entradas`]];
 const VB_MIN = 60, VB_MAX = 100000;
 
 // fees(): últimas fees recomendadas o null · usd(): precio o null · proj(): bloques estimados ·
@@ -15,28 +16,28 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
   let open = false, urg = 'fastestFee', vb = 140, ui = null, ghostKey = '', ghostT = 0, retryT = 0;
 
   function build() {
-    const urgB = URG.map(([k, label]) => { const b = el('button', '', label); b.type = 'button'; b.onclick = () => { urg = k; render(); }; return b; });
-    const sizeB = SIZES.map(([v, title]) => { const b = el('button', 'num', String(v)); b.type = 'button'; b.title = `${title}: ${v} vB`; b.onclick = () => { vb = v; inp.value = v; inp.removeAttribute('aria-invalid'); render(); }; return b; });
+    const urgB = URG.map(([k, label]) => { const b = el('button', '', tr(label)); b.type = 'button'; b.onclick = () => { urg = k; render(); }; return b; });
+    const sizeB = SIZES.map(([v, title]) => { const b = el('button', 'num', String(v)); b.type = 'button'; b.title = `${tr(title)}: ${v} vB`; b.onclick = () => { vb = v; inp.value = v; inp.removeAttribute('aria-invalid'); render(); }; return b; });
     const inp = el('input', 'num'); inp.type = 'number'; inp.id = 'adv-vb'; inp.min = VB_MIN; inp.max = VB_MAX; inp.step = 1; inp.value = vb; inp.inputMode = 'numeric';
-    inp.setAttribute('aria-label', 'Tamaño de la transacción en vB');
+    inp.setAttribute('aria-label', T`Tamaño de la transacción en vB`);
     inp.addEventListener('input', () => {
       const v = Math.round(+inp.value), okV = inp.value !== '' && v >= VB_MIN && v <= VB_MAX;
       inp.setAttribute('aria-invalid', String(!okV));
       if (okV) { vb = v; render(); }
     });
     inp.addEventListener('change', () => { inp.value = vb; inp.removeAttribute('aria-invalid'); });
-    const ug = el('div', 'sgc adv-u', null, ...urgB); ug.setAttribute('role', 'group'); ug.setAttribute('aria-label', 'Urgencia');
-    const sg = el('span', 'sgc', null, ...sizeB); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', 'Tamaños típicos');
-    const rate = el('b', 'num'), cost = el('p', 'adv-c num'), where = el('p', 'adv-w'), stale = el('p', 'adv-st', 'Sin conexión: son las últimas cifras conocidas.');
+    const ug = el('div', 'sgc adv-u', null, ...urgB); ug.setAttribute('role', 'group'); ug.setAttribute('aria-label', T`Urgencia`);
+    const sg = el('span', 'sgc', null, ...sizeB); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', T`Tamaños típicos`);
+    const rate = el('b', 'num'), cost = el('p', 'adv-c num'), where = el('p', 'adv-w'), stale = el('p', 'adv-st', T`Sin conexión: son las últimas cifras conocidas.`);
     const res = el('div', 'adv-r', null, el('p', 'adv-f', null, rate, el('u', '', ' sat/vB')), cost, where, stale); res.setAttribute('aria-live', 'polite');
     const main = el('div', 'adv-m', null, ug, res,
-      el('div', 'adv-s', null, el('label', '', 'Tamaño'), sg, el('span', 'adv-in', null, inp, el('u', '', 'vB'))),
-      el('p', 'adv-n', '«TU TX» marca en el mempool dónde caería. Es una estimación, no una garantía.'));
+      el('div', 'adv-s', null, el('label', '', T`Tamaño`), sg, el('span', 'adv-in', null, inp, el('u', '', 'vB'))),
+      el('p', 'adv-n', T`«TU TX» marca en el mempool dónde caería. Es una estimación, no una garantía.`));
     main.querySelector('label').htmlFor = 'adv-vb';
-    const wait = el('div', 'adv-wait', null, el('i', 'sk-b'), el('i', 'sk-b'), el('i', 'sk-b')); wait.setAttribute('role', 'status'); wait.setAttribute('aria-label', 'Esperando las fees del servidor…');
-    const again = el('button', 'adv-again', 'Reintentar'); again.type = 'button';
+    const wait = el('div', 'adv-wait', null, el('i', 'sk-b'), el('i', 'sk-b'), el('i', 'sk-b')); wait.setAttribute('role', 'status'); wait.setAttribute('aria-label', T`Esperando las fees del servidor…`);
+    const again = el('button', 'adv-again', T`Reintentar`); again.type = 'button';
     again.onclick = () => { retry(); clearTimeout(retryT); retryT = setTimeout(() => { retryT = 0; render(); }, 5000); render(); };
-    const err = el('div', 'adv-err', null, el('p', '', 'No llegan las fees: el servidor no responde.'), again);
+    const err = el('div', 'adv-err', null, el('p', '', T`No llegan las fees: el servidor no responde.`), again);
     return { root: el('div', 'adv', null, main, wait, err), main, wait, err, urgB, sizeB, inp, rate, cost, where, stale };
   }
 
@@ -47,7 +48,7 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
     let i = P.findIndex((p, k) => (k === 0 && p.blockVSize < 0.97e6) || (p.feeRange?.[0] != null && rate >= p.feeRange[0]));
     if (i < 0) i = P.length - 1;
     const rest = i > 0 && i === P.length - 1 && P[i].blockVSize > 1.5e6;
-    return i === 0 ? '▸ Próximo bloque · ≈ 10 min' : rest ? '◂ Al fondo de la cola · sin hora' : `◂ Bloque +${i + 1} · ≈ ${(i + 1) * 10} min`;
+    return i === 0 ? T`▸ Próximo bloque · ≈ 10 min` : rest ? T`◂ Al fondo de la cola · sin hora` : T`◂ Bloque +${i + 1} · ≈ ${(i + 1) * 10} min`;
   }
 
   function ghost(rate) {
@@ -68,7 +69,7 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
     ui.main.hidden = !have; ui.wait.hidden = have || (off && !retryT); ui.err.hidden = have || !off || !!retryT;
     if (!have) { ghost(null); onRate(null); return; }
     if (!(f[urg] > 0)) urg = URG.find(([k]) => f[k] > 0)[0];          // un nodo que no da todas: la primera que haya
-    URG.forEach(([k], i) => { const b = ui.urgB[i], okK = f[k] > 0; b.disabled = !okK; b.setAttribute('aria-pressed', String(k === urg)); b.title = okK ? `${fmtRate(f[k])} sat/vB` : 'Tu servidor no da esta estimación'; });
+    URG.forEach(([k], i) => { const b = ui.urgB[i], okK = f[k] > 0; b.disabled = !okK; b.setAttribute('aria-pressed', String(k === urg)); b.title = okK ? `${fmtRate(f[k])} sat/vB` : T`Tu servidor no da esta estimación`; });
     SIZES.forEach(([v], i) => ui.sizeB[i].setAttribute('aria-pressed', String(v === vb)));
     const rate = f[urg], sats = Math.ceil(rate * vb), u = usd(), d = u ? sats / 1e8 * u : 0;
     ui.rate.textContent = fmtRate(rate);
@@ -84,7 +85,7 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
     open() {
       ui = build(); open = true; ghostKey = '';
       render();                                           // antes de mostrarla: el foco va a algo que se ve
-      tools.show('¿Cuánto pago?', ui.root, () => { open = false; clearTimeout(ghostT); clearTimeout(retryT); retryT = 0; ghostKey = ''; scene.setGhost(null); onRate(null); });
+      tools.show(T`¿Cuánto pago?`, ui.root, () => { open = false; clearTimeout(ghostT); clearTimeout(retryT); retryT = 0; ghostKey = ''; scene.setGhost(null); onRate(null); });
       if (!ui.main.hidden) ui.urgB.find(b => b.getAttribute('aria-pressed') === 'true')?.focus();
     },
   };

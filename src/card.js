@@ -4,20 +4,21 @@
 // público del sitio; nunca aparece el servidor al que estás conectado (ni ?api= ni tu nodo).
 import { pack, BLOCK_COLS } from './pack.js';
 import { feeCss, legendGradientStops, scale as feeScale } from './color.js';
-import { nf, fix, fmtRate, fmtBTC, fmtVsize } from './format.js';
+import { nf, fix, numStr, fmtRate, fmtBTC, fmtVsize } from './format.js';
+import { T, N, tr } from './i18n.js';
 
 const SITE = 'live-blocks.polarzero.dev';
 const MAX_BYTES = 1.5e6;                             // más que esto es mucho para compartir en redes
-export const FORMATS = { h: [1200, 630, 'Horizontal'], sq: [1080, 1080, 'Cuadrado'], v: [1080, 1350, 'Vertical'], st: [1080, 1920, 'Historia'] };
-const KINDS = { pool: 'Mempool', block: 'Bloque', tx: 'Transacción', sum: 'Resumen' };
+export const FORMATS = { h: [1200, 630, N`Horizontal`], sq: [1080, 1080, N`Cuadrado`], v: [1080, 1350, N`Vertical`], st: [1080, 1920, N`Historia`] };
+const KINDS = { pool: 'Mempool', block: N`Bloque`, tx: N`Transacción`, sum: N`Resumen` };
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace';
 const OR = '#f7931a', OR2 = '#ffb347', FG = '#f5f1e8', DIM = '#aea89d', MUTE = '#938d83', OK = '#46d483';
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MONTHS = [N`ene`, N`feb`, N`mar`, N`abr`, N`may`, N`jun`, N`jul`, N`ago`, N`sep`, N`oct`, N`nov`, N`dic`];
 const $ = id => document.getElementById(id);
 const short = id => id.slice(0, 8) + '…' + id.slice(-8);
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, n);      // texto del servidor: corto y sin controles
-const utc = d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} · ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
+const utc = d => `${d.getUTCDate()} ${tr(MONTHS[d.getUTCMonth()])} ${d.getUTCFullYear()} · ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
 
 // ---------- el mosaico ----------
 // items: [{ s: lado en celdas, col, dim?, hi? }] ya ordenados (lo que más paga, primero). Se dibuja
@@ -233,7 +234,7 @@ export function drawCard(cv, fmt, m, px = 1) {
   }
   // leyenda mínima bajo el mosaico: de qué fee a qué fee va el degradé
   const [lo, hiF] = feeScale(), ly2 = my + mh + (wide ? 22 : 26), lw = wide ? 150 : 200, ls = wide ? 12 : 15;
-  const loT = '≤' + String(+lo.toPrecision(2)).replace('.', ','), hiT = String(+hiF.toPrecision(2)).replace('.', ',') + '+ sat/vB';
+  const loT = '≤' + numStr(+lo.toPrecision(2)), hiT = numStr(+hiF.toPrecision(2)) + '+ sat/vB';
   c.font = `500 ${ls}px ${MONO}`; if ('letterSpacing' in c) c.letterSpacing = '0px';
   const hw = c.measureText(hiT).width, lw0 = c.measureText(loT).width, lx2 = mx + mw - hw - 10 - lw;
   const lgr = c.createLinearGradient(lx2, 0, lx2 + lw, 0);
@@ -244,7 +245,7 @@ export function drawCard(cv, fmt, m, px = 1) {
   // con la escala adaptativa el color no significa lo mismo en dos tarjetas: se dice
   if (Math.abs(lo - 0.1) > 1e-6 || Math.abs(hiF - 100) > 1e-6) {
     const below = wide && m.foot;                      // junto al txid no cabe: va debajo
-    text('escala adaptativa', below ? mx + mw : lx2 - 10 - lw0 - 14, below ? ly2 + ls + 7 : ly2, { weight: 500, size: ls - 1, color: MUTE, align: 'right', max: below ? mw : lx2 - 10 - lw0 - 14 - mx - (m.foot ? 190 : 0) });
+    text(T`escala adaptativa`, below ? mx + mw : lx2 - 10 - lw0 - 14, below ? ly2 + ls + 7 : ly2, { weight: 500, size: ls - 1, color: MUTE, align: 'right', max: below ? mw : lx2 - 10 - lw0 - 14 - mx - (m.foot ? 190 : 0) });
   }
   if (m.foot) text(m.foot, mx, ly2, { font: MONO, weight: 500, size: ls, color: DIM, max: lx2 - 10 - lw0 - mx - 16 });
   return { W, H, texts, mosaic: mos && { cols: mos.cols, rows: mos.rows, cell: mos.cell, own: mos.own, fill: mos.fill } };
@@ -267,19 +268,19 @@ export function buildCard(kind, { scene, get, tx, hideValue = false }) {
     const cut = S.proj[0]?.feeRange?.[0], next = S.fees?.fastestFee ?? S.proj[0]?.medianFee, q = S.mem ? S.mem.vsize / 1e6 : null;
     const items = poolItems(scene);
     if (!items.length) return null;
-    return { time, kicker: 'MEMPOOL · AHORA', big: S.mem ? nf.format(S.mem.count) : nf.format(items.length), unit: 'txs en cola',
-      sub: q != null ? (q < 1.05 ? 'Todo cabe en el próximo bloque' : `≈ ${nf.format(Math.round(q))} bloques de cola · ${fmtVsize(S.mem.vsize)}`) : '',
-      stats: [next != null && ['Próximo bloque', fmtRate(next), 'sat/vB'], cut != null && ['Corte', '≥ ' + fmtRate(cut), 'sat/vB'],
-        S.fees?.hourFee != null && ['En ~1 h', fmtRate(S.fees.hourFee), 'sat/vB'], S.tip && ['Altura', nf.format(S.tip.height), '']].filter(Boolean), items };
+    return { time, kicker: T`MEMPOOL · AHORA`, big: S.mem ? nf.format(S.mem.count) : nf.format(items.length), unit: T`txs en cola`,
+      sub: q != null ? (q < 1.05 ? T`Todo cabe en el próximo bloque` : T`≈ ${nf.format(Math.round(q))} bloques de cola · ${fmtVsize(S.mem.vsize)}`) : '',
+      stats: [next != null && [T`Próximo bloque`, fmtRate(next), 'sat/vB'], cut != null && [T`Corte`, '≥ ' + fmtRate(cut), 'sat/vB'],
+        S.fees?.hourFee != null && [T`En ~1 h`, fmtRate(S.fees.hourFee), 'sat/vB'], S.tip && [T`Altura`, nf.format(S.tip.height), '']].filter(Boolean), items };
   }
   if (kind === 'block') {
     const b = S.viewing;
     if (!b?.thumb) return null;
     const fees = b.extras?.totalFees ?? b.fees, n = b.txs ?? b.tx_count, pool = clean(b.extras?.pool?.name, 28), med = b.extras?.medianFee;
     const when = b.timestamp ? utc(new Date(b.timestamp * 1000)) : '';
-    return { time, kicker: 'BLOQUE', chip: b.id === S.tip?.id ? ['EL ÚLTIMO', OR] : null, big: '#' + nf.format(b.height), sub: [pool, when].filter(Boolean).join(' · '),
-      stats: [n && ['Transacciones', nf.format(n), ''], fees != null && ['Fees', fix(fees / 1e8, fees >= 1e8 ? 2 : 3), '₿'],
-        med != null && ['Mediana', '~' + fmtRate(med), 'sat/vB'], b.weight && ['Tamaño', fix(b.weight / 4e6, 2), 'MvB']].filter(Boolean), items: blockItems(b.thumb), base: { pos: b.thumb.pos, cols: BLOCK_COLS } };
+    return { time, kicker: T`BLOQUE`, chip: b.id === S.tip?.id ? [T`EL ÚLTIMO`, OR] : null, big: '#' + nf.format(b.height), sub: [pool, when].filter(Boolean).join(' · '),
+      stats: [n && [T`Transacciones`, nf.format(n), ''], fees != null && [T`Fees`, fix(fees / 1e8, fees >= 1e8 ? 2 : 3), '₿'],
+        med != null && [T`Mediana`, '~' + fmtRate(med), 'sat/vB'], b.weight && [T`Tamaño`, fix(b.weight / 4e6, 2), 'MvB']].filter(Boolean), items: blockItems(b.thumb), base: { pos: b.thumb.pos, cols: BLOCK_COLS } };
   }
   if (kind === 'sum') {                                // los últimos bloques cargados (no un periodo fijo): lo que hay en la tira
     const bs = S.chain.filter(b => b && b.height != null).slice(0, 36), n = bs.length;
@@ -290,22 +291,22 @@ export function buildCard(kind, { scene, get, tx, hideValue = false }) {
     const lead = [...by].sort((a, b) => b[1] - a[1])[0];
     const txs = bs.reduce((a, b) => a + (b.tx_count || b.txs || 0), 0), span = bs[0].timestamp && bs[n - 1].timestamp ? bs[0].timestamp - bs[n - 1].timestamp : 0;
     const dur = span > 0 ? (span >= 5400 ? `≈ ${fix(span / 3600, 1)} h` : `≈ ${Math.round(span / 60)} min`) : '';
-    return { time, kicker: `ÚLTIMOS ${n} BLOQUES`, big: med != null ? fmtRate(med) : '—', unit: med != null ? 'sat/vB' : '',
-      sub: [`fee mediana · #${nf.format(bs[n - 1].height)} – #${nf.format(bs[0].height)}`, dur].filter(Boolean).join(' · '),
-      stats: [['Bloques', nf.format(n), ''], lead && ['Pool líder', lead[0], `${lead[1]} de ${n}`], fill != null && ['Relleno medio', nf.format(Math.round(fill * 100)), '%'], txs > 0 && ['Transacciones', nf.format(txs), '']].filter(Boolean),
-      bars: bs.slice().reverse().map(b => ({ fill: b.weight > 0 ? b.weight / 4e6 : 0, col: b.extras?.medianFee > 0 ? feeCss(b.extras.medianFee) : '#3a3a42' })), items: [], foot: 'relleno de cada bloque' };
+    return { time, kicker: T`ÚLTIMOS ${n} BLOQUES`, big: med != null ? fmtRate(med) : '—', unit: med != null ? 'sat/vB' : '',
+      sub: [T`fee mediana · #${nf.format(bs[n - 1].height)} – #${nf.format(bs[0].height)}`, dur].filter(Boolean).join(' · '),
+      stats: [[T`Bloques`, nf.format(n), ''], lead && [T`Pool líder`, lead[0], T`${lead[1]} de ${n}`], fill != null && [T`Relleno medio`, nf.format(Math.round(fill * 100)), '%'], txs > 0 && [T`Transacciones`, nf.format(txs), '']].filter(Boolean),
+      bars: bs.slice().reverse().map(b => ({ fill: b.weight > 0 ? b.weight / 4e6 : 0, col: b.extras?.medianFee > 0 ? feeCss(b.extras.medianFee) : '#3a3a42' })), items: [], foot: T`relleno de cada bloque` };
   }
   const t = tx();
   if (!t) return null;
   const inBlock = t.confirmed ? (S.viewing?.thumb && scene.blockIds.has(t.txid) ? S.viewing : S.chain.find(b => b.thumb?.ordered.some(x => x.txid === t.txid))) : null;
   const inPool = !t.confirmed && scene.pool.get(t.txid);
   const col = t.cb ? '#ffffff' : feeCss(t.rate);
-  const where = t.confirmed ? (t.height != null ? `Bloque #${nf.format(t.height)}` : 'En la cadena')
-    : !t.pos || t.pos.i < 0 ? 'Esperando en el mempool' : t.pos.i === 0 ? 'Entra en el próximo bloque' : t.pos.rest ? 'Al fondo de la cola' : `En cola: bloque +${t.pos.i + 1}`;
-  return { time, kicker: 'TRANSACCIÓN', chip: t.confirmed ? ['✓ CONFIRMADA', OK] : ['SIN CONFIRMAR', OR2],
-    big: t.cb ? 'Coinbase' : fmtRate(t.rate), unit: t.cb ? '' : 'sat/vB', sub: where + (t.confs > 0 ? ` · ${nf.format(t.confs)} ${t.confs === 1 ? 'confirmación' : 'confirmaciones'}` : ''),
-    stats: [!t.cb && ['Comisión', nf.format(t.fee), 'sats'], ['Tamaño', nf.format(t.vsize), 'vB'],
-      t.value != null && ['Mueve', hideValue ? '•••' : fmtBTC(t.value).replace(/\s*₿$/, ''), hideValue ? '' : '₿']].filter(Boolean),
+  const where = t.confirmed ? (t.height != null ? T`Bloque #${nf.format(t.height)}` : T`En la cadena`)
+    : !t.pos || t.pos.i < 0 ? T`Esperando en el mempool` : t.pos.i === 0 ? T`Entra en el próximo bloque` : t.pos.rest ? T`Al fondo de la cola` : T`En cola: bloque +${t.pos.i + 1}`;
+  return { time, kicker: T`TRANSACCIÓN`, chip: t.confirmed ? [T`✓ CONFIRMADA`, OK] : [T`SIN CONFIRMAR`, OR2],
+    big: t.cb ? T`Coinbase` : fmtRate(t.rate), unit: t.cb ? '' : 'sat/vB', sub: where + (t.confs > 0 ? ` · ${nf.format(t.confs)} ${t.confs === 1 ? T`confirmación` : T`confirmaciones`}` : ''),
+    stats: [!t.cb && [T`Comisión`, nf.format(t.fee), 'sats'], [T`Tamaño`, nf.format(t.vsize), 'vB'],
+      t.value != null && [T`Mueve`, hideValue ? '•••' : fmtBTC(t.value).replace(/\s*₿$/, ''), hideValue ? '' : '₿']].filter(Boolean),
     items: inBlock ? blockItems(inBlock.thumb, t.txid) : inPool ? poolItems(scene, t.txid) : [], base: inBlock ? { pos: inBlock.thumb.pos, cols: BLOCK_COLS } : null, solo: inBlock || inPool ? null : { col, s: Math.max(4, Math.min(48, Math.round(Math.sqrt(t.vsize / 25)))) },
     foot: short(t.txid) };
 }
@@ -326,14 +327,14 @@ export function createCard({ scene, get, tx }) {
     const my = ++seq, S = get(), t = tx();
     const avail = { pool: scene.pool.size > 0, block: !!S.viewing?.thumb, tx: !!t, sum: (S.chain?.length || 0) >= 2 };
     if (!avail[kind]) kind = avail.pool ? 'pool' : avail.block ? 'block' : 'tx';
-    kindB.forEach(b => { const kd = b.dataset.k; b.setAttribute('aria-pressed', String(kd === kind)); b.disabled = !avail[kd]; b.title = avail[kd] ? '' : kd === 'tx' ? 'Abre antes una transacción' : 'Aún no hay datos'; });
+    kindB.forEach(b => { const kd = b.dataset.k; b.setAttribute('aria-pressed', String(kd === kind)); b.disabled = !avail[kd]; b.title = avail[kd] ? '' : kd === 'tx' ? T`Abre antes una transacción` : T`Aún no hay datos`; });
     fmtB.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === fmt)));
     hide.closest('label').hidden = kind !== 'tx' || t?.value == null;
     blob = null; ready(false);
     let model = null;
     try { model = buildCard(kind, { scene, get, tx, hideValue: hide.checked }); } catch { model = null; }
     wrap.classList.toggle('wait', !model);
-    if (!model) { say('Aún no hay datos para la imagen.', 'ko'); return; }
+    if (!model) { say(T`Aún no hay datos para la imagen.`, 'ko'); return; }
     try {
       const [W, H] = FORMATS[fmt];
       // Al doble de su medida (el mosaico se ve nítido aunque la red la reescale) y, si así pasa de
@@ -341,7 +342,7 @@ export function createCard({ scene, get, tx }) {
       const draw = px => { last = { kind, fmt, px, ...drawCard(cv, fmt, model, px) }; };
       const done = (b, px) => {
         if (my !== seq) return;
-        if (!b) { say('No se pudo generar la imagen.', 'ko'); return; }
+        if (!b) { say(T`No se pudo generar la imagen.`, 'ko'); return; }
         if (px > 1 && b.size > MAX_BYTES) { draw(1); cv.toBlob(b1 => done(b1, 1), 'image/png'); return; }
         blob = b; last.bytes = b.size;
         try { can.share = !!navigator.canShare?.({ files: [new File([b], name, { type: 'image/png' })] }); } catch { can.share = false; }
@@ -351,11 +352,11 @@ export function createCard({ scene, get, tx }) {
       };
       const px = navigator.deviceMemory && navigator.deviceMemory < 4 ? 1 : 2;
       draw(px);
-      cv.setAttribute('aria-label', `Vista previa: ${KINDS[kind]}, ${FORMATS[fmt][2]} ${W}×${H}`);
+      cv.setAttribute('aria-label', T`Vista previa: ${tr(KINDS[kind])}, ${tr(FORMATS[fmt][2])} ${W}×${H}`);
       name = fileName(kind, S, t);
-      say('Generando…', 'busy');
+      say(T`Generando…`, 'busy');
       cv.toBlob(b => done(b, px), 'image/png');
-    } catch { say('No se pudo generar la imagen.', 'ko'); }
+    } catch { say(T`No se pudo generar la imagen.`, 'ko'); }
   }
 
   kindB.forEach(b => { b.onclick = () => { kind = b.dataset.k; render(); }; });
@@ -366,15 +367,15 @@ export function createCard({ scene, get, tx }) {
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    say('Descargada ✓', 'ok');
+    say(T`Descargada ✓`, 'ok');
   };
   bCopy.onclick = async () => {
     if (!blob) return;
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); say('Imagen copiada ✓', 'ok'); } catch { say('No se pudo copiar: descárgala.', 'ko'); }
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); say(T`Imagen copiada ✓`, 'ok'); } catch { say(T`No se pudo copiar: descárgala.`, 'ko'); }
   };
   bShare.onclick = async () => {
     if (!blob) return;
-    try { await navigator.share({ files: [new File([blob], name, { type: 'image/png' })] }); } catch (e) { if (e?.name !== 'AbortError') say('No se pudo compartir: descárgala.', 'ko'); }
+    try { await navigator.share({ files: [new File([blob], name, { type: 'image/png' })] }); } catch (e) { if (e?.name !== 'AbortError') say(T`No se pudo compartir: descárgala.`, 'ko'); }
   };
   $('card-x').onclick = () => dlg.close();
   dlg.addEventListener('click', ev => { if (ev.target === dlg) dlg.close(); });            // clic en el velo

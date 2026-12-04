@@ -3,15 +3,16 @@
 // archivo sale de un blob: y no se sube ni se guarda nada. Como mucho 30 fps y 1080p. La franja
 // solo lleva el dominio público del sitio, nunca el servidor al que estás conectado.
 import { nf, fix } from './format.js';
+import { T, N, tr } from './i18n.js';
 
 const SITE = 'live-blocks.polarzero.dev';
 const TYPES = [['video/mp4;codecs=avc1.42E01E', 'mp4'], ['video/webm;codecs=vp9', 'webm'], ['video/webm;codecs=vp8', 'webm'], ['video/webm', 'webm'], ['video/mp4', 'mp4']];
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace';
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MONTHS = [N`ene`, N`feb`, N`mar`, N`abr`, N`may`, N`jun`, N`jul`, N`ago`, N`sep`, N`oct`, N`nov`, N`dic`];
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const even = v => Math.max(2, Math.round(v / 2) * 2);
-const utc = d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} · ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
+const utc = d => `${d.getUTCDate()} ${tr(MONTHS[d.getUTCMonth()])} ${d.getUTCFullYear()} · ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
 
 // El formato que este navegador sabe grabar ([tipo MIME, extensión]) o null: sin él no hay botón.
 export function videoType() {
@@ -24,9 +25,9 @@ export function videoType() {
 // tell(texto): para lectores de pantalla. rest(): a dónde vuelve el foco al descartar.
 export function createVideo({ scene, box, info, locked, say, tell, rest, seconds = 10 }) {
   const type = videoType();
-  const dot = el('i', 'rec-d'), txt = el('span', 'rec-t'), bStop = el('button', '', 'Parar'), bSave = el('button', 'primary', 'Descargar'), bX = el('button', 'x', '×');
+  const dot = el('i', 'rec-d'), txt = el('span', 'rec-t'), bStop = el('button', '', T`Parar`), bSave = el('button', 'primary', T`Descargar`), bX = el('button', 'x', '×');
   for (const b of [bStop, bSave, bX]) b.type = 'button';
-  bX.setAttribute('aria-label', 'Descartar el vídeo'); bX.title = 'Descartar';
+  bX.setAttribute('aria-label', T`Descartar el vídeo`); bX.title = T`Descartar`;
   box.replaceChildren(dot, txt, bStop, bSave, bX);
   let rec = null, stream = null, raf = 0, tick = 0, t0 = 0, chunks = [], blob = null, name = '';
 
@@ -34,8 +35,8 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
     box.hidden = !rec && !blob;
     box.classList.toggle('on', !!rec);
     bStop.hidden = !rec; bSave.hidden = bX.hidden = !blob || !!rec;
-    if (rec) txt.replaceChildren(el('span', 'rec-w', 'Grabando · '), `${Math.max(0, Math.ceil(seconds - (performance.now() - t0) / 1000))} s`);   // en móvil, solo la cuenta
-    else if (blob) txt.replaceChildren(el('span', 'rec-w', 'Listo · '), blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB');   // en móvil, solo el tamaño
+    if (rec) txt.replaceChildren(el('span', 'rec-w', T`Grabando · `), `${Math.max(0, Math.ceil(seconds - (performance.now() - t0) / 1000))} s`);   // en móvil, solo la cuenta
+    else if (blob) txt.replaceChildren(el('span', 'rec-w', T`Listo · `), blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB');   // en móvil, solo el tamaño
   }
   function discard() { const had = box.contains(document.activeElement); blob = null; chunks = []; ui(); if (had) rest?.(); }
 
@@ -50,7 +51,7 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
     let x = lx + 2 * q + g + 10 * u;
     c.font = `800 ${13 * u}px ${SANS}`; c.fillStyle = '#f5f1e8';
     if (!narrow) { c.fillText('LIVE·BLOCKS', x, mid); x += c.measureText('LIVE·BLOCKS').width + 16 * u; }
-    const what = `Mempool${I.txs ? ' ' + nf.format(I.txs) + ' txs' : ''} ${scene.vertical ? '↓' : '→'} bloque ${I.height != null ? '#' + nf.format(I.height) : ''}${I.demo ? ' · demo' : ''}`;
+    const what = T`Mempool${I.txs ? ' ' + nf.format(I.txs) + T` txs` : ''} ${scene.vertical ? '↓' : '→'} bloque ${I.height != null ? '#' + nf.format(I.height) : ''}${I.demo ? ' · demo' : ''}`;
     c.font = `600 ${12 * u}px ${MONO}`; c.fillStyle = '#ffb347';
     c.fillText(what, x, narrow ? mid - 8 * u : mid);
     c.font = `500 ${11 * u}px ${SANS}`; c.fillStyle = '#aea89d';
@@ -72,11 +73,11 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
       try { c.letterSpacing = '0px'; } catch { /* idem */ }
       if (n) { c.font = `800 ${13 * u}px ${MONO}`; c.fillStyle = '#f7931a'; c.fillText(n, x * u + w + 8 * u, (y - top) * u); }
     };
-    if (!scene.vertical) { tag('MEMPOOL', '', P.x, Math.min(P.y, B.y) - 22); tag('BLOQUE', I.height != null ? '#' + nf.format(I.height) : '', B.x, Math.min(P.y, B.y) - 22); }
+    if (!scene.vertical) { tag('MEMPOOL', '', P.x, Math.min(P.y, B.y) - 22); tag(T`BLOQUE`, I.height != null ? '#' + nf.format(I.height) : '', B.x, Math.min(P.y, B.y) - 22); }
     else {
       tag('MEMPOOL', '', P.x, P.y - 22);
-      if (B.x > P.x + 90) { tag('BLOQUE', '', P.x, B.y + 16); if (I.height != null) tag('', '#' + nf.format(I.height), P.x - 8, B.y + 38); }   // el bloque a un lado: su rótulo, a la izquierda
-      else tag('BLOQUE', I.height != null ? '#' + nf.format(I.height) : '', B.x, B.y - 22);
+      if (B.x > P.x + 90) { tag(T`BLOQUE`, '', P.x, B.y + 16); if (I.height != null) tag('', '#' + nf.format(I.height), P.x - 8, B.y + 38); }   // el bloque a un lado: su rótulo, a la izquierda
+      else tag(T`BLOQUE`, I.height != null ? '#' + nf.format(I.height) : '', B.x, B.y - 22);
     }
   }
 
@@ -105,22 +106,22 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
       const I = info(), d = new Date();
       name = `live-blocks-${I.height ?? 'mempool'}-${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}-${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}.${type[1]}`;
       rec.ondataavailable = ev => { if (ev.data?.size) chunks.push(ev.data); };
-      rec.onerror = () => { stop(); say?.('No se pudo grabar el vídeo.'); };
+      rec.onerror = () => { stop(); say?.(T`No se pudo grabar el vídeo.`); };
       rec.onstop = () => {
         blob = chunks.length ? new Blob(chunks, { type: type[0].split(';')[0] }) : null;
         chunks = []; rec = null; ui();
-        if (!blob) { say?.('No se pudo grabar el vídeo.'); return; }
-        tell?.('Vídeo listo. Puedes descargarlo.');
+        if (!blob) { say?.(T`No se pudo grabar el vídeo.`); return; }
+        tell?.(T`Vídeo listo. Puedes descargarlo.`);
         const a = document.activeElement;                    // el foco pasa a «Descargar» solo si estaba aquí o en ningún sitio
         if (!a || a === document.body || box.contains(a) || !a.isConnected || a.hidden) bSave.focus({ preventScroll: true });
       };
       t0 = performance.now(); rec.start();
       tick = setInterval(() => { if (performance.now() - t0 >= seconds * 1000) stop(); else ui(); }, 250);
       ui();
-      tell?.(`Grabando ${seconds} segundos de vídeo.`);
+      tell?.(T`Grabando ${seconds} segundos de vídeo.`);
       bStop.focus({ preventScroll: true });                  // con teclado: Enter para parar
       return true;
-    } catch { halt(); rec = null; ui(); say?.('Este navegador no pudo empezar la grabación.'); return false; }
+    } catch { halt(); rec = null; ui(); say?.(T`Este navegador no pudo empezar la grabación.`); return false; }
   }
   // Captura PNG de la escena entera, con los mismos rótulos y la misma franja que el vídeo. Local:
   // se dibuja en un lienzo aparte y se descarga; nada sale del equipo.
@@ -137,14 +138,14 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
       strip(c, W, H - hs, hs, dpr * k);
       const I = info();
       aux.toBlob(b => {
-        if (!b) { say?.('No se pudo crear la imagen.'); return; }
+        if (!b) { say?.(T`No se pudo crear la imagen.`); return; }
         const url = URL.createObjectURL(b), a = document.createElement('a');
         a.href = url; a.download = `live-blocks-escena-${I.height ?? 'mempool'}.png`; document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        say?.('Captura guardada ✓'); lastPhoto = { w: W, h: H, size: b.size };
+        say?.(T`Captura guardada ✓`); lastPhoto = { w: W, h: H, size: b.size };
       }, 'image/png');
       return true;
-    } catch { say?.('No se pudo crear la imagen.'); return false; }
+    } catch { say?.(T`No se pudo crear la imagen.`); return false; }
   }
   let lastPhoto = null;
   function halt() { cancelAnimationFrame(raf); clearInterval(tick); stream?.getTracks().forEach(t => t.stop()); stream = null; }

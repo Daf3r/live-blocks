@@ -1,6 +1,7 @@
 // Escala de color por fee rate (sat/vB), logarítmica; por defecto de 0,1 a 100+.
 // Hoy casi todo el tráfico está entre 0,1 y 5 sat/vB, así que la parte baja tiene
 // tantos matices como la alta: índigo (barato) → violeta → magenta → naranja → amarillo (urgente).
+import { numStr } from './format.js';
 export const FEE_MIN = 0.1, FEE_MAX = 100;
 const FEES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
 // Dos paletas sobre los mismos tramos. «cb» (para daltonismo) no cruza rojo con verde y sube de
@@ -70,7 +71,7 @@ export const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 // Marcas de la leyenda para la escala actual: [valor, etiqueta, principal]. Extremos siempre con
 // cifra («≤0,1», «100+»); dentro, 1-2-5 por década, y se rotulan las que no se pisan (potencias
 // de 10 primero).
-const lab = v => String(+v.toPrecision(2)).replace('.', ',');
+const lab = v => numStr(+v.toPrecision(2));
 export function legendTicks() {
   const lo = 10 ** S0, hi = 10 ** S1, mid = [], taken = [0, 1];
   for (let d = Math.floor(S0) - 1; d <= Math.ceil(S1); d++) for (const m of [1, 2, 5]) {

@@ -2,6 +2,7 @@ import { shownAt } from './replay.js';
 import { feeCss, feeGlow } from './color.js';
 import { pack, cellsFor, BLOCK_COLS } from './pack.js';
 import { Grid } from './grid.js';
+import { T } from './i18n.js';
 
 // Disposición (px CSS). Las etiquetas de cada panel son HTML (main.js) y van en LABEL.
 const PAD = 18, LABEL = 50, GAP = 50, GAP_V = 20, TICK_V = 24;   // TICK_V: franja del feed de llegadas (móvil)
@@ -1505,7 +1506,7 @@ export class Scene {
       c.stroke(); c.restore();
       if (fb.pct >= 1 && S.w >= 70) {
         c.font = '600 10px ui-sans-serif, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillStyle = '#938d83'; c.fillText(`libre ${fb.pct} %`, x0 + S.w / 2, fb.y + fb.h / 2 + 1); c.textAlign = 'start';
+        c.fillStyle = '#938d83'; c.fillText(T`libre ${fb.pct} %`, x0 + S.w / 2, fb.y + fb.h / 2 + 1); c.textAlign = 'start';
       }
     }
     // aristas
@@ -1572,8 +1573,8 @@ export class Scene {
     c.textBaseline = 'middle';
     if (!F.v) {           // etiquetas en el margen inferior, a ambos lados de la frontera
       const y = P.y + P.h + 9;
-      c.textAlign = 'left'; c.fillStyle = '#f5a84a'; c.fillText('PRÓXIMO BLOQUE ▸', edge + 6, y);
-      if (edge - P.x > 90 && this.stats.out) { c.textAlign = 'right'; c.fillStyle = '#6b7491'; c.fillText('◂ EN ESPERA', edge - 6, y); }
+      c.textAlign = 'left'; c.fillStyle = '#f5a84a'; c.fillText(T`PRÓXIMO BLOQUE ▸`, edge + 6, y);
+      if (edge - P.x > 90 && this.stats.out) { c.textAlign = 'right'; c.fillStyle = '#6b7491'; c.fillText(T`◂ EN ESPERA`, edge - 6, y); }
     } else {
       // las dos por encima de la línea, sobre la cola atenuada: ninguna pisa el mosaico del próximo bloque
       const pill = (txt, y, fg, left) => {
@@ -1582,8 +1583,8 @@ export class Scene {
         c.textAlign = 'left'; c.fillStyle = fg; c.fillText(txt, x + 5, y);
       };
       const up = edge - 11 > P.y;
-      if (up || edge + 10 < P.y + P.h) pill('PRÓXIMO BLOQUE ▾', up ? edge - 11 : edge + 10, '#f5a84a', false);
-      if (up && this.stats.out) pill('▴ EN ESPERA', edge - 11, '#8a93ad', true);
+      if (up || edge + 10 < P.y + P.h) pill(T`PRÓXIMO BLOQUE ▾`, up ? edge - 11 : edge + 10, '#f5a84a', false);
+      if (up && this.stats.out) pill(T`▴ EN ESPERA`, edge - 11, '#8a93ad', true);
     }
     c.textAlign = 'start';
   }
@@ -1755,7 +1756,7 @@ export class Scene {
     }
     const g = this.ghostEnt;
     if (g && g.vis && !g.dead && g.a > 0.05) {           // la fantasma: borde discontinuo que camina y su rótulo
-      const r = Math.max(g.s, 5) / 2 + 4, txt = 'TU TX';
+      const r = Math.max(g.s, 5) / 2 + 4, txt = T`TU TX`;
       c.save();
       c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeRect(g.x - r, g.y - r, 2 * r, 2 * r);
       c.setLineDash([4, 3]); if (!reduceMotion.matches) c.lineDashOffset = -(now / 70) % 7;
