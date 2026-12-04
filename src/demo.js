@@ -86,6 +86,7 @@ export class DemoSource extends Emitter {
   }
 
   refresh() { /* la demo no pide nada */ }
+  retryNow() { /* ni reintenta */ }
   // la cola simulada por tramos de fee: lo que se ve, más 21 MvB «profundos» repartidos bajo el corte
   histogram() {
     const hist = [...this.pending.values()].map(t => [t.rate, t.vsize]);

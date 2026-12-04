@@ -515,12 +515,17 @@ function showBanner(s) {
     b.replaceChildren(el('b', '', 'Sin conexión'), el('p', '', null, kLock ? 'El servidor' : el('code', '', host), s.error ? `: ${s.error}.` : ''), acts);
     b.hidden = false;
     clearTimeout(kioskT);
-    if (kLock) kioskT = setTimeout(() => { if (kLock && !b.hidden) location.reload(); }, 60000);   // nadie va a pulsar «Reintentar»
+    if (kLock) kioskT = setTimeout(() => { if (kLock && !b.hidden) src.retryNow(); }, 60000);   // nadie va a pulsar «Reintentar»
 }
 src.on('status', onStatus);
 $('banner').addEventListener('click', ev => {
   const a = ev.target.closest('[data-a]')?.dataset.a;
-  if (a === 'retry') location.reload();
+  if (a === 'retry') {                               // sin recargar: sin red, la página se quedaría en blanco
+    const x = ev.target.closest('[data-a]');
+    src.retryNow();
+    x.disabled = true; x.setAttribute('aria-busy', 'true');      // el rótulo no cambia (no baila el reparto): late mientras insiste
+    setTimeout(() => { x.disabled = false; x.removeAttribute('aria-busy'); }, 6000);
+  }
   if (a === 'cfg') $('settings').click();
   if (a === 'backup') { $('banner').hidden = true; src.useBackup(); }
 });

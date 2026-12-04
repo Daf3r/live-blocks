@@ -457,6 +457,7 @@ body.klock .rec{display:none}
 #banner .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 #banner .acts>*{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:6px 12px;font:600 12px var(--sans);color:var(--fg);text-decoration:none}
 #banner .acts>:first-child{background:var(--or);border-color:var(--or);color:var(--onor)}
+#banner .acts>[aria-busy]{animation:blink 1s steps(2) infinite;cursor:progress}
 
 /* ---------- Herramientas / paleta (Ctrl+K): mismo lenguaje que el panel de tx ---------- */
 .tlp{position:absolute;right:10px;top:8px;z-index:9;width:min(330px,calc(100% - 20px));max-height:calc(100% - 16px);display:flex;flex-direction:column;outline:none;overflow:hidden;

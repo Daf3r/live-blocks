@@ -359,6 +359,9 @@ export class MempoolSource extends Emitter {
 
   // Pide ya las cifras (fees, bloques estimados, mempool): para un «Reintentar» del usuario.
   refresh() { this.#refreshStats(); }
+  // «Reintentar» sin nada en pantalla: se vuelve a intentar todo ya (bloques, WebSocket, sondeo), sin
+  // recargar la página, que sin red se quedaría en blanco.
+  retryNow() { if (this.stopped) return; this.boots = 0; this.retry = 0; this.#bootstrap(); this.#connect(); this.#poll(); }
 
   #refreshStats() {
     const g = this.gen, same = f => v => { if (g === this.gen) f(v); };
