@@ -73,6 +73,20 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
 - **Pestaña viva**: el título lleva altura y fee («#978.742 · 3,5 sat/vB»), con «⛏» delante si llegó
   un bloque mientras no mirabas, y el icono se calienta con el mempool (en calma, con cola, saturada,
   en llamas: cuatro SVG del propio sitio).
+- **Tendencia de la fee**: una flecha ▲▼ junto a «Próximo bloque» si se ha movido un 10 % o más
+  frente a hace ~10 min y, en pantallas anchas, la última hora en una línea y un anillo con lo que
+  llevamos de la época de halving. Sale de lo que la página ya ha visto: no pide nada.
+- **Pulso de la red** (Herramientas → Mempool): *¿está barato?* (dónde cae el corte del próximo
+  bloque frente a la última semana, con la resolución del histórico del servidor: tramos de 1 sat/vB),
+  ritmo de los últimos bloques y cuánto se desvía de los 10 min, próximo ajuste de dificultad
+  estimado, halving y el mínimo para entrar en el mempool del nodo (con aviso si está purgando). Solo
+  «¿está barato?» pide algo: `/api/v1/statistics/1w`, una vez y al abrir la vista; si el servidor
+  no lo da o guarda menos de un día, no aparece. Lo demás llega ya por el WebSocket.
+- **Tira de bloques**: cada tarjeta confirmada dice cuánto se llenó el bloque y lleva un punto con
+  el color de su pool (estable por nombre; ocho tonos que se distinguen con daltonismo).
+- **Asistente CPFP** (vista de una tx que no entra en el próximo bloque, en «¿Y si sube la fee?»):
+  lo que debería pagar una hija de ~140 vB para que el conjunto llegue a la fee elegida. Cálculo
+  local; no firma ni envía nada.
 - **Termómetro de congestión**: una regla fina en el borde izquierdo del mempool que sube con los
   bloques de cola (escala logarítmica; las muescas son los tres umbrales). No sale en móvil.
 - **Ventana flotante** (Herramientas → Ver; solo donde el navegador tiene *Document
@@ -315,6 +329,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Sin WebSocket | `/api/blocks/tip/height`, `/api/v1/fees/recommended`, `/api/v1/fees/mempool-blocks`, `/api/mempool` |
 | Vista de transacción | `GET /api/tx/:txid`, `/status`, `/outspends` y `/api/v1/cpfp/:txid`; `GET /api/address/:dirección` solo si pulsas «Mirar más allá» y confirmas |
 | Mempool en el tiempo | `GET /api/v1/statistics/2h` o `/24h`, solo al abrir la gráfica (opcional: sin él se dibuja lo visto en la sesión) |
+| Pulso de la red · ¿está barato? | `GET /api/v1/statistics/1w` (~0,6 MB), una vez por carga y solo al abrir la vista (opcional: sin él esa sección no aparece) |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y
@@ -355,7 +370,7 @@ reorgs, timeouts y errores en español.
   reutiliza una dirección dentro de la propia tx), el 32 % «Sin indicios», el 17 % «Buena» y el 5 %
   «Media». Versión, locktime 0 y nSequence final no cuentan como huella: los llevan entre el 20 % y
   el 90 % de las txs.
-  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node tests/hitos.test.mjs` y `node tests/sound.test.mjs`.
+  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node tests/hitos.test.mjs`, `node tests/sound.test.mjs` y `node --test tests/calc.test.mjs`.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
@@ -433,6 +448,8 @@ Antes de desplegar tu propia copia:
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes)
 - `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos)
 - `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
+- `src/pulse.js` – «Pulso de la red»: ¿está barato?, ritmo, ajuste de dificultad, halving y mínimo del mempool
+- `src/calc.js` – cálculos puros de esas piezas (percentil, ritmo, épocas, hija CPFP, color por pool), con tests
 - `src/pip.js` – ventana flotante (Document Picture-in-Picture) con altura, fee y reloj
 - `src/hitos.js` – hitos de un bloque (altura redonda, ajuste, halving, récord entre los recientes)
 - `src/compare.js` – comparador de dos bloques (cifras, mosaicos y diferencias en palabras)
