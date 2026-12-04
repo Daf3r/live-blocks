@@ -394,6 +394,9 @@ main:has(#toast:not([hidden])) #guide{opacity:.1}     /* cae un bloque: el aviso
 #tip em{font:700 10px var(--sans);font-style:normal;color:var(--or2);border:1px solid rgba(247,147,26,.4);border-radius:999px;padding:0 6px;margin-left:auto}
 #tip .t-fig{margin:3px 0 4px;font:11.5px var(--mono);color:var(--dim);white-space:nowrap}
 #tip .st{display:block;font:600 11.5px var(--sans)}
+#tip .t-fig+.t-fig{margin-top:-2px}
+#tip .t-eta{display:block;margin-top:2px;font:500 11px var(--sans);color:var(--dim);white-space:nowrap}
+#tip .t-eta b{font:700 11.5px var(--mono);color:var(--fg)}#tip .t-eta i{font-style:normal;color:var(--mute)}
 #tip .st.ok{color:var(--ok)}#tip .st.next{color:var(--or2)}#tip .st.wait{color:var(--dim)}
 
 /* ---------- pie: leyenda + cadena ---------- */

@@ -14,6 +14,11 @@ arco al bloque, este se sella y el anterior se encadena en el historial. Inspira
   esperan y a cuántos bloques equivalen (dato real de `/api/mempool`, no cuadrados inventados).
 - **Llegadas**: cada tx nueva cae a la profundidad que le toca por fee con un destello de su color.
   El feed «ENTRANDO» da el ritmo (tx/s) y las últimas txs; las ráfagas se agrupan en una fila «+N».
+- **Pasar por una tx** (o señalarla con el teclado): fee rate, tamaño, importe, comisión en sats (y en
+  USD si el servidor da precio), dónde está y, si espera, **cuándo podría confirmarse**: «≈ 10 min de
+  media» si va en el próximo bloque, «≈ 30 min · bloque +3» si va más atrás, o «+N bloques · sin hora»
+  más allá de lo estimado. Siempre marcado como *estimado*: sale de los próximos bloques que la
+  página ya tiene (ninguna petición), y un bloque puede tardar un minuto o una hora.
 - **Cambios de plantilla** (deltas reales de `track-mempool-block`): se aplican por lotes, uno por
   ciclo. Las que entran en el próximo bloque cruzan el corte y se encienden, las que salen se apagan
   y retroceden, y las sustituidas se disuelven; entre lote y lote el mosaico queda quieto. Un chip

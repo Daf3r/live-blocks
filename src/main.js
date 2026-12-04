@@ -1299,13 +1299,31 @@ function tipNodes(e) {
       el('p', 't-fig', `${nf.format(Math.round(e.vsize))} vB · ${nf.format(e.fee)} sats`), el('span', 'st wait', 'Simulada: aquí caería')];
   }
   const r = e.rate, tag = e.coinbase ? '' : Math.round(r) === 21 ? '21 · respect' : r >= 50 ? '🔥 con prisa' : r > 0 && r <= 0.2 ? '🐢 hodler' : '';
-  const [cls, txt] = status(e), chip = el('i');
+  const [cls, txt] = status(e), chip = el('i'), eta = etaFor(e);
   chip.style.background = e.col;
   return [
     el('div', 't-rate', null, chip, el('b', '', e.coinbase ? 'coinbase' : fmtRate(r), e.coinbase ? '' : el('small', '', ' sat/vB')), tag ? el('em', '', tag) : ''),
-    el('p', 't-fig', [`${nf.format(Math.round(e.vsize))} vB`, e.value != null ? fmtBTC(e.value) : '', !e.coinbase && usd ? `fee ≈ ${fmtUSD(e.fee / 1e8 * usd)}` : ''].filter(Boolean).join(' · ')),
+    el('p', 't-fig', [`${nf.format(Math.round(e.vsize))} vB`, e.value != null ? fmtBTC(e.value) : ''].filter(Boolean).join(' · ')),
+    !e.coinbase && e.fee > 0 ? el('p', 't-fig', [`fee ${nf.format(e.fee)} sats`, usd ? `≈ ${fmtUSD(e.fee / 1e8 * usd)}` : ''].filter(Boolean).join(' · ')) : '',
     el('span', 'st ' + cls, txt),
-  ];
+    eta ? el('span', 't-eta', null, el('b', '', eta[0]), ` ${eta[1]} · `, el('i', '', 'estimado')) : '',
+  ].filter(Boolean);
+}
+// Cuándo podría confirmarse una tx del mempool, con lo que la página ya sabe (la plantilla del
+// próximo bloque y los bloques estimados): ninguna petición. Es una media, no una promesa: los
+// bloques salen cuando salen, y la cola cambia. Más allá de lo estimado no se da hora.
+function etaFor(e) {
+  if (e.where === 'block' || e.coinbase || e.ghost) return null;
+  const w = scene.where(e), n = proj.length;
+  const mins = k => { const m = k * 10; return m < 60 ? `≈ ${m} min` : `≈ ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
+  if (w === 'next' || w === 'likely') return [mins(1), 'de media'];
+  if (w !== 'wait' || !n || demo) return null;       // la demo no simula la cola más allá del próximo bloque
+  let i = proj.findIndex(p => e.rate >= (p.feeRange?.[0] ?? p.medianFee));
+  if (i === 0) i = 1;                                // por fee entraría, pero no está en la plantilla: como pronto, el siguiente
+  if (i < 0) i = n - 1;                              // paga menos que todo lo estimado: al fondo
+  const last = proj[n - 1];
+  if (i >= n - 1 && n > 1 && last.blockVSize > 1.5e6) return [`+${nf.format(n - 1 + Math.ceil(last.blockVSize / 1e6))} bloques`, 'sin hora'];
+  return [mins(i + 1), `bloque +${i + 1}`];
 }
 function placeTip(x, y) {
   const w = tip.offsetWidth, h = tip.offsetHeight;
