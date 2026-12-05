@@ -78,26 +78,37 @@ export const N = strings => strings[0];
 // data-i18n-c="contexto" en un elemento distingue su texto de otro igual con otro sentido (clave «texto|contexto»).
 // Se recuerda el original en español de cada uno, y solo se vuelve a tocar lo que sigue como se dejó
 // (lo que el código ha cambiado después es cosa suya).
+// El original se apunta una sola vez, al cargar (first), con el HTML aún intacto y en español, sea cual
+// sea el idioma. Lo que el código añade después ya está en el idioma de entonces: si aquí se tomara por
+// español, al cambiar de idioma se quedaría como estaba; eso lo repinta repaint().
 const ATTRS = ['title', 'aria-label', 'placeholder', 'aria-valuetext', 'alt'];
 const srcText = new WeakMap(), srcAttr = new WeakMap();
-function applyDom() {
+function applyDom(first = false) {
   if (!dom) return;
   for (const root of document.querySelectorAll('[data-i18n]')) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let n = root; n; n = w.nextNode()) {
       if (n.nodeType === 3) {
         let o = srcText.get(n);
-        if (!o) { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(n.data); if (!m[2] || !/\p{L}/u.test(m[2])) continue; const c = n.parentElement.dataset.i18nC; srcText.set(n, o = { a: m[1], es: m[2], z: m[3], now: n.data, key: c ? m[2] + '|' + c : m[2] }); }
+        if (!o) {
+          if (!first) continue;
+          const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(n.data); if (!m[2] || !/\p{L}/u.test(m[2])) continue;
+          const c = n.parentElement.dataset.i18nC; srcText.set(n, o = { a: m[1], es: m[2], z: m[3], now: n.data, key: c ? m[2] + '|' + c : m[2] });
+        }
         if (n.data !== o.now) continue;
-        n.data = o.now = o.a + ((dict && dict.get(o.key)) ?? o.es) + o.z;
+        o.now = o.a + ((dict && dict.get(o.key)) ?? o.es) + o.z;
+        if (n.data !== o.now) n.data = o.now;
       } else {
         let o = srcAttr.get(n);
+        if (!o && !first) continue;
         for (const a of ATTRS) {
           if (!n.hasAttribute(a)) continue;
-          if (!o) srcAttr.set(n, o = {});
-          const cur = n.getAttribute(a), e = o[a] ||= { es: cur, now: cur };
+          const cur = n.getAttribute(a);
+          if (!o?.[a]) { if (!first) continue; if (!o) srcAttr.set(n, o = {}); o[a] = { es: cur, now: cur }; }
+          const e = o[a];
           if (cur !== e.now) continue;
-          n.setAttribute(a, e.now = tr(e.es));
+          e.now = tr(e.es);
+          if (cur !== e.now) n.setAttribute(a, e.now);
         }
       }
     }
@@ -138,8 +149,9 @@ export async function setLang(l) {
 }
 
 // Al cargar: el diccionario llega antes de que nadie pinte (los módulos que importan este esperan).
+// En español applyDom solo apunta los originales (no cambia nada), para un cambio de idioma posterior.
 {
   const l = wanted();
   if (l !== 'es') { try { dict = await load(l); lang = l; } catch { /* sin diccionario: español */ } }
-  if (dom && lang !== 'es') { document.documentElement.lang = lang; applyDom(); }
+  if (dom) { if (lang !== 'es') document.documentElement.lang = lang; applyDom(true); }
 }
