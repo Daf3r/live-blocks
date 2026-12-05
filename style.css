@@ -1721,3 +1721,75 @@ html.ovl .plabel p{margin-top:3px;color:#e8e8ea!important}
 html.ovl .plabel :is(b,span){color:inherit!important}
 html.ovl #deep{display:none!important}
 html.ovl .plabel .acts,html.ovl #tpl,html.ovl #press{display:none!important}
+
+/* ---------- «¿Cuándo me conviene enviar?» (besthour-view.js): mapa día × hora y lo que se lee de él ----------
+   Mismo lenguaje que «Pulso de la red»: secciones con rótulo pequeño, una cifra grande y una línea.
+   El color de cada casilla es el degradado de fees de la app (normal o daltonismo) repartido entre la
+   casilla más barata y la cara; las marcas (ahora, mejor ventana) no dependen del color. */
+.bh{padding:4px 6px 6px}
+.bh-top{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;padding:2px 0 4px}
+.bh-z{font:11px var(--sans);color:var(--mute)}
+.bh-s{padding:12px 0 13px;border-top:1px solid var(--line)}.bh-s:first-child{border-top:0;padding-top:8px}
+.bh-s h3{font:700 9.5px var(--sans);text-transform:uppercase;letter-spacing:.16em;color:var(--mute);margin-bottom:7px}
+.bh-hl{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.bh-v{font:800 21px/1.15 var(--mono);color:var(--fg);letter-spacing:-.02em}
+.bh-d{font:700 12.5px var(--sans);color:var(--or2)}.bh-d:empty{display:none}
+.bh-d.bh-u{color:var(--dim);font-weight:500}
+.bh-t{margin-top:5px;font:12px/1.45 var(--sans);color:var(--dim);text-wrap:pretty}
+.bh-t[data-k="mas"]{color:var(--amb)}.bh-t[data-k="menos"]{color:var(--ok)}
+.bh-n{margin-top:4px;font:11.5px/1.4 var(--sans);color:var(--mute);text-wrap:pretty}
+.bh-msg{font-size:12.5px;line-height:1.45;color:var(--dim);margin-bottom:12px;text-wrap:pretty}
+.bh-err{padding:18px 4px 16px;text-align:center}
+/* el mapa: 7 filas × 24 columnas; la primera columna, el día */
+.bh-map{display:grid;gap:2px;margin-top:2px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.bh-r{display:grid;grid-template-columns:28px repeat(24,minmax(0,1fr));gap:1px}
+.bh-c0{align-self:center;font:600 9.5px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-transform:lowercase}
+.bh-hd>span{height:12px;font:9px/12px var(--mono);color:var(--mute);white-space:nowrap;overflow:visible}
+.bh-r>[role=gridcell]{position:relative;height:16px;border-radius:2px;background:var(--c,var(--line));outline:none;cursor:pointer}
+.bh-r>[role=gridcell].bh-nil{background:repeating-linear-gradient(135deg,var(--line2) 0 1.5px,transparent 1.5px 4px);cursor:default}
+.bh-r>[role=gridcell].bh-now{box-shadow:0 0 0 1.5px var(--fg);z-index:1}
+.bh-r>[role=gridcell].bh-win::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.75)}
+.bh-r>[role=gridcell].bh-sel{box-shadow:0 0 0 2px var(--or);z-index:2}
+.bh-r>[role=gridcell]:focus-visible{box-shadow:0 0 0 2px var(--or),0 0 0 4px rgba(247,147,26,.35);z-index:3}
+@media (max-width:760px) and (min-width:480px){.bh-r>[role=gridcell]{height:20px}}
+/* leyenda: el degradado con sus dos cifras y las dos marcas */
+.bh-key{display:flex;align-items:center;gap:6px;margin-top:9px;font:10.5px var(--mono);color:var(--dim)}
+.bh-bar{flex:1 1 auto;min-width:40px;height:7px;border-radius:4px}
+.bh-kw{font:600 10px var(--sans);color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.bh-km{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:6px;font:11px var(--sans);color:var(--mute)}
+.bh-mk{display:inline-block;width:11px;height:11px;border-radius:2px;background:var(--line2);position:relative;vertical-align:middle}
+.bh-mk.bh-now{box-shadow:0 0 0 1.5px var(--fg);margin-left:1px}
+.bh-mk.bh-win{margin-left:8px}.bh-mk.bh-win::after{content:"";position:absolute;left:3px;top:3px;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.75)}
+.bh-read{min-height:17px;margin:7px 0 0;font-size:11.5px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* la tabla (lo mismo en cifras) */
+.bh-det{margin:10px 0 2px;font:12px var(--sans);color:var(--dim)}
+.bh-det summary{cursor:pointer;width:fit-content;color:var(--or);font-weight:600;padding:3px 0;border-radius:4px}
+.bh-det summary:focus-visible{outline:1.5px solid var(--or);outline-offset:2px}
+.bh-tw{overflow-x:auto;margin-top:6px;overscroll-behavior-x:contain}
+.bh-tb{width:100%;border-collapse:collapse;font:10.5px var(--mono);color:var(--dim)}
+.bh-tb caption{caption-side:top;text-align:left;font:11px/1.4 var(--sans);color:var(--mute);padding:0 0 6px}
+.bh-tb th{padding:2px 4px;font-weight:700;color:var(--mute);text-align:right;white-space:nowrap}.bh-tb thead th{text-transform:lowercase}
+.bh-tb td{padding:2px 4px;text-align:right;color:var(--fg);white-space:nowrap}
+.bh-tb tbody tr:nth-child(odd){background:rgba(var(--hi),.03)}
+.bh-tb td.bh-lo{font-weight:800;color:var(--or2)}
+.bh-warn{margin-top:4px;color:var(--dim)}
+.bh-src{margin-top:8px}
+.bh .fw-acts{padding:0;margin-top:9px}.bh-go{color:var(--fg);border-color:rgba(247,147,26,.55)}
+/* claro: las casillas claras (caras) no se pierden sobre el blanco */
+html.light .bh-r>[role=gridcell]:not(.bh-nil),html.light .bh-bar{box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+html.light .bh-r>[role=gridcell].bh-now{box-shadow:0 0 0 1.5px var(--fg)}
+html.light .bh-r>[role=gridcell].bh-sel{box-shadow:0 0 0 2px var(--or)}
+html.light .bh-r>[role=gridcell]:focus-visible{box-shadow:0 0 0 2px var(--or),0 0 0 4px rgba(160,75,0,.3)}
+/* contraste alto: más separación entre casillas y marcas más gruesas */
+html.hc .bh-map,html.hc .bh-r{gap:2px}
+html.hc .bh-r>[role=gridcell].bh-now{box-shadow:0 0 0 2.5px var(--fg)}
+html.hc .bh-r>[role=gridcell].bh-win::after{width:7px;height:7px;margin:-3.5px 0 0 -3.5px;box-shadow:0 0 0 1.5px #000}
+@media (prefers-contrast:more){.bh-r>[role=gridcell].bh-now{box-shadow:0 0 0 2.5px var(--fg)}}
+/* colores forzados: las casillas conservan su color (es el dato); las marcas, con los del sistema */
+@media (forced-colors:active){
+  .bh-r>[role=gridcell],.bh-bar,.bh-mk{forced-color-adjust:none}
+  .bh-r>[role=gridcell].bh-nil{background:repeating-linear-gradient(135deg,GrayText 0 1.5px,Canvas 1.5px 4px)}
+  .bh-r>[role=gridcell].bh-now,.bh-mk.bh-now{box-shadow:0 0 0 2px CanvasText}
+  .bh-r>[role=gridcell].bh-sel,.bh-r>[role=gridcell]:focus-visible{box-shadow:0 0 0 2px Highlight}
+  .bh-tb td.bh-lo{text-decoration:underline}
+}
