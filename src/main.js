@@ -1967,7 +1967,8 @@ function queueSegs(skip, max) {
 // ---------- vista de transacción (panel propio, ver tx.js) ----------
 const txv = createTxView({
   src, scene, demo,
-  bell: { state: id => (push?.supported ? { on: push.has(id) } : null), open: () => follow?.open() },
+  bell: { state: id => (push?.supported ? { on: push.has(id) } : null), open: id => follow?.open(id),
+    followed: id => { if (!push?.supported || !push.auto) return; push.on(id).then(r => note(r.ok ? T`🔔 Te avisaremos aunque cierres la app` : push.whyText(r), r.ok ? 3500 : 8000)); } },
   // a quién se le preguntaría en «Mirar más allá»: su nombre, si lo eligió quien mira, y si ahora responde el respaldo
   locked: () => kLock,
   // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor

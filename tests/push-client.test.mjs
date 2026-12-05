@@ -171,6 +171,20 @@ test('recorrido entero: nada sale antes del clic; activar, «lo que guarda de m�
   assert.deepEqual(await push.me(), { ok: true, none: true });
 });
 
+test('«avisar siempre así»: opcional, apagado por defecto, solo de este navegador, y «Borrar todo» lo apaga', async t => {
+  const env = await setup(t), { push, store } = env;
+  assert.equal(push.auto, false, 'apagado por defecto');
+  push.setAuto(true);
+  assert.equal(push.auto, true); assert.equal(store.get('lb.pauto'), '1');
+  push.setAuto(false);
+  assert.equal(push.auto, false); assert.equal(store.get('lb.pauto'), null);
+  push.setAuto(true); await push.on(env.tx());
+  assert.deepEqual(await push.wipe(), { ok: true });
+  assert.equal(push.auto, false, 'borrar todo también quita el consentimiento recordado');
+  assert.equal(store.get('lb.pauto'), null);
+  assert.equal(P.createPush({ store: memStore({ 'lb.pauto': '1' }), demo: true }).auto, false, 'en la demo, nunca');
+});
+
 test('dejar de seguir una tx la quita también del relé; si el navegador anuló la suscripción, se dice y se borra', async t => {
   const env = await setup(t), { push } = env;
   const [a, b] = [env.tx(), env.tx()];

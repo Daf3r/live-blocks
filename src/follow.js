@@ -97,12 +97,15 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     if (c.pc) { c.pc.querySelector('button')?.focus(); return; }
     const ok = btn('fw-a fw-go', T`Activar`), no = btn('fw-a', T`Cancelar`), list = el('ul');
     for (const line of push.privacy()) list.append(el('li', '', line));
-    c.pc = el('div', 'fw-pc', null, el('b', '', T`Antes de activarlo`), list, el('div', 'fw-acts', null, ok, no));
+    // un toque más y no vuelve a preguntar: en este dispositivo, cada tx que sigas se activa sola (apagado por defecto)
+    const all = el('input'); all.type = 'checkbox'; all.id = 'fw-all-' + id.slice(0, 8);
+    const alw = el('label', 'fw-all', null, all, el('span', '', T`En este dispositivo, avisar siempre así al seguir una tx (se quita en «Sonido y avisos»)`)); alw.htmlFor = all.id;
+    c.pc = el('div', 'fw-pc', null, el('b', '', T`Antes de activarlo`), list, alw, el('div', 'fw-acts', null, ok, no));
     c.pc.setAttribute('role', 'group'); c.pc.setAttribute('aria-label', T`Qué sale al activar el aviso con la app cerrada`);
     c.pb.setAttribute('aria-expanded', 'true');
     const close = () => { c.pc?.remove(); c.pc = null; c.pb.setAttribute('aria-expanded', 'false'); };
     no.onclick = () => { close(); c.pb.focus(); };
-    ok.onclick = () => { close(); c.pb.focus(); push.on(id); };      // con este clic: el permiso, la suscripción y el envío
+    ok.onclick = () => { const al = all.checked; close(); c.pb.focus(); if (al) push.setAuto(true); push.on(id); };      // con este clic: el permiso, la suscripción y el envío
     c.pu.append(c.pc); ok.focus();
   }
   const set = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -179,11 +182,14 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
   return {
     get isOpen() { return open; },
     update,
-    open() {
+    // open(id): desde el 🔔 de la tx: se abre ya con el aviso de esa tx delante (el consentimiento, o activado si ya lo diste)
+    open(id) {
       if (!ui) ui = build();
       if (!tools.isOpen) tools.open();
       open = true; update();
       tools.show(T`Siguiendo`, ui.root, () => { open = false; });
+      const c = id && cards.get(id);
+      if (c?.pb && !c.pb.hidden && !push.has(id) && !push.busy(id)) pushToggle(id, c);
     },
   };
 }

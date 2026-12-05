@@ -23,7 +23,7 @@ export const RELAY = 'https://push.polarzero.dev';     // el relé oficial (rela
 // ofrecen (no hay relé con el que hablar).
 export const RELAY_KEYS = ['BBcuNkD5-RE50o4jc_nI7ggb_dSuVXSY4krh-hFP3HLR_CRq22WdW_r6f-eZTt0VX62VgIllhCsq2iB9T-89_z0'];
 export const RELAY_VIA = 'Cloudflare';                  // quién está delante del relé oficial ('' si nadie)
-const KEY = 'lb.push', OWN = 'lb.relay', TXID = /^[0-9a-f]{64}$/, SECRET = /^[A-Za-z0-9_-]{43}$/, MAX = 20, WAIT = 8000;
+const KEY = 'lb.push', OWN = 'lb.relay', AUTO = 'lb.pauto', TXID = /^[0-9a-f]{64}$/, SECRET = /^[A-Za-z0-9_-]{43}$/, MAX = 20, WAIT = 8000;
 const ORIGIN = /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$|^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 export const hostOf = r => String(r).replace(/^https?:\/\//, '').replace(/\/.*$/, '');
 export { showFp };
@@ -248,7 +248,7 @@ export function createPush({ store, demo, locked, onChange }) {
       if (saved.relay === c.url) { const r = await sealed(c, { op: 'wipe', s: saved.secret }, wait); ok = r.ok; } else ok = false;
     }
     await dropBrowserSub();
-    saved = null; persist(); last.clear(); changed();
+    saved = null; persist(); last.clear(); store.del(AUTO); changed();
     return { ok };
   }
 
@@ -259,6 +259,10 @@ export function createPush({ store, demo, locked, onChange }) {
     get host() { return hostOf(conf().url); },
     get own() { const c = conf(); return c.own ? { url: c.url, fp: c.fp } : null; },
     get device() { return deviceName(plat, ua); },
+    // «Avisar siempre así en este dispositivo»: opcional y solo de este navegador (no va en la copia de
+    // seguridad). Solo se enciende tras el consentimiento de la primera vez; «Borrar todo» lo apaga.
+    get auto() { return can && ready() && store.get(AUTO) === '1'; },
+    setAuto(on) { if (on && can && ready()) store.set(AUTO, '1'); else store.del(AUTO); changed(); },
     get active() { return !!saved; },
     get count() { return saved?.txs.length || 0; },
     get fp() { return saved?.e.slice(0, 8) || ''; },

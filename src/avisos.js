@@ -87,6 +87,7 @@ export function createAvisos({ tools, sound, watch, awake, store, demo, push, op
       u.pme.onclick = () => showMe();
       u.pwipe = btn('fw-a', T`Borrar todo del servidor de avisos`, T`Borra tus txs del servidor de avisos y anula la suscripción de este navegador`);
       u.pwipe.onclick = () => wipePush();
+      u.pauto = seg(T`Al seguir una tx`, [{ label: T`Solo si lo activo`, run: () => { push.setAuto(false); update(); } }, { label: T`Avisar siempre`, run: () => { push.setAuto(true); update(); } }]);
       u.pgo = btn('fw-a fw-go', T`Elegir la tx a avisar`, T`Abre «Siguiendo»: allí, en cada tx, está el interruptor «Avisarme aunque cierre la app»`);
       u.pgo.onclick = () => openFollow?.();
       u.pr = el('p', 'av-r'); u.pr.setAttribute('role', 'status'); u.pr.hidden = true;
@@ -94,7 +95,7 @@ export function createAvisos({ tools, sound, watch, awake, store, demo, push, op
       for (const line of push.privacy()) list.append(el('li', '', line));
       u.pdet = el('details', 'av-pd', null, el('summary', '', T`Qué sale y quién lo ve`), list);
       u.pdet.hidden = !push.supported;
-      u.root.append(el('section', 'tl-g av-push', null, el('h3', '', T`Con la app cerrada`), u.pst, el('div', 'fw-acts', null, u.pgo, u.pme, u.pwipe), u.pr, u.pdet,
+      u.root.append(el('section', 'tl-g av-push', null, el('h3', '', T`Con la app cerrada`), u.pst, u.pauto.row, el('div', 'fw-acts', null, u.pgo, u.pme, u.pwipe), u.pr, u.pdet,
         el('p', 'pf-n', T`Sin activarlo, tus txs no salen de tu navegador: el aviso solo llega mientras la app esté abierta.`)));
     }
     return u;
@@ -204,6 +205,8 @@ export function createAvisos({ tools, sound, watch, awake, store, demo, push, op
             : push.active ? T`Activado en ${push.device}, sin txs pendientes.`
               : T`Aún no hay ninguna tx con aviso. Sigue una tx (☆ Seguir) y activa su 🔔 «Avisarme aunque cierre la app», o elígela con el botón de abajo. Hasta entonces no sale nada.`, n ? 'ok' : '');
       ui.pgo.hidden = !push.supported || !openFollow;
+      ui.pauto.row.hidden = !push.supported || !(push.auto || push.active);   // solo tras haberlo aceptado una vez
+      press(ui.pauto, push.auto ? 1 : 0);
       ui.pwipe.hidden = ui.pme.hidden = !push.supported || !push.active;
     }
     if (ui.wk) {
