@@ -31,6 +31,12 @@
 // conjunto. Coste por bloque: 3 peticiones (punta, cabecera y lista), haya 1 o 2.000 suscripciones.
 // Si la cadena se reorganiza, los avisos de los bloques nuevos esperan a que otro bloque los entierre.
 // La única consulta por tx es al suscribirse (¿ya estaba confirmada?).
+//
+// «Enviarme un aviso de prueba» (op `ping`): con tu secreto, un push de prueba del mismo tamaño que
+// los de verdad y sin txid ({ v: 1, ping: 1 }), al momento, por el mismo camino (relé → servicio push
+// → tu navegador), y la respuesta del servicio push (código y motivo, sin identificadores). Como
+// mucho 1 por minuto y 5 por hora por suscripción (y un tope global); esos contadores viven solo en
+// memoria y no guardan nada nuevo en disco.
 import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns';
@@ -46,6 +52,9 @@ export const TXID = /^[0-9a-f]{64}$/;
 const HASH = /^[A-Za-z0-9_-]{43}$/;            // secreto de la app, su hash, etiquetas
 const NONCE = /^[A-Za-z0-9_-]{22}$/;
 const BODY = 86 + PAD + 16;                         // un aviso cifrado: siempre 262 bytes
+// El aviso de prueba: ni txid ni altura; relleno al mismo tamaño que los de verdad (PAD), así que
+// fuera nadie distingue una prueba de un aviso.
+const PING = Buffer.from(JSON.stringify({ v: 1, ping: 1 }));
 const fsp = fs.promises;
 
 // ---------- entrada: qué se acepta ----------
@@ -107,6 +116,7 @@ export const DEFAULTS = {
   perMin: 30, globalPerMin: 1200, createsPerHour: 10, globalCreatesPerHour: 1000, maxNonces: 20000,
   tick: 5e3, tipEvery: 20e3, statusEvery: 60e3, statusBatch: 50,
   maxWalk: 450, sendConc: 8, nodeConc: 2, maxTries: 6, pushTtl: 12 * 3600,
+  pingGap: 60e3, pingsPerHour: 5, globalPingsPerHour: 600, pingTtl: 120,
   ipHeader: 'cf-connecting-ip', debug: false,
 };
 
@@ -175,7 +185,11 @@ export function createRelay(options = {}) {
   let best = [];                       // últimos bloques procesados [{ h, hash }] (≤ 12)
   let reorgUntil = 0;                  // tras una reorg, lo confirmado hasta esta altura espera un bloque más
   let blockSeq = 0, scanning = false;
-  const stats = { pushOk: 0, pushGone: 0, pushFail: 0, blocks: 0, node: 0, nodeErr: 0 };
+  // Avisos de prueba: cuántos y cuándo, por suscripción (hid → { h0, n, last }) y en total. Solo en
+  // memoria: se olvidan al reiniciar, al borrarse la suscripción y a la hora.
+  const pings = new Map();
+  let pingHour = { h0: 0, n: 0 };
+  const stats = { pushOk: 0, pushGone: 0, pushFail: 0, blocks: 0, node: 0, nodeErr: 0, pingOk: 0, pingFail: 0 };
   const file = path.join(o.stateDir, 'state.json');
 
   // ---------- disco ----------
@@ -255,7 +269,7 @@ export function createRelay(options = {}) {
   function removeSub(hid) {
     const s = subs.get(hid);
     if (!s) return;
-    subs.delete(hid);
+    subs.delete(hid); pings.delete(hid);
     if (byEnd.get(s.e) === hid) byEnd.delete(s.e);
     for (const g of s.t.keys()) { queue.delete(hid + ':' + g); held.delete(hid + ':' + g); delIdx(g, hid); }
     dirty();
@@ -454,7 +468,9 @@ export function createRelay(options = {}) {
     if (Number.isFinite(s) && s >= 1 && s <= 3600) return s * 1000;
     return Math.min(30e3 * 2 ** (tries - 1), 30 * 60e3);
   }
-  function sendPush(endpoint, body) {
+  // ttl: segundos que el servicio push guarda el aviso si el aparato no está a mano · reason: esperar
+  // al cuerpo de un rechazo para sacar su «reason» (con el diagnóstico, o para contestar a una prueba)
+  function sendPush(endpoint, body, { ttl = o.pushTtl, reason: why = false } = {}) {
     return new Promise(resolve => {
       if (!endpointCheck(endpoint)) { resolve({ status: 400 }); return; }    // se vuelve a comprobar al enviar
       const u = new URL(endpoint), mod = u.protocol === 'https:' ? https : http;
@@ -462,11 +478,11 @@ export function createRelay(options = {}) {
       const fin = r => { if (!done) { done = true; resolve(r); } };
       const req = mod.request(u, {
         method: 'POST', agent: pushAgents[u.protocol], lookup, timeout: 10e3,
-        headers: { TTL: String(o.pushTtl), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', 'Content-Length': body.length,
+        headers: { TTL: String(ttl), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', 'Content-Length': body.length,
           Authorization: vapidAuth(vk, endpoint, { sub: o.subject, now: Date.now() }) },
       }, res => {
         const ok = res.statusCode >= 200 && res.statusCode < 300;
-        if (ok || !o.debug) fin({ status: res.statusCode, retryAfter: res.headers['retry-after'] });
+        if (ok || !(o.debug || why)) fin({ status: res.statusCode, retryAfter: res.headers['retry-after'] });
         let n = 0, txt = '';
         res.on('data', c => { n += c.length; if (n > 65536) res.destroy(); else if (txt.length < 400) txt += c.toString('latin1'); });
         res.on('error', () => {});
@@ -538,7 +554,11 @@ export function createRelay(options = {}) {
   function roll() {
     const now = Date.now();
     if (now - minAt >= 60e3) { perMin.clear(); gMin = 0; minAt = now; }
-    if (now - hourAt >= 3600e3) { creates.clear(); gCreates = 0; salt = crypto.randomBytes(32); hourAt = now; }
+    if (now - hourAt >= 3600e3) {
+      creates.clear(); gCreates = 0; salt = crypto.randomBytes(32); hourAt = now;
+      const t = clock();
+      for (const [k, v] of pings) if (t - v.h0 >= 3600e3) pings.delete(k);    // las cuentas de pruebas de hace más de una hora
+    }
   }
   function who(req) {
     const peer = req.socket.remoteAddress || '';
@@ -609,7 +629,8 @@ export function createRelay(options = {}) {
     if (j.vk !== vk.publicKey) return { s: 400, error: 'vapid' };   // el navegador se suscribió con otra clave: alguien la cambió por el camino
     const p = b64u.enc(pB), a = b64u.enc(aB), g = tagOf(tx);
     let s = hid ? subs.get(hid) : null;
-    if (s && s.t.has(g)) { setKeys(hid, s, e, p, a); return { s: 200, n: s.t.size }; }
+    // la respuesta dice también cuándo caduca (x, ms): la app lo enseña («caduca el …»)
+    if (s && s.t.has(g)) { setKeys(hid, s, e, p, a); return { s: 200, n: s.t.size, x: s.t.get(g).x }; }
     const limits = () => {
       if (s && s.t.size >= o.perSub) return { s: 400, error: 'too_many' };
       if (!s && subs.size >= o.maxSubs && !byEnd.has(e)) return { s: 503, error: 'full' };
@@ -634,7 +655,7 @@ export function createRelay(options = {}) {
       } catch { /* nodo caído o lento */ }
     }
     s = hid ? subs.get(hid) : null;                                // pudo cambiar mientras se esperaba
-    if (s && s.t.has(g)) return { s: 200, n: s.t.size };
+    if (s && s.t.has(g)) return { s: 200, n: s.t.size, x: s.t.get(g).x };
     lim = limits();
     if (lim) return lim;
     let secret = null;
@@ -651,7 +672,32 @@ export function createRelay(options = {}) {
     if (!known || seq !== blockSeq || scanning) unchecked.set(g, tx);
     dirty();
     dbg(`alta: ${svcOf(e)} · ${s.t.size} tx${s.t.size === 1 ? '' : 's'} en esa suscripción · ${subs.size} suscripciones, ${idx.size} txs vigiladas`);
-    return { s: 200, n: s.t.size, ...(secret && { secret }) };
+    return { s: 200, n: s.t.size, x: now + o.ttl, ...(secret && { secret }) };
+  }
+  // «Enviarme un aviso de prueba»: uno, ahora, por el camino de verdad, y lo que contesta el servicio
+  // push. Sin txid (no hay ninguno: { v: 1, ping: 1 }), del mismo tamaño que un aviso, y nada nuevo
+  // en disco. Ritmo: 1 por minuto y 5 por hora por suscripción, y globalPingsPerHour en total.
+  async function opPing(s, hid) {
+    const now = clock();
+    let r = pings.get(hid);
+    if (!r || now - r.h0 >= 3600e3) r = { h0: now, n: 0, last: 0 };
+    if (now - pingHour.h0 >= 3600e3) pingHour = { h0: now, n: 0 };
+    const wait = r.last && now - r.last < o.pingGap ? r.last + o.pingGap - now
+      : r.n >= o.pingsPerHour ? r.h0 + 3600e3 - now
+        : pingHour.n >= o.globalPingsPerHour ? pingHour.h0 + 3600e3 - now : 0;
+    if (wait > 0) return { s: 429, error: 'rate', wait: Math.ceil(wait / 1000) };
+    r.n++; r.last = now; pings.set(hid, r); pingHour.n++;
+    const svc = svcOf(s.e);
+    let res;
+    try { res = await sendPush(s.e, encrypt(PING, { p256dh: s.p, auth: s.a }, { padTo: PAD }), { ttl: o.pingTtl, reason: true }); } catch { res = { status: 0 }; }
+    const code = res.status, reason = res.reason || '';
+    const why = code >= 200 && code < 300 ? '' : code === 404 || code === 410 ? 'gone' : code === 401 || code === 403 ? 'auth'
+      : code === 429 ? 'rate' : code >= 500 || code === 0 ? 'down' : 'bad';
+    dbg(`prueba → ${svc}: HTTP ${code}${reason ? ' (' + reason + ')' : ''}${why ? ' · ' + why : ' · enviada'}`);
+    if (!why) { stats.pingOk++; return { s: 200, sent: true, svc, code }; }
+    stats.pingFail++;
+    if (why === 'gone' && subs.get(hid) === s) removeSub(hid);    // la suscripción ya no existe: fuera, como con un aviso
+    return { s: 502, error: 'push', why, svc, code, ...(reason && { reason }) };
   }
   // Exactamente lo que el relé guarda de ti (y nada más): cuántas txs, cuándo caducan, cuándo se
   // creó, qué servicio push y una huella corta de tu endpoint para que la compares con la de tu app.
@@ -668,6 +714,7 @@ export function createRelay(options = {}) {
     if (j.op === 'wipe') { const had = !!s; if (s) removeSub(hid); return { s: 200, had }; }
     if (!s) return { s: 404, error: 'gone' };
     if (j.op === 'me') return opMe(s);
+    if (j.op === 'ping') return opPing(s, hid);
     if (j.op === 'del') {
       if (typeof j.tx !== 'string' || !TXID.test(j.tx)) return { s: 400, error: 'bad_txid' };
       drop(hid, tagOf(j.tx));
@@ -742,7 +789,7 @@ export function createRelay(options = {}) {
     },
     tick, poll, flush, expire, checkUnchecked, save,
     publicKey: vk.publicKey, sealKeys: sealPubs, tagOf,
-    stats: () => ({ ...stats, subs: subs.size, txids: idx.size, watched: watched.size, queue: queue.size, held: held.size, unchecked: unchecked.size, nonces: nonces.size, best: best.map(b => b.h) }),
+    stats: () => ({ ...stats, subs: subs.size, txids: idx.size, watched: watched.size, queue: queue.size, held: held.size, unchecked: unchecked.size, nonces: nonces.size, pings: pings.size, best: best.map(b => b.h) }),
   };
 }
 

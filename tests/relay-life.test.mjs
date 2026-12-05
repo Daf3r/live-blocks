@@ -305,6 +305,88 @@ test('LOG_PUSH: el diagnóstico dice estado y motivo, y no suelta ni un identifi
   assert.deepEqual(q, []);
 });
 
+test('aviso de prueba: uno, ahora, sin txid y del mismo tamaño, por el camino de verdad; nada nuevo en disco', async t => {
+  const env = await setup(t);
+  const s = env.push.sub(), [tx] = pending(env);
+  const sub = await env.subscribe(s, tx);
+  assert.equal(sub.in.x, env.clock.now() + 72 * H, 'el alta dice cuándo caduca');
+  const { secret } = sub.in;
+  const file = path.join(env.dir, 'state.json'), before = await env.disk(), mtime = fs.statSync(file).mtimeMs;
+  const r = await env.op({ op: 'ping', s: secret });
+  assert.equal(r.status, 200);
+  assert.equal(r.sent.length, REQ_LEN, 'fuera, un sobre como los demás');
+  assert.equal(r.raw.length, RES_LEN);
+  assert.deepEqual(r.in, { s: 200, sent: true, svc: 'otro', code: 201 });
+  assert.equal(env.push.got.length, 1);
+  const g = env.push.got[0];
+  assert.deepEqual(g.msg, { v: 1, ping: 1 }, 'el navegador lo descifra: ni txid ni altura');
+  assert.equal(g.size, 86 + PAD + 16, 'mide lo mismo que un aviso de verdad');
+  assert.equal(g.headers.ttl, '120', 'si no llega en 2 minutos, ya no vale como prueba');
+  assert.equal(g.headers.urgency, 'high');
+  assert.equal(g.headers.topic, undefined);
+  assert.equal(g.jwt?.aud, env.push.url, 'firmado con VAPID, como los de verdad');
+  assert.ok(!r.raw.includes(tx) && !r.sent.includes(tx));
+  for (const leak of [tx, s.endpoint, s.id, secret]) assert.ok(!JSON.stringify(r.in).includes(leak), 'la respuesta no lleva identificadores');
+  await env.relay.save();
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'el estado en disco, igual');
+  assert.equal(fs.statSync(file).mtimeMs, mtime, 'ni se ha vuelto a escribir');
+  // y la tx sigue vigilada: al confirmarse, su aviso
+  env.node.mine([tx]);
+  await env.block();
+  assert.deepEqual(env.push.got.map(x => Object.keys(x.msg).sort().join()), ['ping,v', 'h,tx,v']);
+  assert.equal((await env.op({ op: 'ping', s: secret })).in.s, 404, 'avisada y borrada: ya no hay a quién probar');
+  assert.equal((await env.op({ op: 'ping', s: 'k'.repeat(43) })).in.error, 'gone', 'con otro secreto, nada');
+});
+
+test('aviso de prueba: 1 por minuto y 5 por hora por suscripción, y un tope global; cuánto falta, dicho', async t => {
+  const env = await setup(t);
+  const s = env.push.sub(), [tx] = pending(env);
+  const { secret } = (await env.subscribe(s, tx)).in;
+  const ping = () => env.op({ op: 'ping', s: secret });
+  assert.equal((await ping()).in.s, 200);
+  assert.deepEqual((await ping()).in, { s: 429, error: 'rate', wait: 60 }, 'otra en el mismo minuto, no');
+  env.clock.add(45e3);
+  assert.deepEqual((await ping()).in, { s: 429, error: 'rate', wait: 15 });
+  for (let i = 0; i < 4; i++) { env.clock.add(61e3); assert.equal((await ping()).in.s, 200, `prueba ${i + 2}`); }
+  env.clock.add(61e3);
+  const sixth = (await ping()).in;
+  assert.equal(sixth.s, 429); assert.equal(sixth.error, 'rate');
+  assert.ok(sixth.wait > 60 && sixth.wait <= 3600, `la sexta en la hora espera a que pase la hora (${sixth.wait} s)`);
+  assert.equal(env.push.got.length, 5, 'solo salieron 5');
+  env.clock.add(sixth.wait * 1000);
+  assert.equal((await ping()).in.s, 200, 'pasada la hora, otra vez');
+  assert.ok(env.relay.stats().pings <= 1, 'las cuentas, solo en memoria y por suscripción');
+  // tope global
+  const env2 = await setup(t, { globalPingsPerHour: 2 });
+  const secrets = [];
+  for (let i = 0; i < 3; i++) secrets.push((await env2.subscribe(env2.push.sub(), pending(env2)[0])).in.secret);
+  assert.equal((await env2.op({ op: 'ping', s: secrets[0] })).in.s, 200);
+  assert.equal((await env2.op({ op: 'ping', s: secrets[1] })).in.s, 200);
+  const third = (await env2.op({ op: 'ping', s: secrets[2] })).in;
+  assert.equal(third.s, 429, 'el tope global también cuenta');
+  assert.ok(third.wait > 0);
+});
+
+test('aviso de prueba que el servicio push rechaza: el motivo, útil y sin identificadores; 410 borra la suscripción', async t => {
+  const lines = [];
+  const env = await setup(t, { debug: true, log: m => lines.push(String(m)) });
+  const cases = [[410, '', 'gone'], [404, '', 'gone'], [403, '{"reason":"BadJwtToken"}', 'auth'], [401, '', 'auth'], [429, '', 'rate'], [500, '', 'down'], [400, '{"reason":"BadDeviceToken"}', 'bad']];
+  for (const [code, text, why] of cases) {
+    const s = env.push.sub(), [tx] = pending(env);
+    const { secret } = (await env.subscribe(s, tx)).in;
+    env.push.status(s.id, code, {}, text);
+    const r = (await env.op({ op: 'ping', s: secret })).in;
+    const reason = /"reason":"(\w+)"/.exec(text)?.[1];
+    assert.deepEqual(r, { s: 502, error: 'push', why, svc: 'otro', code, ...(reason && { reason }) }, `HTTP ${code}`);
+    for (const leak of [tx, s.endpoint, s.id, secret, s.keys.p256dh]) assert.ok(!JSON.stringify(r).includes(leak));
+    assert.equal((await env.me(secret)).in.s, why === 'gone' ? 404 : 200, why === 'gone' ? 'anulada: fuera del relé' : 'lo demás no borra nada');
+  }
+  const all = lines.join('\n');
+  assert.match(all, /prueba → otro: HTTP 403 \(BadJwtToken\) · auth/);
+  assert.match(all, /op ping → 502 push/);
+  for (const k of ['127.0.0.1', env.push.url]) assert.ok(!all.includes(k), 'el diagnóstico no lleva direcciones');
+});
+
 test('SSRF: el relé no sigue redirecciones del servicio push', async t => {
   let hit = 0;
   const trap = http.createServer((q, r) => { hit++; r.end(); });
