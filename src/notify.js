@@ -48,11 +48,20 @@ export async function show(title, opts = {}) {
   } catch (e) { return { ok: false, via: 'page', why: e?.name === 'TypeError' ? 'sw-only' : 'error' }; }
 }
 
-// qué decir cuando el permiso no es «granted»
-export function permHelp(p) {
-  return p === 'denied'
-    ? T`El navegador tiene bloqueadas las notificaciones de esta página. Pulsa el candado junto a la dirección → Notificaciones → Permitir.`
-    : T`El navegador no mostró la petición. Pulsa el candado junto a la dirección → Notificaciones → Permitir.`;
+// Qué decir cuando el permiso no es «granted», con dónde se cambia en cada sistema (en la app de la
+// pantalla de inicio del iPhone no hay barra de direcciones: se cambia en Ajustes). pl: platform();
+// uaStr: para distinguir Safari en Mac.
+export function permHelp(p, pl, uaStr = ua) {
+  pl ||= here();
+  const safariMac = pl === 'desktop' && /Macintosh/.test(uaStr) && /Safari\//.test(uaStr) && !/Chrome|Chromium|Firefox|Edg\//.test(uaStr);
+  if (p === 'denied') {
+    if (pl === 'ios-app' || pl === 'ios-tab') return T`Las notificaciones de Live·Blocks están desactivadas: Ajustes del iPhone o iPad → Notificaciones → Live·Blocks → Permitir notificaciones. Luego vuelve y pulsa otra vez.`;
+    if (pl === 'android') return T`Las notificaciones de esta página están bloqueadas. En Chrome: toca el icono junto a la dirección → Permisos → Notificaciones → Permitir (con la app instalada: Ajustes de Android → Aplicaciones → Live·Blocks → Notificaciones). Luego pulsa otra vez.`;
+    if (safariMac) return T`Safari tiene bloqueadas las notificaciones de esta página: Safari → Ajustes → Sitios web → Notificaciones → esta web → Permitir. Luego pulsa otra vez.`;
+    return T`El navegador tiene bloqueadas las notificaciones de esta página. Pulsa el candado (o el icono) junto a la dirección → Notificaciones → Permitir, y luego pulsa otra vez.`;
+  }
+  if (pl === 'ios-app') return T`No se ha dado el permiso (la petición se cerró sin elegir). Pulsa otra vez y elige «Permitir».`;
+  return T`No se ha dado el permiso: la petición se cerró o el navegador la silenció. Pulsa otra vez y elige «Permitir»; si no aparece, pulsa el icono junto a la dirección → Notificaciones → Permitir.`;
 }
 // una línea para los paneles: por qué puede no llegar aunque esté permitido. closed: este navegador
 // puede activar «Avisarme aunque cierre la app» (push.js) en las txs que sigue.

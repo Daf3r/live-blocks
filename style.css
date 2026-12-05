@@ -563,7 +563,8 @@ body.klock .rec{display:none}
 .fw{padding:2px 4px 6px}
 .fw-top{font:11px var(--mono);color:var(--mute);padding:0 4px 8px}.fw-top[hidden],.fw-empty[hidden],.fw-acts[hidden]{display:none}
 .fw-empty{color:var(--dim);font:12.5px/1.5 var(--sans);padding:6px 4px 12px}.fw-empty b{display:block;color:var(--fg);font-weight:600;font-size:13.5px;margin-bottom:4px}.fw-empty p{margin:0 0 12px;text-wrap:pretty}.fw-go{color:var(--or);border-color:var(--or)}
-.fw-list{display:grid;gap:6px}
+.fw-list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+@media (max-width:380px){.fw-h{flex-wrap:wrap;row-gap:0}.fw-h .fw-st+.fw-pen{margin-left:auto}}      /* 320 px: la cabecera de cada tx no ensancha la lista (el estado, el lápiz y la × bajan) */
 .fw-c{border:1px solid var(--line2);border-left:3px solid var(--line2);border-radius:11px;background:var(--panel);padding:4px 6px 7px 10px}
 .fw-c[data-st="next"]{border-left-color:var(--or)}.fw-c[data-st="queue"]{border-left-color:var(--cool)}.fw-c[data-st="stuck"]{border-left-color:var(--amb)}
 .fw-c[data-st="gone"]{border-left-color:var(--err)}.fw-c[data-st="conf"]{border-left-color:var(--ok)}
@@ -1048,10 +1049,38 @@ main.txl :is(#lbl-pool,#feed,#deep,#pool-empty),main.txr :is(#lbl-block,#blk-msg
 #txv-bell{padding:4px 9px;border:1px solid var(--or);border-radius:99px;color:var(--or);font-size:13px;line-height:1.3;transition:background .15s}
 #txv-bell:hover{background:rgba(247,147,26,.14)}
 #txv-bell[aria-pressed="true"]{background:var(--or);color:var(--onor)}
+/* «🔔 Avisarme aunque cierre la app»: la tarjeta del aviso con la app cerrada, en la propia vista de la tx
+   (pushcard.js). Lo que sale, junto al botón; activada, verde, con su prueba. */
+.pc{border:1px solid rgba(247,147,26,.45);border-radius:12px;padding:12px 14px;background:rgba(247,147,26,.05);font:12px/1.5 var(--sans);color:var(--dim);outline:none;scroll-margin:12px}
+.pc[hidden],.pc [hidden]{display:none}
+.pc[data-k="on"]{border-color:rgba(70,212,131,.5);background:rgba(70,212,131,.05)}
+.pc:focus-visible{box-shadow:0 0 0 2px var(--or)}
+.pc-t{margin:0 0 4px;font:700 13.5px/1.35 var(--sans);color:var(--fg);text-wrap:balance}
+.pc-d{margin:0;text-wrap:pretty}.pc[data-k="on"] .pc-d{color:var(--fg)}
+.pc-ol{margin:6px 0 0;padding-left:20px;color:var(--fg)}.pc-ol li{margin:3px 0;text-wrap:pretty}
+.pc-cw{margin-top:8px}
+.pc-c{margin:0;color:var(--fg);text-wrap:pretty}
+.pc-m{margin-top:4px}.pc-m summary{cursor:pointer;width:fit-content;color:var(--or);font-weight:600}
+.pc-m summary:focus-visible{outline:2px solid var(--or);outline-offset:2px;border-radius:3px}
+.pc-l{margin:4px 0 0;padding-left:17px}.pc-l li{margin:3px 0;text-wrap:pretty}
+.pc .fw-all{margin-top:9px}
+.pc-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pc-a .btn{white-space:normal;text-align:center;line-height:1.3}
+.pc .btn.pc-2{color:var(--or);background:none;box-shadow:inset 0 0 0 1px rgba(247,147,26,.5)}.pc .btn.pc-2:hover{background:rgba(247,147,26,.12)}
+.pc .btn[aria-disabled="true"]{opacity:.72;cursor:progress;transform:none}
+.pc-s{margin:8px 0 0;text-wrap:pretty}.pc-s[data-k="ok"]{color:var(--ok)}.pc-s[data-k="ko"]{color:var(--amb)}
+.pc[aria-busy="true"] .pc-s::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--or);vertical-align:1px;animation:pcDot 1.1s ease-in-out infinite}
+.pc.hey{animation:pcHey 1.4s ease-out}
+@keyframes pcHey{from{box-shadow:0 0 0 3px rgba(247,147,26,.6)}}@keyframes pcDot{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pc.hey,.pc[aria-busy="true"] .pc-s::before{animation:none}}
+.fw-pt{margin-top:6px}
 #txv-watch[aria-pressed="true"]{background:var(--or);color:var(--onor)}#txv-watch[aria-pressed="true"]:hover{background:var(--or2);color:var(--onor)}
 .txv-live{display:inline-flex;align-items:center;gap:6px}
 .txv-f{white-space:nowrap}
 @media (max-width:360px){.txv-f{gap:8px;padding:8px 12px}.txv-live{font-size:0;gap:0}#txv-watch{padding:5px 9px}}      /* 320 px: los cinco del pie en una línea */
+/* con la 🔔 son seis: en un móvil, «en vivo» se queda en su punto y todo cabe en una línea */
+@media (max-width:440px){.txv-f:has(#txv-bell:not([hidden])){gap:9px;padding-left:12px;padding-right:12px}.txv-f:has(#txv-bell:not([hidden])) .txv-live{font-size:0;gap:0}}
+@media (max-width:360px){.txv-f:has(#txv-bell:not([hidden])){gap:5px;padding-left:8px;padding-right:8px}.txv-f:has(#txv-bell:not([hidden])) #txv-bell{padding:4px 6px}.txv-f:has(#txv-bell:not([hidden])) #txv-watch{padding:5px 8px}}
 .txv-live i{width:6px;height:6px;border-radius:50%;background:var(--ok);animation:beat 2.4s infinite}
 .txv .ct{display:flex;align-items:center;gap:10px;font:800 9.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
 .txv .ct::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
@@ -1428,6 +1457,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   @media (max-height:620px){.tlp{max-height:92dvh}.tlp:not(.see){height:92dvh}.tl-t{min-height:52px;padding:6px 2px 5px;gap:3px;font-size:11px}.tl-t .ico{width:20px;height:20px}.tl-tiles{padding-bottom:6px}.tl-h{padding-top:8px}}      /* pantalla baja: fichas más pequeñas */
   .tl-t{min-height:70px;font-size:12px}.tl-t .ico{width:25px;height:25px}.tl-tab{min-height:44px;font-size:11.5px}.tl-t kbd{display:none}
   .prob-a .btn{min-height:44px;padding:0 16px;font-size:13px}
+  .pc{padding:12px}.pc-a .btn{flex:1 1 auto;min-height:44px;padding:6px 16px;font-size:13px}.pc .fw-all{min-height:32px;align-items:center}.pc-m summary{padding:6px 0}
   .txv-grab{display:block;position:relative;z-index:1;flex:0 0 auto;align-self:center;width:120px;height:44px;margin-bottom:-34px;padding:0;border:0;background:none}
   .txv-grab::before{content:"";position:absolute;left:50%;top:9px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line2)}
   .txv-h{padding:10px 8px 10px 14px}.txv-b{padding:14px 14px 26px;gap:16px}
@@ -1591,6 +1621,7 @@ html.hc :is(.watch,body>header,body>footer){border-color:var(--line2)}
 html.hc .txv-b{-webkit-mask-image:none;mask-image:none}
 html.hc ::placeholder{color:var(--dim);opacity:1}
 html.hc :is(.sgc,.tl-t,.fw-a,#search input,#tools-btn,#settings,.blk){border-color:var(--line2)}
+html.hc .pc{border-width:2px;border-color:var(--or)}html.hc .pc[data-k="on"]{border-color:var(--ok)}html.hc .pc-m summary{text-decoration:underline}
 html.hc.light,html.hc.light main :is(.txv,.tlp,.rep,#tip,#note,#guide){--dim:#2b2721;--mute:#3a352e;--line:#8f8778;--line2:#57514a;--faint:#3a352e}
 html.hc.light main{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
 
@@ -1609,7 +1640,7 @@ html.hc.light main{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
   dialog .sw input:checked+i{background:Highlight;border-color:Highlight}dialog .sw input:checked+i::after{background:HighlightText}
   .fw-sw{forced-color-adjust:none;border-color:ButtonText;background:Canvas}.fw-sw::after{background:ButtonText}
   .fw-pb[aria-pressed="true"] .fw-sw{background:Highlight;border-color:Highlight}.fw-pb[aria-pressed="true"] .fw-sw::after{background:HighlightText}
-  .fw-pc{border-color:CanvasText}
+  .fw-pc,.pc,.pc[data-k="on"]{border-color:CanvasText;background:Canvas}.pc[aria-busy="true"] .pc-s::before{background:CanvasText}
   .sgc button[aria-pressed="true"],.tr-seg button[aria-pressed=true],dialog .primary,.rec button.primary{background:Highlight;color:HighlightText;forced-color-adjust:none}
   .blk.active,.io-t[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
   .in-c.pv-map .io-t[data-pv]::after,.pv-key i{color:CanvasText}.pv-bar{border:1px solid CanvasText}.pv-bar i{background:Highlight;forced-color-adjust:none}      /* el mapa de privacidad: cuenta la forma */

@@ -2,7 +2,7 @@
 // para cada uno haya una frase honesta de lo que llega (reach) y de dónde mirar si no se ve (osHint).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { platform, reach, osHint } from '../src/notify.js';
+import { platform, reach, osHint, permHelp } from '../src/notify.js';
 
 const UA = {
   iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
@@ -43,4 +43,19 @@ test('cada caso tiene su frase, y las que pueden fallar sin servidor lo dicen', 
   assert.match(osHint('desktop', UA.winChrome), /No molestar/);
   assert.match(osHint('android'), /Chrome/);
   assert.match(osHint('ios-app'), /Concentración/);
+});
+
+test('permiso quitado o sin elegir: dónde se cambia en cada sistema, y que vuelvas a pulsar', () => {
+  const safariMac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+  const all = [permHelp('denied', 'ios-app', UA.iphone), permHelp('denied', 'android', UA.android), permHelp('denied', 'desktop', safariMac),
+    permHelp('denied', 'desktop', UA.winChrome), permHelp('default', 'ios-app', UA.iphone), permHelp('default', 'desktop', UA.winChrome)];
+  assert.equal(new Set(all).size, all.length, 'cada caso, su frase');
+  assert.match(all[0], /Ajustes del iPhone o iPad → Notificaciones → Live·Blocks/);
+  assert.match(all[1], /Permisos → Notificaciones → Permitir/);
+  assert.match(all[2], /Safari → Ajustes → Sitios web → Notificaciones/);
+  assert.match(all[3], /candado/);
+  assert.match(all[4], /elige «Permitir»/); assert.doesNotMatch(all[4], /dirección/, 'en la app instalada no hay barra de direcciones');
+  for (const t of all) assert.match(t, /otra vez/, 'y qué hacer después');
+  assert.equal(permHelp('denied', 'ios-tab', UA.iphone), all[0]);
+  assert.equal(permHelp('denied', 'desktop', UA.macChrome), all[3], 'Chrome en Mac no es Safari');
 });

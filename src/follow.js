@@ -8,6 +8,7 @@ import { etaText, watchCsv, NOTE_MAX, nextStep, nextStepText } from './follow-ca
 import { icon } from './icons.js';
 import { T } from './i18n.js';
 import { quietHint } from './notify.js';
+import { consentBits, alwaysBox, activate, busyText, onText, pingRunner } from './pushcard.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids); return n; };
 const btn = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } return b; };
@@ -73,15 +74,20 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     c.note.onblur = () => { if (!c.note.value.trim()) { c.note.hidden = true; c.pen.setAttribute('aria-expanded', 'false'); } };
     c.note.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); c.note.blur(); } };
     c.adv = el('p', 'fw-do');                    // «¿y ahora qué?»: una línea según el estado
-    // «Avisarme aunque cierre la app» (Web Push): un interruptor por tx; la primera vez, antes, qué sale
+    // «Avisarme aunque cierre la app» (Web Push): un interruptor por tx; la primera vez, antes, qué sale.
+    // Ya activo: hasta cuándo y una prueba de verdad (la misma que en la vista de la tx).
     c.pu = el('div', 'fw-pu'); c.pu.hidden = true;
     if (push?.supported) {
       c.pb = btn('fw-pb'); c.pb.append(el('span', 'fw-sw'), el('span', '', T`Avisarme aunque cierre la app`));
       c.pb.title = T`Un aviso del sistema cuando se confirme, aunque cierres la app o bloquees la pantalla. Pasa por el servidor de avisos: ${push.host}`;
       c.pb.setAttribute('aria-pressed', 'false');
       c.pb.onclick = () => pushToggle(id, c);
-      c.pst = el('p', 'fw-pst'); c.pst.setAttribute('aria-live', 'polite');
-      c.pu.append(c.pb, c.pst);
+      c.pst = el('p', 'fw-pst'); c.pst.setAttribute('role', 'status'); c.pst.setAttribute('aria-live', 'polite');
+      c.pt = btn('fw-a fw-pt', T`Enviarme un aviso de prueba`); c.pt.hidden = true;
+      c.ptn = el('p', 'fw-pst'); c.ptn.setAttribute('role', 'status'); c.ptn.setAttribute('aria-live', 'polite'); c.ptn.hidden = true;
+      c.pr = pingRunner(push, (t, k) => { set(c.ptn, t); c.ptn.dataset.k = k; c.ptn.hidden = !t; });
+      c.pt.onclick = () => { if (!push.busy(id)) c.pr.run(); };
+      c.pu.append(c.pb, c.pst, c.pt, c.ptn);
     }
     c.root.append(el('header', 'fw-h', null, c.id, c.st, c.pen, c.x), c.rail, c.line, c.warn, c.ok, c.adv, c.pu, c.help, c.note);
     return c;
@@ -92,20 +98,19 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     if (!push.active) { consent(id, c); return; }               // primera vez en este dispositivo: antes, qué sale
     await push.on(id);
   }
-  // Antes de la primera activación: qué sale, a dónde y quién lo ve. Nada se envía hasta pulsar «Activar».
+  // Antes de la primera activación en este dispositivo: qué sale, a dónde, quién lo ve y cuánto dura
+  // (lo mismo que dice la tarjeta de la tx). Nada se envía hasta pulsar «Activar el aviso».
   function consent(id, c) {
     if (c.pc) { c.pc.querySelector('button')?.focus(); return; }
-    const ok = btn('fw-a fw-go', T`Activar`), no = btn('fw-a', T`Cancelar`), list = el('ul');
-    for (const line of push.privacy()) list.append(el('li', '', line));
-    // un toque más y no vuelve a preguntar: en este dispositivo, cada tx que sigas se activa sola (apagado por defecto)
-    const all = el('input'); all.type = 'checkbox'; all.id = 'fw-all-' + id.slice(0, 8);
-    const alw = el('label', 'fw-all', null, all, el('span', '', T`En este dispositivo, avisar siempre así al seguir una tx (se quita en «Sonido y avisos»)`)); alw.htmlFor = all.id;
-    c.pc = el('div', 'fw-pc', null, el('b', '', T`Antes de activarlo`), list, alw, el('div', 'fw-acts', null, ok, no));
+    const ok = btn('fw-a fw-go', T`Activar el aviso`), no = btn('fw-a', T`Cancelar`), all = alwaysBox();
+    all.root.hidden = push.auto;
+    c.pc = el('div', 'fw-pc', null, el('b', '', T`Antes de activarlo`), ...consentBits(push), all.root, el('div', 'fw-acts', null, ok, no));
     c.pc.setAttribute('role', 'group'); c.pc.setAttribute('aria-label', T`Qué sale al activar el aviso con la app cerrada`);
     c.pb.setAttribute('aria-expanded', 'true');
     const close = () => { c.pc?.remove(); c.pc = null; c.pb.setAttribute('aria-expanded', 'false'); };
     no.onclick = () => { close(); c.pb.focus(); };
-    ok.onclick = () => { const al = all.checked; close(); c.pb.focus(); if (al) push.setAuto(true); push.on(id); };      // con este clic: el permiso, la suscripción y el envío
+    // con este clic: el permiso (sin esperar nada antes), la suscripción y el envío
+    ok.onclick = () => { const al = all.box.checked; close(); c.pb.focus(); activate(push, id, al); };
     c.pu.append(c.pc); ok.focus();
   }
   const set = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -145,9 +150,10 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
       c.pb.setAttribute('aria-pressed', String(on));
       c.pb.classList.toggle('busy', !!busy);
       c.pb.setAttribute('aria-busy', String(!!busy));
-      const t = busy === 'on' ? T`Activando…` : busy === 'off' ? T`Quitando del servidor de avisos…` : last ? push.whyText(last)
-        : on ? T`✓ Activado en ${push.device}: ${push.host} te avisará al confirmarse (guarda una huella con clave de este txid, no el txid; 72 h como mucho).` : '';
-      set(c.pst, t); c.pst.hidden = !t; c.pst.dataset.k = last ? 'ko' : on ? 'ok' : '';
+      const t = busy ? busyText(push, d.id) : last ? push.whyText(last) : on && push.blocked ? push.whyText({ why: 'denied' }) : on ? onText(push, d.id) : '';
+      set(c.pst, t); c.pst.hidden = !t; c.pst.dataset.k = last || (on && push.blocked) ? 'ko' : on && !busy ? 'ok' : '';
+      c.pt.hidden = !show || !on || !!busy;
+      if (c.pt.hidden && !c.ptn.hidden) { c.pr.stop(); set(c.ptn, ''); c.ptn.hidden = true; }
       if (!show && c.pc) { c.pc.remove(); c.pc = null; }
     }
     if (d.c && watch.fresh(d.id)) { c.root.classList.remove('just'); void c.root.offsetWidth; c.root.classList.add('just'); c.scroll = true; }

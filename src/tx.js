@@ -64,7 +64,8 @@ function coinbaseText(hex) {
 
 export function createTxView({ src, scene, demo, server, locked, onRate, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage, learn, bell }) {
   const $ = id => document.getElementById(id);
-  // 🔔 junto a «Seguir»: los avisos con la app cerrada (Web Push) se activan tx a tx en «Siguiendo»; este botón lleva allí
+  // 🔔 junto a «Seguir»: el aviso con la app cerrada (Web Push) de esta tx. Se activa en su tarjeta,
+  // aquí mismo (bell.card, pushcard.js), que sale sola al seguirla; este botón la trae a la vista.
   const bellBtn = document.createElement('button'); bellBtn.type = 'button'; bellBtn.id = 'txv-bell'; bellBtn.hidden = true; bellBtn.textContent = '🔔';
   bellBtn.setAttribute('aria-label', T`Avisarme aunque cierre la app`);
   const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live'), watchBtn = $('txv-watch'), imgBtn = $('txv-img');
@@ -291,11 +292,13 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     watchBtn.hidden = demo || !watch || !(c.phase === 'ok' && c.tx) || (st.confirmed && !on);
     watchBtn.setAttribute('aria-pressed', String(on));
     if (!watchBtn.t) watchBtn.textContent = on ? T`★ Siguiendo` : T`☆ Seguir`;
-    const bs = on && !watchBtn.hidden && bell ? bell.state(c.txid) : null;
+    const bs = on && !watchBtn.hidden && !st.confirmed && bell ? bell.state(c.txid) : null;
     if (!bellBtn.parentNode) watchBtn.after(bellBtn);
     bellBtn.hidden = !bs; bellBtn.setAttribute('aria-pressed', String(!!bs?.on));
-    bellBtn.title = bs?.on ? T`Activado: te avisa aunque cierres la app. Toca para verlo o quitarlo` : T`Avisarme aunque cierre la app: lo activas tx a tx, en «Siguiendo»`;
+    bellBtn.title = bs?.on ? T`Aviso con la app cerrada: activado. Toca para verlo, probarlo o quitarlo` : T`Avisarme aunque cierre la app`;
+    bellBtn.setAttribute('aria-label', bellBtn.title);
     watchBtn.title = on ? T`Dejar de seguirla` : T`La marco con ★ en la escena y te aviso aquí cuando se confirme (se guarda solo en este navegador)`;
+    c.pc?.update({ show: on && !st.confirmed && c.phase === 'ok' && !demo });
   }
 
   // ---------- cuerpo ----------
@@ -321,8 +324,13 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const rest = [io, !demo && family(c), !demo && privacy(c, io), !demo && more(c, v),
       demo && h('p', { class: 'sim-note', text: T`Simulada: con un servidor real (⚙) se ve por dentro.` })].filter(Boolean);
     if (c.pre) { c.pre = false; if (!anim) rest.forEach(n => n.classList.add('late')); }       // lo recién llegado entra con un fundido
-    body.replaceChildren(hero(v), life(c, v, anim), ...rest);
+    // el aviso con la app cerrada, justo debajo de por dónde va (una vez por tx: conserva su estado)
+    if (!c.pc && !demo && bell?.card) c.pc = bell.card(c.txid, { copy: () => navigator.clipboard.writeText(c.txid), onHide: () => (bellBtn.hidden ? watchBtn : bellBtn).focus() });
+    if (c.pc) c.pc.update({ show: !!watch?.has(c.txid) && !v.status.confirmed });
+    const had = c.pc?.root.contains(document.activeElement) ? document.activeElement : null;    // al repintar no se pierde el foco
+    body.replaceChildren(...[hero(v), life(c, v, anim), c.pc?.root, ...rest].filter(Boolean));
     body.scrollTop = keep;
+    if (had && had !== document.activeElement) had.focus({ preventScroll: true });
   }
 
   // Mientras llega: si la tx está en la escena ya se sabe su color y su tamaño (su cuadrado).
@@ -849,11 +857,12 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!cur?.tx) return;
     const v = view(cur), r = watch.toggle(cur.txid, { rate: v.eff, fee: v.fee, vsize: v.vsize, confirmed: v.status.confirmed, height: v.status.height });
     clearTimeout(watchBtn.t); watchBtn.t = 0;
-    if (r === 'on') bell?.followed?.(cur.txid);              // con «avisar siempre así», se activa solo
+    if (r === 'on') bell?.followed?.(cur.txid);              // con «avisar siempre así», se activa solo (el permiso, en este mismo gesto)
     if (r === 'full') { watchBtn.textContent = T`Máximo 20: quita alguna`; watchBtn.t = setTimeout(() => { watchBtn.t = 0; if (cur) head(); }, 2200); return; }
     head();
+    if (r === 'on') cur.pc?.reveal(false);                   // la tarjeta del aviso, a la vista (sin quitarle el foco a «Seguir»)
   };
-  bellBtn.onclick = () => { if (cur) bell?.open(cur.txid); };
+  bellBtn.onclick = () => { if (cur?.pc) cur.pc.reveal(true); else if (cur) bell?.open?.(cur.txid); };
   idEl.onclick = () => {                            // el txid, abreviado o entero
     const full = idEl.getAttribute('aria-expanded') !== 'true';
     idEl.setAttribute('aria-expanded', String(full));
@@ -893,6 +902,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     },
     // la lista de seguidas ha cambiado (p. ej. desde el menú): el botón se pone al día
     onWatch() { if (cur) head(); },
+    // el aviso con la app cerrada ha cambiado (activándose, activo, un fallo, una prueba): la 🔔 y su tarjeta
+    onPush() { if (cur && cur.phase === 'ok') head(); },
     onLearn() { if (cur) render(false); },                    // el modo aprender despliega (o recoge) los porqués
     // cada segundo: la tx puede haber aparecido en pantalla, haberse movido o (demo) minado
     tick() {

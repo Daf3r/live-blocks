@@ -26,6 +26,7 @@ import { createVideo } from './video.js';
 import { createSound } from './sound.js';
 import { createAvisos, createAwake, relayPref } from './avisos.js';
 import { createPush } from './push.js';
+import { createPushCard } from './pushcard.js';
 import { perm as notifyPerm } from './notify.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
 import { VERSION, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
@@ -1967,7 +1968,10 @@ function queueSegs(skip, max) {
 // ---------- vista de transacción (panel propio, ver tx.js) ----------
 const txv = createTxView({
   src, scene, demo,
-  bell: { state: id => (push?.supported ? { on: push.has(id) } : null), open: id => follow?.open(id),
+  // el aviso con la app cerrada de cada tx (push.js): la 🔔 junto a «Seguir» y su tarjeta en la vista (pushcard.js).
+  // En iPhone/iPad sin instalar (o con un iOS viejo) también: la tarjeta dice qué hacer.
+  bell: { state: id => (push && !demo && (push.supported || push.installFirst || push.iosOld) ? { on: push.has(id) } : null),
+    card: (id, o) => (push && !demo ? createPushCard({ push, id, ...o }) : null), open: id => follow?.open(id),
     followed: id => { if (!push?.supported || !push.auto) return; push.on(id).then(r => note(r.ok ? T`🔔 Te avisaremos aunque cierres la app` : push.whyText(r), r.ok ? 3500 : 8000)); } },
   // a quién se le preguntaría en «Mirar más allá»: su nombre, si lo eligió quien mira, y si ahora responde el respaldo
   locked: () => kLock,
@@ -2259,7 +2263,9 @@ $('q-follow').onclick = () => {
 let finding = 0, toldPriv = false;
 for (const ev of ['input', 'blur']) $('q').addEventListener(ev, () => $('q').classList.remove('bad'));   // el rojo del error no se queda puesto
 async function find(raw) {
-  const input = $('q'), q = raw.trim().toLowerCase().replace(/^#/, '').replace(/(\d)[.,\s](?=\d{3}\b)/g, '$1');
+  // también un enlace de la app (…?tx=<txid>) o de un explorador (…/tx/<txid>): se queda con el txid
+  const low = raw.trim().toLowerCase(), link = /(?:[?&#]tx=|\/tx\/)([0-9a-f]{64})(?![0-9a-z])/.exec(low);
+  const input = $('q'), q = link ? link[1] : low.replace(/^#/, '').replace(/(\d)[.,\s](?=\d{3}\b)/g, '$1');
   const isId = /^[0-9a-f]{64}$/.test(q), isH = /^\d{1,8}$/.test(q);
   if (!isId && !isH) {
     input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad');
@@ -2484,7 +2490,7 @@ $('blk-img').onclick = () => shot.open('block');
 // Vídeo local de la escena (video.js): solo si el navegador sabe grabar; con la pantalla bloqueada, no.
 video = createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell: t => { $('sr').textContent = t; }, rest: () => $('tools-btn').focus({ preventScroll: true }), info: () => ({ height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
 // «Avisarme aunque cierre la app» (push.js): opcional, tx a tx; nada sale hasta que lo activas
-push = createPush({ store, demo, locked: kLock, onChange: () => { follow?.update(); avisos?.update(); tools?.refresh(); } });
+push = createPush({ store, demo, locked: kLock, onChange: () => { follow?.update(); avisos?.update(); tools?.refresh(); txv.onPush(); } });
 // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
 watch = createWatch({
   src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,

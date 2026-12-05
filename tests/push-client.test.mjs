@@ -34,8 +34,12 @@ const reg = {
   showNotification: async () => {}, getNotifications: async () => [],
 };
 const def = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+// lo que el service worker le dice a la página (sw.js: { lb: 'ping' } tras enseñar la prueba)
+const swListeners = [];
+const swSay = data => { for (const f of swListeners) f({ data }); };
 def('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
-  language: 'es-ES', maxTouchPoints: 5, serviceWorker: { register: async () => reg, ready: Promise.resolve(reg), getRegistration: async () => reg } });
+  language: 'es-ES', maxTouchPoints: 5, onLine: true,
+  serviceWorker: { register: async () => reg, ready: Promise.resolve(reg), getRegistration: async () => reg, addEventListener: (k, f) => { if (k === 'message') swListeners.push(f); } } });
 def('window', { PushManager: function PushManager() {}, isSecureContext: true });
 function N() {}
 N.permission = 'default';
@@ -68,7 +72,7 @@ async function setup(t, over = {}) {
   const store = memStore({ 'lb.ntest': '1', 'lb.relay': JSON.stringify({ url: FAKE, fp: fingerprint(sealKey.pub) }) });
   let changes = 0;
   const push = P.createPush({ store, demo: false, locked: false, onChange: () => changes++ });
-  reg.pushManager.sub = null; N.permission = 'default'; seen.length = 0; down = false; mitm = null; unsubs = 0;
+  reg.pushManager.sub = null; N.permission = 'default'; N.requestPermission = async () => (N.permission = 'granted'); seen.length = 0; down = false; mitm = null; unsubs = 0;
   t.after(async () => { await relay.close(); await node.close(); await pushSvc.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const tx = () => { const id = rid(); node.mempool.add(id); return id; };
   return { relay, node, store, push, sealKey, vapid, tx, changes: () => changes };
@@ -76,7 +80,12 @@ async function setup(t, over = {}) {
 
 test('lo guardado, la dirección de tu propio relé y las claves: solo lo bien formado', () => {
   const ok = { secret: 'a'.repeat(43), relay: 'https://push.polarzero.dev', txs: ['ab'.repeat(32), 'ab'.repeat(32), 'nope'], e: '0123456789abcdef' };
-  assert.deepEqual(P.parseSaved(JSON.stringify(ok)), { ...ok, txs: ['ab'.repeat(32)] });
+  assert.deepEqual(P.parseSaved(JSON.stringify(ok)), { ...ok, txs: ['ab'.repeat(32)], x: {} });
+  // cuándo caduca cada una: solo de las txs guardadas y solo números
+  const x = { ['ab'.repeat(32)]: 1.7e12, ['cd'.repeat(32)]: 1.7e12 };
+  assert.deepEqual(P.parseSaved(JSON.stringify({ ...ok, x })).x, { ['ab'.repeat(32)]: 1.7e12 });
+  assert.deepEqual(P.parseSaved(JSON.stringify({ ...ok, x: { ['ab'.repeat(32)]: 'mañana' } })).x, {});
+  assert.deepEqual(P.parseSaved(JSON.stringify({ ...ok, x: 'nada' })).x, {});
   for (const bad of [{ ...ok, secret: 'x' }, { ...ok, relay: 'http://evil.example' }, { ...ok, relay: 'javascript:alert(1)' }]) assert.equal(P.parseSaved(JSON.stringify(bad)), null);
   assert.equal(P.parseSaved('{'), null);
   assert.equal(P.parseSaved(JSON.stringify({ ...ok, txs: Array.from({ length: 30 }, rid) })).txs.length, 20);
@@ -103,14 +112,36 @@ test('las frases: qué sale, quién lo ve, lo que no se puede evitar, y cada fal
   assert.match(l[2], /huella con clave/);
   assert.match(l[3], /no se puede evitar/);
   assert.equal(P.privacyLines('mio.example', '').length, 4, 'sin nadie delante, esa línea no sale');
-  const whys = ['down', 'full', 'rate', 'key', 'denied', 'perm', 'unsupported', 'subscribe', 'conf', 'lost', 'too_many', 'url', 'fp', 'bad'];
+  const whys = ['down', 'full', 'rate', 'key', 'denied', 'perm', 'gesture', 'unsupported', 'sw', 'subscribe', 'conf', 'lost', 'gone', 'expired', 'none', 'old', 'clock', 'too_many', 'url', 'fp', 'bad'];
   const texts = whys.map(why => P.whyText({ why }));
   assert.equal(new Set(texts).size, whys.length, 'cada causa, su frase');
   assert.match(P.whyText({ why: 'down' }), /no responde/);
+  assert.match(P.whyText({ why: 'down' }, { online: false }), /no tiene conexión/, 'sin red: se dice que es la red de aquí');
   assert.match(P.whyText({ why: 'key' }), /clave que esta app tiene fijada/);
   assert.match(P.whyText({ why: 'conf', h: 900123 }), /900\.123/);
+  assert.match(P.whyText({ why: 'clock' }), /Fecha y hora/);
+  assert.match(P.whyText({ why: 'subscribe' }, { brave: true }), /Brave.*mensajería push/);
+  // el permiso: dónde se cambia en cada sistema
+  assert.match(P.whyText({ why: 'denied' }, { plat: 'ios-app' }), /Ajustes del iPhone o iPad → Notificaciones → Live·Blocks/);
+  assert.match(P.whyText({ why: 'denied' }, { plat: 'android' }), /Permisos → Notificaciones/);
+  assert.match(P.whyText({ why: 'perm' }, { plat: 'ios-app' }), /elige «Permitir»/);
+  // la prueba: cuánto esperar y lo que dijo el servicio push, sin identificadores
+  assert.match(P.whyText({ why: 'prate', wait: 42 }), /espera 42 s/);
+  assert.match(P.whyText({ why: 'prate', wait: 1800 }), /unos 30 min/);
+  assert.match(P.whyText({ why: 'push', pwhy: 'auth', svc: 'apple', code: 403, reason: 'BadJwtToken' }), /Apple.*firma.*\(BadJwtToken\)/);
+  assert.match(P.whyText({ why: 'push', pwhy: 'gone', svc: 'google', code: 410 }), /Google.*ya no existe/);
+  assert.match(P.whyText({ why: 'push', pwhy: 'down', svc: '' }), /el servicio push no responde/);
+  assert.match(P.whyText({ why: 'push', pwhy: 'bad', svc: 'mozilla', code: 400 }), /Mozilla \(HTTP 400\)/);
   assert.equal(P.deviceName('ios-app', navigator.userAgent), 'este iPhone');
   assert.equal(P.deviceName('desktop', ''), 'este navegador');
+  // junto al botón: qué sale, a dónde, quién lo entrega y cuánto dura
+  const c = P.consentLine({ host: 'push.polarzero.dev', via: 'Cloudflare', svc: 'apple', device: 'este iPhone' });
+  assert.match(c, /^Sale de este iPhone, sellado para push\.polarzero\.dev: este txid/);
+  assert.match(c, /Cloudflare solo ve tu IP/); assert.match(c, /Apple entrega el aviso, cifrado/); assert.match(c, /72 h/);
+  assert.doesNotMatch(P.consentLine({ host: 'mio.example', via: '' }), /solo ve tu IP/);
+  assert.equal(P.guessSvc('ios-app', navigator.userAgent), 'apple');
+  assert.equal(P.guessSvc('android', 'Mozilla/5.0 (Linux; Android 14) Chrome/126.0 Mobile'), 'google');
+  assert.equal(P.guessSvc('desktop', 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0'), 'mozilla');
 });
 
 test('sin relé configurado (sin clave fijada ni relé propio) no se ofrece', async () => {
@@ -169,6 +200,114 @@ test('recorrido entero: nada sale antes del clic; activar, «lo que guarda de m�
   assert.equal(env.relay.stats().subs, 0);
   assert.equal(store.get('lb.push'), null);
   assert.deepEqual(await push.me(), { ok: true, none: true });
+});
+
+test('activar: el permiso se pide en el mismo gesto, cada paso se dice y queda cuándo caduca', async t => {
+  const env = await setup(t), { push, store } = env;
+  let asked = 0;
+  N.requestPermission = async () => { asked++; return (N.permission = 'granted'); };
+  const a = env.tx(), seenStages = [];
+  const p = push.on(a);
+  assert.equal(asked, 1, 'el permiso se pide sin esperar nada antes (iPhone solo lo enseña dentro del gesto)');
+  assert.equal(push.busy(a), 'on'); assert.equal(push.stage(a), 'perm');
+  const tick = setInterval(() => seenStages.push(push.stage(a)), 1);
+  const t0 = Date.now(), r = await p;
+  clearInterval(tick);
+  assert.deepEqual(r, { ok: true });
+  assert.equal(push.busy(a), ''); assert.equal(push.stage(a), '', 'al acabar no queda ningún «Activando…»');
+  assert.ok(seenStages.includes('send') || seenStages.includes('prep'), `pasos vistos: ${[...new Set(seenStages)]}`);
+  // caduca a las 72 h (lo dice el relé), y se guarda aquí con lo demás
+  const x = push.expiry(a);
+  assert.ok(Math.abs(x - (t0 + 72 * 3600e3)) < 60e3, `caduca ${x - t0} ms después`);
+  assert.equal(push.soonest, x);
+  assert.equal(JSON.parse(store.get('lb.push')).x[a], x);
+  assert.match(push.consent(), /^Sale de este iPhone, sellado para relay\.test: este txid/);
+  // el permiso, denegado o sin elegir: se dice cómo arreglarlo, y nada sale
+  const b = env.tx(); seen.length = 0;
+  N.permission = 'default'; N.requestPermission = async () => (N.permission = 'denied');
+  const rd = await push.on(b);
+  assert.deepEqual(rd, { ok: false, why: 'denied' });
+  assert.match(push.whyText(rd), /Ajustes del iPhone o iPad → Notificaciones → Live·Blocks/);
+  assert.equal(push.blocked, true, 'con un aviso activo y el permiso quitado: se avisa');
+  N.permission = 'default'; N.requestPermission = async () => 'default';
+  assert.deepEqual(await push.on(b), { ok: false, why: 'perm' });
+  assert.ok(!seen.some(s => s.url.endsWith('/v1/op')), 'sin permiso no se manda nada');
+  assert.equal(push.last(b)?.why, 'perm');
+});
+
+test('el aviso caducado (72 h) se quita solo y se dice por qué', async t => {
+  const env = await setup(t), { push, store } = env;
+  const a = env.tx(), b = env.tx();
+  await push.on(a); await push.on(b);
+  const s = JSON.parse(store.get('lb.push'));
+  s.x[a] = Date.now() - 1000;                                  // a ya pasó sus 72 h
+  store.set('lb.push', JSON.stringify(s));
+  const again = P.createPush({ store, demo: false, locked: false });
+  again.sync([{ id: a }, { id: b }]);
+  assert.equal(again.has(a), false); assert.equal(again.has(b), true);
+  assert.equal(again.last(a)?.why, 'expired');
+  assert.match(again.whyText(again.last(a)), /caducó \(72 h\)/);
+});
+
+test('aviso de prueba: por el camino de verdad, sin txid; llega, se dice; y cada fallo, en claro', async t => {
+  const env = await setup(t), { push } = env;
+  assert.deepEqual(await push.ping(), { ok: false, why: 'none' }, 'sin nada activo no hay qué probar');
+  const a = env.tx();
+  await push.on(a);
+  seen.length = 0;
+  const heard = [];
+  const off = push.onPing(at => heard.push(at));
+  const r = await push.ping();
+  assert.equal(r.ok, true); assert.equal(r.code, 201);
+  assert.deepEqual(seen.map(s => `${s.method} ${s.url.replace(FAKE, '')} ${s.size}`), ['POST /v1/op 1638'], 'un sobre, del tamaño de siempre');
+  const got = pushSvc.got.at(-1);
+  assert.deepEqual(got.msg, { v: 1, ping: 1 }, 'el servicio push recibe la prueba, sin txid');
+  assert.equal(got.size, 262, 'y mide lo mismo que un aviso de verdad');
+  // el service worker la enseña y se lo dice a la página
+  const before = Date.now();
+  swSay({ lb: 'ping' });
+  assert.equal(heard.length, 1); assert.ok(push.pingAt >= before);
+  swSay({ tx: 'zz' }); swSay(null);
+  assert.equal(heard.length, 1, 'solo cuenta su mensaje');
+  off();
+  // otra enseguida: el relé pide esperar, y se dice cuánto
+  const r2 = await push.ping();
+  assert.equal(r2.why, 'prate'); assert.ok(r2.wait > 0 && r2.wait <= 60);
+  assert.match(push.whyText(r2), /espera \d+ s/);
+  assert.equal(push.has(a), true, 'esperar no quita nada');
+});
+
+test('aviso de prueba rechazado por el servicio push: el porqué sin identificadores; si ya no existe, se borra', async t => {
+  const env = await setup(t, { pingGap: 0 }), { push } = env;
+  const a = env.tx();
+  await push.on(a);
+  const id = reg.pushManager.sub.endpoint.split('/p/')[1];
+  pushSvc.status(id, 403, { 'content-type': 'application/json' }, JSON.stringify({ reason: 'BadJwtToken' }));
+  const r = await push.ping();
+  assert.equal(r.why, 'push'); assert.equal(r.pwhy, 'auth'); assert.equal(r.code, 403); assert.equal(r.reason, 'BadJwtToken');
+  assert.ok(!JSON.stringify(r).includes(id), 'sin la dirección de la suscripción');
+  assert.match(push.whyText(r), /firma del servidor de avisos \(BadJwtToken\)/);
+  assert.equal(push.has(a), true, 'un fallo del servidor no borra lo tuyo');
+  pushSvc.status(id, 500);
+  assert.match(push.whyText(await push.ping()), /no responde/);
+  pushSvc.status(id, 410);
+  const g = await push.ping();
+  assert.equal(g.pwhy, 'gone');
+  assert.match(push.whyText(g), /ya no existe/);
+  assert.equal(push.active, false, 'la suscripción ya no existe: fuera de aquí');
+  assert.equal(push.last(a)?.why, 'lost');
+  assert.equal(env.relay.stats().subs, 0, 'y fuera del relé');
+});
+
+test('la suscripción anulada por el navegador se nota también al probar', async t => {
+  const env = await setup(t), { push } = env;
+  const a = env.tx();
+  await push.on(a);
+  reg.pushManager.sub = null;
+  assert.deepEqual(await push.ping(), { ok: false, why: 'lost' });
+  assert.equal(push.active, false);
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(env.relay.stats().subs, 0, 'y se borra del relé');
 });
 
 test('«avisar siempre así»: opcional, apagado por defecto, solo de este navegador, y «Borrar todo» lo apaga', async t => {
