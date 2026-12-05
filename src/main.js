@@ -1977,7 +1977,8 @@ const txv = createTxView({
   locked: () => kLock,
   // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor
   onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
-  server: () => demo || kLock ? null : ({ name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, backup: !!src.onBackup }),
+  server: () => demo || kLock ? null : ({ name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, backup: !!src.onBackup,
+    pub: base === PUBLIC_API || !!src.onBackup }),      // ¿se está consultando el mempool.space público? (ahora o por respaldo)
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },      // la guía y una tx nunca a la vez
   onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
   keyboard: () => kbd,

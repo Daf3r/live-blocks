@@ -328,7 +328,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!c.pc && !demo && bell?.card) c.pc = bell.card(c.txid, { copy: () => navigator.clipboard.writeText(c.txid), onHide: () => (bellBtn.hidden ? watchBtn : bellBtn).focus() });
     if (c.pc) c.pc.update({ show: !!watch?.has(c.txid) && !v.status.confirmed });
     const had = c.pc?.root.contains(document.activeElement) ? document.activeElement : null;    // al repintar no se pierde el foco
-    body.replaceChildren(...[hero(v), life(c, v, anim), c.pc?.root, ...rest].filter(Boolean));
+    const pw = c.pubAsk && !watch?.has(c.txid) && !v.status.confirmed ? pubCard(c) : null;      // «estás usando un servidor público», antes de seguirla
+    body.replaceChildren(...[hero(v), life(c, v, anim), pw, c.pc?.root, ...rest].filter(Boolean));
     body.scrollTop = keep;
     if (had && had !== document.activeElement) had.focus({ preventScroll: true });
   }
@@ -852,8 +853,29 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     try { await navigator.clipboard.writeText(link); say(T`Enlace copiado ✓`, 'ok'); } catch { say(T`No se pudo copiar`, 'ko'); }
   };
   imgBtn.onclick = () => onImage?.();
+  // Antes de seguir una tx con el mempool.space público como servidor: seguirla repite la consulta (tu IP y el
+  // txid) cada ~30 s en un servidor que no es tuyo. Se dice y se pide confirmación; con tu nodo o el de por defecto, no.
+  function pubCard(c) {
+    const sv = server?.(), name = sv?.name || 'mempool.space';
+    const go = h('button', { type: 'button', class: 'btn', text: T`Seguir de todos modos`, onclick: () => { c.pubAsk = false; c.pubOk = true; render(false); follow(); } });
+    const no = h('button', { type: 'button', class: 'btn alt', text: T`Cancelar`, onclick: () => { c.pubAsk = false; render(false); watchBtn.focus({ preventScroll: true }); } });
+    return h('div', { class: 'pc pw', role: 'alertdialog', 'aria-label': T`Estás usando un servidor público` },
+      h('b', { text: T`Estás usando un servidor público` }),
+      h('p', { text: sv?.backup ? T`Tu servidor no responde y ahora se consulta ${name}, un servidor público.` : T`Esta tx se consulta en ${name}, un servidor público.` }),
+      h('p', { text: T`Seguirla le repite la consulta, con tu IP y el txid de esta tx, cada ~30 s hasta que se confirme. Con tu propio nodo (⚙ Servidores) no lo ve nadie más.` }),
+      h('div', { class: 'pc-a' }, go, no));
+  }
   // Seguir / dejar de seguir (lista local, máx. 20)
   watchBtn.onclick = () => {
+    if (!cur?.tx) return;
+    if (server?.()?.pub && !watch?.has(cur.txid) && !cur.pubOk) {          // servidor público: primero se avisa
+      cur.pubAsk = true; render(false);
+      const w = body.querySelector('.pw'); w?.querySelector('.btn')?.focus({ preventScroll: true }); w?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    follow();
+  };
+  function follow() {
     if (!cur?.tx) return;
     const v = view(cur), r = watch.toggle(cur.txid, { rate: v.eff, fee: v.fee, vsize: v.vsize, confirmed: v.status.confirmed, height: v.status.height });
     clearTimeout(watchBtn.t); watchBtn.t = 0;
@@ -861,7 +883,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (r === 'full') { watchBtn.textContent = T`Máximo 20: quita alguna`; watchBtn.t = setTimeout(() => { watchBtn.t = 0; if (cur) head(); }, 2200); return; }
     head();
     if (r === 'on') cur.pc?.reveal(false);                   // la tarjeta del aviso, a la vista (sin quitarle el foco a «Seguir»)
-  };
+  }
   bellBtn.onclick = () => { if (cur?.pc) cur.pc.reveal(true); else if (cur) bell?.open?.(cur.txid); };
   idEl.onclick = () => {                            // el txid, abreviado o entero
     const full = idEl.getAttribute('aria-expanded') !== 'true';
