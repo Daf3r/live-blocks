@@ -918,7 +918,9 @@ async function setLanguage(l) {
 const prefItems = () => [
   { label: T`Idioma`, options: [
     { label: 'Español', lang: 'es', on: getLang() === 'es', run: () => setLanguage('es') },
-    { label: 'English', lang: 'en', on: getLang() === 'en', run: () => setLanguage('en'), title: T`Por defecto, el idioma de tu navegador. Cambia al momento, sin recargar` }] },
+    { label: 'English', lang: 'en', on: getLang() === 'en', run: () => setLanguage('en'), title: T`Por defecto, el idioma de tu navegador. Cambia al momento, sin recargar` },
+    { label: 'Português', lang: 'pt', on: getLang() === 'pt', run: () => setLanguage('pt') },
+    { label: 'Français', lang: 'fr', on: getLang() === 'fr', run: () => setLanguage('fr') }] },
   { label: T`Ahorro de energía`, options: [
     { label: T`No`, on: !eco, run: () => setEco(false) },
     { label: T`Sí`, on: eco, run: () => setEco(true), title: T`La escena a 30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '') }] },

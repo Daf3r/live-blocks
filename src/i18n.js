@@ -1,14 +1,22 @@
-// Idioma de la interfaz: español (la fuente, escrita en el propio código) o inglés.
-//   T`Lleva ${n} bloques esperando`   → en español, la frase tal cual; en inglés, la plantilla del
+// Idioma de la interfaz: español (la fuente, escrita en el propio código), inglés, portugués o francés.
+//   T`Lleva ${n} bloques esperando`   → en español, la frase tal cual; en otro idioma, la plantilla del
 //                                        diccionario para «Lleva {} bloques esperando» con sus huecos.
 //   tr('Cerrar')                      → lo mismo para una cadena suelta (tablas, HTML estático).
-// El diccionario inglés (i18n-en.js) solo se descarga si hace falta: en español esto no pesa ni pide
-// nada. Las cadenas nunca llevan HTML: todo acaba en textContent o en un atributo.
-// Idioma: ?lang=es|en (sin guardar) → lb.lang (lo elegido a mano) → el del navegador («es…» → español;
-// cualquier otro → inglés). Fuera del navegador (tests), siempre español.
-const KEY = 'lb.lang', LANGS = ['es', 'en'];
+// Cada diccionario (i18n-en.js, i18n-pt.js, i18n-fr.js) solo se descarga si hace falta, y solo el del
+// idioma activo: en español esto no pesa ni pide nada. Las cadenas nunca llevan HTML: todo acaba en
+// textContent o en un atributo.
+// Idioma: ?lang=es|en|pt|fr (sin guardar) → lb.lang (lo elegido a mano) → el del navegador («es…» →
+// español, «pt…» → portugués, «fr…» → francés; cualquier otro → inglés). Fuera del navegador (tests), siempre español.
+// Añadir un idioma: su código en LANGS, src/i18n-<código>.js con las mismas claves que i18n-en.js y su
+// nombre en el selector (main.js); tests/i18n.test.mjs vigila que no falte ni sobre nada.
+export const LANGS = ['es', 'en', 'pt', 'fr'];
+const KEY = 'lb.lang';
 const dom = typeof document !== 'undefined';
-export const autoLang = () => (dom && !/^es\b/i.test(navigator.language || 'es') ? 'en' : 'es');
+export const autoLang = () => {
+  if (!dom) return 'es';
+  const l = /^([a-z]{2})\b/i.exec(navigator.language || 'es')?.[1].toLowerCase();
+  return LANGS.includes(l) ? l : 'en';
+};
 function wanted() {
   if (!dom) return 'es';
   try { const q = new URLSearchParams(location.search).get('lang'); if (LANGS.includes(q)) return q; } catch { /* sin URL */ }
@@ -16,11 +24,14 @@ function wanted() {
   return autoLang();
 }
 
-let lang = 'es', dict = null;                         // dict: Map «plantilla en español» → plantilla en inglés; null = español
+let lang = 'es', dict = null;                         // dict: Map «plantilla en español» → plantilla en el idioma activo; null = español
 const loaded = {}, subs = new Set(), keys = new WeakMap();
+// Un import con el nombre escrito entero por idioma (y no `./i18n-${l}.js`): así se ve qué archivos
+// puede pedir la página y nunca se pide otro.
+const DICTS = { en: () => import('./i18n-en.js'), pt: () => import('./i18n-pt.js'), fr: () => import('./i18n-fr.js') };
 async function load(l) {
   if (l === 'es') return null;
-  return loaded[l] ||= new Map(Object.entries((await import('./i18n-en.js')).default));
+  return loaded[l] ||= new Map(Object.entries((await DICTS[l]()).default));
 }
 
 export const getLang = () => lang;
