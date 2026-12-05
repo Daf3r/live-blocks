@@ -2500,7 +2500,7 @@ video = createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell
 push = createPush({ store, demo, locked: kLock, onChange: () => { follow?.update(); avisos?.update(); tools?.refresh(); txv.onPush(); } });
 // «Resumen» (recap.js): lo que ya saben «Siguiendo» y «Direcciones», apuntado solo aquí (lb.log, fuera de la copia de seguridad); sin red
 const recap = demo ? null : createRecap({ tools, store, usd: () => usd, notify: () => watch?.notify, say: note, openTx: id => { tools.close(false); txv.open(id); }, name: a => addrs?.name(a) || '',
-  has: () => ({ txs: watch?.list.length || 0, addrs: addrs?.count || 0 }), openFollow: () => follow?.open(), openAddrs: () => addrs?.open(), onChange: () => tools.refresh() });
+  has: () => ({ txs: watch?.list.length || 0, addrs: addrs?.count || 0 }), openFollow: () => follow?.open(), openAddrs: () => addrs?.open(), onChange: () => tools.refresh(), quiet: () => kiosk });
 // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
 watch = createWatch({
   src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,

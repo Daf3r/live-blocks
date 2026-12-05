@@ -419,6 +419,24 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   general); «Vaciar» la borra. Con el mempool.space público como servidor, antes de añadir una (o de
   reanudar las añadidas con otro servidor) sale la misma tarjeta que en la vista de una tx: «Estás
   usando un servidor público». Ver [Privacidad](#privacidad).
+- **Resumen** (Herramientas → Acciones, junto a *Direcciones*): lo que ha pasado con lo que sigues,
+  **hoy, en 7 días o en 30 días** (días naturales en tu hora local, o en UTC si elegiste fechas en
+  UTC). De las txs que sigues: cuántas se confirmaron, la espera media y la mediana (desde que
+  empezaste a seguirla, o desde que entró en el mempool si se sabe, hasta su bloque), la que más
+  esperó con «Ver la tx», la fee total pagada (en sats y, si la app tiene precio, en dólares al de
+  ahora) y cuántas salieron del mempool (reemplazadas o descartadas). De tus direcciones: pagos
+  recibidos (cuántos y cuánto) y los reemplazados o desaparecidos. Debajo, una barrita por día y «Lo
+  último», en orden y con «Ver la tx» en cada fila. Cambiar de periodo no pide nada a ningún servidor:
+  todo sale del registro local `lb.log` (ver [Privacidad](#privacidad)), que solo se llena con lo que
+  *Siguiendo* y *Direcciones* ya detectan mientras la app está abierta; no añade consultas.
+  **Aviso de tx fuera del mempool**: si una tx que sigues, ya vista en el mempool, deja de estar en
+  el servidor principal (dos respuestas «no existe» separadas al menos 20 s, y nunca con el respaldo
+  activo), la app lo dice una vez: en directo («La tx … ya no está en el mempool: reemplazada (RBF) o
+  descartada. Mira tu monedero.») o, al volver a abrirla, «Mientras no mirabas, una tx que sigues
+  salió del mempool…». Con «Avisos del sistema» en Sí y la página sin mirar, también una notificación
+  del sistema hecha por tu navegador. **Con la app cerrada no se apunta nada ni hay este aviso**: el
+  servidor de avisos no recibe nada nuevo y sigue sin guardar txids. «Guardar el registro» (Sí por
+  defecto) lo apaga y lo borra, y «Borrar el registro» lo vacía.
 - **Compartir → Imagen…**: ver *Imagen para compartir*.
 - **Copiar enlace de esta vista**, **Servidores** y **Cómo leerlo**.
 
@@ -647,6 +665,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | ¿Cuándo me conviene enviar? | `GET /api/v1/mining/blocks/fee-rates/1m` (~200 KB), solo al abrir la vista y al servidor que se esté usando (un reintento si falla por red o 5xx; se guarda en memoria 6 h: al volver a abrirla no se pide otra vez). Opcional: sin él la vista dice que tu servidor no lo da |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso; al volver a la pestaña (o a la red), una ronda enseguida, como mucho una cada 5 s |
 | Direcciones | Solo las que añades a «Direcciones», solo al principal y solo con la app abierta: `GET /api/address/:dirección` cada ~60 s por dirección (~3 min en segundo plano con los avisos del sistema; si no, en pausa) y, si algo cambió o hay algo esperando, `/api/address/:dirección/txs`. Con el respaldo activo, en pausa |
+| Resumen | Nada: lee el registro local (`lb.log`). El aviso de tx fuera del mempool sale de la misma consulta de «Txs seguidas» |
 | Avisos con la app cerrada | Solo si los activas, tx a tx, y al **servidor de avisos** (no al de mempool): `GET /v1/key` y `POST /v1/op` (un sobre sellado de tamaño fijo) al activar, quitar, consultar, borrar o pedir un aviso de prueba |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y
@@ -668,7 +687,8 @@ reorgs, timeouts y errores en español.
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
-  20, con tu nota y cuándo empezaste a seguirlos), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
+  20, con tu nota, cuándo empezaste a seguirlos y, mientras esperan, si ya se vio en el mempool y si
+  ya se avisó de que salió de él), `lb.log` (el registro de «Resumen»: ver abajo), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
   nombre, cuándo la añadiste, si confirmaste consultarla en el mempool.space público, cuántos movimientos tenía
   y el último —para decir qué pasó mientras no mirabas—; fuera de la copia de seguridad general), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
   que da el servidor de avisos para poder borrar, a cuál, qué txs, cuándo caduca cada una y una huella
@@ -703,6 +723,21 @@ reorgs, timeouts y errores en español.
   y `node --test tests/addrwatch.test.mjs` (lista, respuestas reales recortadas de los dos tipos de
   servidor, pagos nuevos, confirmados, reemplazados y desaparecidos, respuestas raras o truncadas, ritmo
   y frases).
+- **«Resumen»** guarda en tu navegador (`lb.log`) un registro de lo que *Siguiendo* y *Direcciones* ya
+  detectan, y nada más: tx seguida confirmada (txid, hora de su bloque, altura, fee pagada y cuánto
+  esperó), tx seguida que salió del mempool (txid y hora), y pago a una de tus direcciones que llega,
+  se confirma, se reemplaza o desaparece (txid, hora, importe, altura si se confirmó y la dirección
+  **abreviada**, «bc1qw508…8f3t4», nunca entera ni con su nombre). Como mucho **200 apuntes y de los
+  últimos 90 días**; lo más viejo se borra solo. El txid se guarda igual que en `lb.watch`. **Solo en
+  este navegador**: no se envía a ningún servidor (ni al de mempool, ni al de avisos, ni al autor), no
+  va en la copia de seguridad general, ni en enlaces, ni en «Copiar diagnóstico». Se borra con
+  «Borrar el registro» en «Resumen» y con «Borrar mis datos locales» en ⚙; con «Guardar el registro»
+  en No se vacía y no se apunta nada más. **Con la app cerrada no se apunta nada ni avisa de nada**:
+  al volver a abrirla se apunta lo que ya se sabe (las confirmaciones, con la hora de su bloque, y los
+  pagos que llegaron a tus direcciones), y una tx que salió del mempool mientras tanto se avisa al
+  volver, no antes. En modo pantalla el aviso no dice el txid; con la pantalla bloqueada no se apunta
+  nada ni está la vista, y en la demo no existe. Pruebas: `node --test tests/journal.test.mjs` (acotado, mediana, ventanas por día en tu zona
+  o en UTC y con cambio de hora, espera, frases).
 - **El asesor de fee** no envía nada: calcula con las fees que ya tiene la página.
 - **«Quién mina»** (Pulso de la red) pide al servidor principal una cifra pública y general (bloques
   por pool en 24 h), solo al abrir esa vista: no lleva nada tuyo.
@@ -881,6 +916,9 @@ Antes de desplegar tu propia copia:
   lo es (txid, Lightning, xpub, clave privada…); puro, con tests
 - `src/addrwatch.js` – lo puro de «Direcciones»: la lista, sanear lo que contesta el servidor, qué ha
   cambiado (pago nuevo, confirmado, reemplazado, desaparecido), el ritmo de las consultas y las frases; con tests
+- `src/recap.js` – vista «Resumen» y aviso local de tx fuera del mempool; guarda el registro (`lb.log`)
+- `src/journal.js` – lo puro de «Resumen»: el registro acotado (200 / 90 días), las cuentas por hoy / 7 /
+  30 días en tu zona o en UTC (media, mediana, máxima, fee) y las frases; con tests
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
 - `src/learn.js` – modo aprender: los «?», su globo y el glosario
 - `src/learn-text.js` – sus frases (término, frase corta, «más»), con test de longitud y peso

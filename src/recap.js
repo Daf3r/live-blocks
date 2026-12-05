@@ -23,8 +23,8 @@ const SHOW = 6;                                            // filas de «Lo últ
 // tools · store (lb.*) · usd(): el precio que ya tiene la app, o null · notify(): el ajuste de avisos del
 // sistema (watch.notify) · say(texto, ms): nota en la app · openTx(txid) · name(abreviada): el nombre que
 // le diste a esa dirección, o '' · has(): { txs, addrs } que sigues ahora · openFollow() · openAddrs() ·
-// onChange(): algo cambió (para el menú)
-export function createRecap({ tools, store, usd, notify, say, openTx, name, has, openFollow, openAddrs, onChange }) {
+// onChange(): algo cambió (para el menú) · quiet(): modo pantalla (la nota en la app, sin el txid)
+export function createRecap({ tools, store, usd, notify, say, openTx, name, has, openFollow, openAddrs, onChange, quiet }) {
   let state = loadLog(store.get(LOG_KEY));
   let ui = null, open = false, days = 7, all = false, armWipe = 0, armOff = 0;
   const zone = () => (isUtc() ? 'UTC' : undefined);
@@ -69,7 +69,9 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
     const q = queue, n = q.length; queue = [];
     say?.(q.some(x => x.late)
       ? (n === 1 ? T`Mientras no mirabas, una tx que sigues salió del mempool: reemplazada (RBF) o descartada. Mira tu monedero.` : T`Mientras no mirabas, ${n} txs que sigues salieron del mempool: reemplazadas (RBF) o descartadas. Mira tu monedero.`)
-      : n === 1 ? T`La tx ${brief(q[0].id)} ya no está en el mempool: reemplazada (RBF) o descartada. Mira tu monedero.` : T`${n} txs que sigues ya no están en el mempool: reemplazadas (RBF) o descartadas. Mira tu monedero.`, 10000);
+      : n > 1 ? T`${n} txs que sigues ya no están en el mempool: reemplazadas (RBF) o descartadas. Mira tu monedero.`
+        : quiet?.() ? T`Una tx que seguías ya no está en el mempool: reemplazada (RBF) o descartada.`   // modo pantalla: sin el txid
+          : T`La tx ${brief(q[0].id)} ya no está en el mempool: reemplazada (RBF) o descartada. Mira tu monedero.`, 10000);
   }
 
   // ---------- la vista ----------
