@@ -5,7 +5,8 @@
 // mezclada). También reconoce lo que se pega a menudo por error —un txid, una factura Lightning, una
 // xpub, una clave privada, una dirección de testnet o de pagos silenciosos— para decir qué es.
 // Puro: sin DOM ni red (tests/addr.test.mjs). Devuelve también el scriptPubKey, que es lo que de verdad
-// identifica la dirección; psbt.js sabe hacer el camino de vuelta y el test comprueba la ida y la vuelta.
+// identifica la dirección; encodeAddress hace el camino de vuelta (de hash a dirección, para las carteras)
+// y el test comprueba la ida y la vuelta, también contra el codificador de psbt.js.
 import { sha256js } from './verify.js';
 
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -55,7 +56,8 @@ function bech32(s) {
 // Claves extendidas (BIP 32 y sus variantes): 78 bytes; los 33 de la clave empiezan por 0 si es privada
 const EXT = new Set(['0488b21e', '0488ade4', '049d7cb2', '049d7878', '04b24746', '04b2430c', '0295b43f', '0295b005', '02aa7ed3', '02aa7a99',
   '043587cf', '04358394', '044a5262', '044a4e28', '045f1cf6', '045f18bc', '024289ef', '024285b5', '02575483', '02575048']);
-function base58(s) {
+// base58check → { ok: true, body } (sin los 4 de la suma) o { ok: false, why: 'chars' | 'format' | 'checksum' }
+export function decode58(s) {
   let n = 0n;
   for (const c of s) { const v = B58.indexOf(c); if (v < 0) return { ok: false, why: 'chars' }; n = n * 58n + BigInt(v); }
   const bytes = [];
@@ -64,7 +66,12 @@ function base58(s) {
   if (bytes.length < 5) return { ok: false, why: 'format' };
   const body = Uint8Array.from(bytes.slice(0, -4)), sum = sha256js(sha256js(body));
   if (bytes.slice(-4).some((b, i) => b !== sum[i])) return { ok: false, why: 'checksum' };
-  const ver = body[0];
+  return { ok: true, body };
+}
+function base58(s) {
+  const d = decode58(s);
+  if (!d.ok) return d;
+  const body = d.body, ver = body[0];
   if (body.length === 21) {
     if (ver === 0x00) return { ok: true, addr: s, type: 'p2pkh', script: '76a914' + hex(body.subarray(1)) + '88ac' };
     if (ver === 0x05) return { ok: true, addr: s, type: 'p2sh', script: 'a914' + hex(body.subarray(1)) + '87' };
@@ -97,6 +104,58 @@ export function parseAddress(raw) {
   if (r && (r.ok || !['chars', 'format'].includes(r.why))) return r;
   if (/^[a-z]{1,83}1[02-9ac-hj-np-z]{6,}$/i.test(s)) return bech32(s);   // bech32 de otra red o de otra moneda
   return r || { ok: false, why: 'format' };
+}
+
+// ---------- el camino de vuelta: de un hash (o programa) a la dirección ----------
+// type: 'p2pkh' y 'p2sh' (hash160, 20 bytes, base58check), 'p2wpkh' (20) y 'p2wsh' (32) en bech32, 'p2tr'
+// (la clave x de 32) en bech32m. '' si el tipo o la longitud no cuadran. Lo usan las carteras (xpub.js);
+// tests/addr.test.mjs comprueba que parseAddress lo lee igual y que coincide con el codificador de psbt.js.
+function encode58(payload) {
+  const sum = sha256js(sha256js(payload)), b = [...payload, ...sum.subarray(0, 4)];
+  let n = 0n, s = '';
+  for (const x of b) n = n * 256n + BigInt(x);
+  while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+  for (const x of b) { if (x) break; s = '1' + s; }
+  return s;
+}
+function encodeBech32(v, prog) {
+  const data = [v];
+  let acc = 0, bits = 0;
+  for (const x of prog) { acc = ((acc << 8) | x) & 0xfff; bits += 8; while (bits >= 5) { bits -= 5; data.push((acc >>> bits) & 31); } }
+  if (bits) data.push((acc << (5 - bits)) & 31);
+  const mod = polymod([...expand('bc'), ...data, 0, 0, 0, 0, 0, 0]) ^ (v ? BECH32M : BECH32);
+  for (let i = 0; i < 6; i++) data.push((mod >>> (5 * (5 - i))) & 31);
+  return 'bc1' + data.map(d => CS[d]).join('');
+}
+const LEN = { p2pkh: 20, p2sh: 20, p2wpkh: 20, p2wsh: 32, p2tr: 32 };
+export function encodeAddress(type, bytes) {
+  if (!(bytes instanceof Uint8Array) || LEN[type] !== bytes.length) return '';
+  if (type === 'p2pkh' || type === 'p2sh') return encode58(Uint8Array.from([type === 'p2pkh' ? 0x00 : 0x05, ...bytes]));
+  return encodeBech32(type === 'p2tr' ? 1 : 0, bytes);
+}
+
+// ¿Lo pegado parece una clave pública extendida (xpub, ypub, zpub…, quizá con su origen [huella/ruta]
+// delante) o un descriptor (wpkh(…), tr(…)…)? Sin derivar nada: eso está en xpub.js, que solo se
+// descarga con «Carteras (xpub)» encendido. 'xpub' | 'desc' | null.
+const DESC = /^(sh|wsh|pkh|wpkh|tr|rawtr|pk|combo|multi|sortedmulti|multi_a|sortedmulti_a|addr|raw)\(/i;
+export function keyKind(raw) {
+  if (typeof raw !== 'string' || raw.length > 4000) return null;
+  const s = raw.trim();
+  if (DESC.test(s)) return 'desc';
+  return /^[xyzYZtuvUV]pub[1-9A-HJ-NP-Za-km-z]{100,115}$/.test(s.replace(/^\[[^\]]{0,200}\]/, '').replace(/\s+/g, '').split('/')[0]) ? 'xpub' : null;
+}
+// ¿Lleva una clave privada (WIF, o xprv/yprv/zprv/tprv…), suelta o dentro de un descriptor? Para
+// borrarla de la caja al instante, también con las carteras apagadas. Con un carácter cambiado (la
+// suma de control no cuadra) sigue siendo casi entera una clave privada: también cuenta.
+export function secretIn(raw) {
+  if (typeof raw !== 'string' || raw.length > 4000) return false;
+  // suelta o entre los signos de un descriptor (no un trozo de otra cosa, como una factura Lightning)
+  for (const [t] of raw.matchAll(/(?<![^\s(\[\],:])[1-9A-HJ-NP-Za-km-z]{50,112}(?![^\s)\/,#?])/g)) {
+    if (/^[xyzYZtuvUV]prv.{100,108}$/.test(t) || /^([59].{50}|[KLc].{51})$/.test(t)) return true;
+    const r = base58(t);
+    if (r.why === 'wif' || r.why === 'xprv') return true;
+  }
+  return false;
 }
 
 // Lo que se enseña de cada tipo (en los dos idiomas se dice igual, salvo el ancla)

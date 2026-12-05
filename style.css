@@ -674,6 +674,34 @@ body.klock .rec{display:none}
 html.light .rs-bars i.rs-bt{background:#c25e00}
 html.hc .rs-i,html.hc .rs-r{border-color:var(--line2);border-width:2px}html.hc .rs-r{border-left-width:4px}html.hc .rs-bars i{min-height:4px}
 @media (forced-colors:active){.rs-bars i{forced-color-adjust:none;background:CanvasText}.rs-bars i.rs-b0{background:GrayText}.rs-bars i.rs-bt{background:Highlight}.rs-r[data-k="gone"],.rs-r[data-k="lost"]{border-left:5px solid Highlight}}
+/* «Carteras (xpub)», en pruebas (wallets.js; el interruptor, en addrs.js) */
+.wl-list{margin-bottom:6px}.wl-list[hidden],.wl-bar[hidden],.wl-txs[hidden],.wl-do[hidden],.ad-off[hidden]{display:none}
+.ad-c[data-st="scan"]{border-left-color:var(--or4)}
+.wl-c:focus{outline:none}.wl-c:focus-visible{box-shadow:0 0 0 2px var(--or)}
+.wl-tag,.xf-tag{flex:0 0 auto;padding:2px 7px;border:1px dashed var(--amb);border-radius:99px;font:800 9px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--amb);white-space:nowrap}
+.xf-tag{display:inline-block;margin:2px 4px 8px}
+.wl-k{cursor:default}.wl-k:hover{color:var(--dim);text-decoration:none}
+.wl-bar{display:block;width:100%;height:5px;margin:6px 0 2px;border:0;border-radius:3px;background:var(--line2);accent-color:var(--or);appearance:none;-webkit-appearance:none;overflow:hidden}
+.wl-bar::-webkit-progress-bar{background:var(--line2);border-radius:3px}.wl-bar::-webkit-progress-value{background:var(--or);border-radius:3px;transition:width .4s}
+.wl-bar::-moz-progress-bar{background:var(--or);border-radius:3px}
+.wl-acts{margin-top:6px;padding:0}
+.wl-txs{margin:6px 0 0;padding:0;list-style:none;font:11.5px/1.45 var(--mono);color:var(--dim)}
+.wl-txs li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 10px;padding:3px 0;border-top:1px dashed var(--line2)}
+.wl-txs li.wl-pend{color:var(--or);font-weight:600}.wl-txs .wl-wait{font-family:var(--sans);border-top:0}
+.wl-opts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:8px}
+.wl-opts .fw-all{margin:0;font:12px var(--sans);color:var(--dim)}
+.wl-cost{margin:6px 0 0;font:11px/1.45 var(--mono);color:var(--mute);overflow-wrap:anywhere}
+.wl-pc .wl-what{color:var(--fg);font-weight:600;overflow-wrap:anywhere}.wl-pc .wl-sm{font-size:11.5px;color:var(--mute)}
+.wl-tyr{margin:8px 0 2px;padding:0;flex-wrap:wrap}.wl-ty{flex-wrap:wrap}
+.wl-pc .fw-all{font:12px/1.45 var(--sans)}.wl-sure{color:var(--fg);font-weight:600}
+.wl-pc .fw-go[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.ad-off{margin:8px 0 0;padding:9px 10px;border:1px dashed var(--amb);border-radius:9px;font:12px/1.45 var(--sans);color:var(--dim);text-wrap:pretty}
+.ad-off p{margin:0 0 7px}
+.xf{padding:2px 4px 8px}.xf-p{margin:0 4px 8px;font:12.5px/1.5 var(--sans);color:var(--dim);text-wrap:pretty}
+@media (pointer:coarse){.wl-opts .fw-all{min-height:40px;align-items:center}.wl-txs li{min-height:40px}}
+@media (max-width:380px){.wl-c .fw-h{flex-wrap:wrap}.wl-c .ad-nm{flex-basis:calc(100% - 60px)}.wl-ty button{padding:6px 7px}}
+html.hc .wl-tag,html.hc .xf-tag,html.hc .ad-off{border-style:solid;border-width:2px}
+@media (forced-colors:active){.wl-tag,.xf-tag,.ad-off{border-color:CanvasText;color:CanvasText}.wl-bar{border:1px solid CanvasText}.ad-c[data-st="scan"]{border-left:5px dashed Highlight}}
 
 /* ---------- Herramientas / paleta (Ctrl+K): mismo lenguaje que el panel de tx ---------- */
 .tlp{position:absolute;right:10px;top:8px;z-index:9;width:min(348px,calc(100% - 20px));max-height:calc(100% - 16px);display:flex;flex-direction:column;outline:none;overflow:hidden;

@@ -2484,6 +2484,8 @@ tools = createTools({
       { label: T`Preferencias`, note: T`idioma · energía`, keep: true, run: () => tools.show(T`Preferencias`, prefsView()) },
       ...prefItems().map(it => ({ ...it, deep: true })),
       { label: T`Servidores`, note: demo ? 'demo' : host, run: () => $('settings').click() },
+      // «Carteras (xpub)», en pruebas y apagado por defecto (lb.xpubon; addrs.js y wallets.js)
+      addrs && !kLock && { label: T`Carteras (xpub)`, note: addrs.flagNote, keep: true, run: () => tools.show(T`Carteras (xpub)`, addrs.flagView()) },
       { label: T`Cómo leerlo`, kbd: '?', run: () => showGuide(true) },
       { label: T`Recargar la app`, note: 'v' + VERSION, run: () => location.reload() },      // la PWA de iPhone no tiene gesto de recarga
       hasKeys.matches && { label: T`Atajos de teclado`, keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) },
@@ -2586,7 +2588,7 @@ follow = createFollow({ tools, watch, push, openTx: id => txv.open(id), say: not
 // En modo pantalla (que puede estar a la vista de otros) no se anuncia nada: ni nombres ni importes.
 let addrs = demo ? null : createAddrs({ tools, store, notify: watch.notify, save: saveFile, say: note, quiet: () => kiosk, onChange: () => tools.refresh(),
   server: () => (kLock ? null : { name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, pub: base === PUBLIC_API, backup: !!src.onBackup }),
-  get: (path, o) => src.json(path, o.ms, 'json', o.max, src.primary, o.signal, 'main'),
+  get: (path, o) => src.json(path, o.ms, 'json', o.max, src.primary, o.signal, 'main', o.tag),
   log: (a, evs, past) => recap?.logAddr(a, evs, past),
   tip: () => chain[0]?.height ?? 0, openTx: id => { tools.close(false); txv.open(id); } });
 advisor = createAdvisor({

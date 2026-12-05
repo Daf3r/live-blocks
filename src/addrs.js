@@ -7,7 +7,11 @@
 // direcciones no sale ni una petición, y con el mempool.space público como servidor nada se consulta
 // sin que lo confirmes antes. Lo puro (validar, sanear respuestas, qué ha cambiado, frases) está en
 // addr.js y addrwatch.js, con tests.
-import { parseAddress, typeName, shortAddr, pathSafe } from './addr.js';
+// «Carteras (xpub)», en pruebas y apagado por defecto (lb.xpubon): con el interruptor encendido, la misma
+// caja acepta una clave pública extendida o un descriptor y wallets.js (que solo entonces se descarga)
+// sigue toda la cartera. Apagado, aquí solo se reconoce lo pegado para decirlo: ni se lee la clave, ni se
+// deriva nada, ni sale ninguna petición.
+import { parseAddress, typeName, shortAddr, pathSafe, keyKind, secretIn } from './addr.js';
 import { ADDR_MAX, NAME_MAX, loadAddrs, saveAddrs, listFile, readListFile, mergeLists, normStats, normAddrTxs, diffTxs, lastActivity, pollDelay,
   fmtAmt, fmtSigned, eventText, nameOf, errWhy, errText, whyText } from './addrwatch.js';
 import { cleanNote } from './follow-calc.js';
@@ -16,6 +20,9 @@ import { ago, VERSION } from './format.js';
 import { T } from './i18n.js';
 
 const KEY = 'lb.addr', MS = 20000, ONE_MAX = 65536, TXS_MAX = 6e6, HOT = 10 * 60000;
+// el interruptor y la lista de carteras (solo si la recuerdas); lo que cuesta, para decirlo antes de
+// encenderlo: lo mismo que W y estimate() de walletscan.js (lo comprueba tests/walletscan.test.mjs)
+const FLAG = 'lb.xpubon', WKEY = 'lb.xpub', XP = { scan: 40, min: '4-6', idle: 2, rate: 12 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const btn = (cls, text, label) => { const b = el('button', cls, text); b.type = 'button'; if (label) { b.title = label; b.setAttribute('aria-label', label); } return b; };
@@ -34,8 +41,62 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
   const live = new Map();                    // dirección → lo sabido en esta sesión (solo en memoria)
   const flights = new Map();                 // dirección → la consulta en vuelo (para cortarla al quitarla)
   let timer = 0, running = false, again = false, last = 0, fails = 0, retry = 0;
-  let ui = null, open = false, ask = null, arm = 0;
+  let ui = null, open = false, ask = null, arm = 0, seq = 0;
   const rows = new Map();
+
+  // ---------- «Carteras (xpub)», en pruebas ----------
+  // wallets.js solo se pide (import dinámico) con el interruptor encendido; apagado no hay ni una línea
+  // de la derivación ni del seguimiento en la página.
+  const flagOn = () => !off && store.get(FLAG) === '1';
+  let wl = null, wlP = null;
+  function loadWallets() {
+    if (!flagOn()) return null;
+    return (wlP ||= import('./wallets.js').then(m => {
+      if (!flagOn()) { wlP = null; return null; }
+      wl = m.createWallets({ store, server, get, tip, notify, say, openTx, quiet, onChange: () => { paint(); onChange?.(); } });
+      if (ui) wl.mount(ui.wal, () => ui.addr.focus());
+      paint(); onChange?.();
+      return wl;
+    }, () => { wlP = null; say?.(T`No se ha podido cargar «Carteras (xpub)».`, 6000); return null; }));
+  }
+  // Encender guarda el ajuste y nada más (no se descarga nada hasta que pegues una clave). Apagar para
+  // las carteras, quita sus oyentes y las borra de este navegador.
+  function setFlag(on) {
+    if (on) { if (off || !store.set(FLAG, '1')) return false; paint(); onChange?.(); return true; }
+    wl?.destroy(); wl = null; wlP = null;
+    store.del(FLAG); store.del(WKEY);
+    if (ui) { ui.wal.replaceChildren(); ui.wal.hidden = true; ui.wask.replaceChildren(); ui.off.hidden = true; }
+    paint(); onChange?.();
+    return true;
+  }
+  // Herramientas → Ajustes → «Carteras (xpub)»: qué es, lo que cuesta y quién ve qué, y el interruptor
+  function flagView() {
+    const v = el('div', 'fw xf'), no = btn('', T`No`), si = btn('', T`Sí`), st = el('p', 'fw-nfh xf-st'), go = btn('fw-a fw-go', T`Abrir Direcciones`);
+    const row = el('div', 'fw-nf', null, el('span', '', T`Carteras (xpub)`), el('span', 'sgc', null, no, si));
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', T`Carteras (xpub), en pruebas`);
+    st.setAttribute('role', 'status');
+    let sure = 0;
+    v.append(el('p', 'xf-tag', T`En pruebas`),
+      el('p', 'xf-p', T`Pega en «Direcciones» una clave pública extendida (xpub, ypub o zpub) o un descriptor y sigue toda la cartera: su saldo y sus pagos, mientras la app esté abierta. Las direcciones se calculan aquí, en tu navegador: la clave nunca sale de él.`),
+      el('p', 'xf-p', T`Lo que cuesta: cada cartera hace al empezar al menos ${XP.scan} consultas a tu servidor (una por dirección, de una en una: unos ${XP.min} min) y luego unas ${XP.idle} por minuto mientras la app está abierta. Entre todas, nunca más de ${XP.rate} por minuto.`),
+      el('p', 'xf-p', T`Quien opera el servidor ve las direcciones que se consultan, y que van juntas: puede unirlas como de una misma persona. Con tu propio nodo no lo ve nadie más. Al respaldo y al servidor de avisos no se les pregunta nunca.`),
+      row, st, el('div', 'fw-acts', null, go));
+    const paintF = (msg = '') => {
+      const on = flagOn();
+      no.setAttribute('aria-pressed', String(!on)); si.setAttribute('aria-pressed', String(on));
+      set(st, msg || (on ? T`Encendido. Nada se pide hasta que pegues una clave y confirmes la búsqueda.` : T`Apagado: la caja de «Direcciones» no acepta claves, no se carga nada de esto y no se pide nada.`));
+      go.hidden = !on;
+    };
+    si.onclick = () => { sure = 0; paintF(setFlag(true) ? '' : T`No se puede guardar el ajuste en este navegador.`); };
+    no.onclick = () => {
+      if (!flagOn()) return;
+      if ((wl?.count || store.get(WKEY)) && !sure) { sure = 1; paintF(T`Al apagarlo se dejan de seguir tus carteras y se borran de este navegador. Pulsa «No» otra vez para confirmarlo.`); return; }
+      sure = 0; setFlag(false); paintF();
+    };
+    go.onclick = () => api.open();
+    paintF();
+    return v;
+  }
 
   const persist = () => { if (off) return; if (list.length) store.set(KEY, saveAddrs(list)); else store.del(KEY); };
   const sv = () => server?.() || null;
@@ -194,8 +255,11 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     u.stop = el('p', 'ad-stop'); u.stop.setAttribute('role', 'status');
     u.resume = el('div', 'ad-ask');
     u.empty = el('div', 'fw-empty', null, el('b', '', T`Aún no sigues ninguna dirección`),
-      el('p', '', T`Pega una dirección tuya, o una a la que esperas un pago, y ponle un nombre. Mientras la app esté abierta, te avisa cuando llegue o salga un pago y cuando se confirme.`));
+      el('p', '', T`Pega una dirección tuya, o una a la que esperas un pago, y ponle un nombre. Mientras la app esté abierta, te avisa cuando llegue o salga un pago y cuando se confirme.`),
+      u.emptyX = el('p', '', T`Con «Carteras (xpub)» encendido (en pruebas), también una xpub, ypub, zpub o un descriptor: se sigue la cartera entera.`));
     u.list = el('div', 'fw-list ad-list'); u.list.setAttribute('role', 'list'); u.list.setAttribute('aria-label', T`Direcciones que sigues`);
+    u.wal = el('div', 'fw-list wl-list'); u.wal.hidden = true;                // las carteras (wallets.js, si está encendido)
+    if (wl) wl.mount(u.wal, () => u.addr.focus());
     // añadir: la dirección (se comprueba aquí, sin red) y un nombre opcional
     u.addr = el('input', 'fw-n ad-in');
     Object.assign(u.addr, { type: 'text', autocomplete: 'off', spellcheck: false, placeholder: T`bc1q…, bc1p…, 1… o 3…`, enterKeyHint: 'next' });
@@ -208,17 +272,37 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     u.addr.setAttribute('aria-describedby', 'ad-err');
     u.hint = el('p', 'ad-hint'); u.hint.setAttribute('role', 'status'); u.hint.setAttribute('aria-live', 'polite');
     u.ask = el('div', 'ad-ask');
+    u.wask = el('div', 'ad-ask');                                               // la de antes de buscar una cartera
     u.priv = el('p', 'ad-priv');
-    const lab = (text, input) => { const l = el('label', 'ad-f', null, el('span', '', text), input); return l; };
-    u.add = el('div', 'ad-add', null, el('b', 'ad-ht', T`Añadir una dirección`), lab(T`Dirección Bitcoin`, u.addr), lab(T`Nombre (opcional, solo en este navegador)`, u.name),
-      el('div', 'fw-acts ad-row', null, u.go), u.err, u.hint, u.ask, u.priv);
+    // una clave o un descriptor con «Carteras (xpub)» apagado: se dice qué es y cómo encenderlo (nada más)
+    u.offGo = btn('fw-a', T`Cómo activarlo`);
+    u.off = el('div', 'ad-off', null, el('p', '', T`Parece una clave pública extendida (xpub) o un descriptor. Seguir una cartera entera está en pruebas y apagado: no se ha leído ni enviado nada. Se enciende en Herramientas → Ajustes → «Carteras (xpub)».`), u.offGo);
+    u.off.hidden = true;
+    u.offGo.onclick = () => { open = false; ask = null; u.ask.replaceChildren(); u.wask.replaceChildren(); tools.show(T`Carteras (xpub)`, flagView()); };
+    const lab = (text, input) => { const s = el('span', '', text), l = el('label', 'ad-f', null, s, input); return [l, s]; };
+    const [la, ls] = lab(T`Dirección Bitcoin`, u.addr);
+    u.ls = ls; u.ht = el('b', 'ad-ht', T`Añadir una dirección`);
+    u.add = el('div', 'ad-add', null, u.ht, la, lab(T`Nombre (opcional, solo en este navegador)`, u.name)[0],
+      el('div', 'fw-acts ad-row', null, u.go), u.err, u.hint, u.off, u.ask, u.wask, u.priv);
     u.add.setAttribute('role', 'group'); u.add.setAttribute('aria-label', T`Añadir una dirección`);
     u.go.onclick = () => tryAdd();
     u.addr.onkeydown = u.name.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); tryAdd(); } };
     u.addr.oninput = () => {
-      const p = parseAddress(u.addr.value);
-      if (p.why === 'wif' || p.why === 'xprv') { u.addr.value = ''; err(whyText(p.why)); return; }     // una clave privada no se queda ni en la caja
-      err('');
+      const v = u.addr.value, p = parseAddress(v);
+      // una clave privada no se queda ni en la caja (tampoco dentro de un descriptor)
+      if (p.why === 'wif' || p.why === 'xprv' || secretIn(v)) { u.addr.value = ''; u.off.hidden = true; u.wask.replaceChildren(); err(whyText('xprv')); return; }
+      err(''); u.wask.replaceChildren();
+      const kk = !p.ok && keyKind(v), my = ++seq;
+      u.off.hidden = !kk || flagOn();
+      if (kk && flagOn()) {
+        set(u.hint, '');
+        loadWallets()?.then(w => {
+          if (!w || my !== seq) return;
+          const r = w.preview(u.addr.value);
+          if (r.ok) set(u.hint, r.text); else if (v.length >= 100) err(r.text);   // pegada, se dice; mientras se escribe, no se regaña
+        });
+        return;
+      }
       set(u.hint, p.ok ? T`✓ Dirección válida · ${typeName(p.type, p.v)}` : '');
     };
     // avisos del sistema: el mismo ajuste que «Avisar al confirmarse» (lb.notify)
@@ -239,13 +323,25 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       clearTimeout(arm); arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); clear(); u.addr.focus();
     };
     u.bk = el('p', 'ad-how', T`Esta lista no va en la copia de seguridad general (que a veces se comparte): guárdala aparte con «Guardar la lista».`);
-    u.root.append(u.top, u.stop, u.resume, u.empty, u.list, u.add, u.nf, u.nfh, u.how, u.acts, u.bk);
+    u.root.append(u.top, u.stop, u.resume, u.empty, u.list, u.wal, u.add, u.nf, u.nfh, u.how, u.acts, u.bk);
     return u;
   }
   const err = t => { if (!ui) return; set(ui.err, t); ui.err.hidden = !t; ui.addr.setAttribute('aria-invalid', String(!!t)); if (t) set(ui.hint, ''); };
 
   function tryAdd() {
-    const p = parseAddress(ui.addr.value), n = cleanNote(ui.name.value);
+    const v = ui.addr.value, p = parseAddress(v), n = cleanNote(ui.name.value);
+    if (secretIn(v)) { ui.addr.value = ''; err(whyText('xprv')); ui.addr.focus(); return; }
+    // una clave o un descriptor: con el interruptor apagado, solo se dice; encendido, la tarjeta de antes de buscar
+    if (!p.ok && keyKind(v)) {
+      if (!flagOn()) { ui.off.hidden = false; err(T`«Carteras (xpub)» está en pruebas y apagado: aquí solo se siguen direcciones sueltas.`); ui.offGo.focus(); return; }
+      const my = ++seq;
+      loadWallets()?.then(w => {
+        if (!w || my !== seq || !ui) return;
+        const e = w.begin(v, n, ui.wask, { done: () => { ui.addr.value = ''; ui.name.value = ''; err(''); set(ui.hint, ''); }, back: () => ui.addr.focus() });
+        if (e) { err(e); ui.addr.focus(); }
+      });
+      return;
+    }
     if (!p.ok) { if (p.why === 'wif' || p.why === 'xprv') ui.addr.value = ''; err(whyText(p.why)); ui.addr.focus(); return; }
     if (list.some(w => w.a === p.addr)) { err(T`Ya la sigues.`); ui.addr.focus(); return; }
     if (list.length >= ADDR_MAX) { err(T`Máximo ${ADDR_MAX} direcciones: quita alguna.`); return; }
@@ -368,9 +464,16 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
 
   function paint() {
     if (!open || !ui) return;
-    const u = ui, n = list.length, s = sv(), why = halted();
+    const u = ui, n = list.length, s = sv(), why = halted(), fo = flagOn(), nW = fo ? wl?.count || 0 : 0;
     set(u.top, n ? T`${n} de ${ADDR_MAX} · solo en este navegador` : '');
-    u.top.hidden = !n; u.empty.hidden = !!n; u.acts.hidden = !n; u.bk.hidden = !n;
+    u.top.hidden = !n; u.empty.hidden = !!n || !!nW; u.acts.hidden = !n; u.bk.hidden = !n;
+    // con «Carteras (xpub)» encendido, la misma caja también acepta claves y descriptores
+    set(u.ht, fo ? T`Añadir una dirección o una cartera` : T`Añadir una dirección`);
+    u.add.setAttribute('aria-label', u.ht.textContent);
+    set(u.ls, fo ? T`Dirección Bitcoin, xpub o descriptor` : T`Dirección Bitcoin`);
+    u.addr.placeholder = fo ? T`bc1q…, xpub…, zpub… o wpkh(…)` : T`bc1q…, bc1p…, 1… o 3…`;
+    u.emptyX.hidden = !fo;
+    if (fo) wl?.paint(); else u.wal.hidden = true;
     set(u.stop, why === 'backup' ? T`En pausa: tu servidor no responde, y al respaldo no se le pregunta por tus direcciones. Se reanuda sola cuando vuelva.`
       : why === 'offline' ? T`Sin conexión: en pausa hasta que vuelva la red.` : '');
     u.stop.hidden = !u.stop.textContent;
@@ -393,9 +496,9 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     set(u.priv, !s ? '' : (s.own ? T`Se pregunta por ella a ${s.name}, el servidor que elegiste, cada minuto mientras la app esté abierta. Si es tu propio nodo, nadie más lo ve; si no, quien lo opera ve tu IP junto a la dirección.`
       : s.pub ? T`Se pregunta por ella a ${s.name}, un servidor público, cada minuto mientras la app esté abierta: ve tu IP junto a la dirección. Con tu propio nodo (⚙ Servidores) no lo ve nadie más.`
         : T`Se pregunta por ella a ${s.name} cada minuto mientras la app esté abierta: quien lo opera ve tu IP junto a la dirección y sabe que alguien la mira. Con tu propio nodo (⚙ Servidores) no lo ve nadie más.`) + ' ' + T`El nombre nunca sale de este navegador.`);
-    u.add.hidden = n >= ADDR_MAX;
+    u.add.hidden = n >= ADDR_MAX && (!fo || !!wl?.full);
     // avisos del sistema
-    u.nf.hidden = !n || !notify?.supported;
+    u.nf.hidden = (!n && !nW) || !notify?.supported;
     u.no.setAttribute('aria-pressed', String(!notify?.want)); u.si.setAttribute('aria-pressed', String(!!notify?.want));
     set(u.nfh, notify?.on ? T`Llegan mientras la app esté abierta, también en segundo plano. Con la app cerrada no llega nada de esto.` : notify?.want ? notify.help : '');
     u.nfh.hidden = u.nf.hidden || !u.nfh.textContent;
@@ -423,29 +526,36 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
   document.addEventListener('visibilitychange', wake);
   addEventListener('online', wake); addEventListener('pageshow', wake);
   if (list.length) schedule(2500);                                // tras cargar: ¿qué ha pasado mientras no mirabas?
+  if (flagOn() && store.get(WKEY)) setTimeout(loadWallets, 2000);  // carteras que pediste recordar: a seguirlas
 
-  return {
+  const api = {
     get count() { return list.length; },
     max: ADDR_MAX,
     // el nombre que le diste a una dirección, por su forma abreviada (la que guarda «Resumen»), o ''
     name: s => list.find(w => shortAddr(w.a, true) === s)?.n || '',
-    // para el menú: «3 de 20», «en pausa» o «ninguna todavía»
+    // para el menú: «3 de 20», «en pausa», «1 cartera» o «ninguna todavía»
     get note() {
-      if (!list.length) return T`ninguna todavía`;
-      return halted() === 'backup' || list.some(w => !allowed(w)) ? T`${list.length} · en pausa` : T`${list.length} de ${ADDR_MAX}`;
+      const nW = flagOn() ? wl?.count || 0 : 0, cw = nW === 1 ? T`1 cartera` : nW ? T`${nW} carteras` : '';
+      if (!list.length) return !nW ? T`ninguna todavía` : wl.held ? T`${cw} · en pausa` : cw;
+      const a = halted() === 'backup' || list.some(w => !allowed(w)) || (nW && wl.held) ? T`${list.length} · en pausa` : T`${list.length} de ${ADDR_MAX}`;
+      return cw ? `${a} · ${cw}` : a;
     },
+    // «Carteras (xpub)» en Herramientas → Ajustes
+    get flagNote() { return flagOn() ? T`en pruebas · encendido` : T`en pruebas · apagado`; },
+    flagView,
     open() {
       if (off) return;
       if (!ui) ui = build();
       if (!tools.isOpen) tools.open();
       open = true; paint();
-      tools.show(T`Direcciones`, ui.root, () => { open = false; ask = null; ui?.ask.replaceChildren(); });
+      tools.show(T`Direcciones`, ui.root, () => { open = false; ask = null; ui?.ask.replaceChildren(); ui?.wask.replaceChildren(); });
       // con el dedo, abrir el panel no saca el teclado: el foco, en el panel y no en la caja
       if (document.activeElement?.tagName === 'INPUT' && !matchMedia('(hover:hover) and (pointer:fine)').matches) ui.root.focus({ preventScroll: true });
       if (list.length && !running && Date.now() - last > 20000) schedule(300);   // al abrir, datos frescos
     },
     // bloque nuevo: si algo esperaba, puede haberse confirmado
-    onBlock() { if (!off && [...live.values()].some(st => st.pend > 0)) schedule(4000); },
+    onBlock() { if (!off && [...live.values()].some(st => st.pend > 0)) schedule(4000); if (flagOn()) wl?.onBlock(); },
     update: paint,
   };
+  return api;
 }

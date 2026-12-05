@@ -10,6 +10,7 @@ const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag);
 // De ruta a algo que se entienda. [patrón, qué es, qué dato tuyo lleva]
 const KINDS = [
   [/^ws /, N`Conexión en vivo: bloques, cola y fees`, ''],
+  [/^wallet /, N`Cartera (xpub, en pruebas)`, N`lleva una dirección derivada de tu clave (nunca la clave)`],
   [/\/address\//, N`Una dirección`, N`lleva la dirección`],
   [/\/(tx|cpfp)\//, N`Las txs que abres o sigues`, N`lleva el txid`],
   [/\/blocks\/tip\//, N`Altura de la cadena`, ''],
@@ -30,6 +31,7 @@ const KEEP = [
   N`Tus ajustes: servidor, paleta, modo pantalla.`,
   N`Las imágenes que generas para compartir.`,
   N`Lo que pegas en «Revisar mi tx» (si pides completar las entradas, solo salen los txids de lo que gastas).`,
+  N`La clave o el descriptor de «Carteras (xpub)»: solo salen, de una en una, las direcciones que se derivan de ella.`,
 ];
 
 // Pinta «Qué ve tu servidor» dentro de `box`. Devuelve una función que lo pone al día (solo
@@ -49,7 +51,7 @@ export function createSees(box, { demo = false } = {}) {
       for (const r of rows) {
         const k = (KINDS.find(x => x[0].test(r.path)) || [null, N`Otras consultas`, '']).map(x => (typeof x === 'string' ? tr(x) : x));
         const g = groups.get(k[1]) || { n: 0, tag: k[2], paths: [] };
-        g.n += r.n; g.paths.push(r.path.replace(/^ws /, 'WebSocket ')); groups.set(k[1], g);
+        g.n += r.n; g.paths.push(r.path.replace(/^ws /, 'WebSocket ').replace(/^wallet /, '')); groups.set(k[1], g);
       }
       const total = rows.reduce((a, r) => a + r.n, 0);
       out.push(el('h3', 'see-h', null, el('b', '', name), el('span', 'num', rows.length ? `${nf.format(total)} ${total === 1 ? T`petición` : T`peticiones`}` : T`nada todavía`), el('small', '', demo && who === 'main' ? T`La demo no consulta a nadie.` : hint)));
