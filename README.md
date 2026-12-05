@@ -149,17 +149,27 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
 - **Copia de seguridad** (Herramientas → Ajustes): «Guardar» descarga un JSON con tus ajustes y las
   txs que sigues; «Restaurar…» lo vuelve a cargar (solo claves conocidas, validadas al leerlas). No
   incluye la dirección de tu servidor, la caché ni tus búsquedas recientes, y no sale de tu equipo.
-- **Sonido** (Herramientas → Ajustes → Sonido; apagado por defecto): un aviso corto cuando se mina un
-  bloque, otro con los hitos y los cometas si están encendidos, y un acorde propio cuando se confirma
-  una tx que sigues. Sintetizado en el navegador (Web Audio), sin archivos ni red, en la franja que
-  se oye bien en el altavoz de un móvil (700 Hz–2,6 kHz); como mucho un sonido cada 3 s y nunca con
-  la pestaña oculta (salvo el de tu tx confirmada, si no salió notificación). Al encenderlo suena la
-  muestra y se comprueba que de verdad sale señal. Los navegadores no dejan sonar a una página hasta
-  que la tocas: tras recargar, si el sonido está encendido pero bloqueado, una pastilla «🔇 Toca para
-  activar el sonido» lo dice (y cualquier toque o tecla lo activa).
+- **Sonido** (Herramientas → Ajustes → Sonido; apagado por defecto): una campanada grave y larga
+  cuando se mina un bloque; un arpegio de cristal que sube y brilla, lo más alegre y lo más largo,
+  cuando se confirma una tx que sigues; dos notas de madera con los hitos (y las alertas de fee), y un
+  destello casi inaudible, que cambia un poco cada vez, con los cometas (si están encendidos). Es una
+  sola familia (instrumentos golpeados en re mayor pentatónico, con una sala corta), sintetizada en el
+  navegador (Web Audio), sin archivos ni red. Está hecha para el altavoz de un móvil: casi toda la
+  energía entre 500 Hz y 4 kHz y nada por debajo de 440 Hz; la campana suena grave sin graves porque
+  sus parciales son armónicos de un re3 que no suena (el «fundamental ausente»). Un limitador deja
+  los picos por debajo de −3 dBFS aunque coincidan varios avisos, y entonces manda el más importante
+  (tu tx > bloque > hito > cometa): un cometa no suena encima de un bloque, lo menos importante baja,
+  tu tx espera a que se oiga la campana y nunca hay más de 3 a la vez. Un mismo aviso no se repite
+  antes de 1,5 s (bloque), 2 s (hito) o 4 s (cometa), y nada suena con la pestaña oculta (salvo tu tx
+  confirmada, si no salió notificación). Al encenderlo suena la muestra y se comprueba que de verdad
+  sale señal. Los navegadores no dejan sonar a una página hasta que la tocas: tras recargar, si el
+  sonido está encendido pero bloqueado, una pastilla «🔇 Toca para activar el sonido» lo dice (y
+  cualquier toque o tecla lo activa).
 - **Sonido y avisos** (Herramientas → Ajustes, o «Probar sonido y avisos…» en *Siguiendo*): un panel
-  para comprobarlo todo con un resultado explícito. «Probar sonido» mide la señal que sale («✓ Ha
-  sonado (−8 dB)» o por qué no); «Probar notificación» y «Probar en 10 s» (para salir de la pestaña o
+  para comprobarlo todo con un resultado explícito. **Volumen** Bajo / Normal / Alto (`lb.vol`; −10 dB,
+  0 y +5 dB, para todos los avisos; Alto sigue sin pasar de −3 dBFS); **Escuchar**: Bloque, Tu tx, Hito
+  y Cometa suenan cada aviso tal cual, también con el sonido apagado (no lo enciende). «Probar sonido»
+  mide la señal que sale («✓ Ha sonado (−8 dB)» o por qué no); «Probar notificación» y «Probar en 10 s» (para salir de la pestaña o
   bloquear la pantalla y ver si llega, y cuánto se retrasó el temporizador); en iPhone, «Con el iPhone
   en silencio: Calla / Suena» (`lb.ring`, donde Safari lo permite); y **Pantalla encendida** (`lb.wake`,
   apagado por defecto): mientras esperas una tx y la página está a la vista, la pantalla no se apaga
@@ -602,7 +612,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
   20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
   que da el servidor de avisos para poder borrar, a cuál, qué txs, cuándo caduca cada una y una huella
   corta de la suscripción; fuera de la copia de seguridad), `lb.pauto` (solo si marcas «avisar siempre así»: cada tx que sigas se activa sola en ese dispositivo; se apaga en
@@ -646,7 +656,7 @@ reorgs, timeouts y errores en español.
   que gasta; para completarlos, y solo si lo confirmas tras leer a qué servidor y qué revela (qué
   monedas vas a gastar), se piden las txs anteriores al principal —nunca al respaldo— y cada una se
   comprueba contra su txid. Lo pedido sale en «Qué ve tu servidor».
-  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node --test tests/txtype.test.mjs tests/boltzmann.test.mjs tests/privacy-more.test.mjs tests/psbt.test.mjs` (txs reales recortadas, los ejemplos publicados de Boltzmann, los vectores de BIP 174, 370, 173 y 350 y fuzzing del lector de PSBT), `node tests/hitos.test.mjs`, `node tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño: pico, energía por encima de 500 Hz, sin chasquidos), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
+  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node --test tests/txtype.test.mjs tests/boltzmann.test.mjs tests/privacy-more.test.mjs tests/psbt.test.mjs` (txs reales recortadas, los ejemplos publicados de Boltzmann, los vectores de BIP 174, 370, 173 y 350 y fuzzing del lector de PSBT), `node tests/hitos.test.mjs`, `node --test tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño y no moleste: energía entre 500 Hz y 4 kHz y nada por debajo de 400 Hz, envolventes sin chasquidos que acaban en silencio, el orden de sonoridad entre avisos, el reparto cuando coinciden, el volumen y `lb.vol`, y que no queden nodos de audio conectados), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
@@ -796,8 +806,11 @@ Antes de desplegar tu propia copia:
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes) y «Verificar este bloque»
 - `src/replay.js` – el plan de «Ver cómo se llenó» (orden por hora de llegada o por fee); puro, con tests
 - `src/verify.js` – las cuentas de la verificación (encabezado, objetivo de `bits`, raíz de Merkle, SHA-256 de reserva); puro, con tests sobre bloques reales
-- `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos): desbloqueo con el gesto,
-  reanudación al volver, estado honesto («listo», «bloqueado») y prueba con la señal medida; con test
+- `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos): las partituras de cada aviso,
+  la síntesis (parciales con su caída, mazo de ruido, sala generada), volumen, limitador y techo de
+  −3 dBFS, el reparto cuando coinciden, desbloqueo con el gesto, reanudación al volver, estado honesto
+  («listo», «bloqueado») y prueba con la señal medida; con tests. Cómo se midió (OfflineAudioContext
+  en Chromium: pico, sonoridad BS.1770, bandas, clics y cola) está en la cabecera del archivo
 - `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
 - `src/pulse.js` – «Pulso de la red»: ¿está barato?, ritmo, ajuste de dificultad, halving y mínimo del mempool
 - `src/calc.js` – cálculos puros de esas piezas (percentil, ritmo, épocas, hija CPFP, color por pool), con tests
