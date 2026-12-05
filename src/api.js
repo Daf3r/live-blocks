@@ -205,7 +205,7 @@ export class MempoolSource extends Emitter {
       }
       if (!r.ok) throw Object.assign(new Error(T`el servidor respondió HTTP ${r.status} en ${path}`), { status: r.status, retryAfter: retryAfter(r) });
       if (base === this.http && LIGHT.test(path)) this.#took(performance.now() - t0);
-      const big = () => Object.assign(new Error(T`respuesta demasiado grande en ${path}`), { kind: 'format' });
+      const big = () => Object.assign(new Error(T`respuesta demasiado grande en ${path}`), { kind: 'format', big: true });
       if (+r.headers.get('content-length') > max) { ctl.abort(); throw big(); }
       try {
         const text = await limited(r, max, ctl);
@@ -880,12 +880,12 @@ export async function probeServer(base) {
     const t0 = performance.now();
     const h = +(await get('/api/blocks/tip/height', 32));
     out.ms = Math.round(performance.now() - t0);
-    if (!Number.isInteger(h) || h < 0) throw new Error(T`no parece una API de mempool`);
+    if (!Number.isInteger(h) || h < 0) throw Object.assign(new Error(T`no parece una API de mempool`), { notapi: true });
     out.height = h; out.ok = true;
   } catch (e) {
     if (e.name === 'AbortError') return fail('timeout', T`sin respuesta en 8 s`);
     if (e.status) return fail(e.status === 401 || e.status === 403 ? 'auth' : e.status === 404 ? 'notfound' : e.status >= 500 ? 'gateway' : 'http', e.message);
-    if (/^no parece/.test(e.message)) return fail('notapi', e.message);
+    if (e.notapi) return fail('notapi', e.message);           // por la marca, no por el texto (que va traducido)
     // ¿hay alguien? Una petición «a ciegas» (sin leer la respuesta) sí pasa aunque falte el permiso CORS
     try { await get('/api/blocks/tip/height', 0, { mode: 'no-cors' }); return fail('cors', T`contesta, pero falta una cabecera CORS`); }
     catch { return fail('down', T`no se pudo conectar`); }

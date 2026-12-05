@@ -30,8 +30,9 @@ elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, 
 > colour = fee in sat/vB). A static site with no dependencies and no build; it only talks to the
 > mempool server you choose. Zoom into the mempool, replay how a block filled up, verify a block
 > (proof of work + Merkle root) in your own browser, follow a transaction until it confirms. The
-> interface is in **Spanish and English**: it follows your browser's language, and you can switch it in
-> Tools → Settings → Preferences → Language (or with `?lang=en`). This README is in Spanish.
+> interface is in **Spanish, English, Portuguese and French**: it follows your browser's language, and
+> you can switch it in Tools → Settings → Preferences → Language (or with `?lang=en`, `?lang=pt`,
+> `?lang=fr`). This README is in Spanish.
 
 ## Por qué existe
 
@@ -55,7 +56,7 @@ elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, 
 | <img src="docs/tx.webp" alt="Vista de una transacción sin confirmar"> | <img src="docs/siguiendo.webp" alt="Panel Siguiendo con una tx y su aviso al confirmarse"> |
 | **Una tx por dentro.** Su recorrido (mempool → próximo bloque → cadena), cuánto le falta y un consejo según su estado. | **Siguiendo.** Hasta 20 txs, con nota, ETA y aviso al confirmarse (solo si lo activas). |
 | <img src="docs/herramientas.webp" alt="Menú Herramientas con fichas y pestañas"> | <img src="docs/en.webp" alt="La interfaz en inglés"> |
-| **Herramientas.** Fichas rápidas y pestañas Acciones · Ver · Ajustes; `Ctrl+K` abre la paleta. | **Español e inglés.** Sigue el idioma del navegador; se cambia sin recargar. |
+| **Herramientas.** Fichas rápidas y pestañas Acciones · Ver · Ajustes; `Ctrl+K` abre la paleta. | **Español, inglés, portugués y francés.** Sigue el idioma del navegador; se cambia sin recargar. |
 
 <p align="center">
   <img src="docs/movil.webp" width="300" alt="live-blocks en el móvil: mempool arriba, bloque abajo">
@@ -74,7 +75,7 @@ Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican c
 | `https://live-blocks.polarzero.dev` | en vivo, con la instancia del autor (y `mempool.space` de respaldo) |
 | `…/?demo=1` | sin servidor: un mempool y bloques simulados |
 | `…/?api=https://tu-nodo` | con tu propio servidor de mempool |
-| `…/?lang=en` | interfaz en inglés (`?lang=es` para español) |
+| `…/?lang=en` | interfaz en inglés (`pt` portugués, `fr` francés, `es` español) |
 | `…/?overlay=1` | solo la escena, con fondo transparente |
 | `…/?tx=<txid>` · `…/?block=<altura>` | abre una tx o un bloque |
 
@@ -523,7 +524,7 @@ y alturas, máx. 8, `lb.recent`): se quedan en este navegador, no van en la copi
 | `?screen=1` | modo pantalla (inmersivo e interactivo); `?kiosk=1` es un alias |
 | `&lock=1` | con el modo pantalla: solo mirar (para una tele) |
 | `?overlay=1` | solo la escena, con fondo transparente (OBS, proyector) |
-| `?lang=en` · `?lang=es` | la interfaz en ese idioma, sin guardarlo (vale también con `?screen=1` y `?overlay=1`) |
+| `?lang=es` · `en` · `pt` · `fr` | la interfaz en ese idioma, sin guardarlo (vale también con `?screen=1` y `?overlay=1`) |
 | `?demo=1&every=10` | fuente **simulada** (marcada «DEMO»), un bloque cada 10 s |
 
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · `p` pausa ·
@@ -533,19 +534,42 @@ En táctil, deslizar en horizontal sobre el bloque pasa al anterior o al siguien
 
 ### Idioma
 
-La interfaz está en **español e inglés**. Por defecto sigue al navegador (si su idioma empieza por
-«es», español; si no, inglés) y se cambia en Herramientas → Ajustes → Preferencias → **Idioma**, al
-momento y sin recargar; con el idioma cambian también el formato de las cifras («978.742» ↔
-«978,742») y las fechas. Solo se guarda (`lb.lang`) si eliges uno distinto del de tu navegador.
-`?lang=en` o `?lang=es` lo fijan para un enlace sin guardar nada. Los nombres de pools y de
-servidores, y los nombres de los archivos que se descargan, no se traducen.
+La interfaz está en **español, inglés, portugués (de Brasil, con «você») y francés (con «tu»)**. Por
+defecto sigue al navegador por el principio de su idioma («es…» español, «pt…» portugués, «fr…»
+francés; cualquier otro, inglés) y se cambia en Herramientas → Ajustes → Preferencias → **Idioma**
+(cada uno con su nombre: Español, English, Português, Français), al momento y sin recargar. Con el
+idioma cambian también `<html lang>` y el formato de cifras y fechas, con `Intl`: «978.742» y «0,10»
+en español y portugués, «978,742» y «0.10» en inglés, «978 742» y «0,10» en francés (con espacio
+fino); las fechas, como en cada sitio («5 dic» · «5 Dec» · «5 de dez.» · «5 déc.»). Solo se guarda
+(`lb.lang`) si eliges uno distinto del de tu navegador. `?lang=es`, `en`, `pt` o `fr` lo fijan para un
+enlace sin guardar nada. Los nombres de pools y de servidores, los txid, las unidades (sat/vB, vB, ₿) y
+los nombres de los archivos que se descargan no se traducen. Las notificaciones push que enseña
+`sw.js` con la app cerrada solo tienen español e inglés (según el idioma del sistema): en portugués y
+francés llegan en inglés.
 
 El español es la fuente y vive en el propio código: las frases van en plantillas ``T`…` `` (o
-``N`…` `` en tablas) y los textos de `index.html` se leen del propio HTML. El inglés es un
-diccionario aparte (`src/i18n-en.js`, ~84 kB sin comprimir) que **solo se descarga si hace falta**:
-en español no se pide ni pesa. Las cadenas nunca llevan HTML (todo acaba en `textContent` o en un
-atributo). `node --test tests/i18n.test.mjs` falla si a una frase le falta el inglés, si sobra una
-traducción o si no cuadran los huecos.
+``N`…` `` en tablas) y los textos de `index.html` se leen del propio HTML. Cada otro idioma es un
+diccionario aparte (`src/i18n-en.js`, `src/i18n-pt.js`, `src/i18n-fr.js`; ~175–190 kB sin comprimir,
+~55–60 kB con gzip) y **solo se descarga el del idioma activo**, cuando hace falta: en español no se
+pide ni pesa nada. Las cadenas nunca llevan HTML (todo acaba en `textContent` o en un atributo).
+`node --test tests/i18n.test.mjs` falla, en cada idioma, si a una frase le falta la traducción, si
+sobra una, si no cuadran los huecos (`{0}`, `{1}`…) o los espacios de los bordes, si se pierde algo
+que no se traduce (sat/vB, txid, BIP…), si una frase del modo *Aprender* se alarga de más o si, en
+francés, falta el espacio que no parte la línea antes de `:` `;` `!` `?` y dentro de « ».
+
+**Añadir un idioma** (por ejemplo, `de`):
+
+1. `src/i18n-de.js`, con las mismas claves que `src/i18n-en.js` (la plantilla en español → la
+   traducción, con los mismos `{0}`, `{1}`…) y su lista `SAME`: lo que se escribe igual que en español.
+2. En `src/i18n.js`, el código en `LANGS` y su import en `DICTS`
+   (`de: () => import('./i18n-de.js')`, con el nombre entero: así la página solo puede pedir esos archivos).
+3. En `src/main.js`, su botón en el selector de Preferencias, con el nombre en su idioma (`Deutsch`) y
+   `lang: 'de'`. Si sus cifras o fechas no salen bien del código tal cual, en `src/format.js` (`NUM`,
+   `DATE`, `DEC`).
+4. En `tests/i18n.test.mjs`, el diccionario en `DICTS`: el test ya mira que cada idioma de `LANGS`
+   tenga su import y su botón, y que no quede ningún `src/i18n-*.js` fuera de la lista.
+5. Mirar a 320 px lo que más se alarga (Preferencias, ¿Cuánto pago?, el informe del bloque) y, en
+   escritorio, a qué ancho la cabecera pasa a dos filas (`EARLY` en `fitHeader`, `src/main.js`).
 
 ### Tema
 
@@ -950,6 +974,8 @@ Antes de desplegar tu propia copia:
 - `src/format.js` – números, fechas y URL limpia, en el formato del idioma
 - `src/i18n.js` – idioma de la interfaz: ``T`…` ``, `tr()` y el cambio sin recargar
 - `src/i18n-en.js` – diccionario inglés (solo se descarga en inglés)
+- `src/i18n-pt.js` – diccionario portugués de Brasil (solo se descarga en portugués)
+- `src/i18n-fr.js` – diccionario francés (solo se descarga en francés)
 - `src/demo.js` – fuente simulada para `?demo`
 - `relay/` – el servidor de avisos (Node 18+, sin dependencias), su unidad systemd, el bloque de Caddy
   y la guía de despliegue ([relay/README.md](relay/README.md)). No se publica con el sitio

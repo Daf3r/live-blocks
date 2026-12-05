@@ -269,6 +269,7 @@ test('errores y motivos, en una frase', () => {
   assert.deepEqual(errWhy({ status: 404 }), { why: 'http', status: 404 });
   assert.deepEqual(errWhy({ kind: 'format', message: 'respuesta demasiado grande en /x' }), { why: 'big' });
   assert.deepEqual(errWhy({ kind: 'format', message: 'respuesta no válida' }), { why: 'format' });
+  assert.deepEqual(errWhy({ kind: 'format', big: true, message: 'réponse trop volumineuse' }), { why: 'big' });   // la marca de api.js, en cualquier idioma
   assert.deepEqual(errWhy({ kind: 'network' }), { why: 'net' });
   assert.deepEqual(errWhy(null), { why: 'net' });
   assert.equal(errText(null, 'x'), '');

@@ -8,8 +8,8 @@
 // por red o 5xx se reintenta una vez a los 2,5 s; si el servidor no la tiene (4xx o respuesta rara)
 // se dice y no se le vuelve a preguntar en esta sesión, ni se pregunta a ningún otro. El resultado se
 // guarda en memoria (6 h) y nada en el navegador. No lleva txid, dirección ni nada tuyo.
-import { nf, fix, fmtRate, fmtDayMonth, isUtc, ago } from './format.js';
-import { T, N, tr, getLang } from './i18n.js';
+import { nf, fix, fmtRate, fmtDayMonth, isUtc, ago, dateLocale } from './format.js';
+import { T, N, tr } from './i18n.js';
 import { legendGradientStops, legendGradient } from './color.js';
 import { parseFeeRates, aggregate, sufficiency, patternSummary, nextWindow, nowVsTypical, colorRange, posIn, rampAt, blocksIn, zoneOk, partsAt, MIN_DAYS } from './besthour.js';
 
@@ -19,7 +19,7 @@ const ON_DAYS = [N`los lunes`, N`los martes`, N`los miércoles`, N`los jueves`, 
 const hh = h => String(h).padStart(2, '0') + ':00';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const pctOf = x => new Intl.NumberFormat(loc(), { style: 'percent', maximumFractionDigits: 0 }).format(x);   // «30 %» con espacio que no parte la línea
-const loc = () => (getLang() === 'en' ? 'en-GB' : 'es');
+const loc = dateLocale;                                          // «lunes», «Monday», «segunda-feira», «lundi»
 const dayName = (d, style) => new Intl.DateTimeFormat(loc(), { weekday: style, timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + d)));   // 1-1-2024 fue lunes
 const localZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; } };
 
