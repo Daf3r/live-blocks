@@ -2303,6 +2303,7 @@ const headerEl = document.querySelector('header'), statsEl = document.querySelec
 // mientras se usa el respaldo no se pliega nunca)
 const FOLD = [headerEl, $('api-label'), statsEl.querySelector('.p3'), $('tagline'), statsEl.querySelector('.p2'), $('st-moscow')];
 let fitQueued = false, fitW = -1;
+const EARLY = { es: 1140, pt: 1120 };                       // hasta qué ancho acaba en dos filas (en y fr: 1060)
 function fitHeader() {
   fitQueued = false;
   // Con el mismo ancho de ventana, lo primero que se aprieta (márgenes y nombre del servidor) no se
@@ -2328,7 +2329,9 @@ function fitHeader() {
   };
   // Sin cifras todavía, la cabecera vacía cabe en una fila aunque luego no vaya a caber: a los anchos
   // en que siempre acaba en dos se pinta ya en dos, y no salta al llegar el primer dato.
-  const early = W <= (getLang() === 'es' ? 1140 : 1060) && (!$('s-height').textContent || performance.now() < 8000);   // anchos medidos con cifras reales; las cifras llegan de una en una
+  // Anchos medidos con cifras reales en es y en; pt y fr, por lo que se separan de ellos en la demo
+  // (pt, 20 px menos que es; fr, igual que en). Las cifras llegan de una en una.
+  const early = W <= (EARLY[getLang()] || 1060) && (!$('s-height').textContent || performance.now() < 8000);
   if (!early && fold()) return;
   for (const el of FOLD) el.classList.remove('fold');
   headerEl.classList.add('wrap');
