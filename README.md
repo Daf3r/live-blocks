@@ -395,6 +395,30 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   El punto y el cuadrado solo se mueven cuando cambia algo de verdad (la cola del servidor o un bloque
   nuevo); al entrar en el próximo bloque se avisa una vez. Con «reducir movimiento», sin animación.
   No añade peticiones.
+- **Direcciones** (Herramientas → Acciones, junto a *Siguiendo*): hasta 20 direcciones Bitcoin tuyas,
+  o a las que esperas un pago, con un nombre que solo vive en tu navegador (40 caracteres; ✎ para
+  cambiarlo). Al pegarla se comprueba aquí, sin red: P2PKH («1…») y P2SH («3…») en base58check,
+  SegWit v0 en bech32 (BIP 173) y Taproot en bech32m (BIP 350), con su suma de control, su versión y su
+  longitud; una bc1 vale en mayúsculas (se guarda en minúsculas), no mezclada. Lo que se pega a menudo
+  por error se rechaza diciendo qué es: un txid, una factura Lightning, una xpub, una dirección de
+  testnet o de pagos silenciosos (BIP 352). Si es una **clave privada** (WIF o xprv) se borra de la
+  caja al instante y se avisa; no sale del navegador. Mientras la app está abierta pregunta por cada
+  una al servidor principal cada ~60 s (cada ~3 min en segundo plano si tienes los avisos del sistema;
+  si no, nada hasta que vuelvas, y entonces una ronda enseguida) y avisa en la app cuando llega o sale
+  un pago sin confirmar («Llega un pago de 0,0015 BTC a Mi cartera (sin confirmar)»), cuando se
+  confirma («Confirmado: el pago de 0,0015 BTC a Mi cartera, en el bloque #N»), cuando uno que
+  esperaba se reemplaza (RBF) o desaparece del mempool (tras dos rondas seguidas sin verlo), si cambia
+  el saldo sin que llegue la lista de movimientos y, al abrir, si hubo movimientos mientras no
+  mirabas. Con «Avisos del sistema» en Sí (el mismo ajuste que «Avisar al confirmarse») y la página
+  sin mirar, además una notificación del sistema por movimiento (como mucho 3 por ronda; tocarla
+  abre esa tx). Cada fila: nombre, dirección abreviada (entera al tocarla) y su tipo, saldo
+  confirmado y lo que cambia lo que espera, el último movimiento (o «Sin actividad») con «Ver la tx»,
+  y × para dejar de seguirla. **Con la app cerrada no consulta ni avisa**: no pasa por el servidor de
+  avisos, que nunca recibe una dirección. Sin direcciones no sale ni una petición. «Guardar la lista»
+  y «Cargar una lista…» la llevan a un archivo tuyo y de vuelta (no va en la copia de seguridad
+  general); «Vaciar» la borra. Con el mempool.space público como servidor, antes de añadir una (o de
+  reanudar las añadidas con otro servidor) sale la misma tarjeta que en la vista de una tx: «Estás
+  usando un servidor público». Ver [Privacidad](#privacidad).
 - **Compartir → Imagen…**: ver *Imagen para compartir*.
 - **Copiar enlace de esta vista**, **Servidores** y **Cómo leerlo**.
 
@@ -556,7 +580,7 @@ WebSocket), restaurar los valores por defecto y borrar tus datos locales. Y, ple
   respuesta; siempre a la dirección que escribiste y solo al pulsar el botón.
 - **Qué ve tu servidor**: lo que esta página ha pedido desde que la abriste, separado en principal,
   respaldo, «Mirar más allá» y «Probar conexión», con cuántas veces y si la consulta lleva un txid
-  o una dirección; y lo que nunca sale de tu navegador. El recuento vive solo en memoria y solo
+  o una dirección (las de «Direcciones», en el principal); y lo que nunca sale de tu navegador. El recuento vive solo en memoria y solo
   guarda la forma de la ruta (`/api/tx/:id`), nunca el txid ni la dirección.
 
 ### Cuándo se conmuta
@@ -622,6 +646,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Pulso de la red · Quién mina | `GET /api/v1/mining/pools/24h` (~2 KB), una vez por carga y solo al abrir la vista, al servidor principal (opcional: sin él esa sección no aparece) |
 | ¿Cuándo me conviene enviar? | `GET /api/v1/mining/blocks/fee-rates/1m` (~200 KB), solo al abrir la vista y al servidor que se esté usando (un reintento si falla por red o 5xx; se guarda en memoria 6 h: al volver a abrirla no se pide otra vez). Opcional: sin él la vista dice que tu servidor no lo da |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso; al volver a la pestaña (o a la red), una ronda enseguida, como mucho una cada 5 s |
+| Direcciones | Solo las que añades a «Direcciones», solo al principal y solo con la app abierta: `GET /api/address/:dirección` cada ~60 s por dirección (~3 min en segundo plano con los avisos del sistema; si no, en pausa) y, si algo cambió o hay algo esperando, `/api/address/:dirección/txs`. Con el respaldo activo, en pausa |
 | Avisos con la app cerrada | Solo si los activas, tx a tx, y al **servidor de avisos** (no al de mempool): `GET /v1/key` y `POST /v1/op` (un sobre sellado de tamaño fijo) al activar, quitar, consultar, borrar o pedir un aviso de prueba |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y
@@ -634,28 +659,50 @@ reorgs, timeouts y errores en español.
   sus propios archivos y solo habla con el servidor mempool elegido (y con el respaldo, si está
   activado y hace falta).
 - **El servidor ve lo que consultas**: los txid, alturas y hashes que abras o busques, y tu IP, como
-  cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones, con una
-  sola excepción que hay que pedir: en la vista de una tx, «Mirar más allá» pregunta al servidor
+  cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones salvo en
+  dos casos que pides tú: las que añades a «Direcciones» (abajo) y, en la vista de una tx, «Mirar más
+  allá», que pregunta al servidor
   principal (nunca al respaldo) cuántas veces se han usado las direcciones de las entradas y del cambio
   probable de esa tx, 6 como mucho. Antes pide confirmación nombrando el servidor; si no es uno que
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
-  20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
+  20, con tu nota y cuándo empezaste a seguirlos), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
+  nombre, cuándo la añadiste, si confirmaste consultarla en el mempool.space público, cuántos movimientos tenía
+  y el último —para decir qué pasó mientras no mirabas—; fuera de la copia de seguridad general), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
   que da el servidor de avisos para poder borrar, a cuál, qué txs, cuándo caduca cada una y una huella
   corta de la suscripción; fuera de la copia de seguridad), `lb.pauto` (solo si marcas «avisar siempre así»: cada tx que sigas se activa sola en ese dispositivo; se apaga en
   «Sonido y avisos» o con «Borrar todo»; fuera de la copia), `lb.relay` (tu propio servidor de avisos, si lo pusiste; fuera de la
   copia) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
-  leerlos, nunca se envían y se borran con «Borrar mis datos locales» en ⚙ (que, si activaste avisos
+  leerlos, nunca se envían (lo que se consulta de `lb.watch` y `lb.addr` es cada txid o dirección, sin
+  nota ni nombre) y se borran con «Borrar mis datos locales» en ⚙ (que, si activaste avisos
   con la app cerrada, borra antes también lo del servidor de avisos).
 - **Seguir una tx** solo añade consultas de su estado al servidor que ya usas; la lista no sale de
   tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
   ese momento, nunca al cargar. Las crea tu propio navegador (con `sw.js`, que se registra al
   activarlas o al probarlas): así ningún tercero —ni el autor, ni Apple, Google o Mozilla— sabe qué
   txs sigues. La excepción es opcional y tx a tx: «Avisarme aunque cierre la app» (abajo).
+- **«Direcciones»** vive en tu navegador (`lb.addr`). Lo único que sale es cada dirección, y solo al
+  servidor principal que elegiste, cada minuto mientras la app está abierta: quien lo opera ve tu IP
+  junto a ella y puede deducir que te interesa (que es tuya o que esperas un pago); con tu propio nodo
+  no lo ve nadie más. El panel lo dice según el servidor, y con el mempool.space público lo advierte
+  antes de la primera consulta (cada dirección se confirma una vez allí; añadida con otro servidor,
+  queda en pausa hasta que lo confirmes). El nombre nunca sale. Nada se consulta antes de añadirla ni
+  después de quitarla, y sin direcciones no sale ni una petición. **Nunca al respaldo**: si el
+  principal cae, se pone en pausa y lo dice. **Nunca al servidor de avisos** (`relay/` no sabe nada de
+  direcciones), así que con la app cerrada no hay avisos de direcciones. No va en ningún enlace (no hay
+  `?addr=`), ni en «Copiar diagnóstico», ni en la copia de seguridad general: esa copia lleva ajustes y
+  a veces se pasa a otro equipo o a otra persona sin pensar en lo que lleva; «Guardar la lista» hace un
+  archivo aparte, que dice lo que lleva. En modo pantalla (que puede estar a la vista de otros) no se
+  anuncia nada, ni nombres ni importes; con la pantalla bloqueada se pone en pausa y en la demo no
+  existe. Pruebas: `node --test tests/addr.test.mjs` (vectores de BIP 173 y 350, base58check, lo que
+  no es una dirección, mutaciones de un carácter, ida y vuelta con el codificador de `psbt.js` y fuzzing)
+  y `node --test tests/addrwatch.test.mjs` (lista, respuestas reales recortadas de los dos tipos de
+  servidor, pagos nuevos, confirmados, reemplazados y desaparecidos, respuestas raras o truncadas, ritmo
+  y frases).
 - **El asesor de fee** no envía nada: calcula con las fees que ya tiene la página.
 - **«Quién mina»** (Pulso de la red) pide al servidor principal una cifra pública y general (bloques
   por pool en 24 h), solo al abrir esa vista: no lleva nada tuyo.
@@ -828,6 +875,12 @@ Antes de desplegar tu propia copia:
 - `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, avisos (también
   «Avisarme aunque cierre la app») y CSV
 - `src/follow-calc.js` – cálculos puros de ese panel (urgencia, ETA, atasco, nota, CSV, copia), con tests
+- `src/addrs.js` – panel «Direcciones»: lista local (`lb.addr`), consultas mientras la app está abierta,
+  tarjeta del servidor público y avisos
+- `src/addr.js` – leer y comprobar una dirección (base58check, bech32, bech32m) y decir qué es lo que no
+  lo es (txid, Lightning, xpub, clave privada…); puro, con tests
+- `src/addrwatch.js` – lo puro de «Direcciones»: la lista, sanear lo que contesta el servidor, qué ha
+  cambiado (pago nuevo, confirmado, reemplazado, desaparecido), el ritmo de las consultas y las frases; con tests
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
 - `src/learn.js` – modo aprender: los «?», su globo y el glosario
 - `src/learn-text.js` – sus frases (término, frase corta, «más»), con test de longitud y peso
