@@ -1,5 +1,6 @@
 // Sonido opcional, apagado por defecto: avisos cortos sintetizados con Web Audio (bloque minado, hito,
-// cometa y «tu tx se ha confirmado»). Sin archivos ni red.
+// cometa, «tu tx se ha confirmado» y la prueba). Sin archivos ni red: la CSP no deja cargar audio y
+// tampoco hace falta.
 //
 // Los navegadores no dejan sonar a una página hasta que la tocas (toque, clic o tecla). Por eso el
 // contexto de audio se crea o se reanuda con CADA gesto mientras no esté en marcha (no solo con el
@@ -10,44 +11,265 @@
 // la sesión de audio es «playback» (navigator.audioSession, iOS 17); es una opción aparte (lb.ring)
 // porque, como un vídeo, puede pausar la música de otras apps.
 //
-// Las notas están entre ~700 Hz y 2,6 kHz: es lo que dan los altavoces de un móvil o un portátil (por
-// debajo de ~300 Hz casi no suenan). Cada nota entra con una rampa desde cero y se apaga
-// exponencialmente hasta el silencio antes de parar el oscilador: no hay «clic» al empezar ni al acabar.
+// Diseño (medido en Chromium renderizando cada aviso con OfflineAudioContext y offline() de aquí abajo:
+// pico, sonoridad BS.1770 momentánea, también tras un paso alto de 600 Hz como un altavoz de móvil,
+// energía por bandas, pendiente de las envolventes y cola; tests/sound.test.mjs vigila lo esencial):
+// - Una familia: instrumentos golpeados (campana, cristal, madera) hechos con senos, cada parcial con su
+//   propia caída (los agudos se apagan antes, como en un instrumento de verdad), dobletes que baten
+//   despacio (el «temblor» de una campana) y un golpe de mazo de ruido filtrado. Todo en re mayor
+//   pentatónico (re mi fa# la si): dos avisos que coincidan no desafinan entre sí.
+// - Casi toda la energía está entre 500 Hz y 4 kHz (lo que da el altavoz de un móvil) y nada baja de
+//   440 Hz. La campana del bloque se oye grave sin graves: sus parciales (la4, re5, la5, re6, la6) son
+//   armónicos de un re3 que no suena, y el oído reconstruye esa nota (el «fundamental ausente»).
+// - Bloque: campanada solemne y larga. Tu tx: arpegio de cristal que sube y un brillo con trémolo, lo
+//   más alegre y lo más largo. Hito: dos notas de madera, breves. Cometa: un destello casi inaudible,
+//   que cambia un poco cada vez para no cansar. Prueba: una campanada corta.
+// - Salida: reverb corta (ConvolverNode con una sala generada aquí) → Alto (+5 dB) → compresor que hace
+//   de limitador → ajuste y Bajo (−10 dB) → techo suave (WaveShaper) → altavoz: picos por debajo de
+//   −3 dBFS aunque suene todo a la vez en Alto. En reposo la salida se desenchufa del altavoz (no gasta). Cada nota entra con rampa desde cero y
+//   se apaga hasta cero antes de parar: sin «clics». Al acabar, sus nodos se desconectan.
+// - Si coinciden varios: manda el más importante (tu tx > bloque > hito > cometa). Un cometa no suena
+//   encima de un bloque, lo menos importante baja, tu tx espera a que la campana del bloque se oiga, y
+//   nunca hay más de 3 a la vez.
 
-const GAP = 3000;                                    // ms mínimos entre dos avisos (el de tu tx va aparte)
-export const VOL = 0.5;                              // pico entre −9 y −7 dBFS: tan fuerte como un «ding» de aviso corriente, sin saturar
-// kind → notas: [frecuencia inicial, frecuencia final, inicio (s), ataque (s), duración (s), nivel]
+// ---- afinación: re mayor pentatónico
+const ST = n => 293.6648 * 2 ** (n / 12);                        // n semitonos sobre re4
+const D5 = ST(12), Fs5 = ST(16), A5 = ST(19), B5 = ST(21), D6 = ST(24), E6 = ST(26), Fs6 = ST(28), A6 = ST(31), B6 = ST(33), D7 = ST(36);
+
+// ---- timbres: parciales [razón de frecuencia, nivel, duración (× la de la nota), batido en Hz (doblete)]
+const TIMBRES = {
+  // campana: la quinta de abajo (0,75), la nominal, quinta y octava encima y tres parciales inarmónicos
+  // cortos que dan el metal del golpe
+  bell: [[0.75, 0.2, 0.8, 0.45], [1, 1, 1, 0.9], [1.5, 0.75, 0.75], [2, 0.65, 0.6, 1.6], [2.76, 0.1, 0.2], [3, 0.2, 0.35], [4.07, 0.05, 0.12]],
+  // cristal (celesta): la nota, un poco de octava y la doble octava que se apaga enseguida
+  glass: [[1, 1, 1], [2, 0.1, 0.45], [4, 0.14, 0.2]],
+  // madera (marimba): la nota y su cuarto armónico, muy corto
+  wood: [[1, 1, 1], [2, 0.04, 0.4], [4, 0.09, 0.2]],
+  // un seno con coro (doblete que bate rápido): el brillo de tu tx y los cometas
+  pure: [[1, 1, 1, 2.4]],
+};
+
+// ---- avisos: notas { f, t inicio, d caída hasta −60 dB, lvl, a ataque, tim, pan, trem: [Hz, profundidad] },
+// golpes de ruido { t, f centro, q, lvl, a, d }, gain (para igualar sonoridad) y send (cuánta sala).
+const COMETS = [[A6, D7], [Fs6, B6], [E6, A6]];
 const VOICES = {
-  // «toc» corto + campana de dos notas (la–mi), con sus armónicos: se oye en el altavoz de un móvil
-  block: [[1200, 700, 0, 0.003, 0.07, 0.5], [880, 880, 0.03, 0.006, 1.3, 0.6], [1760, 1760, 0.03, 0.005, 0.7, 0.18], [2420, 2420, 0.03, 0.004, 0.35, 0.07],
-    [1318.5, 1318.5, 0.12, 0.006, 1.1, 0.42], [2637, 2637, 0.12, 0.005, 0.45, 0.08]],
-  hito: [[987.77, 987.77, 0, 0.006, 0.55, 0.55], [1975.5, 1975.5, 0, 0.005, 0.3, 0.12], [1318.5, 1318.5, 0.14, 0.006, 0.8, 0.55], [2637, 2637, 0.14, 0.005, 0.35, 0.1]],   // dos notas que suben (si–mi)
-  comet: [[1100, 2200, 0, 0.02, 0.32, 0.7]],                                                                                 // un silbido corto hacia arriba
-  // tu tx se ha confirmado: tres notas que suben (do–mi–sol) y un brillo
-  conf: [[1046.5, 1046.5, 0, 0.006, 0.5, 0.55], [1318.5, 1318.5, 0.11, 0.006, 0.5, 0.55], [1568, 1568, 0.22, 0.006, 1.0, 0.6], [3136, 3136, 0.22, 0.005, 0.4, 0.08]],
+  block: () => ({ gain: 0.294, send: 0.34,
+    notes: [{ f: D5, t: 0, d: 2.9, lvl: 1, a: 0.004, tim: 'bell' }],
+    noise: [{ t: 0, f: 1000, q: 0.8, lvl: 0.3, a: 0.002, d: 0.09 }] }),           // el sello: un golpe sordo
+  conf: () => ({ gain: 0.72, send: 0.28,
+    notes: [
+      { f: D5, t: 0, d: 0.9, lvl: 0.55, a: 0.003, tim: 'glass', pan: -0.3 },
+      { f: Fs5, t: 0.1, d: 0.9, lvl: 0.55, a: 0.003, tim: 'glass', pan: -0.1 },
+      { f: A5, t: 0.2, d: 1.0, lvl: 0.55, a: 0.003, tim: 'glass', pan: 0.1 },
+      { f: D6, t: 0.3, d: 1.7, lvl: 0.6, a: 0.003, tim: 'glass', pan: 0.3 },
+      { f: Fs6, t: 0.42, d: 2.5, lvl: 0.26, a: 0.05, tim: 'pure', pan: -0.25, trem: [5.5, 0.5] },
+      { f: A6, t: 0.42, d: 2.5, lvl: 0.22, a: 0.05, tim: 'pure', pan: 0.25, trem: [5.5, 0.5] },
+    ],
+    noise: [0, 0.1, 0.2, 0.3].map(t => ({ t, f: 2500, q: 1.5, lvl: 0.06, a: 0.002, d: 0.025 })) }),
+  hito: () => ({ gain: 0.635, send: 0.2,
+    notes: [{ f: B5, t: 0, d: 0.45, lvl: 0.6, a: 0.004, tim: 'wood', pan: -0.15 }, { f: E6, t: 0.13, d: 0.6, lvl: 0.6, a: 0.004, tim: 'wood', pan: 0.15 }],
+    noise: [0, 0.13].map(t => ({ t, f: 1800, q: 1.2, lvl: 0.1, a: 0.002, d: 0.025 })) }),
+  comet: (v = 0) => ({ gain: 0.235, send: 0.45,
+    notes: COMETS[v % COMETS.length].map((f, i) => ({ f, t: i * 0.06, d: 0.35 + i * 0.15, lvl: 0.5, a: 0.01, tim: 'pure', pan: i ? 0.4 : -0.4 })) }),
+  test: () => ({ gain: 0.267, send: 0.22,
+    notes: [{ f: A5, t: 0, d: 1.0, lvl: 1, a: 0.004, tim: 'bell' }, { f: D6, t: 0.16, d: 1.2, lvl: 0.85, a: 0.004, tim: 'bell' }],
+    noise: [{ t: 0, f: 1400, q: 0.8, lvl: 0.25, a: 0.002, d: 0.05 }] }),
 };
 export const KINDS = Object.keys(VOICES);
 
-// Programa un aviso en un contexto de audio (el real o uno OfflineAudioContext, para analizarlo).
-// Devuelve cuánto dura (s).
-export function schedule(ctx, dest, kind, at = ctx.currentTime, volume = 0.16) {
-  const notes = VOICES[kind]; if (!notes) return 0;
-  const out = ctx.createGain(); out.gain.value = volume; out.connect(dest);
-  let end = 0;
-  for (const [f0, f1, start, attack, dur, level] of notes) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = at + start;
-    o.type = 'sine';
-    o.frequency.setValueAtTime(f0, t);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.8);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(level, t + attack);
-    g.gain.exponentialRampToValueAtTime(level * 0.001, t + dur);   // −60 dB: una cola que se oye apagarse
-    g.gain.linearRampToValueAtTime(0, t + dur + 0.02);          // y a cero exacto antes de parar
-    o.connect(g); g.connect(out);
-    o.start(t); o.stop(t + dur + 0.03);
-    end = Math.max(end, start + dur + 0.03);
+// La partitura de un aviso, sin Web Audio (para los tests).
+export const score = (kind, variant = 0) => VOICES[kind]?.(variant) || null;
+export { TIMBRES };
+
+// un temporizador que no retiene a Node al acabar los tests (en el navegador, un setTimeout normal)
+const later = (f, ms) => { const t = setTimeout(f, ms); t?.unref?.(); return t; };
+
+// envolvente: desde cero, ataque lineal, caída exponencial hasta −60 dB y a cero exacto antes de parar
+function env(p, t, a, level, d) {
+  p.setValueAtTime(0, t);
+  p.linearRampToValueAtTime(level, t + a);
+  p.exponentialRampToValueAtTime(level * 0.001, t + d);
+  p.linearRampToValueAtTime(0, t + d + 0.02);
+}
+
+// ruido blanco (para los golpes de mazo), uno por contexto; determinista
+const noiseBufs = new WeakMap();
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296 * 2 - 1; }; }
+function noiseBuf(ctx) {
+  let b = noiseBufs.get(ctx);
+  if (!b) { b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.5), ctx.sampleRate); const d = b.getChannelData(0), r = rng(0x5eed); for (let i = 0; i < d.length; i++) d[i] = r(); noiseBufs.set(ctx, b); }
+  return b;
+}
+
+// La sala: respuesta al impulso estéreo de 1,2 s generada aquí (sin archivos). Unos ecos tempranos,
+// cola de ruido que cae 60 dB en 1 s, agudos que se apagan antes (como en una sala de verdad) y sin
+// graves (no embarra ni se pierde en un altavoz pequeño). Energía 1 por canal: el «send» de cada aviso
+// dice cuánta sala lleva.
+export function roomIR(ctx, secs = 1.2, rt60 = 1.0) {
+  const rate = ctx.sampleRate, n = Math.round(secs * rate), buf = ctx.createBuffer(2, n, rate);
+  const pre = Math.round(0.012 * rate), k = Math.log(1000) / (rt60 * rate), hpR = Math.exp(-2 * Math.PI * 250 / rate), fade = Math.round(0.05 * rate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c), r = rng(c ? 0xbeef : 0xcafe);
+    let lp = 0, x1 = 0, y = 0, e = 0;
+    for (let i = pre; i < n; i++) {
+      const t = (i - pre) / (n - pre), x = r() * Math.exp(-k * (i - pre));
+      lp += (0.75 - 0.55 * t) * (x - lp);                          // paso bajo que se va cerrando
+      y = hpR * (y + lp - x1); x1 = lp;                              // paso alto a ~250 Hz
+      d[i] = y * Math.min(1, (i - pre) / (0.004 * rate)) * Math.min(1, (n - i) / fade);
+    }
+    for (const [ms, g] of [[7, 0.5], [11, -0.38], [17, 0.3], [23, -0.22], [31, 0.16]]) {   // ecos tempranos, distintos por canal
+      const i = Math.round((ms + (c ? 2.5 : 0)) / 1000 * rate); d[i] += g * 0.6 * (c ? -1 : 1);
+    }
+    for (let i = 0; i < n; i++) e += d[i] * d[i];
+    const s = 1 / Math.sqrt(e || 1); for (let i = 0; i < n; i++) d[i] *= s;
   }
-  return end;
+  return buf;
+}
+
+// ---- volumen del usuario (lb.vol): dB sobre lo normal. Se guarda solo si no es «normal».
+// Bajo baja después del limitador (todo igual, 10 dB menos); Alto sube antes (más fuerte, sin pasar del techo).
+export const VOLS = { low: -10, normal: 0, high: 5 };
+export const readVol = v => (v === 'low' || v === 'high' ? v : 'normal');
+const dbGain = d => 10 ** (d / 20);
+const TRIM = 0.78;                                               // tras el compresor (que sube lo flojo 3 dB): techo ≈ −4 dBFS
+// El compresor de Chrome arranca con la ganancia baja y tarda ~0,1 s en asentarse tras crear el contexto:
+// el primer aviso de un contexto nuevo espera a que su reloj pase de WARM (si no, sale 5 dB más flojo).
+export const WARM = 0.25;
+
+// Techo de seguridad tras el limitador: lineal hasta −4 dBFS y, por encima, se dobla suave hacia −3,2 dBFS
+// sin pasarlo nunca. Solo actúa si se apilan varios ataques con el volumen alto (el compresor llega tarde
+// a un golpe de 1 ms); con un aviso suelto no toca nada.
+export function ceilingCurve(n = 1025, knee = 0.63, top = 0.69) {
+  const c = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1, a = Math.abs(x); c[i] = a <= knee ? x : Math.sign(x) * (knee + (top - knee) * Math.tanh((a - knee) / (top - knee))); }
+  return c;
+}
+
+// La salida común: avisos → (seco + sala) → [Alto] → compresor-limitador → trim [Bajo] → techo → out.
+export function createBus(ctx) {
+  const dry = ctx.createGain(), wet = ctx.createGain(), pre = ctx.createGain(), comp = ctx.createDynamicsCompressor(), trim = ctx.createGain();
+  const set = (p, v) => { try { p.value = v; } catch { /* parámetro fijo en algún navegador */ } };
+  set(comp.threshold, -6); set(comp.knee, 3); set(comp.ratio, 20); set(comp.attack, 0.001); set(comp.release, 0.12);
+  trim.gain.value = TRIM;
+  dry.connect(pre);
+  let rev = null, out = trim;
+  try { rev = ctx.createConvolver(); rev.normalize = false; rev.buffer = roomIR(ctx); wet.connect(rev); rev.connect(pre); } catch { rev = null; }   // sin sala, suena igual
+  try { out = ctx.createWaveShaper(); out.curve = ceilingCurve(); trim.connect(out); } catch { out = trim; }
+  pre.connect(comp); comp.connect(trim);
+  return {
+    dry, wet: rev ? wet : null, out,
+    setVol(v, now = false) {
+      const d = VOLS[readVol(v)], a = dbGain(Math.max(0, d)), b = TRIM * dbGain(Math.min(0, d));
+      if (now) { pre.gain.value = a; trim.gain.value = b; } else { pre.gain.setTargetAtTime(a, ctx.currentTime, 0.03); trim.gain.setTargetAtTime(b, ctx.currentTime, 0.03); }
+    },
+    close() { for (const n of [dry, wet, rev, pre, comp, trim, out]) try { n?.disconnect(); } catch { /* ya suelto */ } },
+  };
+}
+
+// Programa un aviso en un contexto de audio (el real o un OfflineAudioContext, para medirlo).
+// dest: un bus de createBus() o un nodo cualquiera (sin sala). Devuelve { dur (s), duck(t), stop(t) } o null.
+export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, gain = 1 } = {}) {
+  const v = VOICES[kind]?.(variant); if (!v) return null;
+  const nodes = [], srcs = [], mk = n => { nodes.push(n); return n; };
+  const base = v.gain * gain, bus = mk(ctx.createGain());
+  bus.gain.value = base;
+  bus.connect(dest.dry || dest);
+  if (dest.wet && v.send) { const s = mk(ctx.createGain()); s.gain.value = v.send; bus.connect(s); s.connect(dest.wet); }
+  const nyq = ctx.sampleRate / 2 * 0.9;
+  let end = 0;
+  for (const n of v.notes) {
+    const t0 = at + n.t;
+    let out = bus;
+    if (n.pan && ctx.createStereoPanner) { const p = mk(ctx.createStereoPanner()); p.pan.value = n.pan; p.connect(out); out = p; }
+    if (n.trem) {                                                  // trémolo detrás de la envolvente: al acabar, cero
+      const [rate, depth] = n.trem, tg = mk(ctx.createGain()), lfo = mk(ctx.createOscillator()), lg = mk(ctx.createGain());
+      tg.gain.value = 1 - depth / 2; lfo.frequency.value = rate; lg.gain.value = depth / 2;
+      lfo.connect(lg); lg.connect(tg.gain); tg.connect(out); out = tg;
+      lfo.start(t0); lfo.stop(t0 + n.d + 0.03); srcs.push(lfo);
+    }
+    TIMBRES[n.tim].forEach(([r, l, k, beat], j) => {
+      const f = n.f * r, d = Math.max(n.d * k, n.a + 0.02), fs = beat ? [f - beat / 2, f + beat / 2] : [f];
+      if (f > nyq) return;
+      // cada parcial arranca una fracción de su periodo más tarde (< 2,3 ms, inaudible): así no empiezan
+      // todos en fase y el golpe no hace un pico 8 dB por encima de lo que suena (factor de cresta)
+      const ts = t0 + ((j * 0.618034) % 1) / f;
+      for (const fr of fs) {
+        const o = mk(ctx.createOscillator()), g = mk(ctx.createGain());
+        o.type = 'sine'; o.frequency.setValueAtTime(fr, ts);
+        env(g.gain, ts, Math.min(f > 3000 ? Math.max(n.a, 0.008) : n.a, d / 4), n.lvl * l * (fs.length > 1 ? (fr < f ? 0.62 : 0.38) : 1), d);
+        o.connect(g); g.connect(out);
+        o.start(ts); o.stop(ts + d + 0.03); srcs.push(o);
+        end = Math.max(end, ts - at + d + 0.03);
+      }
+    });
+  }
+  for (const z of v.noise || []) {                                 // golpe de mazo: ruido por un paso banda y un paso bajo (sin siseo)
+    const t0 = at + z.t, s = mk(ctx.createBufferSource()), f = mk(ctx.createBiquadFilter()), lp = mk(ctx.createBiquadFilter()), g = mk(ctx.createGain());
+    s.buffer = noiseBuf(ctx); f.type = 'bandpass'; f.frequency.value = z.f; f.Q.value = z.q;
+    lp.type = 'lowpass'; lp.frequency.value = Math.min(z.f * 2.2, nyq); lp.Q.value = 0.7;
+    env(g.gain, t0, z.a, z.lvl, z.d);
+    s.connect(f); f.connect(lp); lp.connect(g); g.connect(bus);
+    s.start(t0, (z.t * 7.3) % 0.3); s.stop(t0 + z.d + 0.03); srcs.push(s);
+    end = Math.max(end, z.t + z.d + 0.03);
+  }
+  // al acabar la última fuente, todo fuera del grafo (y por si un navegador no avisa, un reloj de reserva)
+  let left = srcs.length, done = false;
+  const free = () => { if (done) return; done = true; clearTimeout(timer); for (const x of nodes) { try { x.disconnect(); } catch { /* ya suelto */ } } };
+  for (const s of srcs) s.onended = () => { if (--left <= 0) free(); };
+  const timer = later(free, (Math.max(0, at - ctx.currentTime) + end + 1) * 1000);
+  return {
+    dur: end,
+    get done() { return done; },
+    // baja a `to` (lo tapa algo más importante)
+    duck(t, to = 0.35) { if (!done) try { bus.gain.setTargetAtTime(base * to, Math.max(t, ctx.currentTime), 0.08); } catch { /* ya parado */ } },
+    // se apaga en 60 ms (sin clic) y para
+    stop(t = ctx.currentTime) {
+      if (done) return;
+      const g = bus.gain;
+      try { if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t); else { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); } g.linearRampToValueAtTime(0, t + 0.06); } catch { /* ya parado */ }
+      for (const s of srcs) { try { s.stop(t + 0.08); } catch { /* ya parado */ } }
+    },
+  };
+}
+
+// Para medir: un aviso entero (con sala, volumen y compresor) en un OfflineAudioContext. Empieza en
+// `at` y no en 0: el compresor de Chrome tarda ~0,1 s en asentarse tras crear el contexto (ver WARM).
+export function offline(ctx, kind, { vol = 'normal', variant = 0, at = WARM * 2 } = {}) {
+  const bus = createBus(ctx); bus.out.connect(ctx.destination); bus.setVol(vol, true);
+  return schedule(ctx, bus, kind, at, { variant })?.dur || 0;
+}
+
+// ---- quién suena cuando coinciden varios
+export const PRIO = { comet: 0, hito: 1, block: 2, test: 2, conf: 3 };
+const GAP = { comet: 4, hito: 2, block: 1.5, conf: 1, test: 0 };   // s mínimos entre dos avisos del mismo tipo
+export const MAX_VOICES = 3;
+const HOLD = 1.5;                                                // lo que dura la parte fuerte de un aviso
+// admit(kind, now) → null (no suena) o { at, gain, duck: [...], kill: [...] }; add() apunta el que suena.
+export function createMixer() {
+  const live = [], last = {};
+  return {
+    live,
+    admit(kind, now) {
+      for (let i = live.length - 1; i >= 0; i--) if (live[i].end <= now || live[i].h?.done) live.splice(i, 1);
+      const p = PRIO[kind] ?? 0;
+      if (now - (last[kind] ?? -Infinity) < (GAP[kind] ?? 0)) return null;
+      const louder = live.filter(v => PRIO[v.kind] > p && now < v.t0 + HOLD);
+      if (louder.length && p === 0) return null;                   // un cometa no se mete encima de nada importante
+      let at = now;
+      const blk = live.find(v => v.kind === 'block' && now - v.t0 < 0.6);
+      if (kind === 'conf' && blk) at = blk.t0 + 0.6;               // tu tx, cuando ya se ha oído la campana del bloque
+      let kill = [];
+      if (live.length >= MAX_VOICES) {
+        const low = [...live].sort((a, b) => PRIO[a.kind] - PRIO[b.kind] || a.t0 - b.t0)[0];
+        if (PRIO[low.kind] >= p) return null;
+        kill = [low];
+      }
+      last[kind] = now;
+      return { at, gain: louder.length ? 0.5 : 1, duck: live.filter(v => PRIO[v.kind] < p && !kill.includes(v)), kill };
+    },
+    add(kind, t0, end, h) { live.push({ kind, t0, end, h }); },
+    clear() { live.length = 0; for (const k of Object.keys(last)) delete last[k]; },
+  };
 }
 
 const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'];   // los que cuentan como gesto (pointerdown con el dedo, no)
@@ -57,8 +279,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export function createSound({ store, locked }) {
   const AC = window.AudioContext || window.webkitAudioContext;
   const session = navigator.audioSession && 'type' in navigator.audioSession ? navigator.audioSession : null;
-  let on = !!AC && store.get('lb.sound') === '1', ring = !!session && store.get('lb.ring') === '1';
-  let ctx = null, out = null, an = null, stale = false, last = -Infinity, lastConf = -Infinity, err = '', missed = 0, prev = '';
+  let on = !!AC && store.get('lb.sound') === '1', ring = !!session && store.get('lb.ring') === '1', vol = readVol(store.get('lb.vol'));
+  let ctx = null, bus = null, an = null, plugged = false, idleT = 0, stale = false, err = '', missed = 0, prev = '', comets = 0, closeT = 0;
+  const mixer = createMixer();
   const subs = new Set();
   const status = () => (!AC ? 'unsupported' : !on ? 'off' : ctx && ctx.state === 'running' ? 'ready' : 'blocked');
   const emit = () => { const s = status(); if (s === prev) return; prev = s; for (const f of subs) { try { f(s); } catch (e) { console.error(e); } } };
@@ -68,14 +291,30 @@ export function createSound({ store, locked }) {
     if (!session) return;
     try { session.type = ring ? 'playback' : 'auto'; } catch (e) { fail('audioSession', e); }
   }
+  // La salida común solo está enchufada al altavoz mientras suena algo (y la cola de la sala): en reposo
+  // el navegador no la procesa, y el compresor no gasta batería las horas que la página siga abierta.
+  function plug(v) {
+    clearTimeout(idleT);
+    if (!bus || v === plugged) return;
+    try { if (v) bus.out.connect(ctx.destination); else bus.out.disconnect(ctx.destination); plugged = v; } catch (e) { fail('bus', e); }
+  }
+  function unplugLater() {
+    clearTimeout(idleT);
+    const c = ctx, rest = Math.max(0, ...mixer.live.map(v => v.end)) - c.currentTime;
+    idleT = later(() => { if (ctx === c) plug(false); }, (rest + 1.6) * 1000);   // 1,6 s: la sala ya se ha apagado
+  }
   function build() {
     try { ctx = new AC({ latencyHint: 'interactive' }); } catch { try { ctx = new AC(); } catch (e) { fail('AudioContext', e); ctx = null; return false; } }
-    out = ctx.createGain(); out.connect(ctx.destination);
-    try { an = ctx.createAnalyser(); an.fftSize = 2048; out.connect(an); } catch { an = null; }   // para «Probar»: ¿llega señal a la salida?
+    plugged = false;
+    try { bus = createBus(ctx); bus.setVol(vol, true); } catch (e) { fail('bus', e); bus = null; }
+    try { an = ctx.createAnalyser(); an.fftSize = 2048; } catch { an = null; }   // para «Probar»: ¿llega señal a la salida?
     ctx.onstatechange = emit;                                       // también 'interrupted' (iOS)
+    mixer.clear();                                                  // el reloj del contexto nuevo empieza en 0
+    plug(true); unplugLater();                                      // el compresor se asienta (WARM) y luego, a reposo
     stale = false;
     return true;
   }
+  function drop() { clearTimeout(closeT); clearTimeout(idleT); try { ctx?.close(); } catch { /* ya cerrado */ } ctx = bus = an = null; plugged = false; mixer.clear(); }
   // Reanudar puede no acabar nunca (iOS tras una llamada o al desbloquear): si en 1,5 s no está en
   // marcha, el próximo gesto empieza con un contexto nuevo.
   function resume() {
@@ -87,9 +326,10 @@ export function createSound({ store, locked }) {
   }
   // Con un gesto: crea o reanuda el contexto. Y arranca un búfer de una muestra, en silencio: algunas
   // versiones de iOS solo «abren» el audio si algo empieza a sonar dentro del propio gesto.
-  function wake() {
-    if (!on || !AC) return;
-    if (ctx && (ctx.state === 'closed' || stale)) { try { ctx.close(); } catch { /* ya cerrado */ } ctx = null; }
+  // force: también con el sonido apagado («Escuchar» un aviso concreto).
+  function wake(force = false) {
+    if (!AC || (!on && !force)) return;
+    if (ctx && (ctx.state === 'closed' || stale)) drop();
     if (!ctx && !build()) { emit(); return; }
     applySession();
     if (ctx.state !== 'running') resume();
@@ -103,19 +343,60 @@ export function createSound({ store, locked }) {
   document.addEventListener('visibilitychange', back);
   addEventListener('pageshow', back);
 
+  // que suene un aviso ya admitido (o forzado: la prueba y «Escuchar» cortan lo que suene)
+  function start(kind, forced) {
+    const now = Math.max(ctx.currentTime + 0.03, WARM);
+    let plan;
+    if (forced) { for (const v of mixer.live) v.h?.stop(now); mixer.live.length = 0; plan = { at: now, gain: 1, duck: [], kill: [] }; }
+    else plan = mixer.admit(kind, now);
+    if (!plan) return null;
+    for (const v of plan.kill) v.h?.stop(now);
+    for (const v of plan.duck) v.h?.duck(plan.at);
+    plug(true);
+    const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant: kind === 'comet' ? comets++ : 0, gain: plan.gain });
+    if (h) mixer.add(kind, plan.at, plan.at + h.dur, h);
+    unplugLater();
+    return h;
+  }
+  // Suena con tu gesto y se mide la señal que llega a la salida. No sabe si el volumen del equipo está
+  // a cero, si hay auriculares o si el iPhone está en silencio: eso lo dice la interfaz.
+  async function audition(kind, force) {
+    wake(force);
+    if (ctx && ctx.state !== 'running') await Promise.race([resume(), sleep(1500)]);
+    if (!ctx || ctx.state !== 'running') { emit(); return { ok: false, why: 'blocked', state: ctx?.state || 'none', err }; }
+    if (document.hidden) return { ok: false, why: 'hidden' };
+    let h; try { h = start(kind, true); } catch (e) { fail('play', e); }
+    if (!h) return { ok: false, why: 'blocked', state: ctx.state, err };
+    clearTimeout(closeT);
+    if (!on) { const c = ctx; closeT = later(() => { if (!on && ctx === c) drop(); }, (h.dur + 2) * 1000); }   // «Escuchar» con el sonido apagado
+    // el analizador solo escucha mientras se mide (enchufado, haría que la salida se procesara siempre)
+    let peak = 0, measured = false;
+    const a = an, out = bus?.out, state = ctx.state;
+    if (a?.getFloatTimeDomainData && out) {
+      try { out.connect(a); measured = true; } catch { /* sin medida */ }
+      const buf = new Float32Array(a.fftSize), t0 = performance.now();
+      while (measured && performance.now() - t0 < Math.min(900, h.dur * 1000 + 150)) { await sleep(25); a.getFloatTimeDomainData(buf); for (const v of buf) if (Math.abs(v) > peak) peak = Math.abs(v); }
+      try { out.disconnect(a); } catch { /* ya suelto */ }
+    }
+    return { ok: !measured || peak > 0.003, why: measured && peak <= 0.003 ? 'silent' : '', peak, db: peak > 0 ? Math.round(20 * Math.log10(peak)) : null, state, ring, session: session?.type ?? null };
+  }
+
   return {
     supported: !!AC,
     get on() { return on; },
     status,
     // fn(estado) ahora y cada vez que cambie
     subscribe(fn) { subs.add(fn); fn(status()); },
-    // encender es un gesto: se crea el contexto y suena la muestra del bloque (devuelve lo que dio test())
+    // encender es un gesto: se crea el contexto y suena la prueba (devuelve lo que dio test())
     set(v) {
       on = !!v && !!AC;
       if (on) { store.set('lb.sound', '1'); return this.test(); }
-      store.del('lb.sound'); try { ctx?.close(); } catch { /* ya cerrado */ } ctx = out = an = null; emit();
+      store.del('lb.sound'); drop(); emit();
       return Promise.resolve(null);
     },
+    // Volumen: 'low' | 'normal' | 'high' (lb.vol, solo si no es 'normal'); vale para todos los avisos
+    get vol() { return vol; },
+    setVol(v) { vol = readVol(v); if (vol === 'normal') store.del('lb.vol'); else store.set('lb.vol', vol); bus?.setVol(vol); },
     // Sonar también con el iPhone en silencio (solo donde existe navigator.audioSession)
     canRing: !!session,
     get ring() { return ring; },
@@ -124,31 +405,21 @@ export function createSound({ store, locked }) {
     play(kind, { hidden = false } = {}) {
       if (!on || locked?.() || (document.hidden && !hidden)) return false;
       if (!ctx || ctx.state !== 'running') { missed++; if (ctx && !stale) resume(); emit(); return false; }   // 'blocked': lo dice la interfaz
-      const now = performance.now();
-      if (kind === 'conf' ? now - lastConf < 1000 : now - last < GAP) return false;
-      if (kind === 'conf') lastConf = now; else last = now;
-      try { schedule(ctx, out, kind, ctx.currentTime + 0.02, VOL); return true; } catch (e) { fail('play', e); return false; }
+      try { return !!start(kind, false); } catch (e) { fail('play', e); return false; }
     },
-    // «Probar»: con tu gesto, suena la muestra y se mide la señal que llega a la salida. No sabe si el
-    // volumen del equipo está a cero, si hay auriculares o si el iPhone está en silencio: eso lo dice la interfaz.
-    async test(kind = 'block') {
+    // «Probar sonido»: con tu gesto, la prueba (o el aviso que digas) suena y se mide
+    async test(kind = 'test') {
       if (!AC) return { ok: false, why: 'unsupported' };
       if (!on) return { ok: false, why: 'off' };
-      wake();
-      if (ctx && ctx.state !== 'running') await Promise.race([resume(), sleep(1500)]);
-      if (!ctx || ctx.state !== 'running') { emit(); return { ok: false, why: 'blocked', state: ctx?.state || 'none', err }; }
-      if (document.hidden) return { ok: false, why: 'hidden' };
-      last = performance.now();
-      const dur = schedule(ctx, out, kind, ctx.currentTime + 0.03, VOL);
-      let peak = 0;
-      if (an && an.getFloatTimeDomainData) {
-        const buf = new Float32Array(an.fftSize), t0 = performance.now();
-        while (performance.now() - t0 < Math.min(900, dur * 1000 + 150)) { await sleep(25); an.getFloatTimeDomainData(buf); for (const v of buf) if (Math.abs(v) > peak) peak = Math.abs(v); }
-      }
-      const measured = !!an?.getFloatTimeDomainData;
-      return { ok: !measured || peak > 0.003, why: measured && peak <= 0.003 ? 'silent' : '', peak, db: peak > 0 ? Math.round(20 * Math.log10(peak)) : null, state: ctx.state, ring, session: session?.type ?? null };
+      return audition(kind, false);
+    },
+    // «Escuchar»: un aviso concreto, con tu gesto, aunque el sonido esté apagado
+    async preview(kind) {
+      if (!AC) return { ok: false, why: 'unsupported' };
+      if (!KINDS.includes(kind)) return { ok: false, why: 'kind' };
+      return audition(kind, true);
     },
     // para «Copiar diagnóstico»
-    info() { return { status: status(), state: ctx?.state || 'none', rate: ctx?.sampleRate || null, missed, err, session: session?.type ?? null }; },
+    info() { return { status: status(), state: ctx?.state || 'none', rate: ctx?.sampleRate || null, missed, err, session: session?.type ?? null, vol, live: mixer.live.length }; },
   };
 }
