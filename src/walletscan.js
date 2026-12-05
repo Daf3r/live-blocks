@@ -52,10 +52,11 @@ export function nextWait({ now, starts = [], last = null }) {
 }
 // Tras n fallos seguidos (y lo que pidió el servidor con Retry-After, en s): cuánto esperar
 export const backoff = (n, retry = 0) => Math.min(600000, Math.max(W.BACKOFF * 2 ** Math.max(0, n - 1), Math.min(Number(retry) || 0, 900) * 1000));
-// Peticiones por minuto en los últimos 10 min (lo que se enseña en la tarjeta)
+// Peticiones por minuto en los últimos 10 min (lo que se enseña en la tarjeta): las que han salido entre
+// el tiempo que llevan saliendo, más el hueco de una (12 en un minuto justo son 12/min, no 13)
 export function perMin(starts, now, span = 600000) {
   const r = starts.filter(t => now - t < span && t <= now);
-  return r.length ? r.length / Math.max(1, (now - r[0]) / 60000) : 0;
+  return r.length ? r.length / Math.max(1, (now - r[0] + W.SPACING) / 60000) : 0;
 }
 const stopped = () => Object.assign(new Error('stopped'), { stopped: true });
 export const sleeper = (ms, signal) => new Promise((ok, ko) => {

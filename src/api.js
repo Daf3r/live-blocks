@@ -183,8 +183,9 @@ export class MempoolSource extends Emitter {
   }
 
   // fetch (JSON, o texto con as = 'text') con timeout, tamaño máximo y errores legibles
-  // `stop` (AbortSignal, opcional) la cancela desde fuera: el error lleva `stopped`.
-  async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http, stop = null, who = null) {
+  // `stop` (AbortSignal, opcional) la cancela desde fuera: el error lleva `stopped`. `tag` ('wallet') la
+  // apunta aparte en «Qué ve tu servidor» (las de «Carteras (xpub)»).
+  async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http, stop = null, who = null, tag = '') {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
     const late = () => Object.assign(new Error(T`sin respuesta en ${ms / 1000} s (${path})`), stop?.aborted ? { kind: 'network', stopped: true } : { kind: 'network', late: true });
@@ -193,7 +194,7 @@ export class MempoolSource extends Emitter {
     const t0 = performance.now();
     try {
       let r;
-      noted(who || (path.startsWith('/api/address/') ? 'beyond' : base === this.primary ? 'main' : 'backup'), path);
+      noted(who || (path.startsWith('/api/address/') ? 'beyond' : base === this.primary ? 'main' : 'backup'), tag === 'wallet' ? 'wallet ' + path : path);
       try { r = await fetch(base + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' }); }
       catch {
         if (ctl.signal.aborted) throw late();

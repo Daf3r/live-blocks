@@ -93,7 +93,9 @@ test('nextWait: una cada 5 s, tanto descanso como tardÃ³ la anterior, y nunca mÃ
   assert.deepEqual([1, 2, 3, 4].map(n => backoff(n)), [15000, 30000, 60000, 120000]);
   assert.equal(backoff(1, 90), 90000); assert.equal(backoff(9), 600000); assert.equal(backoff(1, 99999), 600000);
   assert.equal(perMin([], 1e6), 0);
-  assert.equal(perMin([0, 60000, 120000, 180000, 240000, 300000], 300000), 1.2);
+  assert.equal(perMin(Array.from({ length: 6 }, (_, i) => i * 60000), 300000).toFixed(3), (6 / (305 / 60)).toFixed(3));
+  assert.equal(perMin(Array.from({ length: 13 }, (_, i) => i * 5000), 60000), 12, 'a tope: 12/min, no 13');
+  assert.equal(perMin([1000], 1000), 1);
 });
 
 test('la puerta: de una en una entre todas las carteras, con el hueco que toque', async () => {
