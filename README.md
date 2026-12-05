@@ -139,7 +139,7 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
 - **Copiar diagnóstico** (Herramientas → Ajustes): copia al portapapeles un texto para pedir ayuda
   —versión, tipo de servidor (por defecto, público o «propio», sin su dirección), estado y latencias,
   pantalla, opciones y navegador—. Sin datos personales: ni tu servidor, ni las txs que sigues, ni
-  lo que has buscado. No pide nada.
+  lo que has buscado, ni tus direcciones o carteras. No pide nada.
 - **Modo aprender** (Herramientas → Ver → Aprender; apagado por defecto): un «?» pequeño junto a
   cada rótulo clave (altura, mempool, vB, próximo bloque, halving, cola, bloque, sat/vB, corte,
   próximos y confirmados). Al tocarlo o enfocarlo sale una frase de 14 palabras como mucho, y un
@@ -148,7 +148,8 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   cadenas cortas (menos de 3 KB, vigilado por un test), sin red; apagado, no deja nada en la página.
 - **Copia de seguridad** (Herramientas → Ajustes): «Guardar» descarga un JSON con tus ajustes y las
   txs que sigues; «Restaurar…» lo vuelve a cargar (solo claves conocidas, validadas al leerlas). No
-  incluye la dirección de tu servidor, la caché ni tus búsquedas recientes, y no sale de tu equipo.
+  incluye la dirección de tu servidor, la caché, tus búsquedas recientes, tus direcciones ni tus
+  carteras (xpub), y no sale de tu equipo.
 - **Sonido** (Herramientas → Ajustes → Sonido; apagado por defecto): una campanada grave y larga
   cuando se mina un bloque; un arpegio de cristal que sube y brilla, lo más alegre y lo más largo,
   cuando se confirma una tx que sigues; dos notas de madera con los hitos (y las alertas de fee), y un
@@ -400,7 +401,8 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   cambiarlo). Al pegarla se comprueba aquí, sin red: P2PKH («1…») y P2SH («3…») en base58check,
   SegWit v0 en bech32 (BIP 173) y Taproot en bech32m (BIP 350), con su suma de control, su versión y su
   longitud; una bc1 vale en mayúsculas (se guarda en minúsculas), no mezclada. Lo que se pega a menudo
-  por error se rechaza diciendo qué es: un txid, una factura Lightning, una xpub, una dirección de
+  por error se rechaza diciendo qué es: un txid, una factura Lightning, una xpub (salvo con *Carteras
+  (xpub)* encendido, abajo), una dirección de
   testnet o de pagos silenciosos (BIP 352). Si es una **clave privada** (WIF o xprv) se borra de la
   caja al instante y se avisa; no sale del navegador. Mientras la app está abierta pregunta por cada
   una al servidor principal cada ~60 s (cada ~3 min en segundo plano si tienes los avisos del sistema;
@@ -419,6 +421,41 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   general); «Vaciar» la borra. Con el mempool.space público como servidor, antes de añadir una (o de
   reanudar las añadidas con otro servidor) sale la misma tarjeta que en la vista de una tx: «Estás
   usando un servidor público». Ver [Privacidad](#privacidad).
+- **Carteras (xpub) · en pruebas** (dentro de *Direcciones*; **apagado por defecto**, se enciende en
+  Herramientas → Ajustes → *Carteras (xpub)*). Es nuevo y experimental: puede fallar con carteras
+  grandes o servidores lentos, y cuesta bastantes más consultas que una dirección suelta. Pegas en la
+  caja de «Direcciones» una clave pública extendida (xpub, ypub o zpub) o un descriptor de una sola
+  firma —`pkh()`, `wpkh()`, `sh(wpkh())` o `tr()` de una clave (BIP 86), con `/<0;1>/*`, `/0/*` o `/1/*`,
+  con o sin origen `[huella/ruta]` y suma de control `#…`; los dos de Bitcoin Core (recepción y cambio),
+  en dos líneas o seguidos, también— y se sigue toda la cartera mientras la app está abierta. Las
+  direcciones se derivan en tu navegador (BIP 32 público: secp256k1 con BigInt, HMAC-SHA512 y SHA-256
+  de WebCrypto y RIPEMD-160 en JS; probado con los vectores de BIP 32, 49, 84, 86, 380, 382 y 389); la
+  clave nunca sale de él. El tipo lo dice el prefijo (xpub → P2PKH «1…», ypub → P2SH-P2WPKH «3…», zpub →
+  P2WPKH «bc1q…»), un descriptor manda sobre el prefijo y con una xpub sola eliges el tipo antes de
+  empezar. Antes de la primera consulta, una tarjeta dice qué has pegado, lo que costará (al menos 40
+  consultas, unos 4–6 min) y qué verá tu servidor; no se pide nada hasta pulsar «Empezar a buscar» (o
+  «Cancelar»). La búsqueda recorre la cadena de recepción (0) y la de cambio (1) hasta encontrar 20
+  direcciones seguidas sin usar (*gap limit* 20), con un tope de 200 direcciones por clave y 3 claves;
+  se ve avanzar («Buscando… 8/48»), se para con «Parar» y sigue donde se quedó. Después, cada ~2,5 min
+  (~10 min en segundo plano, y solo con los avisos del sistema; si no, nada hasta que vuelvas) pregunta
+  por las direcciones con saldo o con algo pendiente, por las 5 siguientes de recepción y las 2 de
+  cambio (por si llega algo a una nueva, y la ventana se corre sola) y, como mucho una cada 30 min, por
+  una ya usada y vacía. Avisa en la app cuando llega o sale un pago, se confirma, se reemplaza (RBF) o
+  desaparece, con lo que cambia el saldo de **toda** la cartera (un gasto con su cambio cuenta solo lo
+  que sale); con la página sin mirar y «Avisos del sistema» en Sí, también con una notificación (como
+  mucho 3 por ronda; tocarla abre esa tx). Lo que hubiera ya pendiente al buscar no se anuncia como
+  nuevo. Cada cartera: un nombre que solo vive aquí (✎), la clave abreviada (nunca entera), el tipo, el
+  saldo total (y lo que espera), cuántas direcciones se han usado, el último movimiento, «Ver las txs»
+  (las de las 3 últimas direcciones usadas, solo al pulsarlo), el ritmo medido («~2 peticiones/min a tu
+  servidor · N en esta sesión»), «Seguirla» para pausarla y «Recordarla en este navegador» (sin
+  marcar, se olvida al cerrar o recargar la página). Apagado, la caja de «Direcciones» no acepta claves
+  (lo dice y explica cómo encenderlo), no se descarga ni una línea de este código y no se pide nada; al
+  apagarlo (dos pasos si tienes carteras) se dejan de seguir y se borran de este navegador.
+  **Lo que no hace**: no avisa con la app cerrada (no pasa por el servidor de avisos), no firma ni gasta,
+  no es un monedero (ni hace txs ni guarda claves privadas), y no sigue multifirma, miniscript, `tr()`
+  con árbol de scripts, testnet (tpub, upub, vpub) ni pasos endurecidos tras la clave. Una clave
+  privada (xprv, yprv, zprv, también dentro de un descriptor) se borra de la caja al instante, como un
+  WIF. Ver [Privacidad](#privacidad) y [Qué se pide](#qué-se-pide).
 - **Compartir → Imagen…**: ver *Imagen para compartir*.
 - **Copiar enlace de esta vista**, **Servidores** y **Cómo leerlo**.
 
@@ -580,7 +617,8 @@ WebSocket), restaurar los valores por defecto y borrar tus datos locales. Y, ple
   respuesta; siempre a la dirección que escribiste y solo al pulsar el botón.
 - **Qué ve tu servidor**: lo que esta página ha pedido desde que la abriste, separado en principal,
   respaldo, «Mirar más allá» y «Probar conexión», con cuántas veces y si la consulta lleva un txid
-  o una dirección (las de «Direcciones», en el principal); y lo que nunca sale de tu navegador. El recuento vive solo en memoria y solo
+  o una dirección (las de «Direcciones», en el principal; las derivadas de una cartera, aparte, como
+  «Cartera (xpub, en pruebas)»: llevan una dirección, nunca la clave); y lo que nunca sale de tu navegador. El recuento vive solo en memoria y solo
   guarda la forma de la ruta (`/api/tx/:id`), nunca el txid ni la dirección.
 
 ### Cuándo se conmuta
@@ -647,6 +685,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | ¿Cuándo me conviene enviar? | `GET /api/v1/mining/blocks/fee-rates/1m` (~200 KB), solo al abrir la vista y al servidor que se esté usando (un reintento si falla por red o 5xx; se guarda en memoria 6 h: al volver a abrirla no se pide otra vez). Opcional: sin él la vista dice que tu servidor no lo da |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso; al volver a la pestaña (o a la red), una ronda enseguida, como mucho una cada 5 s |
 | Direcciones | Solo las que añades a «Direcciones», solo al principal y solo con la app abierta: `GET /api/address/:dirección` cada ~60 s por dirección (~3 min en segundo plano con los avisos del sistema; si no, en pausa) y, si algo cambió o hay algo esperando, `/api/address/:dirección/txs`. Con el respaldo activo, en pausa |
+| Carteras (xpub) · en pruebas | Apagado por defecto. Solo con una clave que pegas y confirmas, solo al principal y solo con la app abierta: `GET /api/address/:dirección` por cada dirección derivada (al menos 40 por cartera al empezar, también cada vez que abres la app con una recordada; luego ~2 por minuto con una cartera sin saldo, algo más por cada dirección con saldo o pendiente) y `/api/address/:dirección/txs` solo si algo cambió, si al buscar hay algo pendiente o al pulsar «Ver las txs» (de 3 direcciones como mucho). De una en una entre todas las carteras: 5 s como poco entre una y otra (y no menos de lo que tardó la anterior), nunca más de 12 por minuto, nunca la misma dirección dos veces en 2 min. Si el servidor falla (429, 5xx, red o 20 s sin contestar) espera 15 s y luego 30 s (o lo que pida `Retry-After`, hasta 15 min; entre rondas, el doble cada vez) y al tercer fallo seguido se para hasta que pulses «Reintentar». Con el respaldo activo, sin red, con la pantalla bloqueada, en pausa o en segundo plano sin los avisos del sistema: nada |
 | Avisos con la app cerrada | Solo si los activas, tx a tx, y al **servidor de avisos** (no al de mempool): `GET /v1/key` y `POST /v1/op` (un sobre sellado de tamaño fijo) al activar, quitar, consultar, borrar o pedir un aviso de prueba |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y
@@ -660,7 +699,8 @@ reorgs, timeouts y errores en español.
   activado y hace falta).
 - **El servidor ve lo que consultas**: los txid, alturas y hashes que abras o busques, y tu IP, como
   cualquier explorador. Se avisa una vez, en la primera búsqueda. No se buscan direcciones salvo en
-  dos casos que pides tú: las que añades a «Direcciones» (abajo) y, en la vista de una tx, «Mirar más
+  dos casos que pides tú: las que añades a «Direcciones» (abajo; y, si enciendes *Carteras (xpub)*, las
+  que se derivan de tus claves) y, en la vista de una tx, «Mirar más
   allá», que pregunta al servidor
   principal (nunca al respaldo) cuántas veces se han usado las direcciones de las entradas y del cambio
   probable de esa tx, 6 como mucho. Antes pide confirmación nombrando el servidor; si no es uno que
@@ -670,7 +710,11 @@ reorgs, timeouts y errores en español.
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
   20, con tu nota y cuándo empezaste a seguirlos), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
   nombre, cuándo la añadiste, si confirmaste consultarla en el mempool.space público, cuántos movimientos tenía
-  y el último —para decir qué pasó mientras no mirabas—; fuera de la copia de seguridad general), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
+  y el último —para decir qué pasó mientras no mirabas—; fuera de la copia de seguridad general), `lb.xpubon`
+  (*Carteras (xpub)* encendido; fuera de la copia), `lb.xpub` (solo las carteras en las que marcas
+  «Recordarla en este navegador», máx. 3: la clave o el descriptor tal cual, su nombre, el tipo si lo
+  elegiste, cuándo la añadiste, con qué servidor confirmaste consultarla, si está en pausa, cuántos
+  movimientos tenía y el último; ni una dirección derivada; fuera de la copia de seguridad), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
   que da el servidor de avisos para poder borrar, a cuál, qué txs, cuándo caduca cada una y una huella
   corta de la suscripción; fuera de la copia de seguridad), `lb.pauto` (solo si marcas «avisar siempre así»: cada tx que sigas se activa sola en ese dispositivo; se apaga en
   «Sonido y avisos» o con «Borrar todo»; fuera de la copia), `lb.relay` (tu propio servidor de avisos, si lo pusiste; fuera de la
@@ -678,7 +722,7 @@ reorgs, timeouts y errores en español.
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían (lo que se consulta de `lb.watch` y `lb.addr` es cada txid o dirección, sin
-  nota ni nombre) y se borran con «Borrar mis datos locales» en ⚙ (que, si activaste avisos
+  nota ni nombre; de `lb.xpub`, cada dirección derivada, nunca la clave) y se borran con «Borrar mis datos locales» en ⚙ (que, si activaste avisos
   con la app cerrada, borra antes también lo del servidor de avisos).
 - **Seguir una tx** solo añade consultas de su estado al servidor que ya usas; la lista no sale de
   tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
@@ -703,6 +747,35 @@ reorgs, timeouts y errores en español.
   y `node --test tests/addrwatch.test.mjs` (lista, respuestas reales recortadas de los dos tipos de
   servidor, pagos nuevos, confirmados, reemplazados y desaparecidos, respuestas raras o truncadas, ritmo
   y frases).
+- **«Carteras (xpub)»** (en pruebas, apagado por defecto). Apagado, la caja de «Direcciones» no acepta
+  claves y su código (`xpub.js`, `walletscan.js`, `wallets.js`) ni se descarga: solo se pide, a la
+  propia página, al encenderlo y pegar una clave. Encendido, **la clave nunca sale del navegador**: las
+  direcciones se derivan aquí y lo único que sale es cada dirección derivada, de una en una, **solo al
+  servidor principal**. **Nunca al respaldo** (si el principal cae, se pone en pausa y lo dice) y
+  **nunca al servidor de avisos** (`relay/`, `push.js` y `sw.js` no saben nada de carteras; un test lo
+  vigila). Quien opera el principal ve tu IP junto a **todas** las direcciones de la cartera, y que se
+  consultan juntas: puede unirlas como de una misma persona, con su saldo y su historial, que es mucho
+  más de lo que revela una dirección suelta. Con tu propio nodo no lo ve nadie más. Por eso, antes de
+  la primera consulta de cada cartera, una tarjeta lo explica según el servidor (el tuyo, el que viene
+  por defecto —que no es tuyo— o el mempool.space público) y no se pide nada sin tu clic; con el
+  público hay además que marcar «Entiendo que mempool.space verá desde mi IP todas las direcciones de
+  esta cartera, y puede unirlas». El consentimiento es por cartera y por servidor: si cambias de
+  servidor, la cartera queda en pausa hasta que lo confirmes allí. La clave solo se guarda (`lb.xpub`)
+  si marcas «Recordarla en este navegador»; si no, vive en memoria y se olvida al cerrar o recargar. No va en ningún enlace, ni en la copia
+  de seguridad general, ni en «Copiar diagnóstico», ni en «Qué ve tu servidor» (que cuenta esas
+  consultas como «Cartera (xpub, en pruebas)», sin la dirección); en pantalla solo se enseña
+  abreviada. El nombre nunca sale. En modo pantalla no se anuncia nada (ni nombres ni importes); con la
+  pantalla bloqueada o con el respaldo activo, en pausa; en la demo no existe. La borran «Borrar mis
+  datos locales» y apagar el interruptor. Pruebas (cada archivo por separado):
+  `node --test tests/xpub.test.mjs` (vectores oficiales de BIP 32, 49, 84, 86, 380, 382 y 389,
+  RIPEMD-160 contra el de Node, claves privadas, testnet, sumas de control y lo que no se admite),
+  `node --test tests/walletscan.test.mjs` (con un servidor simulado: gap limit, topes, de una en una,
+  12/min como mucho, sin repetir, fallos y esperas, parar y seguir, pagos que llegan, se confirman, se
+  reemplazan o desaparecen, gasto con cambio, lo que se guarda y que solo se piden rutas
+  `/api/address/…`) y `node --test tests/wallets-wiring.test.mjs` (que apagado no se importa nada, que
+  las consultas van solo al principal y que ni la copia, ni el diagnóstico, ni `push.js`, `pushcard.js`
+  o `sw.js` tocan la clave). Medido con el servidor simulado: la búsqueda va a ~12 consultas/min (~9/min
+  con un servidor de Electrum que tarda 3,5 s) y después ~2/min por cartera sin saldo.
 - **El asesor de fee** no envía nada: calcula con las fees que ya tiene la página.
 - **«Quién mina»** (Pulso de la red) pide al servidor principal una cifra pública y general (bloques
   por pool en 24 h), solo al abrir esa vista: no lleva nada tuyo.
@@ -876,11 +949,20 @@ Antes de desplegar tu propia copia:
   «Avisarme aunque cierre la app») y CSV
 - `src/follow-calc.js` – cálculos puros de ese panel (urgencia, ETA, atasco, nota, CSV, copia), con tests
 - `src/addrs.js` – panel «Direcciones»: lista local (`lb.addr`), consultas mientras la app está abierta,
-  tarjeta del servidor público y avisos
+  tarjeta del servidor público y avisos; y el interruptor de *Carteras (xpub)* (`lb.xpubon`), que es lo
+  único que importa `wallets.js`, y solo encendido
 - `src/addr.js` – leer y comprobar una dirección (base58check, bech32, bech32m) y decir qué es lo que no
   lo es (txid, Lightning, xpub, clave privada…); puro, con tests
 - `src/addrwatch.js` – lo puro de «Direcciones»: la lista, sanear lo que contesta el servidor, qué ha
   cambiado (pago nuevo, confirmado, reemplazado, desaparecido), el ritmo de las consultas y las frases; con tests
+- `src/xpub.js` – *Carteras (xpub)*, en pruebas: leer xpub/ypub/zpub y descriptores sencillos y derivar sus
+  direcciones (secp256k1 con BigInt, BIP 32 público, RIPEMD-160, BIP 86); puro, con los vectores oficiales.
+  Como los dos siguientes, solo se descarga con el interruptor encendido
+- `src/walletscan.js` – lo puro de las carteras: el presupuesto de consultas (`W`: de una en una, 5 s,
+  12/min, 2 min sin repetir, esperas), la búsqueda con *gap limit* que se para y se sigue, qué se
+  sondea en cada ronda, los avisos con el saldo de toda la cartera, lo que se guarda (`lb.xpub`) y las frases; con tests
+- `src/wallets.js` – su parte en el panel «Direcciones»: la tarjeta de antes de empezar, la de cada
+  cartera, el ritmo medido, las pausas y los avisos
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
 - `src/learn.js` – modo aprender: los «?», su globo y el glosario
 - `src/learn-text.js` – sus frases (término, frase corta, «más»), con test de longitud y peso
