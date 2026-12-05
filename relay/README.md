@@ -22,8 +22,9 @@ ofrece el aviso con la app cerrada.
 
 ## Cómo funciona
 
-1. En *Siguiendo*, pulsas «Avisarme aunque cierre la app» en una tx. La primera vez la app explica
-   qué sale y a quién; nada sale hasta pulsar «Activar».
+1. Al seguir una tx («☆ Seguir»), su vista enseña la tarjeta «🔔 Avisarme aunque cierre la app» (o,
+   en *Siguiendo*, el interruptor de esa tx). Junto al botón dice qué sale y a quién; nada sale hasta
+   pulsar «Activar el aviso», y el permiso de notificaciones se pide en ese mismo clic.
 2. La app pide `GET /v1/key` y comprueba que la clave de sellado que presenta el relé es la que lleva
    fijada (`RELAY_KEYS`). Si no lo es, no se usa («podría haber alguien en medio»).
 3. Se suscribe al servicio push del navegador (Apple, Google, Mozilla o Microsoft) con la clave VAPID
@@ -39,6 +40,18 @@ ofrece el aviso con la app cerrada.
    entregarlo; si el servicio dice 404/410, borra la suscripción entera.
 7. `sw.js` lo recibe y enseña «Transacción confirmada · txid corto · bloque #N». Si el mensaje no se
    entiende, enseña uno genérico (iOS exige una notificación por cada push).
+8. **Aviso de prueba** (opcional, con un aviso ya activo): «Enviarme un aviso de prueba» manda,
+   sellado, `{ op: 'ping', s }`. El relé envía en ese momento a tu suscripción `{ v: 1, ping: 1 }`
+   (sin txid), cifrado y del mismo tamaño que un aviso de verdad (262 bytes, TTL 120 s, urgencia alta,
+   sin `Topic`), y responde, sellado, lo que dijo el servicio push: `{ s: 200, sent: true, svc, code }`
+   o `{ s: 502, error: 'push', why, svc, code, reason? }` con `why` = `gone` (404/410: la suscripción
+   ya no existe, y se borra como con un aviso), `auth` (401/403: firma VAPID o reloj), `rate` (429),
+   `down` (5xx o sin respuesta) o `bad`; `reason` es el motivo que da el servicio (p. ej.
+   `BadJwtToken`, solo letras, cifras y `._-`, 40 como mucho). Nunca un endpoint ni un txid. `sw.js`
+   enseña «Prueba de aviso» y se lo dice a la página abierta, que pone «✓ Ha llegado». No guarda
+   nada nuevo: ni en `state.json` ni en el estado; su límite (1 por minuto y 5 por hora por
+   suscripción, 600 por hora en total) es un contador en memoria que se borra a la hora o con la
+   suscripción. Pasado el límite: `{ s: 429, error: 'rate', wait }` (segundos).
 
 ## Despliegue paso a paso (VPS con Caddy, detrás de Cloudflare)
 
@@ -120,8 +133,10 @@ solo si el nodo falla (sin identificadores) o no se puede guardar el estado. Nin
 **Si un aviso no llega** (diagnóstico, apagado por defecto): añade `Environment=LOG_PUSH=1` a la unidad,
 `sudo systemctl daemon-reload && sudo systemctl restart live-blocks-relay` y mira
 `journalctl -u live-blocks-relay -f`. Saldrá una línea por alta (`alta: apple · 1 tx …`), una por bloque con
-coincidencias y una por envío con el código del servicio push y su motivo (`aviso → apple: HTTP 403
-(BadJwtToken) · descartado`). Solo estado y conteos: nunca un txid, un endpoint, una clave ni una IP.
+coincidencias, una por envío con el código del servicio push y su motivo (`aviso → apple: HTTP 403
+(BadJwtToken) · descartado`) y una por aviso de prueba (`prueba → apple: HTTP 201 · enviada`, o
+`prueba → apple: HTTP 403 (BadJwtToken) · auth`). La forma más rápida de diagnosticar: activa un aviso
+en el iPhone, pulsa «Enviarme un aviso de prueba» y mira esa línea. Solo estado y conteos: nunca un txid, un endpoint, una clave ni una IP.
 Quítalo cuando termines (sin él el relé vuelve a no registrar nada).
 
 La unidad (`live-blocks-relay.service`): `node --max-old-space-size=48 --max-semi-space-size=2`,
@@ -256,6 +271,28 @@ suscripciones guardadas.
 Copia los archivos nuevos como en el paso 3 y `sudo systemctl restart live-blocks-relay`. El estado
 y las claves siguen en `/var/lib/live-blocks-relay`.
 
+Cuando solo cambia `server.mjs` (como al añadir el aviso de prueba, `op: 'ping'`), basta con él, con
+copia de lo anterior y vuelta atrás a mano:
+
+```bash
+# en tu ordenador, en la carpeta del repositorio
+node --check relay/server.mjs && scp relay/server.mjs TU_USUARIO@140.82.26.218:/tmp/server.mjs
+# en el VPS
+node --check /tmp/server.mjs                                   # el Node del VPS (18) lo entiende
+sudo cp -p /opt/live-blocks-relay/server.mjs /opt/live-blocks-relay/server.mjs.bak
+sudo install -o root -g root -m 0644 /tmp/server.mjs /opt/live-blocks-relay/server.mjs && rm /tmp/server.mjs
+sudo systemctl restart live-blocks-relay
+systemctl is-active live-blocks-relay && journalctl -u live-blocks-relay -n 5 --no-pager
+curl -sS http://127.0.0.1:8787/v1/health                       # {"ok":true}
+# si algo va mal: vuelta atrás
+# sudo cp -p /opt/live-blocks-relay/server.mjs.bak /opt/live-blocks-relay/server.mjs && sudo systemctl restart live-blocks-relay
+```
+
+`state.json` no cambia de formato (sigue siendo `v: 2`): las suscripciones guardadas siguen valiendo
+y la web vieja sigue funcionando con el relé nuevo (la operación nueva solo la usa la web nueva). La
+web nueva con un relé viejo: la prueba dice «El servidor de avisos aún no sabe enviar avisos de prueba
+(hay que actualizarlo)» y lo demás funciona igual.
+
 ### 14. Desinstalar del todo
 
 ```bash
@@ -284,7 +321,8 @@ RELAY_KEYS = [];` y publica: el interruptor desaparece. Borra también las copia
 | `STATE_DIRECTORY` | (lo pone systemd) | claves y estado |
 
 Límites de ritmo (en memoria): 30 peticiones por minuto y 10 altas por hora por IP; 1.200 por minuto
-y 1.000 altas por hora en total; 20 txs por suscripción.
+y 1.000 altas por hora en total; 20 txs por suscripción; avisos de prueba, 1 por minuto y 5 por hora
+por suscripción y 600 por hora en total.
 
 ## Protocolo
 
@@ -301,9 +339,11 @@ longitud, el JSON y ceros. La respuesta, con la otra clave derivada, solo la abr
 petición. Dentro, `t` (segundos) y `n` (16 bytes al azar): fuera de ±120 s, o repetida, no vale.
 
 Operaciones (todas dentro del sobre): `sub` (alta: `tx`, `e`, `p`, `a`, `vk` y, si ya tienes, `s`),
-`del` (quita una tx: `s`, `tx`), `wipe` (borra todo lo tuyo: `s`) y `me` (qué guarda de ti: número de
-txs, caducidades, hora de alta redondeada, servicio push y una huella corta del endpoint). El secreto
-`s` lo da el relé en el primer alta; él solo guarda su hash.
+`del` (quita una tx: `s`, `tx`), `wipe` (borra todo lo tuyo: `s`), `me` (qué guarda de ti: número de
+txs, caducidades, hora de alta redondeada, servicio push y una huella corta del endpoint) y `ping`
+(un aviso de prueba ahora: `s`; ver «Cómo funciona», 8). El secreto `s` lo da el relé en el primer
+alta; él solo guarda su hash. La respuesta de `sub` lleva también `x`, la caducidad de esa tx (ms, en
+la hora del relé), para que la app diga «Caduca el …».
 
 ## Qué guarda
 
@@ -343,5 +383,7 @@ falsos locales; nada sale a Internet):
 vectores de RFC 8291/8292, vector propio del sobre (las dos mitades dan los mismos bytes), ida y
 vuelta, manipulación, clave equivocada, repeticiones y reloj, entradas hostiles (SSRF, tamaños,
 orígenes), ciclo completo, reorganizaciones, caídas del nodo y del servicio push, reinicios, límites,
-carga, la app contra el relé (iPhone simulado: nada sale antes del clic, clave fijada, relé caído) y
-el `push` del service worker.
+carga, la app contra el relé (iPhone simulado: nada sale antes del clic, el permiso en el mismo
+gesto, clave fijada, relé caído, caducidad, aviso de prueba y sus fallos), el aviso de prueba en el
+relé (sin txid, del mismo tamaño, sin tocar `state.json`, límites, cada respuesta del servicio push
+traducida sin identificadores) y el `push` del service worker (también el de prueba).

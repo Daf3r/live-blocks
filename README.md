@@ -164,7 +164,9 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   en silencio: Calla / Suena» (`lb.ring`, donde Safari lo permite); y **Pantalla encendida** (`lb.wake`,
   apagado por defecto): mientras esperas una tx y la página está a la vista, la pantalla no se apaga
   (gasta batería). Explica también qué puede llegar en cada plataforma y, en **Con la app cerrada**,
-  el estado del aviso por push, «Ver lo que guarda de mí» y «Borrar todo del servidor de avisos».
+  el estado del aviso por push (en cuántas txs y cuándo caduca la primera), «Enviarme un aviso de
+  prueba» (la prueba de verdad, por el servidor de avisos), «Ver lo que guarda de mí» y «Borrar todo
+  del servidor de avisos».
 - **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
   en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
@@ -323,12 +325,32 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   abrirla desde ahí). Así llega mientras el sistema mantenga la página viva; con la pantalla
   bloqueada el móvil la congela en un rato y lo ves al volver (se comprueba en cuanto vuelves).
   «Pantalla encendida» (ver *Sonido y avisos*) ayuda mientras esperas.
-  **Avisarme aunque cierre la app** (opcional, tx a tx, en cada tarjeta): un aviso del sistema al
-  confirmarse aunque cierres la app o bloquees la pantalla, por Web Push. Pasa por un servidor de
-  avisos (`push.polarzero.dev`, [relay/](relay/README.md)), así que la primera vez explica qué sale y
-  quién lo ve, y nada sale hasta pulsar «Activar». En iPhone y iPad hace falta la app instalada
-  (iOS 16.4 o posterior); el interruptor solo aparece donde el navegador puede recibir push. Si el
-  servidor no responde, lo dice («El servicio de avisos no responde ahora») y lo demás sigue igual.
+  **Avisarme aunque cierre la app** (opcional, tx a tx): un aviso del sistema al confirmarse aunque
+  cierres la app o bloquees la pantalla, por Web Push. Pasa por un servidor de avisos
+  (`push.polarzero.dev`, [relay/](relay/README.md)). Al pulsar «☆ Seguir», la propia vista de la tx
+  enseña su tarjeta «🔔 Avisarme aunque cierre la app»: junto al botón, en una frase, qué sale (este
+  txid y la dirección de avisos del navegador, sellados para ese servidor), quién ve qué (Cloudflare
+  solo la IP y un paquete de tamaño fijo; Apple, Google o Mozilla entregan el aviso cifrado) y cuánto
+  dura (se borra al avisarte o a las 72 h), con el detalle completo a un toque; «Activar el aviso» o
+  «Ahora no» (la 🔔 junto a «★ Siguiendo» la vuelve a traer). Nada sale hasta ese clic, ninguna
+  casilla viene marcada y el permiso de notificaciones se pide en ese mismo gesto (iPhone no lo
+  enseña de otro modo). Mientras se activa dice en qué paso va (tu permiso, la suscripción, el envío
+  sellado) y ningún paso puede quedarse colgado. Ya activo, dice en qué dispositivo, quién avisa y
+  hasta cuándo («Caduca el 8 dic, 14:05 si antes no se confirma»), y ofrece **«Enviarme un aviso de
+  prueba»**: el servidor de avisos manda ahora una notificación «Prueba de aviso» por el mismo camino
+  que la de tu tx (servidor → Apple/Google/Mozilla → este dispositivo), sin ningún txid; cuando el
+  sistema la enseña, la tarjeta dice «✓ Ha llegado» y la hora. Si algo falla, una frase con qué
+  hacer: permiso bloqueado (dónde se cambia en iPhone, Android, Safari o el resto), petición cerrada
+  sin elegir, sin conexión, servidor caído o lleno, reloj del móvil desajustado, suscripción anulada
+  por el navegador, aviso caducado, demasiadas txs, o lo que contestó el servicio push a la prueba
+  (p. ej. «Lo ha rechazado Apple por la firma del servidor de avisos (BadJwtToken)»), siempre sin
+  identificadores. En iPhone y iPad en Safari (sin instalar), la tarjeta da los tres pasos para
+  instalarla y un botón que copia el txid para pegarlo en la app instalada (el buscador acepta
+  también un enlace `…?tx=<txid>` o de un explorador `…/tx/<txid>`); con un iOS anterior a 16.4, dice
+  que hay que actualizarlo. En *Siguiendo* sigue el interruptor de cada tx (con el mismo
+  consentimiento y la misma prueba), y en *Sonido y avisos* el estado (cuántas, hasta cuándo),
+  «Enviarme un aviso de prueba», «avisar siempre así» (opcional y apagado: cada tx que sigas se activa
+  sola en ese dispositivo), «Ver lo que guarda de mí» y «Borrar todo del servidor de avisos».
   Ver [qué ve cada parte](#avisos-con-la-app-cerrada-qué-ve-cada-parte).
   **Verla viajar**: cada tx que sigues lleva un banderín ★ sobre su cuadrado, en la cola y luego en su
   bloque, y un punto en el raíl de la banda (un tramo por bloque estimado; el próximo, a la derecha).
@@ -561,7 +583,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Pulso de la red · ¿está barato? | `GET /api/v1/statistics/1w` (~0,6 MB), una vez por carga y solo al abrir la vista (opcional: sin él esa sección no aparece) |
 | Pulso de la red · Quién mina | `GET /api/v1/mining/pools/24h` (~2 KB), una vez por carga y solo al abrir la vista, al servidor principal (opcional: sin él esa sección no aparece) |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso; al volver a la pestaña (o a la red), una ronda enseguida, como mucho una cada 5 s |
-| Avisos con la app cerrada | Solo si los activas, tx a tx, y al **servidor de avisos** (no al de mempool): `GET /v1/key` y `POST /v1/op` (un sobre sellado de tamaño fijo) al activar, quitar, consultar o borrar |
+| Avisos con la app cerrada | Solo si los activas, tx a tx, y al **servidor de avisos** (no al de mempool): `GET /v1/key` y `POST /v1/op` (un sobre sellado de tamaño fijo) al activar, quitar, consultar, borrar o pedir un aviso de prueba |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y
 el corte de `mempool-blocks`. Reconexión con backoff, relleno de bloques perdidos, detección de
@@ -582,8 +604,8 @@ reorgs, timeouts y errores en español.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
   20, con tu nota y cuándo empezaste a seguirlos), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
-  que da el servidor de avisos para poder borrar, a cuál, qué txs y una huella corta de la suscripción;
-  fuera de la copia de seguridad), `lb.pauto` (solo si marcas «avisar siempre así»: cada tx que sigas se activa sola en ese dispositivo; se apaga en
+  que da el servidor de avisos para poder borrar, a cuál, qué txs, cuándo caduca cada una y una huella
+  corta de la suscripción; fuera de la copia de seguridad), `lb.pauto` (solo si marcas «avisar siempre así»: cada tx que sigas se activa sola en ese dispositivo; se apaga en
   «Sonido y avisos» o con «Borrar todo»; fuera de la copia), `lb.relay` (tu propio servidor de avisos, si lo pusiste; fuera de la
   copia) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
@@ -654,8 +676,13 @@ servidor detrás de Cloudflare, que guarda lo que recibe) con lo que hace live-b
 | **El nodo** (`mempool.polarzero.dev`) | consultas tx a tx mientras esperan | una consulta por tx al activarla (¿ya confirmada?), desde la IP del servidor, no la tuya; después, bloques enteros, iguales para todos | ese txid, una vez |
 
 Lo que no sale nunca: tu nota, las demás txs que sigues, el servidor de mempool que usas, tu IP
-(fuera de Cloudflare y la memoria del servidor) ni nada de antes de pulsar «Activar». No hay cuentas
-ni cookies. **Tu propio servidor de avisos** (Preferencias, opcional): pones su dirección https y la
+(fuera de Cloudflare y la memoria del servidor) ni nada de antes de pulsar «Activar el aviso». No hay
+cuentas ni cookies. **El aviso de prueba** («Enviarme un aviso de prueba», solo con un aviso ya
+activo) es otro sobre sellado del mismo tamaño: el servidor manda a tu suscripción un push de 262
+bytes sin txid (`{ v: 1, ping: 1 }`, cifrado para ti, que dura 2 min si no llega) y te dice qué
+contestó el servicio push, sin identificadores. No guarda nada nuevo: ni en disco ni en el estado, solo
+un contador en memoria por suscripción para su límite (una cada minuto y 5 por hora), que se olvida
+a la hora o al borrarse la suscripción. **Tu propio servidor de avisos** (Preferencias, opcional): pones su dirección https y la
 huella de su clave (la imprime `node server.mjs keys`); se comprueba antes de usarlo, nunca se puede
 poner desde un enlace y ve lo mismo que el oficial. Cambiarlo borra lo que tuvieras en el anterior.
 
@@ -727,8 +754,9 @@ Antes de desplegar tu propia copia:
 - `sw.js` – service worker mínimo, solo para notificaciones (en móvil una página no puede crearlas
   ella sola, y en ordenador también se usa). No cachea ni intercepta peticiones (sin `fetch`): muestra
   la notificación que la página le pide y, si activaste avisos con la app cerrada, la de cada push
-  (validado; si no se entiende, una genérica); al tocarla, abre la app en esa tx (txid validado). Se
-  registra únicamente al activar o probar los avisos, con tu clic.
+  (validado; si no se entiende, una genérica) y la del aviso de prueba («Prueba de aviso», que se cierra
+  sola y le dice a la página abierta que llegó); al tocarla, abre la app en esa tx (txid validado) o la
+  trae al frente. Se registra únicamente al activar o probar los avisos, con tu clic.
   Si la red cae con la página abierta, lo que hay en pantalla se queda y una franja dice «Sin conexión ·
   datos de hace N min» hasta que vuelve sola (y el «Reintentar» del arranque sin datos reintenta sin recargar)
 - `src/main.js` – interfaz: cabecera, etiquetas, cadena, buscador, diálogo de servidores, teclado
@@ -746,10 +774,14 @@ Antes de desplegar tu propia copia:
 - `src/notify.js` – permiso de notificaciones, notificación de prueba, `show()` (primero vía `sw.js`,
   si no directa, con un resultado comprobado) y qué puede llegar en cada plataforma, con tests
 - `src/avisos.js` – panel «Sonido y avisos» (probar sonido y notificación, «Probar en 10 s», iPhone en
-  silencio), «Pantalla encendida» (Wake Lock, opcional), «Con la app cerrada» (estado, lo que guarda
-  de mí, borrar) y, en Preferencias, «Tu propio servidor de avisos»
+  silencio), «Pantalla encendida» (Wake Lock, opcional), «Con la app cerrada» (estado, aviso de
+  prueba, lo que guarda de mí, borrar) y, en Preferencias, «Tu propio servidor de avisos»
 - `src/push.js` – «Avisarme aunque cierre la app»: suscripción push y operaciones selladas con el
-  servidor de avisos (clave fijada, `lb.push`, `lb.relay`), con tests
+  servidor de avisos (clave fijada, `lb.push`, `lb.relay`), pasos con tiempo máximo, caducidad, aviso
+  de prueba y una frase con qué hacer para cada fallo, con tests
+- `src/pushcard.js` – su tarjeta en la vista de la tx (consentimiento junto al botón, activar,
+  probar, quitar; pasos para instalarla en iPhone) y las piezas que comparten «Siguiendo» y «Sonido y
+  avisos»
 - `src/seal.js` – el sobre sellado con WebCrypto; da los mismos bytes que el del relé (test con vector)
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
 - `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, avisos (también
