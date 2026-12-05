@@ -200,7 +200,7 @@ export const nameOf = w => w.n || shortAddr(w.a, true);
 // código), 'format' (respuesta que no se entiende) o 'big'.
 export function errWhy(e) {
   if (e?.status) return { why: 'http', status: e.status };
-  if (e?.kind === 'format') return { why: /grande|large/.test(String(e.message)) ? 'big' : 'format' };
+  if (e?.kind === 'format') return { why: e.big || /grande|large/.test(String(e.message)) ? 'big' : 'format' };   // la marca de api.js; el texto, por si viene de otro sitio
   return { why: 'net' };
 }
 export function errText(err, host) {
