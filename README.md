@@ -220,6 +220,28 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   «¿está barato?» (`/api/v1/statistics/1w`) y «Quién mina» (`/api/v1/mining/pools/24h`); si el
   servidor no da alguna (o guarda menos de un día de histórico), esa parte no aparece. Lo demás llega
   ya por el WebSocket.
+- **¿Cuándo me conviene enviar?** (Herramientas → Acciones, junto a Pulso): el patrón de la fee de
+  los bloques recientes por **día de la semana y hora**, en tu zona horaria (o en UTC si tienes
+  activado `lb.utc`). Un mapa de calor de 7 × 24 en los colores de la escena (también con la paleta
+  para daltonismo, contraste alto y colores forzados), cada casilla con su cifra para lectores de
+  pantalla y navegable con flechas, y debajo **«Ver como tabla»** con las mismas cifras. Arriba, en
+  palabras: «Las horas más baratas suelen ser entre las 02:00 y las 05:00; por días, los domingos»,
+  con cuánto más barato y la franja más cara; luego **la mejor ventana de 3 h de las próximas 24 h**
+  según ese patrón y, al lado, **la fee de ahora** frente a lo habitual a esta hora, con un botón a
+  «¿Cuánto pago?». Es un patrón, no una garantía: lo que pagas lo decide la cola de ahora, y así lo dice.
+  - **De dónde sale**: una petición, `GET /api/v1/mining/blocks/fee-rates/1m`, al servidor que estés
+    usando y solo al abrir la vista. Devuelve la mediana de fee de los bloques en tramos de 30 min del
+    último mes (~1.350 puntos, ~200 KB); hace falta un mempool con los bloques indexados (el servidor
+    del autor tiene ~11.500, unos 80 días). Esas medianas llegan **redondeadas a enteros** (sat/vB), así
+    que la cifra típica de cada casilla es la mediana de datos agrupados (cada entero cubre su medio
+    sat/vB) y «<0,5» quiere decir menos de medio sat/vB.
+  - **Cuánto**: «4 semanas» (por defecto, ~4.000 bloques, cada casilla junta ~4 días) o «1 semana»
+    (cada casilla es un solo día: se avisa). Con menos de 3 días de datos dice que no hay bastante en
+    vez de sacar un patrón; con menos de dos semanas no compara días; y si la diferencia es pequeña
+    (menos de un 10 % por horas, un 12 % por días), dice que no hay un momento claramente más barato.
+  - **Qué no hace**: no lleva txid, dirección ni nada tuyo (es una cifra pública, igual para todos); no
+    pregunta a ningún otro servidor si el tuyo no la da (lo dice); si falla por red o 5xx reintenta
+    una vez; se guarda solo en memoria (6 h) y nada en `localStorage`.
 - **Tira de bloques**: cada tarjeta confirmada dice cuánto se llenó el bloque y lleva un punto con
   el color de su pool (estable por nombre; ocho tonos que se distinguen con daltonismo).
 - **Asistente CPFP** (vista de una tx que no entra en el próximo bloque, en «¿Y si sube la fee?»):
@@ -592,6 +614,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Mempool en el tiempo | `GET /api/v1/statistics/2h` o `/24h`, solo al abrir la gráfica (opcional: sin él se dibuja lo visto en la sesión) |
 | Pulso de la red · ¿está barato? | `GET /api/v1/statistics/1w` (~0,6 MB), una vez por carga y solo al abrir la vista (opcional: sin él esa sección no aparece) |
 | Pulso de la red · Quién mina | `GET /api/v1/mining/pools/24h` (~2 KB), una vez por carga y solo al abrir la vista, al servidor principal (opcional: sin él esa sección no aparece) |
+| ¿Cuándo me conviene enviar? | `GET /api/v1/mining/blocks/fee-rates/1m` (~200 KB), solo al abrir la vista y al servidor que se esté usando (un reintento si falla por red o 5xx; se guarda en memoria 6 h: al volver a abrirla no se pide otra vez). Opcional: sin él la vista dice que tu servidor no lo da |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso; al volver a la pestaña (o a la red), una ronda enseguida, como mucho una cada 5 s |
 | Avisos con la app cerrada | Solo si los activas, tx a tx, y al **servidor de avisos** (no al de mempool): `GET /v1/key` y `POST /v1/op` (un sobre sellado de tamaño fijo) al activar, quitar, consultar, borrar o pedir un aviso de prueba |
 
@@ -630,6 +653,8 @@ reorgs, timeouts y errores en español.
 - **El asesor de fee** no envía nada: calcula con las fees que ya tiene la página.
 - **«Quién mina»** (Pulso de la red) pide al servidor principal una cifra pública y general (bloques
   por pool en 24 h), solo al abrir esa vista: no lleva nada tuyo.
+- **«¿Cuándo me conviene enviar?»** pide al servidor que estés usando las medianas de fee de los
+  bloques del último mes, solo al abrir esa vista: no lleva nada tuyo ni se guarda en el navegador.
 - **«Privacidad» en la vista de una tx** se calcula en tu navegador con la tx ya cargada: no pide nada
   más ni consulta el historial de ninguna dirección. Son indicios estadísticos (direcciones
   reutilizadas, entradas unidas, cambio probable, coinjoin, huella del wallet), no pruebas. Heurísticas
@@ -813,6 +838,8 @@ Antes de desplegar tu propia copia:
   en Chromium: pico, sonoridad BS.1770, bandas, clics y cola) está en la cabecera del archivo
 - `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
 - `src/pulse.js` – «Pulso de la red»: ¿está barato?, ritmo, ajuste de dificultad, halving y mínimo del mempool
+- `src/besthour-view.js` – «¿Cuándo me conviene enviar?»: la petición, el mapa de calor (con teclado), su tabla, el resumen, las próximas 24 h y la fee de ahora
+- `src/besthour.js` – sus cuentas: leer `fee-rates`, día y hora en cualquier zona (cambios de hora incluidos), mediana de datos agrupados, patrón, mejor ventana y color; puro, con tests (y datos reales de un mes en `tests/fixtures/`)
 - `src/calc.js` – cálculos puros de esas piezas (percentil, ritmo, épocas, hija CPFP, color por pool), con tests
 - `src/pip.js` – ventana flotante (Document Picture-in-Picture) con altura, fee y reloj
 - `src/hitos.js` – hitos de un bloque (altura redonda, ajuste, halving, récord entre los recientes)
