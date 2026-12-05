@@ -12,6 +12,7 @@ import { createPip } from './pip.js';
 import { createPulse } from './pulse.js';
 import { createWatch } from './watch.js';
 import { createFollow } from './follow.js';
+import { createAddrs } from './addrs.js';
 import { createLearn } from './learn.js';
 import { pickBackup } from './follow-calc.js';
 import { createSees, diagnose } from './node.js';
@@ -1137,7 +1138,7 @@ function blockUrl(meta) {
 const bootUntil = performance.now() + 9000;
 src.on('block', b => {
   fresh();
-  txv.onBlock(); watch?.onBlock();
+  txv.onBlock(); watch?.onBlock(); addrs?.onBlock();
   if (histAsk < performance.now()) histAsk = Math.min(histAsk, performance.now() - 19000);   // la cola cambia con el bloque: se vuelve a pedir en unos segundos
   // al arrancar, la lista REST puede venir un bloque por detrás del WebSocket: no es un
   // bloque "recién minado" para quien acaba de abrir la página, así que sin fanfarria
@@ -2445,6 +2446,7 @@ tools = createTools({
     { title: T`Transacciones`, tab: 'acc', items: [
       { label: T`Buscar tx o bloque`, kbd: '/', run: () => $('q').focus() },
       !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, run: () => follow.open() },
+      addrs && !kLock && { label: T`Direcciones`, note: addrs.note, keep: true, run: () => addrs.open() },
       { label: T`Revisar mi tx antes de enviarla`, note: T`PSBT o hex`, keep: true, run: openReview }].filter(Boolean) },
     { title: T`Compartir`, tab: 'acc', items: [
       { label: T`Imagen…`, note: T`PNG para redes`, run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen` } },
@@ -2566,6 +2568,13 @@ function backupLoad() {
 }
 follow = createFollow({ tools, watch, push, openTx: id => txv.open(id), say: note, save: saveFile, search: () => { tools.close(false); $('q').focus(); }, check: () => avisos.open(),
   next: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : proj[0]?.feeRange?.[0] ?? null) });
+// «Direcciones» (addrs.js): solo al servidor principal que elegiste, nunca al respaldo ni al de avisos;
+// no va en la copia de seguridad ni en ningún enlace. En la demo no existe; con la pantalla bloqueada, en pausa.
+// En modo pantalla (que puede estar a la vista de otros) no se anuncia nada: ni nombres ni importes.
+let addrs = demo ? null : createAddrs({ tools, store, notify: watch.notify, save: saveFile, say: note, quiet: () => kiosk, onChange: () => tools.refresh(),
+  server: () => (kLock ? null : { name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, pub: base === PUBLIC_API, backup: !!src.onBackup }),
+  get: (path, o) => src.json(path, o.ms, 'json', o.max, src.primary, o.signal, 'main'),
+  tip: () => chain[0]?.height ?? 0, openTx: id => { tools.close(false); txv.open(id); } });
 advisor = createAdvisor({
   tools, scene, fees: () => lastFees, usd: () => usd, proj: () => proj,
   offline: () => connState === 'error', retry: () => src.refresh(),

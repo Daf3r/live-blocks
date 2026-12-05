@@ -602,6 +602,36 @@ body.klock .rec{display:none}
 .fw-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding:0 2px}
 .fw-a{min-height:30px;padding:6px 10px;border:1px solid var(--line2);border-radius:7px;background:var(--panel);color:var(--dim);font:600 11.5px var(--sans)}.fw-a[hidden]{display:none}
 .fw-a:hover,.fw-a:focus-visible{color:var(--or);border-color:var(--or);outline:none}.fw-a.warn{color:var(--err2);border-color:var(--err)}
+/* ---------- «Direcciones»: direcciones seguidas mientras la app está abierta (addrs.js) ----------
+   Reutiliza las tarjetas y botones de «Siguiendo» (.fw-*) y la tarjeta de servidor público (.pc). */
+.ad:focus{outline:none}
+.ad-stop{margin:0 4px 8px;padding:8px 10px;border:1px solid var(--amb);border-radius:9px;font:12px/1.45 var(--sans);color:var(--amb);text-wrap:pretty}
+.ad-c[data-st="pend"]{border-left-color:var(--or)}.ad-c[data-st="idle"]{border-left-color:var(--cool)}.ad-c[data-st="err"]{border-left-color:var(--amb)}.ad-c[data-st="pause"]{border-left-style:dashed}
+.ad-c.ad-hot{box-shadow:0 0 0 1px rgba(247,147,26,.5),0 0 18px rgba(247,147,26,.12)}
+.ad-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 0 3px;font:600 13px var(--sans);color:var(--fg)}.ad-nm.none{color:var(--mute);font-weight:500;font-style:italic}
+.ad-ar{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0}
+.ad-a{min-width:0;max-width:100%;padding:3px 0;border:0;border-radius:5px;background:none;color:var(--dim);font-size:11.5px;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.ad-a:hover,.ad-a:focus-visible{color:var(--or);outline:none;text-decoration:underline;text-underline-offset:2px}.ad-a[aria-expanded="true"]{color:var(--fg)}
+.ad-ty{padding:2px 6px;border:1px solid var(--line2);border-radius:99px;font:700 9px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+.ad-b{margin:4px 0 0;font:600 12.5px var(--mono);font-variant-numeric:tabular-nums;color:var(--fg);overflow-wrap:anywhere}
+.ad-l{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:3px 0 0;font:11.5px/1.45 var(--sans);color:var(--dim)}.ad-l[data-k="pend"]{color:var(--or);font-weight:600}
+.ad-tx{padding:3px 0;border:0;background:none;color:var(--or);font:600 11.5px var(--sans);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.ad-tx:hover{color:var(--or2)}.ad-tx:focus-visible{outline:1.5px solid var(--or);outline-offset:2px;border-radius:4px}
+.ad-s{margin:3px 0 0;font:11.5px/1.45 var(--sans);color:var(--mute);text-wrap:pretty}[data-st="err"] .ad-s{color:var(--amb)}
+.ad-stop[hidden],.ad-b[hidden],.ad-l[hidden],.ad-s[hidden],.ad-tx[hidden],.ad-add[hidden],.ad-err[hidden],.ad-how[hidden]{display:none}
+.ad-add{margin-top:10px;padding:10px 10px 9px;border:1px solid var(--line2);border-radius:11px;background:var(--panel)}
+.ad-ht{display:block;font:600 12.5px var(--sans);color:var(--fg)}
+.ad-f{display:block;margin:8px 0 0}.ad-f span{display:block;font:11px var(--sans);color:var(--mute)}
+.ad-in{font-family:var(--mono)}
+.ad .ad-row{margin-top:10px;padding:0}
+.ad-err{margin:8px 0 0;font:12px/1.45 var(--sans);color:var(--err2);text-wrap:pretty}
+.ad-hint{margin:6px 0 0;font:11.5px/1.45 var(--sans);color:var(--ok);text-wrap:pretty}.ad-hint:empty{margin:0}
+.ad-ask:empty{display:none}.ad-ask .ad-pc{margin-top:10px}.ad>.ad-ask .ad-pc{margin:0 0 8px}
+.ad .fw-go{color:var(--or);border-color:var(--or)}.ad-pc .pc-d+.pc-d{margin-top:6px}
+.ad-priv{margin:10px 0 0;font:11.5px/1.45 var(--sans);color:var(--mute);text-wrap:pretty}
+.ad-how{margin:10px 4px 0;font:11.5px/1.45 var(--sans);color:var(--mute);text-wrap:pretty}
+@media (pointer:coarse){.ad-a,.ad-tx{min-height:40px}.ad-nm{font-size:14px}}
+@media (forced-colors:active){.ad-c[data-st="pend"]{border-left:5px solid Highlight}.ad-c.ad-hot{outline:2px solid Highlight}.ad-stop{border-color:CanvasText}}
 
 /* ---------- Herramientas / paleta (Ctrl+K): mismo lenguaje que el panel de tx ---------- */
 .tlp{position:absolute;right:10px;top:8px;z-index:9;width:min(348px,calc(100% - 20px));max-height:calc(100% - 16px);display:flex;flex-direction:column;outline:none;overflow:hidden;
