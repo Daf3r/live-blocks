@@ -230,12 +230,17 @@ test('lo que no se puede seguir con una clave pública se dice con su motivo', (
 test('dos descriptores (recepción y cambio por separado, como Bitcoin Core) se juntan en una cartera', async () => {
   const z = 'zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs';
   const r = `wpkh([73c5da0a/84h/0h/0h]${z}/0/*)`, c = `wpkh([73c5da0a/84h/0h/0h]${z}/1/*)`;
-  for (const text of [`${r}#${descChecksum(r)}\n${c}#${descChecksum(c)}`, `${c}\n${r}`, `  ${r}  \r\n\n ${c} `]) {
+  // también juntos en una línea (una caja de una línea se come el salto, o lo cambia por un espacio)
+  for (const text of [`${r}#${descChecksum(r)}\n${c}#${descChecksum(c)}`, `${c}\n${r}`, `  ${r}  \r\n\n ${c} `,
+    `${r}#${descChecksum(r)}${c}#${descChecksum(c)}`, `${r}#${descChecksum(r)} ${c}#${descChecksum(c)}`, `${r}${c}`, `sh(wpkh(${z}/0/*))sh(wpkh(${z}/1/*))`]) {
     const s = spec(text);
     assert.deepEqual(s.chains, [{ path: [0], role: 'recv' }, { path: [1], role: 'change' }], text);
+    if (text.startsWith('sh(')) { assert.equal(s.type, 'p2sh-p2wpkh'); continue; }
     assert.equal(s.type, 'p2wpkh');
     assert.deepEqual(await addrs(s, 1, 1), ['bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el']);
   }
+  // un descriptor anidado no se parte por dentro
+  assert.deepEqual(spec(`sh(wpkh(${z}/<0;1>/*))`).chains.map(x => x.role), ['recv', 'change']);
   // de claves distintas o tipos distintos: no
   assert.equal(parseKey(`${r}\npkh(${z}/1/*)`).why, 'format');
   assert.equal(parseKey(`${r}\n${r}`).why, 'format');

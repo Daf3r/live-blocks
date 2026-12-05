@@ -304,7 +304,9 @@ export function parseKey(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return { ok: false, why: 'empty' };
   if (raw.length > 2000) return { ok: false, why: 'long' };
   if (secretIn(raw)) return { ok: false, why: 'xprv' };                 // una privada, aunque vaya dentro de un descriptor
-  const lines = raw.split(/\r?\n/).map(l => l.replace(/[\s​-‍⁠﻿]+/g, '')).filter(Boolean);
+  // dos descriptores pegados en una caja de una línea llegan juntos (sin el salto, o con un espacio): se separan
+  const lines = raw.replace(/(#[0-9a-z]{8}|\))[^\S\n]*(?=(?:sh|wsh|pkh|wpkh|tr|multi|sortedmulti)\()/g, '$1\n')
+    .split(/\r?\n/).map(l => l.replace(/[\s​-‍⁠﻿]+/g, '')).filter(Boolean);
   // una clave suelta copiada en varias líneas se junta; dos descriptores, no
   const isDesc = l => /^[a-z_]+\(/.test(l);
   const items = lines.some(isDesc) ? lines : [lines.join('')];
