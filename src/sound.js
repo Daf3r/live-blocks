@@ -12,22 +12,31 @@
 // porque, como un vídeo, puede pausar la música de otras apps.
 //
 // Diseño (medido en Chromium renderizando cada aviso con OfflineAudioContext y offline() de aquí abajo:
-// pico, sonoridad BS.1770 momentánea, también tras un paso alto de 600 Hz como un altavoz de móvil,
-// energía por bandas, pendiente de las envolventes y cola; tests/sound.test.mjs vigila lo esencial):
+// pico verdadero (×4), sonoridad BS.1770 momentánea, también con un altavoz de móvil de modelo (paso alto
+// de 700 Hz y algo de presencia en 3 kHz), energía por bandas, pendiente de las envolventes y cola;
+// tests/sound.test.mjs vigila lo esencial):
 // - Una familia: instrumentos golpeados (campana, cristal, madera) hechos con senos, cada parcial con su
 //   propia caída (los agudos se apagan antes, como en un instrumento de verdad), dobletes que baten
 //   despacio (el «temblor» de una campana) y un golpe de mazo de ruido filtrado. Todo en re mayor
 //   pentatónico (re mi fa# la si): dos avisos que coincidan no desafinan entre sí.
-// - Casi toda la energía está entre 500 Hz y 4 kHz (lo que da el altavoz de un móvil) y nada baja de
-//   440 Hz. La campana del bloque se oye grave sin graves: sus parciales (la4, re5, la5, re6, la6) son
-//   armónicos de un re3 que no suena, y el oído reconstruye esa nota (el «fundamental ausente»).
+// - Hecha para el altavoz de un móvil, que apenas da nada por debajo de 600–800 Hz: casi toda la energía
+//   entre 500 Hz y 4 kHz y, salvo en el hito (casi la mitad), más de la mitad entre 1 y 4 kHz (donde el
+//   altavoz rinde y el oído es más sensible), nada por debajo de 440 Hz y nada por encima de 5 kHz (sin
+//   aspereza). La campana del bloque se oye grave sin graves: sus parciales (la4, re5, la5, re6, la6, re7,
+//   la7) son armónicos de un re3 que no suena, y el oído reconstruye esa nota (el «fundamental ausente»).
+// - Fuerte sin subir el pico: ataque rápido y sostén (cada nota baja solo 2–3 dB en sus primeras
+//   décimas de segundo y luego cae), dobletes que «florecen» poco después del golpe en vez de sumar sus
+//   máximos en él, y fases de arranque elegidas para el menor pico. El pico queda 3,5–5 dB por encima de
+//   la sonoridad (antes, 8–10 dB): en un móvil suena unos 4 dB más fuerte con el mismo margen.
 // - Bloque: campanada solemne y larga. Tu tx: arpegio de cristal que sube y un brillo con trémolo, lo
-//   más alegre y lo más largo. Hito: dos notas de madera, breves. Cometa: un destello casi inaudible,
-//   que cambia un poco cada vez para no cansar. Prueba: una campanada corta.
+//   más alegre y lo más largo. Hito: dos notas de madera, breves. Cometa: un destello discreto, que
+//   cambia un poco cada vez para no cansar. Prueba: una campanada corta, tan fuerte como un bloque.
 // - Salida: reverb corta (ConvolverNode con una sala generada aquí) → Alto (+5 dB) → compresor que hace
-//   de limitador → ajuste y Bajo (−10 dB) → techo suave (WaveShaper) → altavoz: picos por debajo de
-//   −3 dBFS aunque suene todo a la vez en Alto. En reposo la salida se desenchufa del altavoz (no gasta). Cada nota entra con rampa desde cero y
-//   se apaga hasta cero antes de parar: sin «clics». Al acabar, sus nodos se desconectan.
+//   de limitador → ajuste y Bajo (−10 dB) → techo suave (WaveShaper) → altavoz. En Normal un aviso suelto
+//   no llega al limitador (picos hacia −5 dBTP: suena tal cual); Alto suena 4–5 dB más y el limitador
+//   solo doma los picos; nada pasa de −1 dBTP aunque suene todo a la vez. En reposo la salida se
+//   desenchufa del altavoz (no gasta). Cada nota entra con rampa desde cero y se apaga hasta cero antes
+//   de parar: sin «clics». Al acabar, sus nodos se desconectan.
 // - Si coinciden varios: manda el más importante (tu tx > bloque > hito > cometa). Un cometa no suena
 //   encima de un bloque, lo menos importante baja, tu tx espera a que la campana del bloque se oiga, y
 //   nunca hay más de 3 a la vez.
@@ -36,11 +45,13 @@
 const ST = n => 293.6648 * 2 ** (n / 12);                        // n semitonos sobre re4
 const D5 = ST(12), Fs5 = ST(16), A5 = ST(19), B5 = ST(21), D6 = ST(24), E6 = ST(26), Fs6 = ST(28), A6 = ST(31), B6 = ST(33), D7 = ST(36);
 
-// ---- timbres: parciales [razón de frecuencia, nivel, duración (× la de la nota), batido en Hz (doblete)]
+// ---- timbres: parciales [razón de frecuencia, nivel, duración (× la de la nota), batido en Hz (doblete),
+// a los cuántos s coinciden las dos mitades del doblete si la nota lleva bloom (0,25)]
 const TIMBRES = {
-  // campana: la quinta de abajo (0,75), la nominal, quinta y octava encima y tres parciales inarmónicos
-  // cortos que dan el metal del golpe
-  bell: [[0.75, 0.2, 0.8, 0.45], [1, 1, 1, 0.9], [1.5, 0.75, 0.75], [2, 0.65, 0.6, 1.6], [2.76, 0.1, 0.2], [3, 0.2, 0.35], [4.07, 0.05, 0.12]],
+  // campana: la quinta de abajo (0,75), la nominal, quinta y octava encima (dobletes), duodécima, doble
+  // octava y un destello corto a la triple quinta: armónicos del re3 que no suena, con el peso donde el
+  // altavoz de un móvil rinde (1–3 kHz)
+  bell: [[0.75, 0.12, 0.8, 0.45], [1, 0.6, 1, 0.9], [1.5, 0.75, 0.8, 1.2], [2, 0.85, 0.6, 1.6], [3, 0.55, 0.45], [4, 0.4, 0.3], [6, 0.12, 0.15]],
   // cristal (celesta): la nota, un poco de octava y la doble octava que se apaga enseguida
   glass: [[1, 1, 1], [2, 0.1, 0.45], [4, 0.14, 0.2]],
   // madera (marimba): la nota y su cuarto armónico, muy corto
@@ -48,31 +59,41 @@ const TIMBRES = {
   // un seno con coro (doblete que bate rápido): el brillo de tu tx y los cometas
   pure: [[1, 1, 1, 2.4]],
 };
+// ningún parcial por encima de 5 kHz (lo que pase de ahí no se programa): sin aspereza en los agudos
+export const MAXF = 5000;
+// un doblete: cuánto lleva cada mitad (la de abajo, SPLIT): el batido baja hasta 2·SPLIT − 1
+const SPLIT = 0.7;
 
-// ---- avisos: notas { f, t inicio, d caída hasta −60 dB, lvl, a ataque, tim, pan, trem: [Hz, profundidad] },
-// golpes de ruido { t, f centro, q, lvl, a, d }, gain (para igualar sonoridad) y send (cuánta sala).
-const COMETS = [[A6, D7], [Fs6, B6], [E6, A6]];
+// ---- avisos: notas { f, t inicio, d caída hasta −60 dB, lvl, a ataque, tim, pan, trem: [Hz, profundidad],
+// sus: [s, nivel] (sostén: tras el ataque baja solo hasta `nivel` en `s` s y luego cae), bloom (los
+// dobletes florecen a destiempo, × su tiempo), top (Hz máx. de sus parciales) }, golpes de ruido
+// { t, f centro, q, lvl, a, d }, gain (para igualar sonoridad) y send (cuánta sala).
+// Con gain se igualan en un móvil (en Normal): bloque, tu tx y prueba ≈ −10 LUFS momentáneos, hito
+// ≈ −13, cometa ≈ −21.
+// las 3 variantes del cometa: [nota, nota, nivel] (las más graves, un poco más altas: en un móvil suenan igual)
+const COMETS = [[A6, D7, 1], [Fs6, B6, 1.13], [E6, A6, 1.23]];
 const VOICES = {
-  block: () => ({ gain: 0.294, send: 0.34,
-    notes: [{ f: D5, t: 0, d: 2.9, lvl: 1, a: 0.004, tim: 'bell' }],
-    noise: [{ t: 0, f: 1000, q: 0.8, lvl: 0.3, a: 0.002, d: 0.09 }] }),           // el sello: un golpe sordo
-  conf: () => ({ gain: 0.72, send: 0.28,
+  block: () => ({ gain: 0.193, send: 0.34,
+    notes: [{ f: D5, t: 0, d: 2.9, lvl: 1, a: 0.004, tim: 'bell', sus: [0.4, 0.75], bloom: 1 }],
+    noise: [{ t: 0, f: 1000, q: 0.8, lvl: 0.15, a: 0.002, d: 0.09 }] }),           // el sello: un golpe sordo
+  conf: () => ({ gain: 0.454, send: 0.28,
     notes: [
-      { f: D5, t: 0, d: 0.9, lvl: 0.55, a: 0.003, tim: 'glass', pan: -0.3 },
-      { f: Fs5, t: 0.1, d: 0.9, lvl: 0.55, a: 0.003, tim: 'glass', pan: -0.1 },
-      { f: A5, t: 0.2, d: 1.0, lvl: 0.55, a: 0.003, tim: 'glass', pan: 0.1 },
-      { f: D6, t: 0.3, d: 1.7, lvl: 0.6, a: 0.003, tim: 'glass', pan: 0.3 },
-      { f: Fs6, t: 0.42, d: 2.5, lvl: 0.26, a: 0.05, tim: 'pure', pan: -0.25, trem: [5.5, 0.5] },
-      { f: A6, t: 0.42, d: 2.5, lvl: 0.22, a: 0.05, tim: 'pure', pan: 0.25, trem: [5.5, 0.5] },
+      { f: D6, t: 0, d: 0.9, lvl: 0.55, a: 0.003, tim: 'glass', pan: -0.3, sus: [0.15, 0.75] },
+      { f: Fs6, t: 0.1, d: 0.9, lvl: 0.55, a: 0.003, tim: 'glass', pan: -0.1, sus: [0.15, 0.75] },
+      { f: A6, t: 0.2, d: 1.0, lvl: 0.5, a: 0.003, tim: 'glass', pan: 0.1, sus: [0.15, 0.75] },
+      { f: D7, t: 0.3, d: 1.7, lvl: 0.45, a: 0.003, tim: 'glass', pan: 0.3, sus: [0.15, 0.75] },
+      { f: D6, t: 0.42, d: 2.5, lvl: 0.2, a: 0.05, tim: 'pure', trem: [5.5, 0.5], bloom: 1 },
+      { f: Fs6, t: 0.42, d: 2.5, lvl: 0.22, a: 0.05, tim: 'pure', pan: -0.25, trem: [5.5, 0.5], bloom: 1 },
+      { f: A6, t: 0.42, d: 2.5, lvl: 0.18, a: 0.05, tim: 'pure', pan: 0.25, trem: [5.5, 0.5], bloom: 1 },
     ],
     noise: [0, 0.1, 0.2, 0.3].map(t => ({ t, f: 2500, q: 1.5, lvl: 0.06, a: 0.002, d: 0.025 })) }),
-  hito: () => ({ gain: 0.635, send: 0.2,
-    notes: [{ f: B5, t: 0, d: 0.45, lvl: 0.6, a: 0.004, tim: 'wood', pan: -0.15 }, { f: E6, t: 0.13, d: 0.6, lvl: 0.6, a: 0.004, tim: 'wood', pan: 0.15 }],
+  hito: () => ({ gain: 0.428, send: 0.2,
+    notes: [{ f: B5, t: 0, d: 0.5, lvl: 0.6, a: 0.004, tim: 'wood', pan: -0.15, sus: [0.2, 0.75] }, { f: E6, t: 0.13, d: 0.65, lvl: 0.6, a: 0.004, tim: 'wood', pan: 0.15, sus: [0.2, 0.75] }],
     noise: [0, 0.13].map(t => ({ t, f: 1800, q: 1.2, lvl: 0.1, a: 0.002, d: 0.025 })) }),
-  comet: (v = 0) => ({ gain: 0.235, send: 0.45,
-    notes: COMETS[v % COMETS.length].map((f, i) => ({ f, t: i * 0.06, d: 0.35 + i * 0.15, lvl: 0.5, a: 0.01, tim: 'pure', pan: i ? 0.4 : -0.4 })) }),
-  test: () => ({ gain: 0.267, send: 0.22,
-    notes: [{ f: A5, t: 0, d: 1.0, lvl: 1, a: 0.004, tim: 'bell' }, { f: D6, t: 0.16, d: 1.2, lvl: 0.85, a: 0.004, tim: 'bell' }],
+  comet: (v = 0) => { const [f1, f2, k] = COMETS[v % COMETS.length]; return { gain: 0.296, send: 0.45,
+    notes: [f1, f2].map((f, i) => ({ f, t: i * 0.06, d: 0.35 + i * 0.15, lvl: 0.5 * k, a: 0.01, tim: 'pure', pan: i ? 0.4 : -0.4 })) }; },
+  test: () => ({ gain: 0.16, send: 0.22,
+    notes: [{ f: A5, t: 0, d: 1.0, lvl: 1, a: 0.004, tim: 'bell', sus: [0.2, 0.7], bloom: 0.7, top: 4000 }, { f: D6, t: 0.2, d: 1.2, lvl: 0.85, a: 0.004, tim: 'bell', sus: [0.2, 0.7], bloom: 0.7, top: 4000 }],
     noise: [{ t: 0, f: 1400, q: 0.8, lvl: 0.25, a: 0.002, d: 0.05 }] }),
 };
 export const KINDS = Object.keys(VOICES);
@@ -84,10 +105,12 @@ export { TIMBRES };
 // un temporizador que no retiene a Node al acabar los tests (en el navegador, un setTimeout normal)
 const later = (f, ms) => { const t = setTimeout(f, ms); t?.unref?.(); return t; };
 
-// envolvente: desde cero, ataque lineal, caída exponencial hasta −60 dB y a cero exacto antes de parar
-function env(p, t, a, level, d) {
+// envolvente: desde cero, ataque lineal, [sostén: baja hasta level·sus[1] en sus[0] s (como mucho la mitad
+// de la nota)], caída exponencial hasta −60 dB y a cero exacto antes de parar
+function env(p, t, a, level, d, sus) {
   p.setValueAtTime(0, t);
   p.linearRampToValueAtTime(level, t + a);
+  if (sus) p.exponentialRampToValueAtTime(level * sus[1], t + a + Math.min(sus[0], (d - a) / 2));
   p.exponentialRampToValueAtTime(level * 0.001, t + d);
   p.linearRampToValueAtTime(0, t + d + 0.02);
 }
@@ -127,19 +150,20 @@ export function roomIR(ctx, secs = 1.2, rt60 = 1.0) {
 }
 
 // ---- volumen del usuario (lb.vol): dB sobre lo normal. Se guarda solo si no es «normal».
-// Bajo baja después del limitador (todo igual, 10 dB menos); Alto sube antes (más fuerte, sin pasar del techo).
+// Bajo baja después del limitador (todo igual, 10 dB menos); Alto sube antes: en Normal un aviso suelto
+// queda por debajo del limitador, así que Alto suena de verdad 4–5 dB más y el limitador solo doma los picos.
 export const VOLS = { low: -10, normal: 0, high: 5 };
 export const readVol = v => (v === 'low' || v === 'high' ? v : 'normal');
 const dbGain = d => 10 ** (d / 20);
-const TRIM = 0.78;                                               // tras el compresor (que sube lo flojo 3 dB): techo ≈ −4 dBFS
+const TRIM = 0.944;                                              // tras el compresor (que sube lo flojo 2,1 dB): lineal hasta −2,4 dBFS y limita hacia −1,8
 // El compresor de Chrome arranca con la ganancia baja y tarda ~0,1 s en asentarse tras crear el contexto:
 // el primer aviso de un contexto nuevo espera a que su reloj pase de WARM (si no, sale 5 dB más flojo).
 export const WARM = 0.25;
 
-// Techo de seguridad tras el limitador: lineal hasta −4 dBFS y, por encima, se dobla suave hacia −3,2 dBFS
-// sin pasarlo nunca. Solo actúa si se apilan varios ataques con el volumen alto (el compresor llega tarde
-// a un golpe de 1 ms); con un aviso suelto no toca nada.
-export function ceilingCurve(n = 1025, knee = 0.63, top = 0.69) {
+// Techo de seguridad tras el limitador: lineal hasta −2 dBFS y, por encima, se dobla suave hacia −1,2 dBFS
+// sin pasarlo nunca (pico verdadero ≤ −1 dBTP). Solo actúa si se apilan varios ataques con el volumen alto
+// (el compresor llega tarde a un golpe de 1 ms); con un aviso suelto no toca nada.
+export function ceilingCurve(n = 1025, knee = 0.79, top = 0.87) {
   const c = new Float32Array(n);
   for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1, a = Math.abs(x); c[i] = a <= knee ? x : Math.sign(x) * (knee + (top - knee) * Math.tanh((a - knee) / (top - knee))); }
   return c;
@@ -149,7 +173,9 @@ export function ceilingCurve(n = 1025, knee = 0.63, top = 0.69) {
 export function createBus(ctx) {
   const dry = ctx.createGain(), wet = ctx.createGain(), pre = ctx.createGain(), comp = ctx.createDynamicsCompressor(), trim = ctx.createGain();
   const set = (p, v) => { try { p.value = v; } catch { /* parámetro fijo en algún navegador */ } };
-  set(comp.threshold, -6); set(comp.knee, 3); set(comp.ratio, 20); set(comp.attack, 0.001); set(comp.release, 0.12);
+  // limitador: umbral −4 dB con rodilla dura (1 dB) a 20:1, ataque 1 ms (Chrome y Safari miran 6 ms por
+  // delante) y suelta 120 ms; deja más margen lineal que −6/3 dB con el mismo techo
+  set(comp.threshold, -4); set(comp.knee, 1); set(comp.ratio, 20); set(comp.attack, 0.001); set(comp.release, 0.12);
   trim.gain.value = TRIM;
   dry.connect(pre);
   let rev = null, out = trim;
@@ -187,20 +213,28 @@ export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, g
       lfo.connect(lg); lg.connect(tg.gain); tg.connect(out); out = tg;
       lfo.start(t0); lfo.stop(t0 + n.d + 0.03); srcs.push(lfo);
     }
-    TIMBRES[n.tim].forEach(([r, l, k, beat], j) => {
+    TIMBRES[n.tim].forEach(([r, l, k, beat, peak = 0.25], j) => {
       const f = n.f * r, d = Math.max(n.d * k, n.a + 0.02), fs = beat ? [f - beat / 2, f + beat / 2] : [f];
-      if (f > nyq) return;
+      if (f > Math.min(nyq, n.top || MAXF)) return;
       // cada parcial arranca una fracción de su periodo más tarde (< 2,3 ms, inaudible): así no empiezan
-      // todos en fase y el golpe no hace un pico 8 dB por encima de lo que suena (factor de cresta)
-      const ts = t0 + ((j * 0.618034) % 1) / f;
-      for (const fr of fs) {
+      // todos en fase y el golpe no hace un pico 8 dB por encima de lo que suena (factor de cresta).
+      // 0,34 es, de 0 a 1, la que deja menos pico a la campana (2,3 dB menos que 0,618; la prueba, 0,8 dB)
+      const ts = t0 + ((j * 0.34) % 1) / f;
+      fs.forEach((fr, i) => {
+        // un doblete que bate: con `bloom`, el de arriba sale desfasado para que los dos coincidan (lo más
+        // fuerte del batido) a los `peak` × bloom s y no en el golpe: la nota «florece» en vez de caer de
+        // golpe, y cada parcial florece a su tiempo (no suman sus máximos a la vez: menos pico)
+        const t1 = ts + (i && n.bloom ? ((beat * peak * n.bloom) % 1) / fr : 0);
         const o = mk(ctx.createOscillator()), g = mk(ctx.createGain());
-        o.type = 'sine'; o.frequency.setValueAtTime(fr, ts);
-        env(g.gain, ts, Math.min(f > 3000 ? Math.max(n.a, 0.008) : n.a, d / 4), n.lvl * l * (fs.length > 1 ? (fr < f ? 0.62 : 0.38) : 1), d);
+        // la frecuencia como valor fijo, no como evento: con setValueAtTime a mitad de un bloque de 128
+        // muestras, Chrome arranca el seno a 440 Hz hasta el bloque siguiente (medido): las fases de
+        // arranque salían al azar y, con ellas, el pico. Así suena a su frecuencia desde la primera muestra
+        o.type = 'sine'; o.frequency.value = fr;
+        env(g.gain, t1, Math.min(f > 3000 ? Math.max(n.a, 0.008) : n.a, d / 4), n.lvl * l * (fs.length > 1 ? (i ? 1 - SPLIT : SPLIT) : 1), d, n.sus);
         o.connect(g); g.connect(out);
-        o.start(ts); o.stop(ts + d + 0.03); srcs.push(o);
-        end = Math.max(end, ts - at + d + 0.03);
-      }
+        o.start(t1); o.stop(t1 + d + 0.03); srcs.push(o);
+        end = Math.max(end, t1 - at + d + 0.03);
+      });
     });
   }
   for (const z of v.noise || []) {                                 // golpe de mazo: ruido por un paso banda y un paso bajo (sin siseo)
