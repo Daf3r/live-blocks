@@ -15,9 +15,10 @@ Qué ve cada parte (tu navegador, Cloudflare, el relé, Apple/Google/Mozilla y e
 de estas medidas, y lo que no se puede evitar: [README principal → Avisos con la app cerrada: qué ve
 cada parte](../README.md#avisos-con-la-app-cerrada-qué-ve-cada-parte).
 
-**Huella de la clave de sellado oficial**: *pendiente* — la imprime `node server.mjs keys` en el
-servidor (paso 4); va aquí y, como clave, en `RELAY_KEYS` de `src/push.js`. Mientras `RELAY_KEYS`
-esté vacía, la web no ofrece el aviso con la app cerrada.
+**Huella de la clave de sellado oficial** (push.polarzero.dev): `6b5d 0b91 c882 c4ca b283 6248 3a64 9d3e`
+(SHA-256 de la clave pública, primeros 16 bytes; la imprime `node server.mjs keys` y `GET /v1/key` sirve
+la clave). Va, como clave, en `RELAY_KEYS` de `src/push.js`. Mientras `RELAY_KEYS` esté vacía, la web no
+ofrece el aviso con la app cerrada.
 
 ## Cómo funciona
 

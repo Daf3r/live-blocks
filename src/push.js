@@ -21,7 +21,7 @@ export const RELAY = 'https://push.polarzero.dev';     // el relé oficial (rela
 // Sus claves públicas de sellado, fijadas. Las imprime `node server.mjs keys` en el servidor; la
 // primera es la actual (durante una rotación van dos). Vacía: los avisos con la app cerrada no se
 // ofrecen (no hay relé con el que hablar).
-export const RELAY_KEYS = [];
+export const RELAY_KEYS = ['BBcuNkD5-RE50o4jc_nI7ggb_dSuVXSY4krh-hFP3HLR_CRq22WdW_r6f-eZTt0VX62VgIllhCsq2iB9T-89_z0'];
 export const RELAY_VIA = 'Cloudflare';                  // quién está delante del relé oficial ('' si nadie)
 const KEY = 'lb.push', OWN = 'lb.relay', TXID = /^[0-9a-f]{64}$/, SECRET = /^[A-Za-z0-9_-]{43}$/, MAX = 20, WAIT = 8000;
 const ORIGIN = /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$|^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
