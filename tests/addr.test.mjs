@@ -3,7 +3,7 @@
 // wiki de Bitcoin y de BIP 32, ida y vuelta con el codificador de psbt.js, y cambios de un carácter.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAddress, typeName, shortAddr, pathSafe } from '../src/addr.js';
+import { parseAddress, typeName, shortAddr, pathSafe, encodeAddress, keyKind, secretIn } from '../src/addr.js';
 import { address } from '../src/psbt.js';
 
 // [dirección, tipo, scriptPubKey]
@@ -170,4 +170,45 @@ test('nombres de tipo, forma abreviada y ruta segura', () => {
   assert.equal(shortAddr(null), '');
   for (const [a] of VALID) assert.ok(pathSafe(parseAddress(a).addr), a);
   for (const s of ['', 'bc1/../x', 'a?b', 'bc1q%2F', 'x'.repeat(91), 'ab']) assert.equal(pathSafe(s), false, s);
+});
+
+test('de hash a dirección (encodeAddress): lo lee parseAddress y coincide con psbt.js, 500 al azar', () => {
+  let seed = 19;
+  const rnd = n => { seed = (seed * 1103515245 + 12345) >>> 0; return seed % n; };
+  const bytes = n => Uint8Array.from({ length: n }, () => rnd(256));
+  const hx = b => Array.from(b, v => v.toString(16).padStart(2, '0')).join('');
+  const unhex = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
+  const SCRIPT = { p2pkh: h => '76a914' + h + '88ac', p2sh: h => 'a914' + h + '87', p2wpkh: h => '0014' + h, p2wsh: h => '0020' + h, p2tr: h => '5120' + h };
+  const LEN = { p2pkh: 20, p2sh: 20, p2wpkh: 20, p2wsh: 32, p2tr: 32 };
+  for (let k = 0; k < 500; k++) {
+    const type = Object.keys(SCRIPT)[rnd(5)], b = k < 5 ? new Uint8Array(LEN[type]) : bytes(LEN[type]);   // los primeros, todo ceros
+    const a = encodeAddress(type, b), r = parseAddress(a);
+    assert.ok(r.ok, `${type} ${a}: ${r.why}`);
+    assert.equal(r.type, type);
+    assert.equal(r.script, SCRIPT[type](hx(b)));
+    assert.equal(a, address(r.script));
+  }
+  // los de los BIP
+  assert.equal(encodeAddress('p2wpkh', unhex('751e76e8199196d454941c45d1b3a323f1433bd6')), 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4');
+  assert.equal(encodeAddress('p2pkh', unhex('62e907b15cbf27d5425399ebf6f0fb50ebb88f18')), '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa');
+  assert.equal(encodeAddress('p2tr', unhex('79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798')), 'bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0');
+  // tipo o longitud que no cuadran
+  for (const [t, b] of [['p2wpkh', new Uint8Array(32)], ['p2tr', new Uint8Array(20)], ['p2a', new Uint8Array(2)], ['p2pkh', [1, 2]], ['p2sh', null]]) assert.equal(encodeAddress(t, b), '');
+});
+
+test('qué parece lo pegado (xpub o descriptor) y si lleva una clave privada, sin derivar nada', () => {
+  const z = 'zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs';
+  const X = 'xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi';
+  for (const s of [z, ` ${z}\n`, `[73c5da0a/84'/0'/0']${z}`, `${z}/0/*`, 'tpubD6NzVbkrYhZ4XgiXtGrdW5XDAPFCL9h7we1vwNCpn8tGbBcgfVYjXyhWo4E1xkh56hjod1RhGjxbaTLV3X4FyWuejifB9jusQ46QzG87VKp'])
+    assert.equal(keyKind(s), 'xpub', s.slice(0, 30));
+  for (const s of [`wpkh(${z}/<0;1>/*)`, `  tr(${z}/0/*)#abcdefgh`, `sh(wpkh(${z}/0/*))`, `wsh(multi(2,${z}/0/*))`, 'addr(bc1q)']) assert.equal(keyKind(s), 'desc', s.slice(0, 20));
+  for (const s of ['bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4', '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa', 'hola', '', null, 7, z.slice(0, 60), 'x'.repeat(5000)]) assert.equal(keyKind(s), null, String(s).slice(0, 20));
+  // claves privadas: sueltas, dentro de un descriptor, con un carácter cambiado
+  for (const s of [X, `wpkh(${X}/0/*)`, `pkh([deadbeef/0h]${X}/1/*)#xxxxxxxx`, X.slice(0, 50) + 'z' + X.slice(51), 'tr(L4rK1yDtCWekvXuE6oXD9jCYfFNV2cWRpVuPLBcCU2z8TrisoyY1)',
+    '5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ', 'KwdMAjGmerYanjeui5SHS7JkmpZvVipYvB2LJGU1ZxJwYvP98617', 'KwdMAjGmerYanjeui5SHS7JkmpZvVipYvB2LJGU1ZxJwYvP98618'])
+    assert.equal(secretIn(s), true, s.slice(0, 30));
+  // lo demás no: públicas, direcciones, txids, una factura Lightning larga
+  const ln = 'lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vgpfna3rh';
+  for (const s of [z, `wpkh(${z}/0/*)`, 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4', 'a1075db55d416d3ca199f55b6084e2115b9345e16c5cf302fc80e9d5fbf5d48d', ln, '', null, 'x'.repeat(5000)])
+    assert.equal(secretIn(s), false, String(s).slice(0, 30));
 });
