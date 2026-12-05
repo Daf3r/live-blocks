@@ -632,6 +632,46 @@ body.klock .rec{display:none}
 .ad-how{margin:10px 4px 0;font:11.5px/1.45 var(--sans);color:var(--mute);text-wrap:pretty}
 @media (pointer:coarse){.ad-a,.ad-tx{min-height:40px}.ad-nm{font-size:14px}}
 @media (forced-colors:active){.ad-c[data-st="pend"]{border-left:5px solid Highlight}.ad-c.ad-hot{outline:2px solid Highlight}.ad-stop{border-color:CanvasText}}
+/* ---------- «Resumen»: lo que sigues, por hoy, 7 y 30 días (recap.js) ----------
+   Reutiliza el panel de «Siguiendo» (.fw-*), los selectores (.sgc) y el «Ver la tx» de «Direcciones» (.ad-tx). */
+.rs:focus{outline:none}
+.rs-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;padding:0 2px 8px}
+.rs-per button{min-width:56px}
+.rs-z{font:11px var(--sans);color:var(--mute)}
+.rs-say{margin:0 4px 10px;font:600 13px/1.5 var(--sans);color:var(--fg);text-wrap:pretty}
+.rs-s{padding:10px 2px 12px;border-top:1px solid var(--line)}
+.rs-s h3{margin:0 2px 8px;font:700 9.5px var(--sans);text-transform:uppercase;letter-spacing:.16em;color:var(--mute)}
+.rs-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}
+.rs-i{min-width:0;padding:7px 9px 8px;border:1px solid var(--line2);border-radius:10px;background:var(--panel)}
+.rs-i dt{font:11px/1.3 var(--sans);color:var(--mute)}
+.rs-i dd{margin:0}
+.rs-i dd.num{margin-top:3px;font:700 15px/1.25 var(--mono);color:var(--fg);overflow-wrap:anywhere}
+.rs-i .rs-sub{margin-top:2px;font:11px/1.35 var(--sans);color:var(--dim);text-wrap:pretty}.rs-i .rs-sub:empty{display:none}
+.rs-act{margin-top:1px}
+.rs-bars{display:flex;align-items:flex-end;gap:2px;height:38px;margin:2px 2px 0;padding-bottom:1px;border-bottom:1px solid var(--line2)}
+.rs-bars i{flex:1 1 0;min-width:2px;height:calc(var(--h,0) * 100%);min-height:3px;border-radius:2px 2px 0 0;background:var(--cool)}
+.rs-bars i.rs-b0{min-height:1px;background:var(--line2)}
+.rs-bars i.rs-bt{background:var(--or)}
+.rs-bk{display:flex;justify-content:space-between;margin:4px 2px 0;font:10.5px var(--sans);color:var(--mute)}
+.rs-l{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.rs-r{min-width:0;padding:6px 8px 4px 10px;border:1px solid var(--line2);border-left:3px solid var(--line2);border-radius:10px;background:var(--panel)}
+.rs-r[data-k="conf"],.rs-r[data-k="inok"]{border-left-color:var(--ok)}.rs-r[data-k="in"]{border-left-color:var(--or)}
+.rs-r[data-k="gone"],.rs-r[data-k="lost"]{border-left-color:var(--err)}.rs-r[data-k="rbf"]{border-left-color:var(--amb)}
+.rs-rh{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0}
+.rs-tm{font:11px var(--mono);color:var(--mute)}
+.rs-k{font:800 9px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+[data-k="conf"] .rs-k,[data-k="inok"] .rs-k{color:var(--ok)}[data-k="in"] .rs-k{color:var(--or)}[data-k="gone"] .rs-k,[data-k="lost"] .rs-k{color:var(--err2)}[data-k="rbf"] .rs-k{color:var(--amb)}
+.rs-t{margin:3px 0 0;font:12px/1.45 var(--sans);color:var(--fg);overflow-wrap:anywhere;text-wrap:pretty}
+.rs-r .rs-tx{margin-top:1px}
+.rs-keep{padding-left:2px;padding-right:0}
+.rs .rs-n{padding:6px 4px 0}
+.rs-cfg .fw-acts{margin-top:8px}
+.rs [hidden]{display:none}
+@media (max-width:359px){.rs-g{grid-template-columns:minmax(0,1fr)}}
+@media (pointer:coarse){.rs-tx{min-height:40px}}
+html.light .rs-bars i.rs-bt{background:#c25e00}
+html.hc .rs-i,html.hc .rs-r{border-color:var(--line2);border-width:2px}html.hc .rs-r{border-left-width:4px}html.hc .rs-bars i{min-height:4px}
+@media (forced-colors:active){.rs-bars i{forced-color-adjust:none;background:CanvasText}.rs-bars i.rs-b0{background:GrayText}.rs-bars i.rs-bt{background:Highlight}.rs-r[data-k="gone"],.rs-r[data-k="lost"]{border-left:5px solid Highlight}}
 
 /* ---------- Herramientas / paleta (Ctrl+K): mismo lenguaje que el panel de tx ---------- */
 .tlp{position:absolute;right:10px;top:8px;z-index:9;width:min(348px,calc(100% - 20px));max-height:calc(100% - 16px);display:flex;flex-direction:column;outline:none;overflow:hidden;

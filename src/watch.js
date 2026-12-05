@@ -20,13 +20,17 @@ const took = w => { const m = w.t > 0 && w.ct > w.t ? Math.round((w.ct - w.t) / 
 // tip(): altura actual · blockMs(): lo que tarda un bloque en esta época (o null) ·
 // celebrate(id, altura, «tras X min»): la fiesta en la escena · hop(id): acaba de entrar en el próximo bloque · onChange(): algo cambió (para repintar menús)
 // ping(id, { away, shown }): tras confirmarse, lo demás (sonido, vibración, título): away = no la miras; shown = salió la notificación
-export function createWatch({ src, scene, store, demo, proj, tip, blockMs, flight, openTx, openMenu, celebrate, hop, ping, onChange }) {
+// log(e): lo que acaba de pasar, para «Resumen» (recap.js): { k: 'conf', id, h, f, fs, since, bt } al confirmarse
+// (con lo que ya se sabe: fee, cuándo la vio el servidor, cuándo la seguiste y la hora de su bloque) o
+// { k: 'gone', id, seen } cuando sale del mempool (seen: la última vez que se la vio esperando en esta sesión)
+export function createWatch({ src, scene, store, demo, proj, tip, blockMs, flight, openTx, openMenu, celebrate, hop, ping, onChange, log }) {
   const band = $('watch'), text = $('watch-t'), sub = $('watch-n'), when = $('watch-e'), rail = $('watch-r');
   let list = load(), party = null, partyT = 0, showT = 0, hopT = 0, busy = false, swept = 0;
   const dots = new Map();                                        // id → su punto en el raíl
 
   // Lo guardado se valida al leerlo: lista corta de { id: txid, c: altura de confirmación o 0,
-  // n: nota, t: cuándo se empezó a seguir (ms), h: altura de entonces, ct: cuándo se vio confirmada }.
+  // n: nota, t: cuándo se empezó a seguir (ms), h: altura de entonces, ct: cuándo se vio confirmada,
+  // s: 1 si ya se la vio en el mempool, g: 1 si ya se avisó de que salió de él (para no repetirlo) }.
   function load() {
     if (demo) return [];
     try {
@@ -39,12 +43,13 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
         if (!x || typeof x.id !== 'string' || !TXID.test(x.id) || seen.has(x.id)) continue;
         const c = Number.isInteger(x.c) && x.c > 0 && x.c < 1e8 ? x.c : 0;
         const num = (v, max) => (Number.isFinite(v) && v > 0 && v < max ? Math.floor(v) : 0);
-        seen.add(x.id); out.push({ id: x.id, c, n: cleanNote(x.n), t: num(x.t, 1e14), h: num(x.h, 1e8), ct: num(x.ct, 1e14), rate: null, st: c ? 'conf' : 'new' });
+        seen.add(x.id); out.push({ id: x.id, c, n: cleanNote(x.n), t: num(x.t, 1e14), h: num(x.h, 1e8), ct: num(x.ct, 1e14), s: !c && x.s === 1 ? 1 : 0, g: !c && x.g === 1 ? 1 : 0, rate: null, st: c ? 'conf' : 'new' });
       }
       return out;
     } catch { return []; }
   }
-  const save = () => { if (list.length) store.set(KEY, JSON.stringify(list.map(w => ({ id: w.id, c: w.c, ...(w.n && { n: w.n }), ...(w.t && { t: w.t }), ...(w.h && { h: w.h }), ...(w.ct && { ct: w.ct }) })))); else store.del(KEY); scene.setStars(list.map(w => w.id)); };
+  const save = () => { if (list.length) store.set(KEY, JSON.stringify(list.map(w => ({ id: w.id, c: w.c, ...(w.n && { n: w.n }), ...(w.t && { t: w.t }), ...(w.h && { h: w.h }), ...(w.ct && { ct: w.ct }),
+    ...(w.s && !w.c && { s: 1 }), ...(w.g && !w.c && { g: 1 }) })))); else store.del(KEY); scene.setStars(list.map(w => w.id)); };
   scene.setStars(list.map(w => w.id));
 
   // ¿Cuántos bloques tiene por delante? { i: 0 } = entra en el próximo; null = aún no se sabe.
@@ -130,11 +135,12 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     for (const [id, d] of dots) if (!live.has(id)) { d.remove(); dots.delete(id); }
   }
 
-  // quiet: ya estaba confirmada cuando se empezó a seguir (no hay nada que celebrar)
-  function confirmed(w, height, quiet) {
+  // quiet: ya estaba confirmada cuando se empezó a seguir (no hay nada que celebrar) · bt: hora del bloque (s), si se sabe
+  function confirmed(w, height, quiet, bt) {
     w.c = height > 0 ? height : 1; w.st = 'conf';
     if (quiet) { save(); return; }
     w.ct = Date.now(); w.just = true; save();
+    log?.({ k: 'conf', id: w.id, h: height > 0 ? height : null, f: w.fee ?? null, fs: w.fs || 0, since: w.t || 0, bt: bt || 0 });
     party = w; clearTimeout(partyT); partyT = setTimeout(endParty, 12000);
     celebrate(w.id, height > 0 ? height : null, took(w));
     // La notificación es para cuando no la miras: pestaña oculta, o a la vista pero con otra app delante
@@ -150,18 +156,35 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   }
 
   async function check(w) {
+    // lo que la cola ya dice de ella (sin pedir nada): su fee y cuándo la vio el servidor, para «Resumen»
+    const pe = scene.pool.get(w.id);
+    if (pe) { if (pe.time > 0) w.fs = pe.time; if (w.fee == null && pe.fee >= 0) { w.fee = pe.fee; if (pe.vsize > 0) w.vs = pe.vsize; } }
     try {
       let st;
-      if (w.rate == null && !scene.pool.get(w.id)) {             // la primera vez (o tras recargar): su fee
+      if (w.rate == null && !pe) {                               // la primera vez (o tras recargar): su fee
         const tx = await src.fetchTx(w.id);
         w.rate = tx.weight > 0 ? tx.fee / (tx.weight / 4) : null; st = tx.status;
         if (tx.weight > 0 && tx.fee >= 0) { w.fee = tx.fee; w.vs = Math.ceil(tx.weight / 4); }
       } else st = await src.fetchTxStatus(w.id);
       if (!list.includes(w) || w.c) return;
-      if (st.confirmed) confirmed(w, st.height, w.fresh); else w.st = 'pend';
+      if (st.confirmed) confirmed(w, st.height, w.fresh, st.time);
+      else {
+        w.st = 'pend'; w.miss = 0; w.ok = Date.now();
+        if (!w.s || w.g) { w.s = 1; w.g = 0; save(); }             // existe (o ha vuelto): si sale del mempool, se avisará
+      }
       w.fresh = false;
     } catch (e) {
-      if (list.includes(w) && e?.status === 404) { w.st = 'gone'; w.fresh = false; }   // reemplazada, descartada o aún sin propagar; otros fallos: a la próxima
+      if (list.includes(w) && e?.status === 404) {                 // reemplazada, descartada o aún sin propagar; otros fallos: a la próxima
+        w.st = 'gone'; w.fresh = false;
+        // Se avisa (y se apunta en «Resumen») una vez, si antes se la vio esperando y el servidor principal
+        // sigue sin encontrarla en una ronda al menos 20 s después de la primera que falló (w.miss: cuándo
+        // fue): un solo 404 puede ser un servidor de varios que aún no la tiene, o uno guardado un momento.
+        // El respaldo no cuenta: puede no tener una tx que solo llegó a tu nodo.
+        if (w.s && !w.g && !src.onBackup) {
+          if (!w.miss) w.miss = Date.now();
+          else if (Date.now() - w.miss >= 20000) { w.g = 1; save(); log?.({ k: 'gone', id: w.id, seen: w.ok || 0 }); }
+        }
+      }
     }
   }
   // Una ronda: las pendientes, de una en una (como mucho 10 consultas ligeras). Con la pestaña
@@ -234,7 +257,8 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
       if (i >= 0) { const [w] = list.splice(i, 1); if (party === w) { party = null; clearTimeout(partyT); } save(); render(); onChange?.(); return 'off'; }
       if (list.length >= MAX) return 'full';
       const c = info.confirmed ? (info.height > 0 ? info.height : 1) : 0;
-      list.push({ id, c, n: '', t: c ? 0 : Date.now(), h: c ? 0 : tip?.() ?? 0, ct: 0, rate: info.rate > 0 ? info.rate : null, fee: info.fee >= 0 ? info.fee : null, vs: info.vsize > 0 ? info.vsize : null, st: c ? 'conf' : 'pend' });
+      list.push({ id, c, n: '', t: c ? 0 : Date.now(), h: c ? 0 : tip?.() ?? 0, ct: 0, rate: info.rate > 0 ? info.rate : null, fee: info.fee >= 0 ? info.fee : null, vs: info.vsize > 0 ? info.vsize : null,
+        s: !c && info.rate > 0 ? 1 : 0, ok: !c && info.rate > 0 ? Date.now() : 0, st: c ? 'conf' : 'pend' });
       save(); render(); onChange?.();
       return 'on';
     },

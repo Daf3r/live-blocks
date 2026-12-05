@@ -26,8 +26,10 @@ const narrow = () => innerWidth < 520;
 // servidor elegido (pub = es el mempool.space público; backup = ahora contesta el respaldo) · get(ruta,
 // { ms, max, signal }): JSON del servidor PRINCIPAL · tip(): altura · notify: el aviso del sistema que ya
 // usa «Siguiendo» (lb.notify) · say(texto, ms): nota en la app · save(nombre, texto, tipo): archivo local ·
-// openTx(txid) · onChange(): algo cambió (para el menú) · quiet(): no anunciar nada (modo pantalla)
-export function createAddrs({ tools, store, off = false, server, get, tip, notify, say, save, openTx, onChange, quiet }) {
+// openTx(txid) · onChange(): algo cambió (para el menú) · quiet(): no anunciar nada (modo pantalla) ·
+// log(dirección, avisos, pasados): lo que acaba de verse, para «Resumen» (recap.js); pasados: al volver a
+// abrir la app, los movimientos nuevos desde la última vez (los primeros de la lista que ya se ha pedido)
+export function createAddrs({ tools, store, off = false, server, get, tip, notify, say, save, openTx, onChange, quiet, log }) {
   let list = off ? [] : loadAddrs(store.get(KEY));
   const live = new Map();                    // dirección → lo sabido en esta sesión (solo en memoria)
   const flights = new Map();                 // dirección → la consulta en vuelo (para cortarla al quitarla)
@@ -74,6 +76,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
         if (r.ok) ok++; else if (r.fail) { bad++; retry = Math.max(retry, r.retry || 0); }
         dirty ||= r.dirty;
         for (const e of r.events) events.push({ ...e, w });
+        if (r.events.length || r.past) log?.(w.a, r.events, r.past);
         if (r.fail && r.net) break;                             // sin red o servidor caído: las demás, en la próxima
         if (todo.length > 1) await sleep(150);
       }
@@ -118,7 +121,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       }
       // la primera vez en esta sesión: ¿se movió algo mientras la app estaba cerrada? (solo se dice aquí dentro)
       const k = stats.cc + stats.mc;
-      if (st.first && w.k != null && k > w.k) out.events.push({ kind: 'since', n: k - w.k });
+      if (st.first && w.k != null && k > w.k) { out.events.push({ kind: 'since', n: k - w.k }); if (txs) out.past = txs.slice(0, k - w.k); }
       if (w.k !== k) { w.k = k; out.dirty = true; }
       st.first = false;
       if (st.hot > 0 && !changed) st.hot--;
@@ -424,6 +427,8 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
   return {
     get count() { return list.length; },
     max: ADDR_MAX,
+    // el nombre que le diste a una dirección, por su forma abreviada (la que guarda «Resumen»), o ''
+    name: s => list.find(w => shortAddr(w.a, true) === s)?.n || '',
     // para el menú: «3 de 20», «en pausa» o «ninguna todavía»
     get note() {
       if (!list.length) return T`ninguna todavía`;

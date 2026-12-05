@@ -14,6 +14,7 @@ import { createBestHour } from './besthour-view.js';
 import { createWatch } from './watch.js';
 import { createFollow } from './follow.js';
 import { createAddrs } from './addrs.js';
+import { createRecap } from './recap.js';
 import { createLearn } from './learn.js';
 import { pickBackup } from './follow-calc.js';
 import { createSees, diagnose } from './node.js';
@@ -2449,6 +2450,7 @@ tools = createTools({
       { label: T`Buscar tx o bloque`, kbd: '/', run: () => $('q').focus() },
       !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, run: () => follow.open() },
       addrs && !kLock && { label: T`Direcciones`, note: addrs.note, keep: true, run: () => addrs.open() },
+      recap && !kLock && { label: T`Resumen`, note: recap.note, keep: true, run: () => recap.open() },
       { label: T`Revisar mi tx antes de enviarla`, note: T`PSBT o hex`, keep: true, run: openReview }].filter(Boolean) },
     { title: T`Compartir`, tab: 'acc', items: [
       { label: T`Imagen…`, note: T`PNG para redes`, run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen` } },
@@ -2496,6 +2498,9 @@ $('blk-img').onclick = () => shot.open('block');
 video = createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell: t => { $('sr').textContent = t; }, rest: () => $('tools-btn').focus({ preventScroll: true }), info: () => ({ height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
 // «Avisarme aunque cierre la app» (push.js): opcional, tx a tx; nada sale hasta que lo activas
 push = createPush({ store, demo, locked: kLock, onChange: () => { follow?.update(); avisos?.update(); tools?.refresh(); txv.onPush(); } });
+// «Resumen» (recap.js): lo que ya saben «Siguiendo» y «Direcciones», apuntado solo aquí (lb.log, fuera de la copia de seguridad); sin red
+const recap = demo ? null : createRecap({ tools, store, usd: () => usd, notify: () => watch?.notify, say: note, openTx: id => { tools.close(false); txv.open(id); }, name: a => addrs?.name(a) || '',
+  has: () => ({ txs: watch?.list.length || 0, addrs: addrs?.count || 0 }), openFollow: () => follow?.open(), openAddrs: () => addrs?.open(), onChange: () => tools.refresh() });
 // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
 watch = createWatch({
   src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,
@@ -2518,6 +2523,7 @@ watch = createWatch({
     if (document.hidden) { confUnseen++; updateTitle(); try { navigator.setAppBadge?.(confUnseen)?.catch?.(() => {}); } catch { /* sin insignia */ } }
   },
   onChange: () => { tools.refresh(); txv.onWatch(); push.sync(watch.list); follow?.update(); awake?.sync(); avisos?.update(); },
+  log: e => recap?.log(e),
 });
 push.sync(watch.list);
 push.refresh();
@@ -2576,6 +2582,7 @@ follow = createFollow({ tools, watch, push, openTx: id => txv.open(id), say: not
 let addrs = demo ? null : createAddrs({ tools, store, notify: watch.notify, save: saveFile, say: note, quiet: () => kiosk, onChange: () => tools.refresh(),
   server: () => (kLock ? null : { name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, pub: base === PUBLIC_API, backup: !!src.onBackup }),
   get: (path, o) => src.json(path, o.ms, 'json', o.max, src.primary, o.signal, 'main'),
+  log: (a, evs, past) => recap?.logAddr(a, evs, past),
   tip: () => chain[0]?.height ?? 0, openTx: id => { tools.close(false); txv.open(id); } });
 advisor = createAdvisor({
   tools, scene, fees: () => lastFees, usd: () => usd, proj: () => proj,
