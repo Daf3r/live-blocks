@@ -1044,6 +1044,9 @@ main.txl :is(#lbl-pool,#feed,#deep,#pool-empty),main.txr :is(#lbl-block,#blk-msg
 .txv-f a:hover{color:var(--or)}
 #txv-watch{padding:5px 11px;border:1px solid var(--or);border-radius:99px;color:var(--or);font-weight:700;font-size:11.5px;transition:background .15s,color .15s}
 #txv-watch:hover{background:rgba(247,147,26,.14)}
+#txv-bell{padding:4px 9px;border:1px solid var(--or);border-radius:99px;color:var(--or);font-size:13px;line-height:1.3;transition:background .15s}
+#txv-bell:hover{background:rgba(247,147,26,.14)}
+#txv-bell[aria-pressed="true"]{background:var(--or);color:var(--onor)}
 #txv-watch[aria-pressed="true"]{background:var(--or);color:var(--onor)}#txv-watch[aria-pressed="true"]:hover{background:var(--or2);color:var(--onor)}
 .txv-live{display:inline-flex;align-items:center;gap:6px}
 .txv-f{white-space:nowrap}

@@ -1967,6 +1967,7 @@ function queueSegs(skip, max) {
 // ---------- vista de transacción (panel propio, ver tx.js) ----------
 const txv = createTxView({
   src, scene, demo,
+  bell: { state: id => (push?.supported ? { on: push.has(id) } : null), open: () => follow?.open() },
   // a quién se le preguntaría en «Mirar más allá»: su nombre, si lo eligió quien mira, y si ahora responde el respaldo
   locked: () => kLock,
   // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor
@@ -2509,7 +2510,7 @@ push.sync(watch.list);
 push.refresh();
 // «Sonido y avisos»: el panel que lo prueba todo, y «Pantalla encendida» mientras esperas (avisos.js)
 awake = createAwake({ store, pending: () => watch.pending, onChange: () => avisos?.update() });
-avisos = createAvisos({ tools, sound, watch, awake, store, demo, push });
+avisos = createAvisos({ tools, sound, watch, awake, store, demo, push, openFollow: () => follow?.open() });
 awake.sync();
 // tocar una notificación de tx (sw.js) con la página abierta: se enseña esa tx
 navigator.serviceWorker?.addEventListener('message', ev => { const id = ev.data?.tx; if (typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) && !kLock) txv.open(id); });

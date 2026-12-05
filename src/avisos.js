@@ -36,7 +36,7 @@ export function createAwake({ store, pending, onChange }) {
 }
 
 // tools: el panel · sound (sound.js) · watch (watch.js) · awake (arriba) · store · demo · push (push.js)
-export function createAvisos({ tools, sound, watch, awake, store, demo, push }) {
+export function createAvisos({ tools, sound, watch, awake, store, demo, push, openFollow }) {
   let ui = null, open = false, laterT = 0;
   const p = here();
 
@@ -87,12 +87,14 @@ export function createAvisos({ tools, sound, watch, awake, store, demo, push }) 
       u.pme.onclick = () => showMe();
       u.pwipe = btn('fw-a', T`Borrar todo del servidor de avisos`, T`Borra tus txs del servidor de avisos y anula la suscripción de este navegador`);
       u.pwipe.onclick = () => wipePush();
+      u.pgo = btn('fw-a fw-go', T`Elegir la tx a avisar`, T`Abre «Siguiendo»: allí, en cada tx, está el interruptor «Avisarme aunque cierre la app»`);
+      u.pgo.onclick = () => openFollow?.();
       u.pr = el('p', 'av-r'); u.pr.setAttribute('role', 'status'); u.pr.hidden = true;
       const list = el('ul', 'av-pl');
       for (const line of push.privacy()) list.append(el('li', '', line));
       u.pdet = el('details', 'av-pd', null, el('summary', '', T`Qué sale y quién lo ve`), list);
       u.pdet.hidden = !push.supported;
-      u.root.append(el('section', 'tl-g av-push', null, el('h3', '', T`Con la app cerrada`), u.pst, el('div', 'fw-acts', null, u.pme, u.pwipe), u.pr, u.pdet,
+      u.root.append(el('section', 'tl-g av-push', null, el('h3', '', T`Con la app cerrada`), u.pst, el('div', 'fw-acts', null, u.pgo, u.pme, u.pwipe), u.pr, u.pdet,
         el('p', 'pf-n', T`Sin activarlo, tus txs no salen de tu navegador: el aviso solo llega mientras la app esté abierta.`)));
     }
     return u;
@@ -200,7 +202,8 @@ export function createAvisos({ tools, sound, watch, awake, store, demo, push }) 
         : !push.supported ? T`Este navegador no puede recibir avisos con la app cerrada.`
           : n ? T`✓ Activado en ${push.device} para ${n} ${n === 1 ? T`tx` : T`txs`}, a través de ${push.host}.`
             : push.active ? T`Activado en ${push.device}, sin txs pendientes.`
-              : T`Apagado. Se activa tx a tx: Siguiendo → «Avisarme aunque cierre la app». Hasta entonces no sale nada.`, n ? 'ok' : '');
+              : T`Aún no hay ninguna tx con aviso. Sigue una tx (☆ Seguir) y activa su 🔔 «Avisarme aunque cierre la app», o elígela con el botón de abajo. Hasta entonces no sale nada.`, n ? 'ok' : '');
+      ui.pgo.hidden = !push.supported || !openFollow;
       ui.pwipe.hidden = ui.pme.hidden = !push.supported || !push.active;
     }
     if (ui.wk) {

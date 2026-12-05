@@ -62,8 +62,11 @@ function coinbaseText(hex) {
   return txt ? txt.join(' ').trim().slice(0, 120) : '';
 }
 
-export function createTxView({ src, scene, demo, server, locked, onRate, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage, learn }) {
+export function createTxView({ src, scene, demo, server, locked, onRate, usd, proj, tip, viewing, findBlock, showBlock, onOpen, onClose, keyboard, shareUrl, watch, onImage, learn, bell }) {
   const $ = id => document.getElementById(id);
+  // 🔔 junto a «Seguir»: los avisos con la app cerrada (Web Push) se activan tx a tx en «Siguiendo»; este botón lleva allí
+  const bellBtn = document.createElement('button'); bellBtn.type = 'button'; bellBtn.id = 'txv-bell'; bellBtn.hidden = true; bellBtn.textContent = '🔔';
+  bellBtn.setAttribute('aria-label', T`Avisarme aunque cierre la app`);
   const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live'), watchBtn = $('txv-watch'), imgBtn = $('txv-img');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = document.querySelector('main'), flow = document.getElementById('flow');
@@ -288,6 +291,10 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     watchBtn.hidden = demo || !watch || !(c.phase === 'ok' && c.tx) || (st.confirmed && !on);
     watchBtn.setAttribute('aria-pressed', String(on));
     if (!watchBtn.t) watchBtn.textContent = on ? T`★ Siguiendo` : T`☆ Seguir`;
+    const bs = on && !watchBtn.hidden && bell ? bell.state(c.txid) : null;
+    if (!bellBtn.parentNode) watchBtn.after(bellBtn);
+    bellBtn.hidden = !bs; bellBtn.setAttribute('aria-pressed', String(!!bs?.on));
+    bellBtn.title = bs?.on ? T`Activado: te avisa aunque cierres la app. Toca para verlo o quitarlo` : T`Avisarme aunque cierre la app: lo activas tx a tx, en «Siguiendo»`;
     watchBtn.title = on ? T`Dejar de seguirla` : T`La marco con ★ en la escena y te aviso aquí cuando se confirme (se guarda solo en este navegador)`;
   }
 
@@ -845,6 +852,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (r === 'full') { watchBtn.textContent = T`Máximo 20: quita alguna`; watchBtn.t = setTimeout(() => { watchBtn.t = 0; if (cur) head(); }, 2200); return; }
     head();
   };
+  bellBtn.onclick = () => { if (cur) bell?.open(cur.txid); };
   idEl.onclick = () => {                            // el txid, abreviado o entero
     const full = idEl.getAttribute('aria-expanded') !== 'true';
     idEl.setAttribute('aria-expanded', String(full));
