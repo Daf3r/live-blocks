@@ -10,6 +10,7 @@ import { createAlerts } from './alerts.js';
 import { createTrend } from './trend.js';
 import { createPip } from './pip.js';
 import { createPulse } from './pulse.js';
+import { createBestHour } from './besthour-view.js';
 import { createWatch } from './watch.js';
 import { createFollow } from './follow.js';
 import { createLearn } from './learn.js';
@@ -2441,6 +2442,7 @@ tools = createTools({
       { label: T`Mempool en el tiempo`, note: '2 h · 24 h', keep: true, run: () => trend.open(), quick: { icon: 'trend', label: T`Mempool 24 h` } },
       { label: T`¿Cuánto pago?`, note: lastFees?.fastestFee > 0 ? T`ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open(), quick: { icon: 'fee' } },
       { label: T`Pulso de la red`, note: T`ritmo · halving`, keep: true, run: () => pulse.open() },
+      { label: T`¿Cuándo me conviene enviar?`, note: T`por día y hora`, keep: true, run: () => bestHour.open() },
       alerts && { label: T`Alertas`, note: [alerts.on && alerts.summary, spikeOn && T`pico`].filter(Boolean).join(' · ') || T`fee · pico de entrada`, keep: true, run: () => alerts.open() }].filter(Boolean) },
     { title: T`Transacciones`, tab: 'acc', items: [
       { label: T`Buscar tx o bloque`, kbd: '/', run: () => $('q').focus() },
@@ -2574,6 +2576,8 @@ advisor = createAdvisor({
 // Alertas de fee: locales, con las fees que ya llegan (la misma cifra que «Próximo bloque» arriba)
 trend = createTrend({ tools, src, demo });
 pulse = createPulse({ tools, src, demo, chain: () => chain, da: () => daInfo, meminfo: () => memInfo, fees: () => lastFees });
+// «¿Cuándo me conviene enviar?» (besthour-view.js): patrón de fees por día y hora; una consulta al abrirla
+const bestHour = createBestHour({ tools, src, demo, fees: () => lastFees, openAdvisor: () => advisor.open() });
 if (!demo) {                                             // en kiosco se callan: la pantalla es de todos
   alerts = createAlerts({ tools, store, note, extra: spikeRow, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh(), chime: away => sound.play('hito', { hidden: away }) });
   window.__alerts = alerts;                              // depuración (como __scene)
