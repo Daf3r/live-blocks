@@ -117,6 +117,13 @@ En el diario, una sola línea al arrancar: `relé de avisos en 127.0.0.1:8787 ·
 nodo mempool.polarzero.dev · origen https://live-blocks.polarzero.dev · sellado xxxx xxxx`. Después,
 solo si el nodo falla (sin identificadores) o no se puede guardar el estado. Ninguna línea por petición.
 
+**Si un aviso no llega** (diagnóstico, apagado por defecto): añade `Environment=LOG_PUSH=1` a la unidad,
+`sudo systemctl daemon-reload && sudo systemctl restart live-blocks-relay` y mira
+`journalctl -u live-blocks-relay -f`. Saldrá una línea por alta (`alta: apple · 1 tx …`), una por bloque con
+coincidencias y una por envío con el código del servicio push y su motivo (`aviso → apple: HTTP 403
+(BadJwtToken) · descartado`). Solo estado y conteos: nunca un txid, un endpoint, una clave ni una IP.
+Quítalo cuando termines (sin él el relé vuelve a no registrar nada).
+
 La unidad (`live-blocks-relay.service`): `node --max-old-space-size=48 --max-semi-space-size=2`,
 `MALLOC_ARENA_MAX=2`, `MemoryHigh=64M`, `MemoryMax=100M` (sin swap), `Nice=10`, `CPUQuota=30%`,
 usuario sin privilegios, `StateDirectory`, `NoNewPrivileges`, `ProtectSystem=strict`, `PrivateTmp`,

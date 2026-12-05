@@ -92,7 +92,7 @@ export async function fakePush({ vapidKey } = {}) {
     subs.set(id, { priv: ua.getPrivateKey(), keys });
     return { id, endpoint: `${push.url}/p/${id}`, keys };
   };
-  push.status = (id, code, headers = {}) => rules.set(id, { code, headers });
+  push.status = (id, code, headers = {}, text = '') => rules.set(id, { code, headers, text });
   const srv = http.createServer((req, res) => {
     push.raw++;
     active++; push.peak = Math.max(push.peak, active);
@@ -108,7 +108,7 @@ export async function fakePush({ vapidKey } = {}) {
       } catch (e) { entry.err = e.message; }
       got.push(entry);
       const r = rules.get(id) || { code: 201, headers: {} };
-      setTimeout(() => { active--; res.writeHead(r.code, r.headers); res.end(); }, 2);
+      setTimeout(() => { active--; res.writeHead(r.code, r.headers); res.end(r.text || ''); }, 2);
     });
   });
   push.url = await listen(srv);

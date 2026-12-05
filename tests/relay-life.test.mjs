@@ -278,6 +278,32 @@ test('429/5xx: reintenta con espera (y respeta Retry-After), con el aviso ya cif
   assert.equal(env.relay.stats().txids, 0);
 });
 
+test('LOG_PUSH: el diagnóstico dice estado y motivo, y no suelta ni un identificador', async t => {
+  const lines = [];
+  const env = await setup(t, { debug: true, log: m => lines.push(String(m)) });
+  const s = env.push.sub(), [tx] = pending(env);
+  await env.subscribe(s, tx);
+  env.push.status(s.id, 403, {}, '{"reason":"BadJwtToken"}');
+  env.node.mine([tx]);
+  await env.block();
+  env.clock.add(H); await env.relay.flush();
+  const all = lines.join('\n');
+  assert.match(all, /alta: otro · 1 tx/);
+  assert.match(all, /bloque \d+: 1 tx vigilada confirmada/);
+  assert.match(all, /HTTP 403 \(BadJwtToken\) · descartado/);
+  for (const secret of [tx, s.id, s.endpoint, s.keys.p256dh, s.keys.auth, env.push.url, '127.0.0.1']) assert.ok(!all.includes(secret), 'el diagnóstico no contiene ' + secret.slice(0, 12));
+  // apagado por defecto: sin la opción no sale nada de esto
+  const q = [];
+  const env2 = await setup(t, { log: m => q.push(String(m)) });
+  const s2 = env2.push.sub(), [tx2] = pending(env2);
+  await env2.subscribe(s2, tx2);
+  env2.push.status(s2.id, 403, {}, '{"reason":"BadJwtToken"}');
+  env2.node.mine([tx2]);
+  await env2.block();
+  env2.clock.add(H); await env2.relay.flush();
+  assert.deepEqual(q, []);
+});
+
 test('SSRF: el relé no sigue redirecciones del servicio push', async t => {
   let hit = 0;
   const trap = http.createServer((q, r) => { hit++; r.end(); });

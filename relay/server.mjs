@@ -107,7 +107,7 @@ export const DEFAULTS = {
   perMin: 30, globalPerMin: 1200, createsPerHour: 10, globalCreatesPerHour: 1000, maxNonces: 20000,
   tick: 5e3, tipEvery: 20e3, statusEvery: 60e3, statusBatch: 50,
   maxWalk: 450, sendConc: 8, nodeConc: 2, maxTries: 6, pushTtl: 12 * 3600,
-  ipHeader: 'cf-connecting-ip',
+  ipHeader: 'cf-connecting-ip', debug: false,
 };
 
 function limiter(n, max = 500) {
@@ -149,6 +149,10 @@ export function createRelay(options = {}) {
   const endpointCheck = o.endpointCheck || checkEndpoint;
   const lookup = o.lookup === undefined ? safeLookup : o.lookup || undefined;
   const log = o.log || (() => {});
+  // Registro de diagnóstico (LOG_PUSH=1, apagado por defecto): SOLO estado y conteos, para saber por qué un
+  // aviso no sale. Nunca un txid, un endpoint, una clave ni una IP: solo la clase de servicio (apple, google…).
+  const dbg = o.debug ? log : () => {};
+  const svcOf = ep => { try { const h = new URL(ep).hostname; return h.endsWith('push.apple.com') ? 'apple' : h === 'fcm.googleapis.com' ? 'google' : h.endsWith('push.services.mozilla.com') ? 'mozilla' : h.endsWith('notify.windows.com') ? 'windows' : 'otro'; } catch { return 'otro'; } };
   const nodeBase = String(o.mempool).replace(/\/+$/, '');
   if (!/^https?:\/\/[^/?#\s]+$/.test(nodeBase.replace(/\/api$/, ''))) throw new Error('MEMPOOL_URL no válida');
   const node = nodeBase.replace(/\/api$/, '');
@@ -419,6 +423,7 @@ export function createRelay(options = {}) {
         const found = await blockMatches(blk);
         const hold = blk.h <= reorgUntil;
         for (const [g, tx] of found) confirm(g, tx, blk.h, blk.hash, hold);
+        if (found.length) dbg(`bloque ${blk.h}: ${found.length} tx${found.length === 1 ? '' : 's'} vigilada${found.length === 1 ? '' : 's'} confirmada${found.length === 1 ? '' : 's'}${hold ? ' (retenidas por un posible reorg)' : ''}`);
         best.push({ h: blk.h, hash: blk.hash });
         if (best.length > 12) best = best.slice(-12);
         if (reorgUntil && blk.h > reorgUntil) reorgUntil = 0;
@@ -460,10 +465,14 @@ export function createRelay(options = {}) {
         headers: { TTL: String(o.pushTtl), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', 'Content-Length': body.length,
           Authorization: vapidAuth(vk, endpoint, { sub: o.subject, now: Date.now() }) },
       }, res => {
-        fin({ status: res.statusCode, retryAfter: res.headers['retry-after'] });
-        let n = 0;
-        res.on('data', c => { n += c.length; if (n > 65536) res.destroy(); });
+        const ok = res.statusCode >= 200 && res.statusCode < 300;
+        if (ok || !o.debug) fin({ status: res.statusCode, retryAfter: res.headers['retry-after'] });
+        let n = 0, txt = '';
+        res.on('data', c => { n += c.length; if (n > 65536) res.destroy(); else if (txt.length < 400) txt += c.toString('latin1'); });
         res.on('error', () => {});
+        // con el registro de diagnóstico, se espera al cuerpo para sacar el «reason» (solo letras, cortas)
+        const end = () => { let reason = ''; try { const m = /"reason"\s*:\s*"([A-Za-z0-9 ._-]{1,40})"/.exec(txt); reason = m ? m[1] : ''; } catch { /* sin motivo */ } fin({ status: res.statusCode, retryAfter: res.headers['retry-after'], reason }); };
+        res.on('end', end); res.on('close', end);
       });
       req.on('timeout', () => req.destroy(new Error('tiempo agotado')));
       req.on('error', () => fin({ status: 0 }));
@@ -476,6 +485,7 @@ export function createRelay(options = {}) {
     let r;
     try { r = await sendPush(s.e, v.m); } catch { r = { status: 0 }; }
     if (subs.get(hid) !== s || s.t.get(g) !== v) return;    // cambió mientras se enviaba
+    dbg(`aviso → ${svcOf(s.e)}: HTTP ${r.status}${r.reason ? ' (' + r.reason + ')' : ''}${r.status >= 200 && r.status < 300 ? ' · enviado' : r.status === 404 || r.status === 410 ? ' · suscripción anulada' : r.status === 429 || r.status >= 500 || r.status === 0 ? ` · se reintenta (${v.r + 1}/${o.maxTries})` : ' · descartado, sin arreglo'}`);
     if (r.status >= 200 && r.status < 300) { stats.pushOk++; drop(hid, g); }
     else if (r.status === 404 || r.status === 410) { stats.pushGone++; removeSub(hid); }      // la suscripción ya no existe
     else if (r.status === 429 || r.status >= 500 || r.status === 0) {                           // pasajero: se reintenta
@@ -640,6 +650,7 @@ export function createRelay(options = {}) {
     addIdx(g, hid); watched.add(g);
     if (!known || seq !== blockSeq || scanning) unchecked.set(g, tx);
     dirty();
+    dbg(`alta: ${svcOf(e)} · ${s.t.size} tx${s.t.size === 1 ? '' : 's'} en esa suscripción · ${subs.size} suscripciones, ${idx.size} txs vigiladas`);
     return { s: 200, n: s.t.size, ...(secret && { secret }) };
   }
   // Exactamente lo que el relé guarda de ti (y nada más): cuántas txs, cuándo caducan, cuándo se
@@ -817,7 +828,7 @@ export function fromEnv(env = process.env) {
     port: int('PORT', DEFAULTS.port, 1, 65535),
     stateDir: env.STATE_DIRECTORY?.split(':')[0] || env.RELAY_STATE || path.resolve('relay-state'),
     mempool, origins, subject,
-    devLocal: env.DEV_LOCALHOST === '1',
+    devLocal: env.DEV_LOCALHOST === '1', debug: env.LOG_PUSH === '1',
     maxSubs: int('MAX_SUBS', DEFAULTS.maxSubs, 1, 100000),
     maxTxids: int('MAX_TXIDS', DEFAULTS.maxTxids, 1, 200000),
     ttl: int('TTL_HOURS', 72, 1, 72) * 3600e3,
