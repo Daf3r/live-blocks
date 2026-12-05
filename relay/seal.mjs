@@ -33,7 +33,9 @@ export const showFp = fp => fp.match(/.{4}/g).join(' ');
 export function genSeal() {
   const e = crypto.createECDH('prime256v1');
   e.generateKeys();
-  return { pub: e.getPublicKey().toString('base64url'), priv: e.getPrivateKey().toString('base64url') };
+  // getPrivateKey() quita los ceros de la izquierda: 1 de cada 256 claves saldría con 31 bytes y sealKey la rechazaría
+  const d = e.getPrivateKey(), priv = d.length < 32 ? Buffer.concat([Buffer.alloc(32 - d.length), d]) : d;
+  return { pub: e.getPublicKey().toString('base64url'), priv: priv.toString('base64url') };
 }
 // { pub, priv } en base64url → lo que usa el relé. Comprueba que la pareja casa.
 export function sealKey({ pub, priv } = {}) {

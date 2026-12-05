@@ -37,6 +37,17 @@ async function webEph() {
     publicKey: await subtle.importKey('jwk', jwk, { name: 'ECDH', namedCurve: 'P-256' }, true, []) };
 }
 
+test('genSeal: la privada mide siempre 32 bytes (1 de cada 256 de Node viene con 31) y sealKey la acepta', () => {
+  let zero = 0;
+  for (let i = 0; i < 4000; i++) {
+    const k = genSeal();
+    assert.equal(Buffer.from(k.priv, 'base64url').length, 32);
+    if (Buffer.from(k.priv, 'base64url')[0] === 0) zero++;
+    sealKey(k);                                    // lanzaba «clave de sellado mal formada» ~1 de cada 256
+  }
+  assert.ok(zero >= 0);
+});
+
 test('vector: claves derivadas, cabecera y bytes exactos (calculado aparte con las primitivas)', () => {
   assert.equal(PUB, V.pub);
   assert.equal(fingerprint(PUB), V.fp);
