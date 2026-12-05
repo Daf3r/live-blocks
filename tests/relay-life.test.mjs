@@ -288,6 +288,7 @@ test('LOG_PUSH: el diagnóstico dice estado y motivo, y no suelta ni un identifi
   await env.block();
   env.clock.add(H); await env.relay.flush();
   const all = lines.join('\n');
+  assert.match(all, /op sub → 200/);
   assert.match(all, /alta: otro · 1 tx/);
   assert.match(all, /bloque \d+: 1 tx vigilada confirmada/);
   assert.match(all, /HTTP 403 \(BadJwtToken\) · descartado/);

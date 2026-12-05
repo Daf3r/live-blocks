@@ -704,21 +704,22 @@ export function createRelay(options = {}) {
     if (p === '/v1/key') return m === 'GET' ? send(200, { v: 1, seal: sealPubs, vapid: vk.publicKey }) : send(405, { error: 'method' });
     if (p !== '/v1/op') return send(404, { error: 'not_found' });
     if (m !== 'POST') return send(405, { error: 'method' });
-    if (!okOrg) return send(403, { error: 'origin' });               // solo desde la web
+    if (!okOrg) { dbg('petición rechazada: origen que no es la web'); return send(403, { error: 'origin' }); }   // solo desde la web
     if (!/^application\/octet-stream\b/i.test(req.headers['content-type'] || '')) return send(415, { error: 'type' });
     const body = await readBody(req, REQ_LEN);
     if (body == null) return send(413, { error: 'too_big' }, { Connection: 'close' });
     let env;
-    try { env = openRequest(body, ring); } catch (e) { return send(400, { error: e.code === 'KID' ? 'kid' : 'seal' }); }
+    try { env = openRequest(body, ring); } catch (e) { dbg(`petición rechazada: sobre ${e.code === 'KID' ? 'con una clave de sellado que no es la mía (la web lleva otra clave fijada)' : 'que no se puede abrir'}`); return send(400, { error: e.code === 'KID' ? 'kid' : 'seal' }); }
     const j = env.msg, reply = obj => send(200, env.reply(obj), { 'Content-Type': 'application/octet-stream' });
     if (j.v !== 1 || !Number.isInteger(j.t) || typeof j.n !== 'string' || !NONCE.test(j.n)) return reply({ s: 400, error: 'bad' });
     const now = Math.floor(clock() / 1000);
-    if (Math.abs(now - j.t) > o.skew) return reply({ s: 400, error: 'clock', now });
+    if (Math.abs(now - j.t) > o.skew) { dbg(`petición rechazada: reloj del dispositivo desfasado ${Math.abs(now - j.t)} s`); return reply({ s: 400, error: 'clock', now }); }
     const f = fresh(j.n, j.t);
     if (f === 'replay') return send(409, { error: 'replay' });       // sin sobre: a una repetición no se le responde nada nuevo
     if (f === 'busy') return send(503, { error: 'busy' }, { 'Retry-After': '60' });
     let out;
     try { out = await op(j, key); } catch { out = { s: 500, error: 'internal' }; }
+    dbg(`op ${typeof j.op === 'string' ? j.op.slice(0, 8) : '?'} → ${out.s}${out.error ? ' ' + out.error : ''}`);
     reply(out);
   }
 
