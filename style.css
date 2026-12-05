@@ -1371,8 +1371,8 @@ button.fam-q{cursor:pointer}button.fam-q:hover{transform:scale(1.2)}
 .prob h3{font:800 14px var(--sans);color:var(--fg)}
 .prob p{margin:6px auto 16px;max-width:34ch;font-size:12px;line-height:1.5;color:var(--dim);overflow-wrap:anywhere}
 .prob-a{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.txv .btn.ghost{color:var(--or);background:none;box-shadow:inset 0 0 0 1px rgba(247,147,26,.45)}
-.txv .btn.ghost:hover{background:rgba(247,147,26,.12)}
+.txv .btn.alt{color:var(--or);background:none;box-shadow:inset 0 0 0 1px rgba(247,147,26,.45)}
+.txv .btn.alt:hover{background:rgba(247,147,26,.12)}
 .prob.mini{margin:0;padding:16px 14px;border:1px dashed var(--line2);border-radius:12px}
 .txv-b>.late{animation:secIn .4s ease both}
 

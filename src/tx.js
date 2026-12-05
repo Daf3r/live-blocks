@@ -377,7 +377,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       h('h3', { text: title }), h('p', { text }),
       c.phase !== 'simgone' && h('div', { class: 'prob-a' },
         h('button', { type: 'button', class: 'btn', text: T`Reintentar`, onclick: () => retry(cur) }),
-        other && h('button', { type: 'button', class: 'btn ghost', text: T`Probar con ${alt}`, title: T`Pedirle esta transacción a ${alt}`, onclick: () => retry(cur, 'backup') })));
+        other && h('button', { type: 'button', class: 'btn alt', text: T`Probar con ${alt}`, title: T`Pedirle esta transacción a ${alt}`, onclick: () => retry(cur, 'backup') })));
   }
 
   const feeRate = tx => (tx.weight ? tx.fee / (tx.weight / 4) : 0);
