@@ -1,13 +1,17 @@
 // Formato de cifras y fechas compartido por la interfaz, en el idioma elegido (i18n.js): en español
-// «978.742» y «0,10»; en inglés «978,742» y «0.10».
+// y portugués «978.742» y «0,10»; en inglés «978,742» y «0.10»; en francés «978 742» y «0,10».
 // useGrouping 'always': en español «1.128», no «1128» (por defecto no agrupa los números de 4 cifras)
 import { T, getLang, onLang } from './i18n.js';
-const NUM = { es: 'es', en: 'en-US' }, DATE = { es: 'es', en: 'en-GB' };       // fechas en inglés: «3 Dec, 14:05», con reloj de 24 h
-let loc = NUM[getLang()], cur = new Intl.NumberFormat(loc, { useGrouping: 'always' }), fixers = [];
+// fechas en inglés: «3 Dec, 14:05», con reloj de 24 h; portugués con el formato de Brasil
+const NUM = { es: 'es', en: 'en-US', pt: 'pt-BR', fr: 'fr' }, DATE = { es: 'es', en: 'en-GB', pt: 'pt-BR', fr: 'fr' };
+export const numLocale = () => NUM[getLang()] || 'es';
+export const dateLocale = () => DATE[getLang()] || 'es';
+let loc = numLocale(), cur = new Intl.NumberFormat(loc, { useGrouping: 'always' }), fixers = [];
 export const nf = { format: v => cur.format(v) };
 export const fix = (v, d) => (fixers[d] ||= new Intl.NumberFormat(loc, { useGrouping: 'always', minimumFractionDigits: d, maximumFractionDigits: d })).format(v);
 // Quita los ceros de cola de un decimal ya formateado («3,1250» → «3,125»; «2,0» → «2»), con la coma o el punto del idioma.
-export const dec = () => (getLang() === 'es' ? ',' : '.');                    // el separador decimal del idioma
+const DEC = { en: '.' };
+export const dec = () => DEC[getLang()] || ',';                            // el separador decimal del idioma
 export const trim0 = s => (s.includes(dec()) ? s.replace(/0+$/, '').replace(/[.,]$/, '') : s);
 export const numStr = v => String(v).replace('.', dec());                  // un número de JS, con el decimal del idioma
 export const fmtRate = r => (r == null || !isFinite(r) ? '—' : r < 1 ? fix(r, 2) : r < 10 ? fix(r, 1) : nf.format(Math.round(r)));
@@ -28,11 +32,11 @@ export const clock = ts => { const s = Math.max(0, Math.floor(Date.now() / 1000 
 let utc = false;
 export const setUtc = on => { utc = !!on; };
 export const isUtc = () => utc;
-const mk = o => [new Intl.DateTimeFormat(DATE[getLang()], o), new Intl.DateTimeFormat(DATE[getLang()], { ...o, timeZone: 'UTC' })];
+const mk = o => [new Intl.DateTimeFormat(dateLocale(), o), new Intl.DateTimeFormat(dateLocale(), { ...o, timeZone: 'UTC' })];
 const build = () => ({ date: mk({ dateStyle: 'medium', timeStyle: 'short' }), short: mk({ day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), day: mk({ dateStyle: 'medium' }),
   dm: mk({ day: 'numeric', month: 'short' }), hm: mk({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) });
 let F = build();
-onLang(() => { loc = NUM[getLang()]; cur = new Intl.NumberFormat(loc, { useGrouping: 'always' }); fixers = []; F = build(); });
+onLang(() => { loc = numLocale(); cur = new Intl.NumberFormat(loc, { useGrouping: 'always' }); fixers = []; F = build(); });
 const fmt = (k, d, tag = true) => F[k][utc ? 1 : 0].format(d) + (utc && tag ? ' UTC' : '');
 export const fmtDate = ts => fmt('date', new Date(ts * 1000));
 export const fmtShort = ts => fmt('short', new Date(ts * 1000));            // «3 dic, 14:05»
