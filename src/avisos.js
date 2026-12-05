@@ -13,6 +13,7 @@ import { pingRunner } from './pushcard.js';
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const btn = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; return b; };
 const say = (n, text, kind) => { n.textContent = text; n.dataset.k = kind || ''; n.hidden = !text; };
+const VOLS = ['low', 'normal', 'high'];                       // el volumen de sound.js (lb.vol)
 
 // Wake Lock: solo con la página a la vista (el navegador la suelta al ocultarla) y solo si hay una tx esperando.
 export function createAwake({ store, pending, onChange }) {
@@ -55,9 +56,22 @@ export function createAvisos({ tools, sound, watch, awake, store, demo, push, op
     u.snd = seg(T`Sonido`, [{ label: T`No`, run: () => { sound.set(false); say(u.sr, ''); update(); } },
       { label: T`Sí`, run: () => testSound(true) }]);
     u.sst = el('p', 'av-st'); u.sst.setAttribute('aria-live', 'polite');
-    u.stest = btn('fw-a', T`Probar sonido`, T`Suena la campana del bloque y se mide si llega señal a la salida de audio`); u.stest.onclick = () => testSound(false);
+    // volumen (lb.vol) para todos los avisos; al cambiarlo suena la prueba con el nuevo
+    u.vol = seg(T`Volumen`, [T`Bajo`, T`Normal`, T`Alto`].map((label, i) => ({ label, run: () => { sound.setVol(VOLS[i]); update(); listen('test'); } })));
+    // «Escuchar»: cada aviso, a voluntad (también con el sonido apagado: es tu toque). [tipo, botón, nombre, qué es]
+    u.ls = el('div', 'av-ls', null, el('span', 'av-lt', T`Escuchar`));
+    u.ls.setAttribute('role', 'group'); u.ls.setAttribute('aria-label', T`Escuchar cada aviso`);
+    for (const [kind, label, name, what] of [
+      ['block', T`Bloque`, T`Escuchar: bloque minado`, T`Una campanada grave: se ha minado un bloque`],
+      ['conf', T`Tu tx`, T`Escuchar: tu tx confirmada`, T`Un arpegio que sube y brilla: se ha confirmado una tx que sigues`],
+      ['hito', T`Hito`, T`Escuchar: hito`, T`Dos notas de madera: un bloque con algo especial o una alerta de fee`],
+      ['comet', T`Cometa`, T`Escuchar: cometa`, T`Un destello muy suave: entra una tx enorme o que paga muchísimo`],
+    ]) {
+      const b = btn('fw-a', label, what); b.setAttribute('aria-label', name); b.onclick = () => listen(kind); u.ls.append(b);
+    }
+    u.stest = btn('fw-a', T`Probar sonido`, T`Suena una campanada corta, al volumen elegido, y se mide si llega señal a la salida de audio`); u.stest.onclick = () => testSound(false);
     u.sr = el('p', 'av-r'); u.sr.setAttribute('role', 'status'); u.sr.hidden = true;
-    const sec1 = el('section', 'tl-g', null, el('h3', '', T`Sonido`), u.snd.row, u.sst, el('div', 'fw-acts', null, u.stest), u.sr);
+    const sec1 = el('section', 'tl-g', null, el('h3', '', T`Sonido`), u.snd.row, u.sst, u.vol.row, u.ls, el('div', 'fw-acts', null, u.stest), u.sr);
     if (sound.canRing) {
       u.ring = seg(T`Con el iPhone en silencio`, [{ label: T`Calla`, run: () => { sound.setRing(false); update(); } }, { label: T`Suena`, run: () => { sound.setRing(true); testSound(false); } }]);
       sec1.append(u.ring.row, el('p', 'pf-n', T`El interruptor de silencio (o el botón de Acción) calla el sonido de las webs. Con «Suena», Live·Blocks suena igual, como un vídeo, y puede pausar la música de otras apps mientras está abierta.`));
@@ -143,10 +157,21 @@ export function createAvisos({ tools, sound, watch, awake, store, demo, push, op
     if (!r) return;
     const where = ios ? T` Si no lo has oído: quita el silencio del iPhone y sube el volumen.` : T` Si no lo has oído: sube el volumen del equipo y mira que la pestaña no esté silenciada.`;
     if (r.ok) say(ui.sr, (r.db != null ? T`✓ Ha sonado: la señal llega a la salida de audio (${String(r.db).replace('-', '−')} dB).` : T`✓ Ha sonado.`) + where, 'ok');
-    else if (r.why === 'blocked') say(ui.sr, T`✗ El navegador no ha dejado sonar (estado: ${r.state}). Toca la página y vuelve a probar; si sigue así, recarga.`, 'ko');
+    else failed(r);
+  }
+  function failed(r) {
+    if (r.why === 'blocked') say(ui.sr, T`✗ El navegador no ha dejado sonar (estado: ${r.state}). Toca la página y vuelve a probar; si sigue así, recarga.`, 'ko');
     else if (r.why === 'silent') say(ui.sr, T`✗ El audio está en marcha pero no llega señal a la salida. Recarga la página y vuelve a probar.`, 'ko');
     else if (r.why === 'unsupported') say(ui.sr, T`Este navegador no tiene audio web.`, 'ko');
     else say(ui.sr, '');
+  }
+  // un aviso concreto («Escuchar» o al cambiar el volumen): solo dice algo si no ha podido sonar
+  async function listen(kind) {
+    if (!ui) return;
+    const r = await sound.preview(kind);
+    if (!ui) return;
+    if (r.ok) { if (ui.sr.dataset.k === 'ko') say(ui.sr, ''); } else failed(r);
+    update();
   }
 
   // resultado de show() → una frase
@@ -192,7 +217,8 @@ export function createAvisos({ tools, sound, watch, awake, store, demo, push, op
     say(ui.sst, { ready: T`✓ Listo: suena con la página a la vista (y el aviso de tu tx, también detrás de otras pestañas en el ordenador).`,
       blocked: T`En espera: el navegador no deja sonar hasta que tocas la página. Toca «Probar sonido».`,
       off: T`Apagado: ni bloques ni avisos suenan.`, unsupported: T`Este navegador no tiene audio web.` }[st] || '', st === 'ready' ? 'ok' : st === 'blocked' ? 'ko' : '');
-    ui.stest.hidden = st === 'unsupported';
+    ui.stest.hidden = ui.vol.row.hidden = ui.ls.hidden = st === 'unsupported';
+    press(ui.vol, VOLS.indexOf(sound.vol));
     if (ui.ring) press(ui.ring, sound.ring ? 1 : 0);
     if (ui.nf) {
       const n = watch.notify, pm = n.perm;
