@@ -2466,6 +2466,7 @@ tools = createTools({
       ...prefItems().map(it => ({ ...it, deep: true })),
       { label: T`Servidores`, note: demo ? 'demo' : host, run: () => $('settings').click() },
       { label: T`Cómo leerlo`, kbd: '?', run: () => showGuide(true) },
+      { label: T`Recargar la app`, note: 'v' + VERSION, run: () => location.reload() },      // la PWA de iPhone no tiene gesto de recarga
       hasKeys.matches && { label: T`Atajos de teclado`, keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) },
       { label: T`Copiar diagnóstico`, note: T`sin datos personales`, deep: true, run: copyDiag },
       installEv && !kLock && { label: T`Instalar app`, note: T`en tu equipo`, deep: true, run: installApp },      // en Preferencias (y en el filtro)

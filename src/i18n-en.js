@@ -1641,6 +1641,7 @@ export default {
   'Activado en {}, sin txs pendientes.': 'Enabled on {0}, with no pending txs.',
   'Aún no hay ninguna tx con aviso. Sigue una tx (☆ Seguir) y activa su 🔔 «Avisarme aunque cierre la app», o elígela con el botón de abajo. Hasta entonces no sale nada.': 'No tx has an alert yet. Follow a tx (☆ Follow) and turn on its 🔔 “Alert me even if I close the app”, or pick it with the button below. Until then nothing leaves.',
   'Elegir la tx a avisar': 'Choose the tx to alert',
+  'Recargar la app': 'Reload the app',
   'Abre «Siguiendo»: allí, en cada tx, está el interruptor «Avisarme aunque cierre la app»': 'Opens “Following”: each tx there has the “Alert me even if I close the app” switch',
   'Activado: te avisa aunque cierres la app. Toca para verlo o quitarlo': 'On: it alerts you even if you close the app. Tap to see or remove it',
   'Avisarme aunque cierre la app: lo activas tx a tx, en «Siguiendo»': 'Alert me even if I close the app: you turn it on tx by tx, in “Following”',
