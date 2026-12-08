@@ -1,19 +1,25 @@
-// «Sonido y avisos» (Herramientas → Ajustes): todo lo que hace que te enteres de algo, en un panel, con
-// botones que lo prueban de verdad y dicen qué ha pasado (¿sonó? ¿salió la notificación? ¿llegó con la
-// pantalla bloqueada?). Y el aviso con la app cerrada (push.js): opcional, tx a tx, con lo que sale
-// dicho claro y un botón que lo borra todo, también del servidor de avisos.
+// «Sonido» y «Avisos» de Ajustes (main.js): el sonido con sus pruebas, y UN control para todos los avisos.
+// «Avisos» tiene tres niveles y una sola manera de decirlo en toda la app:
+//   Apagados · Con la app abierta · También cerrada
+// No guarda nada nuevo; es otra forma de leer lo que ya había:
+//   Apagados            → sin lb.notify ni lb.pauto, y ninguna tx en el servidor de avisos
+//   Con la app abierta  → lb.notify (la notificación local de watch.js), sin lb.pauto
+//   También cerrada     → lb.notify + lb.pauto: cada tx que sigues se activa en el servidor de avisos (push.js)
+// La 🔔 de cada tx sigue siendo la excepción tx a tx. La primera vez, «También cerrada» enseña qué sale y
+// espera tu «Activar»; después, un toque basta.
 // Más «Pantalla encendida» (lb.wake): mientras sigues una tx que espera y miras la página, la pantalla
 // no se apaga sola (Screen Wake Lock); así el móvil no congela la página. Apagado por defecto: gasta batería.
 import { T } from './i18n.js';
-import { askPermission, show, permHelp, installHelp, needsInstall, perm, here, reach, osHint, ios } from './notify.js';
-import { fmtHM, fmtShort } from './format.js';
+import { show, permHelp, installHelp, needsInstall, perm, here, noNotify, osHint, ios } from './notify.js';
+import { fmtShort } from './format.js';
 import { whyText, showFp } from './push.js';
-import { pingRunner } from './pushcard.js';
+import { pingRunner, consentBits, privacyShort, busyText } from './pushcard.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const btn = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; return b; };
-const say = (n, text, kind) => { n.textContent = text; n.dataset.k = kind || ''; n.hidden = !text; };
+const say = (n, text, kind) => { if (n.textContent !== text) n.textContent = text; n.dataset.k = kind || ''; n.hidden = !text; };
 const VOLS = ['low', 'normal', 'high'];                       // el volumen de sound.js (lb.vol)
+const LEVELS = ['off', 'open', 'closed'];
 // los estilos de sound.js (lb.snd): [id, botón, qué es]
 const STYLES = () => [
   ['classic', T`Clásico`, T`El de siempre: campana para el bloque, cristal para tu tx y madera para los hitos`],
@@ -44,10 +50,11 @@ export function createAwake({ store, pending, onChange }) {
   };
 }
 
-// tools: el panel · sound (sound.js) · watch (watch.js) · awake (arriba) · store · demo · push (push.js)
-export function createAvisos({ tools, sound, watch, awake, store, demo, push, openFollow }) {
-  let ui = null, open = false, laterT = 0;
-  const p = here();
+// sound (sound.js) · watch (watch.js) · awake (arriba) · demo · push (push.js)
+export function createAvisos({ sound, watch, awake, demo, push }) {
+  const p = here(), mobile = p === 'ios-app' || p === 'android' || p === 'mobile';
+  const live = new Set();                                         // lo que hay pintado ahora: cada uno, con su paint()
+  let busy = '', msg = null, asking = false;                      // nivel que se está aplicando · { text, kind } de lo último · consentimiento a la vista
 
   function seg(label, opts) {
     const row = el('div', 'tl-i tl-seg'), s = el('span', 'sgc');
@@ -56,239 +63,241 @@ export function createAvisos({ tools, sound, watch, awake, store, demo, push, op
     row.append(el('span', 'tl-l', label), s);
     return { row, bs };
   }
+  const press = (s, k) => s.bs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
+  // lo que ya no está en la página se olvida (tras haber estado: recién creado aún no se ha colgado)
+  function update() { for (const u of [...live]) { if (u.root.isConnected) { u.seen = true; u.paint(); } else if (u.seen) live.delete(u); else u.paint(); } }
+  const track = u => { live.add(u); u.paint(); return u; };
 
-  function build() {
+  // ---------- el nivel ----------
+  const can = !demo;
+  const level = () => (!can || perm() === 'unsupported' ? 'off' : push?.auto ? 'closed' : watch.notify.want ? 'open' : 'off');
+  const waiting = () => watch.list.filter(w => !w.c && w.st !== 'gone').map(w => w.id);
+  // Quitar del servidor de avisos lo que hubiera: tx a tx (así se conserva que ya aceptaste qué sale); si
+  // no responde, se anula la suscripción entera (push.wipe): ya no puede llegar nada.
+  async function dropPush() {
+    if (!push?.active) return;
+    for (const id of watch.list.map(w => w.id).filter(id => push.has(id))) { const r = await push.off(id); if (!r.ok) break; }
+    if (push.active) await push.wipe(4000);
+  }
+  // Cambiar de nivel, con tu toque. ok = ya viste qué sale y pulsaste «Activar».
+  async function setLevel(lv, ok = false) {
+    if (!can || busy || !LEVELS.includes(lv) || (lv !== 'off' && perm() === 'unsupported')) return;
+    msg = null;
+    if (lv === 'closed') {
+      if (!push?.supported) return;
+      if (!ok && !push.consented && !push.auto && !push.active) { asking = true; update(); return; }   // la primera vez: antes, qué sale
+      asking = false; busy = lv; update();
+      const ids = waiting().filter(id => !push.has(id));
+      if (ids.length) {
+        watch.notify.set(true, false);                            // la intención; el permiso lo pide push.on, en este mismo gesto
+        const r = await push.on(ids[0]);
+        if (!r.ok && r.why !== 'conf') msg = { text: push.whyText(r), kind: 'ko' };
+        if (perm() === 'granted' && !['unsupported', 'sw', 'subscribe', 'gesture'].includes(r.why)) {
+          push.setAuto(true);
+          for (const id of ids.slice(1)) { const q = await push.on(id); if (!q.ok && q.why !== 'conf') { msg = { text: push.whyText(q), kind: 'ko' }; break; } }
+        }
+      } else if (await watch.notify.set(true)) push.setAuto(true);  // sin txs esperando: el permiso, con este toque
+    } else {
+      asking = false; busy = lv; update();
+      if (lv === 'open') await watch.notify.set(true); else watch.notify.set(false);
+      push?.setAuto(false);
+      await dropPush();
+    }
+    busy = ''; update();
+  }
+
+  // El control: «Avisos» y sus tres opciones; debajo, una línea (solo si hay algo que decir o que arreglar)
+  // y «Probar». El mismo en Ajustes y en «Siguiendo».
+  function control() {
+    const root = el('div', 'nv'), s = el('span', 'sgc nv-s'), thumb = el('i', 'nv-th');
+    root.setAttribute('role', 'group'); root.setAttribute('aria-label', T`Avisos`);
+    thumb.setAttribute('aria-hidden', 'true'); s.append(thumb);
+    const bs = [T`Apagados`, T`Con la app abierta`, T`También cerrada`].map((name, i) => { const b = btn('', name); b.onclick = () => setLevel(LEVELS[i]); s.append(b); return b; });
+    const st = el('p', 'nv-st'); st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
+    const ask = el('div', 'nv-c'); ask.hidden = true;
+    const test = btn('fw-a nv-t', T`Probar`), res = el('p', 'nv-st nv-r'); res.setAttribute('role', 'status'); res.hidden = true;
+    const ping = push ? pingRunner(push, (t, k) => say(res, t, k)) : null;
+    test.onclick = async () => {
+      if (level() === 'closed' && push.count) { ping.run(); return; }      // la de verdad: servidor de avisos → servicio push → aquí
+      say(res, T`Probando…`);
+      const r = await show(T`Prueba de Live·Blocks`, { body: T`Así llegará cuando se confirme tu transacción.`, tag: 'lb-test', renotify: true });
+      say(res, r.ok ? T`✓ Enviada.` + ' ' + osHint(p) : r.why === 'denied' || r.why === 'default' ? permHelp(r.why) : T`✗ El navegador no la ha mostrado.` + ' ' + osHint(p), r.ok ? 'ok' : 'ko');
+    };
+    root.append(el('span', 'nv-l', T`Avisos`), s, ask, st, el('div', 'nv-a', null, test), res);
+    let shown = false;
+    function paint() {
+      root.hidden = !can; if (!can) return;
+      const lv = level(), k = LEVELS.indexOf(busy || lv), pm = watch.notify.perm, n = push?.count || 0;
+      s.style.setProperty('--i', String(k)); root.dataset.lv = LEVELS[k];
+      bs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
+      root.setAttribute('aria-busy', String(!!busy));
+      // sin notificaciones aquí (iPhone en Safari: hace falta instalar la app), solo cabe «Apagados»
+      const none = pm === 'unsupported';
+      bs[1].disabled = none; bs[2].disabled = none || !push?.supported;
+      bs[2].title = !none && !push?.supported ? T`Este navegador no puede avisar con la app cerrada.` : '';
+      // el consentimiento de la primera vez: qué sale, y «Activar»
+      if (asking && !shown) {
+        const go = btn('fw-a fw-go', T`Activar`), no = btn('fw-a', T`Cancelar`);
+        go.onclick = () => setLevel('closed', true);
+        no.onclick = () => { asking = false; update(); bs[2].focus(); };
+        ask.replaceChildren(...consentBits(push, true), el('div', 'fw-acts', null, go, no));
+        ask.hidden = false; shown = true;
+        if (root.isConnected) { go.focus({ preventScroll: true }); ask.scrollIntoView?.({ block: 'nearest' }); }
+      } else if (!asking && shown) { ask.hidden = true; ask.replaceChildren(); shown = false; }
+      const failed = lv === 'closed' && !busy ? waiting().map(id => push.last(id)).find(Boolean) : null;
+      const x = push?.soonest, until = x ? ' ' + T`Caduca el ${fmtShort(Math.floor(x / 1000))}.` : '';
+      const [text, kind] = busy ? [busy === 'closed' ? busyText(push, waiting().find(id => push.busy(id)) || '') : T`Guardando…`, '']
+        : msg ? [msg.text, msg.kind]
+          : none ? [needsInstall() ? installHelp() : noNotify(), '']
+            : lv !== 'off' && pm !== 'granted' ? [permHelp(pm), 'ko']
+              : push?.blocked ? [push.whyText({ why: 'denied' }), 'ko']
+                : failed ? [push.whyText(failed), 'ko']
+                  : lv === 'closed' ? [n === 1 ? T`✓ 1 tx con aviso.` + until : n ? T`✓ ${n} txs con aviso.` + until : T`Se activa sola al seguir una tx.`, n ? 'ok' : '']
+                    : n ? [n === 1 ? T`🔔 1 tx avisa también con la app cerrada.` : T`🔔 ${n} txs avisan también con la app cerrada.`, '']
+                      : lv === 'open' && mobile && push?.supported ? [T`Con la pantalla bloqueada puede no llegar.`, ''] : ['', ''];
+      say(st, text, kind);
+      test.hidden = lv === 'off' || pm !== 'granted' || !!busy;
+      if (test.hidden && !res.hidden) { ping?.stop(); say(res, ''); }
+    }
+    return track({ root, paint });
+  }
+
+  // ---------- Ajustes → Sonido ----------
+  function soundSection() {
     const u = { root: el('div', 'pf av') };
-    // --- sonido
     u.snd = seg(T`Sonido`, [{ label: T`No`, run: () => { sound.set(false); say(u.sr, ''); update(); } },
       { label: T`Sí`, run: () => testSound(true) }]);
     u.sst = el('p', 'av-st'); u.sst.setAttribute('aria-live', 'polite');
-    // volumen (lb.vol) para todos los avisos; al cambiarlo suena la prueba con el nuevo
+    // volumen (lb.vol) para todos los sonidos; al cambiarlo suena la prueba con el nuevo
     u.vol = seg(T`Volumen`, [T`Bajo`, T`Normal`, T`Alto`].map((label, i) => ({ label, run: () => { sound.setVol(VOLS[i]); update(); listen('test'); } })));
-    // estilo (lb.snd): qué instrumento y qué música llevan los avisos; al elegirlo suena su bloque
+    // estilo (lb.snd): qué instrumento y qué música llevan; al elegirlo suena su bloque
     u.styles = STYLES();
     u.sty = seg(T`Estilo`, u.styles.map(([id, label]) => ({ label, run: () => { sound.setStyle(id); update(); listen('block'); } })));
     u.sty.bs.forEach((b, i) => { b.title = u.styles[i][2]; });
     u.sty.row.classList.add('av-sty');
-    // «Escuchar»: cada aviso, a voluntad (también con el sonido apagado: es tu toque). [tipo, botón, nombre, qué es]
+    // «Escuchar»: cada sonido, a voluntad (también con el sonido apagado: es tu toque). [tipo, botón, nombre, qué es]
     u.ls = el('div', 'av-ls', null, el('span', 'av-lt', T`Escuchar`));
-    u.ls.setAttribute('role', 'group'); u.ls.setAttribute('aria-label', T`Escuchar cada aviso`);
+    u.ls.setAttribute('role', 'group'); u.ls.setAttribute('aria-label', T`Escuchar cada sonido`);
     for (const [kind, label, name, what] of [
-      ['block', T`Bloque`, T`Escuchar: bloque minado`, T`El aviso principal: se ha minado un bloque`],
+      ['block', T`Bloque`, T`Escuchar: bloque minado`, T`El principal: se ha minado un bloque`],
       ['conf', T`Tu tx`, T`Escuchar: tu tx confirmada`, T`Se ha confirmado una tx que sigues`],
-      ['hito', T`Hito`, T`Escuchar: hito`, T`Breve: un bloque con algo especial o una alerta de fee`],
+      ['hito', T`Hito`, T`Escuchar: hito`, T`Breve: un bloque con algo especial o un aviso de comisión`],
       ['comet', T`Cometa`, T`Escuchar: cometa`, T`Muy suave: entra una tx enorme o que paga muchísimo`],
     ]) {
       const b = btn('fw-a', label, what); b.setAttribute('aria-label', name); b.onclick = () => listen(kind); u.ls.append(b);
     }
-    u.stest = btn('fw-a', T`Probar sonido`, T`Suena un aviso corto, con el estilo y el volumen elegidos, y se mide si llega señal a la salida de audio`); u.stest.onclick = () => testSound(false);
+    u.stest = btn('fw-a', T`Probar sonido`, T`Suena con el estilo y el volumen elegidos, y se mide si llega señal a la salida de audio`); u.stest.onclick = () => testSound(false);
     u.sr = el('p', 'av-r'); u.sr.setAttribute('role', 'status'); u.sr.hidden = true;
-    u.sact = el('div', 'fw-acts', null, u.stest);
     // apagado, lo demás queda plegado a un toque (se puede escuchar sin encenderlo); encendido, a la vista
-    u.smore = el('details', 'av-sm', null, el('summary', '', T`Estilo, volumen y prueba`), u.sty.row, u.vol.row, u.ls, u.sact, u.sr);
-    const sec1 = el('section', 'tl-g', null, el('h3', '', T`Sonido`), u.snd.row, u.sst, u.smore);
+    u.smore = el('details', 'av-sm', null, el('summary', '', T`Estilo, volumen y prueba`), u.sty.row, u.vol.row, u.ls, el('div', 'fw-acts', null, u.stest), u.sr);
+    u.root.append(u.snd.row, u.sst, u.smore);
     if (sound.canRing) {
       u.ring = seg(T`Con el iPhone en silencio`, [{ label: T`Calla`, run: () => { sound.setRing(false); update(); } }, { label: T`Suena`, run: () => { sound.setRing(true); testSound(false); } }]);
-      u.ringN = el('p', 'pf-n', T`Con «Suena» se oye aunque el iPhone esté en silencio; puede pausar la música de otras apps.`);
-      u.smore.append(u.ring.row, u.ringN);
+      u.smore.append(u.ring.row, el('p', 'pf-n', T`Con «Suena» se oye aunque el iPhone esté en silencio; puede pausar la música de otras apps.`));
     }
-    u.root.append(sec1);
-    // --- notificaciones de las txs que sigues
-    if (!demo && watch.notify.supported) {
-      u.nf = seg(T`Avisar al confirmarse`, [{ label: T`No`, run: async () => { await watch.notify.set(false); say(u.nr, ''); update(); } },
-        { label: T`Sí`, run: async () => { await watch.notify.set(true); update(); } }]);
-      u.nst = el('p', 'av-st'); u.nst.setAttribute('aria-live', 'polite');
-      u.ntest = btn('fw-a', T`Probar notificación`, T`Una notificación de prueba, ahora`); u.ntest.onclick = () => testNotify();
-      u.nlater = btn('fw-a', T`Probar en 10 s`, T`Pulsa y bloquea la pantalla o cambia de app: así se ve si llega cuando no miras`); u.nlater.onclick = () => testLater();
-      u.nr = el('p', 'av-r'); u.nr.setAttribute('role', 'status'); u.nr.hidden = true;
-      u.nact = el('div', 'fw-acts', null, u.ntest, u.nlater);
-      // lo que se puede esperar en este sistema: a un toque
-      u.nhow = el('details', 'av-pd', null, el('summary', '', T`¿Cuándo llega?`), el('p', '', reach(p, !!push?.supported)));
-      u.root.append(el('section', 'tl-g', null, el('h3', '', T`Notificaciones`), u.nf.row, u.nst, u.nact, u.nr, u.nhow));
+    async function testSound(turnOn) {
+      say(u.sr, T`Probando…`);
+      const r = turnOn || !sound.on ? await sound.set(true) : await sound.test();
+      update();
+      if (!r) return;
+      const where = ios ? T` ¿No lo oyes? Quita el silencio del iPhone y sube el volumen.` : T` ¿No lo oyes? Sube el volumen y mira que la pestaña no esté silenciada.`;
+      if (r.ok) say(u.sr, (r.db != null ? T`✓ Ha sonado (${String(r.db).replace('-', '−')} dB).` : T`✓ Ha sonado.`) + where, 'ok');
+      else failed(r);
     }
-    // --- mantener la pantalla encendida
+    function failed(r) {
+      if (r.why === 'blocked') say(u.sr, T`✗ El navegador no ha dejado sonar (estado: ${r.state}). Toca la página y vuelve a probar; si sigue así, recarga.`, 'ko');
+      else if (r.why === 'silent') say(u.sr, T`✗ El audio está en marcha pero no llega señal a la salida. Recarga la página y vuelve a probar.`, 'ko');
+      else if (r.why === 'unsupported') say(u.sr, T`Este navegador no tiene audio web.`, 'ko');
+      else say(u.sr, '');
+    }
+    // un sonido concreto («Escuchar» o al cambiar el volumen): solo dice algo si no ha podido sonar
+    async function listen(kind) {
+      const r = await sound.preview(kind);
+      if (r.ok) { if (u.sr.dataset.k === 'ko') say(u.sr, ''); } else failed(r);
+      update();
+    }
+    u.paint = () => {
+      const st = sound.status();
+      press(u.snd, sound.on ? 1 : 0);
+      // el interruptor ya dice si está encendido: aquí solo lo que pide hacer algo
+      say(u.sst, { blocked: T`El navegador espera un toque: pulsa «Probar sonido».`, unsupported: T`Este navegador no tiene audio web.` }[st] || '', st === 'blocked' ? 'ko' : '');
+      // apagado, estilo, volumen y pruebas se pliegan; al encenderlo se abren solos
+      u.smore.hidden = st === 'unsupported';
+      u.smore.classList.toggle('on', sound.on);
+      if (u.wasOn !== sound.on) { u.smore.open = sound.on; u.wasOn = sound.on; }
+      press(u.sty, u.styles.findIndex(x => x[0] === sound.style));
+      press(u.vol, VOLS.indexOf(sound.vol));
+      if (u.ring) press(u.ring, sound.ring ? 1 : 0);
+    };
+    return track(u).root;
+  }
+
+  // ---------- Ajustes → Avisos ----------
+  // El control y, a un toque, lo del servidor de avisos: qué sale y quién lo ve, qué guarda de ti y borrarlo.
+  // own: «Tu propio servidor de avisos» (relayPref), ya construido.
+  function section(own) {
+    const u = { root: el('div', 'pf av') }, c = control();
+    u.root.append(c.root);
     if (!demo && awake.supported) {
       u.wk = seg(T`Pantalla encendida`, [{ label: T`No`, run: () => { awake.set(false); update(); } }, { label: T`Sí`, run: () => { awake.set(true); update(); } }]);
+      u.wk.row.title = T`Mientras esperas una tx, la pantalla no se apaga y el móvil no congela la app. Gasta batería.`;
       u.wst = el('p', 'av-st'); u.wst.setAttribute('aria-live', 'polite');
-      u.root.append(el('section', 'tl-g', null, el('h3', '', T`Mientras esperas`), u.wk.row, u.wst,
-        el('p', 'pf-n', T`Mientras esperas una tx, la pantalla no se apaga y el móvil no congela la app. Gasta batería.`)));
+      u.root.append(u.wk.row, u.wst);
     }
-    // --- con la app cerrada (Web Push): opcional y tx a tx
-    if (!demo && push) {
-      u.pst = el('p', 'av-st'); u.pst.setAttribute('aria-live', 'polite');
+    if (!demo && push?.supported) {
+      const short = el('ul', 'pc-l'), full = el('ul', 'pc-l');
+      for (const line of privacyShort(push)) short.append(el('li', '', line));
+      for (const line of [push.consent(), ...push.privacy()]) full.append(el('li', '', line));
       u.pme = btn('fw-a', T`Qué guarda de mí`, T`Pregunta al servidor de avisos (en un sobre sellado) qué tiene guardado de este navegador`);
-      u.pme.onclick = () => showMe();
       u.pwipe = btn('fw-a', T`Borrar todo`, T`Borra tus txs del servidor de avisos y anula la suscripción de este navegador`);
-      u.pwipe.onclick = () => wipePush();
-      u.pauto = seg(T`Al seguir una tx`, [{ label: T`Solo si lo activo`, run: () => { push.setAuto(false); update(); } }, { label: T`Avisar siempre`, run: () => { push.setAuto(true); update(); } }]);
-      u.pgo = btn('fw-a', T`Abrir Siguiendo`, T`Abre «Siguiendo»: allí, en cada tx, está el interruptor «Avisarme aunque cierre la app»`);
-      u.pgo.onclick = () => openFollow?.();
       u.pr = el('p', 'av-r'); u.pr.setAttribute('role', 'status'); u.pr.setAttribute('aria-live', 'polite'); u.pr.hidden = true;
-      // la prueba de verdad: un aviso por el mismo camino que el de tus txs (servidor de avisos → servicio push → aquí)
-      u.ptest = btn('fw-a fw-go', T`Aviso de prueba`, T`El servidor de avisos te envía ahora un aviso «Prueba de aviso», sin ningún txid, por el mismo camino que el de tus txs`);
-      u.ping = pingRunner(push, (t, k) => { if (ui?.pr) say(ui.pr, t, k); });
-      u.ptest.onclick = () => u.ping.run();
-      const list = el('ul', 'av-pl');
-      for (const line of push.privacy()) list.append(el('li', '', line));
-      u.pdet = el('details', 'av-pd', null, el('summary', '', T`Qué sale y quién lo ve`), list);
-      u.pdet.hidden = !push.supported;
-      u.root.append(el('section', 'tl-g av-push', null, el('h3', '', T`Con la app cerrada`), u.pst, u.pauto.row, el('div', 'fw-acts', null, u.ptest, u.pgo, u.pme, u.pwipe), u.pr, u.pdet));
+      u.pacts = el('div', 'fw-acts', null, u.pme, u.pwipe);
+      u.pme.onclick = async () => {
+        u.pme.disabled = true; say(u.pr, T`Preguntando…`);
+        const r = await push.me();
+        u.pme.disabled = false;
+        if (!r.ok) { say(u.pr, push.whyText(r), 'ko'); update(); return; }
+        if (r.none) { say(u.pr, T`El servidor de avisos no guarda nada de este navegador.`, 'ok'); update(); return; }
+        const at = ms => fmtShort(Math.floor(ms / 1000));
+        say(u.pr, [T`Guarda, y nada más:`,
+          r.n === 1 ? T`1 tx, como huella con clave (no el txid), hasta el ${at(r.x1)};` : T`${r.n} txs, como huellas con clave (no los txids), hasta entre el ${at(r.x0)} y el ${at(r.x1)};`,
+          r.q ? T`${r.q} confirmada(s) con el aviso esperando a salir (ya cifrado para ti);` : '',
+          T`tu suscripción push de ${r.svc} (huella ${r.fp}${r.fp && r.fp === r.mine ? T`, la misma que la de este navegador` : ''});`,
+          T`creada hacia el ${at(r.c)}.`].filter(Boolean).join(' '), 'ok');
+      };
+      u.pwipe.onclick = async () => {
+        u.pwipe.disabled = true; say(u.pr, T`Borrando…`);
+        const r = await push.wipe();
+        u.pwipe.disabled = false;
+        say(u.pr, r.ok ? T`✓ Borrado: el servidor de avisos ya no guarda nada tuyo.`
+          : T`El servidor de avisos no responde: este navegador ya ha anulado su suscripción (no te llegará nada) y lo que guardaba se borra solo en 72 h como mucho.`, r.ok ? 'ok' : 'ko');
+        update();
+      };
+      u.root.append(el('details', 'av-pd', null, el('summary', '', T`Qué sale y quién lo ve`), short,
+        el('details', 'pc-m pc-mm', null, el('summary', '', T`Más detalle`), full), u.pacts, u.pr));
     }
-    return u;
-  }
-  // «Lo que el relé guarda de mí»: su respuesta, tal cual, en una frase (y la huella de tu endpoint
-  // calculada aquí, para que veas que es la misma).
-  async function showMe() {
-    if (!ui?.pr) return;
-    ui.pme.disabled = true;
-    say(ui.pr, T`Preguntando…`);
-    const r = await push.me();
-    if (!ui?.pr) return;
-    ui.pme.disabled = false;
-    if (!r.ok) { say(ui.pr, push.whyText(r), 'ko'); update(); return; }
-    if (r.none) { say(ui.pr, T`El servidor de avisos no guarda nada de este navegador.`, 'ok'); update(); return; }
-    const at = ms => fmtShort(Math.floor(ms / 1000));
-    say(ui.pr, [T`Guarda, y nada más:`,
-      r.n === 1 ? T`1 tx, como huella con clave (no el txid), hasta el ${at(r.x1)};` : T`${r.n} txs, como huellas con clave (no los txids), hasta entre el ${at(r.x0)} y el ${at(r.x1)};`,
-      r.q ? T`${r.q} confirmada(s) con el aviso esperando a salir (ya cifrado para ti);` : '',
-      T`tu suscripción push de ${r.svc} (huella ${r.fp}${r.fp && r.fp === r.mine ? T`, la misma que la de este navegador` : ''});`,
-      T`creada hacia el ${at(r.c)}.`].filter(Boolean).join(' '), 'ok');
-  }
-  async function wipePush() {
-    if (!ui?.pr) return;
-    ui.pwipe.disabled = true;
-    say(ui.pr, T`Borrando…`);
-    const r = await push.wipe();
-    if (!ui?.pr) return;
-    ui.pwipe.disabled = false;
-    say(ui.pr, r.ok ? T`✓ Borrado: el servidor de avisos ya no guarda nada tuyo y este navegador ha anulado su suscripción.`
-      : T`El servidor de avisos no responde: este navegador ya ha anulado su suscripción (no te llegará nada) y lo que guardaba se borra solo en 72 h como mucho.`, r.ok ? 'ok' : 'ko');
-    update();
-  }
-
-  async function testSound(turnOn) {
-    if (!ui) return;
-    say(ui.sr, T`Probando…`);
-    const r = turnOn || !sound.on ? await sound.set(true) : await sound.test();
-    update();
-    if (!r) return;
-    const where = ios ? T` ¿No lo oyes? Quita el silencio del iPhone y sube el volumen.` : T` ¿No lo oyes? Sube el volumen y mira que la pestaña no esté silenciada.`;
-    if (r.ok) say(ui.sr, (r.db != null ? T`✓ Ha sonado (${String(r.db).replace('-', '−')} dB).` : T`✓ Ha sonado.`) + where, 'ok');
-    else failed(r);
-  }
-  function failed(r) {
-    if (r.why === 'blocked') say(ui.sr, T`✗ El navegador no ha dejado sonar (estado: ${r.state}). Toca la página y vuelve a probar; si sigue así, recarga.`, 'ko');
-    else if (r.why === 'silent') say(ui.sr, T`✗ El audio está en marcha pero no llega señal a la salida. Recarga la página y vuelve a probar.`, 'ko');
-    else if (r.why === 'unsupported') say(ui.sr, T`Este navegador no tiene audio web.`, 'ko');
-    else say(ui.sr, '');
-  }
-  // un aviso concreto («Escuchar» o al cambiar el volumen): solo dice algo si no ha podido sonar
-  async function listen(kind) {
-    if (!ui) return;
-    const r = await sound.preview(kind);
-    if (!ui) return;
-    if (r.ok) { if (ui.sr.dataset.k === 'ko') say(ui.sr, ''); } else failed(r);
-    update();
-  }
-
-  // resultado de show() → una frase
-  const told = r => (r.ok ? (r.via === 'sw' ? T`✓ El navegador la ha mostrado (por el service worker de la app).` : T`✓ El navegador la ha mostrado.`) + ' ' + osHint(p)
-    : r.why === 'unsupported' ? (needsInstall() ? installHelp() : reach('none'))
-      : r.why === 'denied' || r.why === 'default' ? permHelp(r.why)
-        : T`✗ El navegador no ha dejado mostrarla.` + ' ' + osHint(p));
-  async function testNotify() {
-    if (!ui?.nr) return;
-    let pm = perm();
-    if (pm === 'default') pm = await askPermission(store);            // con este clic
-    update();
-    if (pm !== 'granted') { say(ui.nr, pm === 'unsupported' ? (needsInstall() ? installHelp() : reach('none')) : permHelp(pm), 'ko'); return; }
-    const r = await show(T`Prueba de Live·Blocks`, { body: T`Así llegará el aviso cuando se confirme tu transacción.`, tag: 'lb-test', renotify: true });
-    say(ui.nr, told(r), r.ok ? 'ok' : 'ko');
-  }
-  // La prueba de verdad en el móvil: en 10 s, con la pantalla bloqueada o en otra app. Si el sistema
-  // congela la página, el temporizador se retrasa: se mide y se dice.
-  async function testLater() {
-    if (!ui?.nr) return;
-    let pm = perm();
-    if (pm === 'default') pm = await askPermission(store);
-    if (pm !== 'granted') { say(ui.nr, pm === 'unsupported' ? (needsInstall() ? installHelp() : reach('none')) : permHelp(pm), 'ko'); return; }
-    clearTimeout(laterT);
-    const due = Date.now() + 10000;
-    say(ui.nr, T`En 10 s: bloquea la pantalla o cambia de app y espera.`);
-    laterT = setTimeout(async () => {
-      const late = Math.round((Date.now() - due) / 1000);
-      const r = await show(T`Prueba de Live·Blocks`, { body: late > 3 ? T`Llega con ${late} s de retraso: el sistema congeló la página.` : T`Ha llegado a su hora: con la página viva, el aviso llega.`, tag: 'lb-test', renotify: true });
-      if (!r.ok) sound.play('conf', { hidden: true });
-      const msg = !r.ok ? told(r)
-        : late > 3 ? T`Ha llegado con ${late} s de retraso (a las ${fmtHM(new Date())}): mientras no mirabas, el sistema congeló la página. Con tu tx pasaría lo mismo: lo verías al volver.`
-          : T`✓ Ha salido a su hora (${fmtHM(new Date())}). Si la has visto con la pantalla bloqueada, los avisos te llegarán mientras el sistema no congele la página.`;
-      if (ui?.nr) say(ui.nr, msg, r.ok && late <= 3 ? 'ok' : 'ko');
-    }, 10000);
-  }
-
-  function update() {
-    if (!open || !ui) return;
-    const press = (s, k) => s.bs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
-    const st = sound.status();
-    press(ui.snd, sound.on ? 1 : 0);
-    // el interruptor ya dice si está encendido: aquí solo lo que pide hacer algo
-    say(ui.sst, { blocked: T`El navegador espera un toque: pulsa «Probar sonido».`, unsupported: T`Este navegador no tiene audio web.` }[st] || '', st === 'blocked' ? 'ko' : '');
-    // apagado, estilo, volumen y pruebas se pliegan; al encenderlo se abren solos
-    ui.smore.hidden = st === 'unsupported';
-    ui.smore.classList.toggle('on', sound.on);
-    if (ui.wasOn !== sound.on) { ui.smore.open = sound.on; ui.wasOn = sound.on; }
-    press(ui.sty, ui.styles.findIndex(s => s[0] === sound.style));
-    press(ui.vol, VOLS.indexOf(sound.vol));
-    if (ui.ring) press(ui.ring, sound.ring ? 1 : 0);
-    if (ui.nf) {
-      const n = watch.notify, pm = n.perm;
-      press(ui.nf, n.want ? 1 : 0);
-      // solo lo que hay que arreglar (sin permiso, o hace falta instalar la app); encendido y permitido no dice nada
-      say(ui.nst, pm === 'unsupported' ? (needsInstall() ? installHelp() : reach('none')) : n.want && pm !== 'granted' ? permHelp(pm) : '', n.want ? 'ko' : '');
-      ui.nact.hidden = ui.nhow.hidden = !n.want || pm === 'unsupported';       // las pruebas y el «¿cuándo llega?», al encenderlo
-      if (ui.nact.hidden) say(ui.nr, '');
-    }
-    if (ui.pst) {
-      const n = push.count;
-      const x = push.soonest, until = x ? T` Caduca el ${fmtShort(Math.floor(x / 1000))}.` : '';
-      say(ui.pst, push.installFirst ? T`En iPhone y iPad hace falta la app en la pantalla de inicio (iOS 16.4 o posterior): Compartir → Añadir a pantalla de inicio, ábrela desde ahí y actívalo en cada tx que sigues.`
-        : push.iosOld ? T`Este iPhone o iPad tiene un iOS anterior a 16.4, que no deja a las webs enviar avisos. Actualízalo (Ajustes → General → Actualización de software) y vuelve a abrir la app.`
-          : !push.supported ? T`Este navegador no puede recibir avisos con la app cerrada.`
-            : push.blocked ? push.whyText({ why: 'denied' })
-              : n === 1 ? T`✓ 1 tx con aviso, a través de ${push.host}.` + until
-                : n ? T`✓ ${n} txs con aviso, a través de ${push.host}.` + until
-                  : push.active ? T`Activado en ${push.device}, sin txs pendientes.`
-                    : T`Ninguna tx con aviso: nada sale de este navegador. Se activa con la 🔔 de cada tx que sigues.`, push.blocked ? 'ko' : n ? 'ok' : '');
-      ui.ptest.hidden = !push.supported || !n;
-      ui.pgo.hidden = !push.supported || !openFollow;
-      ui.pauto.row.hidden = !push.supported || !(push.auto || push.active);   // solo tras haberlo aceptado una vez
-      press(ui.pauto, push.auto ? 1 : 0);
-      ui.pwipe.hidden = ui.pme.hidden = !push.supported || !push.active;
-    }
-    if (ui.wk) {
-      press(ui.wk, awake.on ? 1 : 0);
-      say(ui.wst, !awake.on ? '' : awake.held ? T`✓ Activa ahora` : awake.err ? T`No se pudo: ${awake.err}` : T`Se activa sola cuando sigues una tx que espera.`, awake.held ? 'ok' : awake.err ? 'ko' : '');
-    }
+    if (own) u.root.append(own);
+    u.paint = () => {
+      if (u.wk) {
+        press(u.wk, awake.on ? 1 : 0);
+        say(u.wst, !awake.on ? '' : awake.held ? T`✓ Activa ahora` : awake.err ? T`No se pudo: ${awake.err}` : T`Se activa sola mientras esperas una tx.`, awake.held ? 'ok' : awake.err ? 'ko' : '');
+      }
+      if (u.pacts) u.pacts.hidden = !push.active;
+    };
+    return track(u).root;
   }
 
   return {
-    update,
-    open() {
-      ui = build(); open = true; update();
-      if (!tools.isOpen) tools.open();
-      tools.show(T`Sonido y avisos`, ui.root, () => { open = false; });
-    },
-    // una línea para el menú
-    get summary() {
-      const st = sound.status(), n = watch.notify;
-      return [st === 'ready' ? T`sonido listo` : st === 'blocked' ? T`sonido en espera` : T`sin sonido`,
-        !demo && n.want ? (n.on ? T`avisos sí` : T`avisos sin permiso`) : '', !demo && push?.count ? T`con la app cerrada: ${push.count}` : ''].filter(Boolean).join(' · ');
-    },
+    update, control, soundSection, section, setLevel,
+    get level() { return level(); },
+    // una palabra para los menús
+    get levelName() { return [T`Apagados`, T`Con la app abierta`, T`También cerrada`][LEVELS.indexOf(level())]; },
+    get soundNote() { const st = sound.status(); return st === 'ready' ? T`encendido` : st === 'blocked' ? T`en espera` : T`apagado`; },
   };
 }
 
-// «Tu propio servidor de avisos» (Herramientas → Ajustes → Preferencias): la dirección https y la huella
-// de la clave de un relé que controles tú. Solo aquí, a mano: nunca por la URL de la página.
+// «Tu propio servidor de avisos» (Ajustes → Avisos): la dirección https y la huella de la clave de un
+// relé que controles tú. Solo aquí, a mano: nunca por la URL de la página.
 export function relayPref(push) {
   const own = push.own;
   const field = (label, input) => el('label', 'pf-f', null, el('span', '', label), input);

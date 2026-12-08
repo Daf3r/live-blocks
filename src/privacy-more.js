@@ -191,14 +191,14 @@ export function fill(node, { c, tx, r, spends, uses, io, list = false }) {
   // 7. informe: se copia o se descarga desde aquí, sin subir nada
   const say = h('span', { class: 'pv-say', role: 'status' });
   const text = () => report({ tx, r, what, bz: st.bz });
-  const copy = async () => { try { await navigator.clipboard.writeText(text()); say.textContent = T`Informe copiado ✓`; } catch { say.textContent = T`No se pudo copiar: descárgalo.`; } };
+  const copy = async () => { try { await navigator.clipboard.writeText(text()); say.textContent = T`Análisis copiado ✓`; } catch { say.textContent = T`No se pudo copiar: descárgalo.`; } };
   const save = () => {
     const url = URL.createObjectURL(new Blob([text()], { type: 'text/markdown;charset=utf-8' })), a = document.createElement('a');
     a.href = url; a.download = `privacidad-${(tx.txid || 'tx').slice(0, 12)}.md`; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    say.textContent = T`Informe descargado ✓`;
+    say.textContent = T`Análisis descargado ✓`;
   };
-  out.push(sec(T`Informe`, h('p', { class: 'pv-small', text: T`Lo que ves aquí, en texto, con la fecha y la hora de este aparato. Se queda en tu equipo.` }),
+  out.push(sec(T`Exportar análisis`, h('p', { class: 'pv-small', text: T`Lo que ves aquí, en texto, con la fecha y la hora de este aparato. Se queda en tu equipo.` }),
     h('div', { class: 'pv-ba' }, h('button', { type: 'button', class: 'pv-bb', text: T`Copiar informe`, onclick: copy }), h('button', { type: 'button', class: 'pv-bb', text: T`Descargar (.md)`, onclick: save }), say)));
 
   node.replaceChildren(...out);

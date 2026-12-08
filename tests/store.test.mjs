@@ -72,7 +72,7 @@ test('borrar: la base IndexedDB «lb», los service workers de la página y las 
 test('cableado: todo pasa por store y el botón congela antes de esperar al servidor de avisos', () => {
   const main = read('src/main.js');
   assert.match(main, /const store = createStore\(\{ locked: \(\) => kLock \}\);/);
-  const wipe = main.slice(main.indexOf("$('cfg-wipe').onclick"), main.indexOf('// Probar conexión'));
+  const wipe = main.slice(main.indexOf('async function wipeLocal'), main.indexOf('// Probar conexión'));
   const fz = wipe.indexOf('store.freeze()'), pw = wipe.indexOf('push.wipe(');
   assert.ok(fz > 0 && pw > fz, 'store.freeze() antes de push.wipe()');
   assert.match(wipe, /const go = \(\) => wipe\(\)\.finally\(\(\) => location\.assign/, 'otra pasada justo antes de recargar (tras los 4 s si el relé no contesta)');

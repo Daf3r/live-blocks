@@ -209,9 +209,11 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   const canNotify = typeof Notification === 'function';
   const want = () => canNotify && store.get(NKEY) === '1';
   const notifyOn = () => want() && Notification.permission === 'granted';
-  async function setNotify(v) {
+  // ask = false: solo se apunta la intención (el permiso lo pide, en ese mismo gesto, quien llama: push.js)
+  async function setNotify(v, ask = true) {
     if (!v || !canNotify) { store.del(NKEY); onChange?.(); return false; }
     store.set(NKEY, '1');
+    if (!ask) { onChange?.(); return Notification.permission === 'granted'; }
     const p = await askPermission(store);                        // con tu clic; la primera vez que se concede, una de prueba
     onChange?.();
     return p === 'granted';

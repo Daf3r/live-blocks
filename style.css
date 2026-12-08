@@ -124,7 +124,7 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 
 .tools{display:flex;align-items:center;gap:8px}
 #search{position:relative}
-#search input{background:var(--panel);border:1px solid var(--line2);border-radius:7px;padding:7px 30px 7px 11px;width:190px;
+#search input{background:var(--panel);border:1px solid var(--line2);border-radius:7px;padding:7px 30px 7px 11px;width:228px;
   font:12px var(--mono);outline:none;transition:border-color .15s,width .25s,box-shadow .15s}
 #search input::placeholder{color:var(--mute)}
 #search input:focus{border-color:var(--or);width:280px;box-shadow:0 0 0 3px rgba(247,147,26,.15)}
@@ -2013,7 +2013,127 @@ html.hc .bh-r>[role=gridcell].bh-win::after{width:7px;height:7px;margin:-3.5px 0
   .pf-own>summary{min-height:40px;display:flex;align-items:center;padding:0}
   .pf-own>summary::before{content:"▸";margin-right:6px;font-size:.9em}.pf-own[open]>summary::before{content:"▾"}
   .pf-own>summary::-webkit-details-marker{display:none}
-  .ad-add .fw-n,.pf-own .fw-n{min-height:40px}
+  .ad-add .fw-n,.pf-own .fw-n{min-height:44px}
   .ad-a.wl-k{min-height:0}          /* la clave de una cartera no se toca: sin el alto de botón, queda en línea con su etiqueta */
 }
 @media (forced-colors:active){.tl-i.sub::after{color:CanvasText}.pc[data-k="on"] .btn.pc-1{border:1px solid ButtonText}}
+/* ---------- «Avisos»: un control, tres niveles (avisos.js). El mismo en Ajustes y en «Siguiendo» ---------- */
+.nv{display:flex;flex-direction:column;gap:8px;padding:6px 8px 8px;font:12px/1.45 var(--sans);color:var(--dim)}
+.nv[hidden],.nv.nv-off,.nv [hidden]{display:none}
+.nv-l{font:700 9.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.cf .nv-l{display:none}      /* en Ajustes ya lo dice el título de la sección */
+.nv-s{position:relative;display:flex;width:100%}
+.nv-s button{position:relative;z-index:1;flex:1 1 0;min-width:0;min-height:44px;padding:6px 5px;font-size:12px;line-height:1.2;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
+.nv-s button[aria-pressed="true"]{background:none}      /* lo rellena la pastilla, que se desliza de una opción a otra */
+.nv-th{position:absolute;z-index:0;top:0;bottom:0;left:0;width:calc(100% / 3);background:var(--or);transform:translateX(calc(var(--i,0) * 100%));transition:transform .24s cubic-bezier(.2,.7,.3,1)}
+.nv[aria-busy="true"] .nv-th{animation:nvBusy 1s ease-in-out infinite}
+@keyframes nvBusy{50%{opacity:.55}}
+.nv[data-lv="off"] .nv-th{background:var(--line2)}.nv[data-lv="off"] .nv-s button[aria-pressed="true"]{color:var(--fg)}
+.nv-st{margin:0;text-wrap:pretty}.nv-st[data-k="ok"]{color:var(--ok)}.nv-st[data-k="ko"]{color:var(--amb)}
+.nv-c{border:1px solid rgba(247,147,26,.45);border-radius:10px;padding:10px 12px;background:rgba(247,147,26,.05)}
+.nv-c .fw-acts{padding:0}.nv-c .pc-c{color:var(--fg)}
+.av:has(.nv-c:not([hidden]))>.av-pd{display:none}      /* mientras se pide permiso, «Qué sale y quién lo ve» ya va dentro: no dos veces */
+.nv-a{display:flex}.nv-a:has(.nv-t[hidden]){display:none}
+.fw>.nv{margin-top:10px;padding:10px 2px 2px;border-top:1px solid var(--line)}
+.pc-mm{margin-top:6px}
+.ad-nv{display:block;margin:10px 2px 0}
+@media (pointer:coarse){.nv-t,.ad-nv,.nv-c .fw-a{min-height:44px;padding-left:14px;padding-right:14px;font-size:13px}}
+@media (forced-colors:active){.nv-s button[aria-pressed="true"]{background:Highlight;color:HighlightText}.nv-th{display:none}}
+/* ---------- Ajustes: una sola pantalla, por secciones (main.js: cfgView) ---------- */
+.cf{padding:0 0 6px}
+.cf-s{outline:none;scroll-margin-top:2px}
+.cf-s+.cf-s{margin-top:8px;border-top:1px solid var(--line)}
+.cf-s>h3{font:700 9.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--or);padding:12px 8px 4px}
+.cf .pf,.cf .xf{padding:0}.cf .fw-acts{padding:4px 8px}.cf .xf-tag,.cf .xf-p{margin-left:8px;margin-right:8px}.cf .xf .fw-nf{padding:0 8px}.cf .xf-st{margin:6px 8px 0}.cf .xf-m{margin:8px 8px 0}
+.cf-s>.av-r{padding-top:4px}.cf-s>.pf-n{padding-bottom:4px}
+.tl-i.sub.bk small{color:var(--amb)}
+.cf .tl-seg{flex-wrap:wrap}.cf .tl-seg .tl-l{flex:1 0 auto}.cf .tl-seg .sgc{margin-left:auto;max-width:100%}
+/* el menú: dos pestañas y, a su lado, «Ajustes» (abre su pantalla) */
+.tl-bar{display:flex;margin:0 12px;border-bottom:1px solid var(--line)}
+.tl-bar .tl-tabs{flex:2 1 0;margin:0;border-bottom:0}
+.tl-cfg{flex:1 1 0;min-width:0}.tl-cfg[hidden]{display:none}
+.tl-cfg::before{content:"⚙";margin-right:5px;font-size:12px;letter-spacing:0}
+/* «Pegar», dentro de la caja de búsqueda: solo con la caja vacía y el foco en ella */
+.q-paste{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:none;min-height:26px;padding:3px 10px;border:1px solid var(--line2);border-radius:6px;background:var(--panel2);color:var(--or);font:600 11.5px var(--sans)}
+.q-paste:hover{border-color:var(--or)}
+#search:focus-within #q:placeholder-shown~.q-paste:not([hidden]){display:block}
+@media (pointer:coarse){.q-paste{min-height:36px;padding:4px 14px;font-size:13px}.q-paste::after{content:"";position:absolute;inset:-4px}}
+/* ---------- el veredicto de privacidad, en la cabecera de la tx: un toque baja a su panel ---------- */
+.pv-chip{--pv:var(--ok);position:relative;display:inline-flex;align-items:center;gap:6px;max-width:100%;margin-top:10px;padding:5px 9px 5px 10px;border:1px solid var(--pv);border-radius:999px;background:var(--panel);color:var(--dim);font:600 11.5px var(--sans);white-space:nowrap;transition:background .15s}
+.pv-chip.pv-media{--pv:var(--amb)}.pv-chip.pv-debil{--pv:var(--err)}
+.pv-chip b{font-weight:800;color:var(--fg)}
+.pv-k{min-width:0;overflow:hidden;text-overflow:ellipsis}      /* si no cabe, cede el rótulo, no la nota */
+.pv-go{margin:-2px 0 0 -1px;font:16px/1 var(--sans);color:var(--mute);transition:transform .15s,color .15s}
+.pv-chip:hover{background:var(--panel2)}.pv-chip:hover .pv-go,.pv-chip:focus-visible .pv-go{transform:translateX(2px);color:var(--or)}
+.pv-chip:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+@media (pointer:coarse){.pv-chip{min-height:34px;padding-left:12px;padding-right:11px;font-size:13px}.pv-chip::after{content:"";position:absolute;inset:-7px -4px}}
+@media (max-width:360px){.pv-chip{gap:5px;padding-left:9px;padding-right:10px;font-size:12px}.pv-go{display:none}}
+.pv-c{outline:none}
+.pv-c.pv-hey .pv-g{border-radius:6px;animation:pvHey 1.3s ease-out}
+@keyframes pvHey{from{background:rgba(247,147,26,.25);box-shadow:0 0 0 6px rgba(247,147,26,.25)}}
+@media (forced-colors:active){.pv-chip{border-color:ButtonText}}
+/* ---------- teléfono: letra mínima — rótulos 11 px, frases 13 px ---------- */
+@media (max-width:760px){
+  /* cabecera, leyenda, escena y cadena: los rótulos suben a 11 px y ceden espaciado para ocupar lo mismo */
+  .st dt{font-size:11px;letter-spacing:.02em;line-height:1}
+  .st dd small,.st dd u{font-size:11px}
+  .legend{font-size:11px}.lt{letter-spacing:.04em;margin-bottom:4px}
+  .seg h3{font-size:11px;letter-spacing:.12em;line-height:1.04}
+  .seal{font-size:11px;letter-spacing:.06em;padding:1px 5px}
+  .press{font-size:11px}.feed{font-size:11px}.feed .fh b{font-size:11px;letter-spacing:.12em}
+  #blk-rep,#blk-img{font-size:11px;letter-spacing:0}
+  .blk .txt span{font-size:11px;line-height:1.28}
+  .badge{font-size:11px}
+  /* hojas: títulos y rótulos */
+  .tl-h h2,.txv-h h2{font-size:11px;letter-spacing:.14em}
+  .tl-g h3,.cf-s>h3,.nv-l,.txv .ct,.pv-s h4{font-size:11px;letter-spacing:.12em}
+  .txv-badge,.tchip,.fw-st,.wl-tag,.xf-tag{font-size:11px;letter-spacing:.04em}
+  .tx-kv dt{font-size:11px;letter-spacing:.06em}.tx-kv dd small{font-size:11px}
+  .tx-rate small{font-size:11px}
+  .txv .btn.sm{font-size:11.5px}
+  .io-h span{font-size:11px;letter-spacing:.1em}.io-h em{font-size:11px}
+  .io-g{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}      /* la dirección abreviada cabe entera a 11 px */
+  .io-t b,.io-t small{font-size:11px}
+  .tx-more summary,.tx-more dt{font-size:12px}.tx-more dd{font-size:12px}
+  .fw-top{font-size:11.5px}
+  dialog .state dt,dialog .fld,dialog .srv span,dialog .srv i,#cfg-ver,dialog .about{font-size:11px}
+  /* hojas: frases */
+  .ll-now,.fw-do,.io-hint,.fam-t{font-size:13px}
+  .pv-g span,.pv-l li,.pv-note,.pv-sum,.pv-pro,.pv-wi1,.pv-type,.pv-doubt,.pv-how ul,.pv-mb p,.pv-mb .pv-small,.pv-bd,.pv-wi,.pv-tools,.pv-evl,.pv-key,.pv-ev{font-size:13px}
+  .fw-empty,.fw-nfh,.ad-priv,.ad-how,.ad-hint,.ad-err,.ad-stop,.ad-off,.xf-p,.xf-m .xf-p,.pf-n,.av-st,.av-r,.av-pd,.pf-own,.nv,.nv-s button,.pc,.adv-n,.al-st,.al-now,.tl-empty{font-size:13px}
+  .av-sm>summary,.bh-det{font-size:13px}
+  dialog .priv,dialog .sw small,dialog .more,dialog .hint{font-size:13px}
+}
+/* ---------- con el dedo: 44 px de verdad en lo que quedaba corto ---------- */
+@media (pointer:coarse){
+  /* × y ‹ de las hojas: el botón entero mide 44 (antes 32 con una zona invisible); la cabecera no crece */
+  .tl-h .x,.tl-back,.txv .x,.rep .x,#guide .x{width:44px;height:44px}
+  .tl-h{padding-top:5px;padding-bottom:3px;padding-right:4px}.tl-back{margin-left:-12px}
+  .txv-h{padding-top:6px;padding-bottom:6px;padding-right:4px}
+  /* plegables de la tx («Cómo mejorarlo», «Análisis completo», «Más detalles») y «Ver como tabla» */
+  .tx-more summary{min-height:44px}.tx-more{padding-top:0}.tx-more.pv-how,.tx-more.pv-more{margin-top:2px}
+  .tx-more[open] summary{margin-bottom:-6px}
+  .bh-det summary{min-height:44px;display:flex;align-items:center}
+  :is(.av-pd,.pc-m,.av-sm,.pf-own)>summary{min-height:44px}
+  /* «Activar» y «Quitar» del aviso de comisión; el interruptor del respaldo */
+  .al-go,.al-off{min-height:44px;padding-left:16px;padding-right:16px}
+  dialog .sw{min-height:44px}
+  /* «Familia»: cuadrados de 28 px con su zona alrededor */
+  .fam-row{gap:8px}.fam-q{width:28px;height:28px}.fam-q.me{width:32px;height:32px}
+  button.fam-q{position:relative}button.fam-q::after{content:"";position:absolute;inset:-8px -4px}
+  /* botones y cajas de los paneles */
+  .fw-a,.fw-pb,.fw-id{min-height:44px}.fw-x,.fw-pen{flex-basis:44px;height:44px}
+  .fw-n,.adv-in input{min-height:44px}
+}
+@media (max-width:760px){.fw-top{font-size:13px}}
+/* ---------- teléfono: la misma letra mínima en el resto de paneles ---------- */
+@media (max-width:760px){
+  .rep h2{font-size:11px;letter-spacing:.14em}
+  .rep h3,.rs-s h3,.pu-s h3,.bh-s h3{font-size:11px;letter-spacing:.1em}
+  .rep dt,.vs-d .k{font-size:11px;letter-spacing:.04em}.vs-d .v i{font-size:11px}
+  .vs-get,.vs-tag{font-size:11px}
+  .bh-c0{font-size:11px;letter-spacing:-.04em}.bh-hd>span{font-size:11px;letter-spacing:-.04em}
+  .bh-key,.bh-kw{font-size:11px}
+  #toast .k{font-size:11px;letter-spacing:.1em}
+  .rep .vf-h,.rep .vf-s,.rep dd small,.rv-lead,.rv-safe,.bh-t,.bh-n,.bh-km,.bh-read,.pu-t,.pu-n,.gl dd,.gl dd small,.pk-tip,.adv-w,.tr-read,#note{font-size:13px}
+}

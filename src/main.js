@@ -14,6 +14,8 @@ import { createBestHour } from './besthour-view.js';
 import { createWatch } from './watch.js';
 import { createFollow } from './follow.js';
 import { createAddrs } from './addrs.js';
+import { parseAddress, keyKind, secretIn } from './addr.js';
+import { whyText as addrWhy } from './addrwatch.js';
 import { createRecap } from './recap.js';
 import { createLearn } from './learn.js';
 import { pickBackup } from './follow-calc.js';
@@ -113,8 +115,8 @@ function serverLabel() {
   b.classList.toggle('bk', bk);
   $('api-label').classList.toggle('keep', bk);
   requestAnimationFrame(() => queueFit());          // el rótulo cambia de ancho: la cabecera se reajusta
-  b.title = bk ? T`${kLock ? T`El servidor` : hostOf(base)} ${src.health().why === 'lento' ? T`va lento` : T`no responde`}: usando el respaldo y reintentando` : demo ? T`Servidores (ahora: demo)` : T`Servidores · ${hostTxt()}`;
-  b.setAttribute('aria-label', demo ? T`Modo demo. Servidores` : bk ? T`Usando el respaldo ${hostTxt()}: ${kLock ? T`el servidor` : hostOf(base)} no responde. Servidores` : T`Servidor: ${hostTxt()}. Cambiar`);
+  b.title = bk ? T`${kLock ? T`El servidor` : hostOf(base)} ${src.health().why === 'lento' ? T`va lento` : T`no responde`}: usando el respaldo y reintentando` : demo ? T`Ajustes (ahora: demo)` : T`Ajustes · ${hostTxt()}`;
+  b.setAttribute('aria-label', demo ? T`Modo demo. Ajustes` : bk ? T`Usando el respaldo ${hostTxt()}: ${kLock ? T`el servidor` : hostOf(base)} no responde. Ajustes` : T`Ajustes. Servidor: ${hostTxt()}`);
   $('dot').classList.toggle('bk', bk);
 }
 serverLabel();
@@ -408,7 +410,7 @@ function setTheme(name) {
 }
 themeMeta();
 
-// ---------- diálogo ⚙: principal, respaldo y tu propio mempool ----------
+// ---------- diálogo «Servidor» (Ajustes → Servidor): principal, respaldo y tu propio mempool ----------
 const cfg = $('cfg'), cfgForm = cfg.querySelector('form'), cfgUrl = $('cfg-url'), cfgBk = $('cfg-backup');
 let bkTouched = false, testing = 0;
 const cfgBad = bad => { $('cfg-err').hidden = !bad; cfgUrl.setAttribute('aria-invalid', String(bad)); };
@@ -454,24 +456,23 @@ function cfgState() {
     !ask && h.auto ? cmpBtn : null);
   if (ask && (performance.now() - peerAt > 30000 || !peerAt)) { peerAt = performance.now(); src.peer().then(v => { peerInfo = v; if (cfg.open) cfgState(); }); }
 }
-$('settings').onclick = () => {
+function openServers() {
   const shown = srv().hold ? saved : base;           // el de un enlace sin confirmar no se ofrece para guardar
   cfgUrl.value = demo || !shown || shown === DEFAULT_API ? '' : shown; bkTouched = false; cfgBad(false); cfgSync();
   $('cfg-state').hidden = demo; peerInfo = undefined; peerAt = 0; peerOn = false; cfgState();
   clearInterval(stateTimer); stateTimer = setInterval(cfgState, 1000);
   $('cfg-node').open = $('cfg-sees').open = false;
   cfg.showModal(); cfgUrl.select();
-};
+}
+$('settings').onclick = () => openCfg();                // ⚙ abre Ajustes; «Servidor» es su primera fila
 cfgUrl.addEventListener('input', () => { cfgBad(false); cfgSync(); });
 cfgBk.addEventListener('change', () => { bkTouched = true; });
 $('cfg-ver').textContent = 'v' + VERSION;
-// Borrar mis datos locales: todo lo que esta página guarda en este navegador (claves lb.*, la base
+// Borrar mis datos locales (Ajustes → Datos): todo lo que esta página guarda en este navegador (claves lb.*, la base
 // IndexedDB «lb», sw.js y cualquier caché). Lo primero, congelar store: desde ese clic nada vuelve a
 // escribir (ni lb.last al irse, ni un sondeo de «Siguiendo» o «Direcciones» durante la espera). Si
 // activaste avisos con la app cerrada, antes se borra también lo del servidor de avisos.
-$('cfg-wipe').onclick = async () => {
-  const b = $('cfg-wipe');
-  b.disabled = true;
+async function wipeLocal(res) {
   store.freeze();
   const r = push?.active ? await push.wipe(4000) : { ok: true };
   const wipe = () => wipeBrowser({ store, forgetIdb: () => forgetSwLang() });
@@ -479,10 +480,10 @@ $('cfg-wipe').onclick = async () => {
   const q = new URLSearchParams(location.search); q.delete('api');
   const go = () => wipe().finally(() => location.assign(pageUrl(q)));   // otra pasada justo antes de irse: no cuesta nada
   if (r.ok) { go(); return; }
-  $('cfg-res').className = 'warn';
-  $('cfg-res').textContent = T`Borrado aquí. El servidor de avisos no respondía: este navegador ya anuló su suscripción (no te llegará nada) y lo que guardaba se borra solo en 72 h como mucho.`;
+  res.dataset.k = 'ko'; res.hidden = false;
+  res.textContent = T`Borrado aquí. El servidor de avisos no respondía: este navegador ya anuló su suscripción (no te llegará nada) y lo que guardaba se borra solo en 72 h como mucho.`;
   setTimeout(go, 4000);
-};
+}
 // Probar conexión: altura por REST (latencia) y WebSocket; nada interno del nodo
 $('cfg-test').onclick = async () => {
   const res = $('cfg-res'), raw = cfgUrl.value.trim(), url = raw ? parseApi(raw) : DEFAULT_API, my = ++testing;
@@ -697,7 +698,7 @@ $('banner').addEventListener('click', ev => {
     x.disabled = true; x.setAttribute('aria-busy', 'true');      // el rótulo no cambia (no baila el reparto): late mientras insiste
     setTimeout(() => { x.disabled = false; x.removeAttribute('aria-busy'); }, 6000);
   }
-  if (a === 'cfg') $('settings').click();
+  if (a === 'cfg') openServers();
   if (a === 'backup') { $('banner').hidden = true; src.useBackup(); }
 });
 
@@ -921,24 +922,66 @@ async function installApp() {
   try { await ev.prompt(); } catch { /* el navegador ya no lo ofrece */ }
   tools?.refresh();
 }
-// la subvista: las mismas tres elecciones, con una línea que dice qué hace cada una
-function prefsView() {
-  const box = el('div', 'pf'), diag = el('button', 'fw-a', T`Copiar diagnóstico`);
-  diag.type = 'button'; diag.title = T`Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda`; diag.onclick = copyDiag;
-  const inst = installEv && !kLock ? el('button', 'fw-a', T`Instalar app`) : null;
-  if (inst) { inst.type = 'button'; inst.title = T`Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)`; inst.onclick = async () => { await installApp(); inst.remove(); }; }
-  const own = push?.can && !kLock && !demo ? relayPref(push) : null;          // «Tu propio servidor de avisos» (se construye una vez: lo escrito no se pierde)
-  const draw = () => box.replaceChildren(...prefItems().flatMap((it, n) => {
+// ---------- Ajustes: una sola pantalla ----------
+// ⚙ y «Ajustes» en Herramientas abren lo mismo: servidor y apariencia, sonido, avisos, escena, datos, carteras
+// y la app. Cada ajuste vive solo aquí (el filtro del menú lo encuentra por su nombre y lo cambia allí mismo).
+function cfgView() {
+  const box = el('div', 'cf'), secs = {};
+  const sec = (id, title, ...kids) => { const s = el('section', 'cf-s', null, el('h3', '', title), ...kids); s.dataset.s = id; s.tabIndex = -1; secs[id] = s; return s; };
+  const act = (text, run, title) => { const b = el('button', 'fw-a', text); b.type = 'button'; if (title) b.title = title; b.onclick = run; return b; };
+  const gen = el('div'), esc = el('div'), srvN = el('small'), srvB = el('button', 'tl-i sub', null, el('span', 'tl-l', T`Servidor`), srvN);
+  srvB.type = 'button'; srvB.onclick = () => { tools.close(false); openServers(); };
+  const rows = (host, items, tag) => host.replaceChildren(...items.filter(Boolean).map((it, n) => {
     const row = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
     row.setAttribute('role', 'group'); row.setAttribute('aria-label', it.label);
-    it.options.forEach((o, k) => { const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on)); b.dataset.k = n + '-' + k; if (o.lang) b.lang = o.lang;
-      b.onclick = async () => { await o.run(); draw(); box.querySelector(`[data-k="${n}-${k}"]`)?.focus(); }; seg.append(b); });
+    it.options.forEach((o, k) => { const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on)); b.dataset.k = `${tag}${n}-${k}`; if (o.lang) b.lang = o.lang; if (o.title) b.title = o.title;
+      b.onclick = async () => { await o.run(); draw(); box.querySelector(`[data-k="${b.dataset.k}"]`)?.focus(); }; seg.append(b); });
     row.append(el('span', 'tl-l', it.label), seg);
-    const why = it.options.find(o => o.title)?.title;             // solo lo que el nombre no dice ya
-    return why ? [row, el('p', 'pf-n', why + '.')] : [row];
-  }), ...[el('div', 'fw-acts', null, diag, inst), own].filter(Boolean));
+    return row;
+  }));
+  const draw = () => {
+    const [lang, ecoIt, hora, hcIt, cam] = prefItems();
+    rows(gen, [lang, ...lookItems(), hcIt, hora], 'g');
+    rows(esc, [...sceneItems(), cam, ecoIt], 'e');
+    srvN.textContent = demo ? 'demo' : src.onBackup ? T`respaldo · ${hostTxt()}` : hostTxt();
+    srvB.classList.toggle('bk', !demo && src.onBackup);
+  };
   draw();
-  return box;
+  // Datos: la copia de seguridad y borrarlo todo (este último, con un segundo toque)
+  const bk = el('div', 'tl-i tl-seg', null, el('span', 'tl-l', T`Copia de seguridad`), el('span', 'sgc', null,
+    act(T`Guardar`, backupSave, T`Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)`),
+    act(T`Restaurar…`, backupLoad, T`Elige un archivo de copia de live-blocks`)));
+  for (const b of bk.querySelectorAll('button')) b.className = '';
+  bk.setAttribute('role', 'group'); bk.setAttribute('aria-label', T`Copia de seguridad`);
+  const wipeR = el('p', 'av-r'), wipeB = act(T`Borrar mis datos locales`, () => {
+    if (!arm) { wipeB.textContent = T`¿Seguro? Borrar todo`; wipeB.classList.add('warn'); arm = setTimeout(() => { arm = 0; wipeB.textContent = T`Borrar mis datos locales`; wipeB.classList.remove('warn'); }, 3000); return; }
+    clearTimeout(arm); wipeB.disabled = true; wipeLocal(wipeR);
+  }, T`Todo lo que esta página guarda en este navegador y, si lo activaste, lo del servidor de avisos`);
+  let arm = 0;
+  wipeR.setAttribute('role', 'status'); wipeR.hidden = true;
+  // la app: ayuda, recargar (la PWA de iPhone no tiene gesto de recarga), diagnóstico e instalar si el navegador lo ofrece
+  const inst = installEv ? act(T`Instalar app`, async () => { await installApp(); inst.remove(); }, T`Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)`) : null;
+  const own = push?.can && !demo ? relayPref(push) : null;          // «Tu propio servidor de avisos» (se construye una vez: lo escrito no se pierde)
+  box.append(...[
+    sec('gen', T`General`, srvB, gen),
+    sound.supported && sec('snd', T`Sonido`, avisos.soundSection()),
+    !demo && sec('av', T`Avisos`, avisos.section(own)),
+    sec('esc', T`Escena`, esc),
+    sec('dat', T`Datos`, !demo && bk, el('div', 'fw-acts', null, wipeB), wipeR),
+    addrs && sec('xp', T`Carteras`, addrs.flagView()),
+    sec('app', T`App`, el('div', 'fw-acts', null, act(T`Cómo leerlo`, () => showGuide(true)), act(T`Recargar la app`, () => location.reload()),
+      act(T`Copiar diagnóstico`, copyDiag, T`Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda`), inst), el('p', 'pf-n', 'v' + VERSION)),
+  ].filter(Boolean));
+  // a una sección: arriba del panel y con el foco en su primer mando
+  const go = id => requestAnimationFrame(() => { const s = secs[id]; if (!s?.isConnected) return; s.scrollIntoView({ block: 'start' }); (s.querySelector('button:not(:disabled)') || s).focus({ preventScroll: true }); });
+  return { box, go };
+}
+function openCfg(to) {
+  if (kLock) return;
+  if (!tools.isOpen) tools.open();
+  const v = cfgView();
+  tools.show(T`Ajustes`, v.box);
+  if (to) v.go(to);
 }
 // Idioma: el del navegador salvo que se elija otro aquí (lb.lang); el cambio no recarga la página.
 async function setLanguage(l) {
@@ -966,6 +1009,25 @@ const prefItems = () => [
   { label: T`Cámara`, options: [
     { label: T`Quieta`, on: !cine, run: () => setCine(false) },
     { label: T`Se acerca`, on: cine, run: () => setCine(true), title: T`Con cada bloque nuevo, la escena se acerca un momento. No con «reducir movimiento» ni en modo pantalla` }] },
+];
+const lookItems = () => [
+  { label: T`Tema`, kw: T`modo noche apariencia`, options: [
+    { label: T`Oscuro`, on: theme === 'dark', run: () => setTheme('dark') },
+    { label: T`Claro`, on: theme === 'light', run: () => setTheme('light'), title: T`Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee` }] },
+  { label: T`Color`, options: [
+    { label: T`Absoluto`, on: colorMode === 'abs', run: () => setColorMode('abs'), title: T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo` },
+    { label: T`Adaptativo`, on: colorMode === 'auto', run: () => setColorMode('auto'), title: T`El degradé se reparte entre las fees que hay ahora en el mempool` }] },
+  { label: T`Paleta`, options: [
+    { label: T`Normal`, on: pal === 'std', run: () => setPal('std'), title: T`Índigo → magenta → naranja → amarillo` },
+    { label: T`Daltonismo`, on: pal === 'cb', run: () => setPal('cb'), title: T`Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde` }] },
+];
+const sceneItems = () => [
+  { label: T`Hitos`, options: [
+    { label: T`No`, on: !hitos, run: () => setHitos(false) },
+    { label: T`Sí`, on: hitos, run: () => setHitos(true), title: T`Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes` }] },
+  !demo && { label: T`Cometas`, options: [
+    { label: T`No`, on: !comets, run: () => setComets(false) },
+    { label: T`Sí`, on: comets, run: () => setComets(true), title: T`Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto` }] },
 ];
 let comets = store.get('lb.comets') !== '0';
 const syncComets = () => { scene.comets = comets && !demo && !kLock && !eco; };
@@ -1209,7 +1271,7 @@ sound.subscribe(st => {
   if (st === 'blocked' && !kLock) $('snd').hidden = false; else sndT = setTimeout(() => { $('snd').hidden = true; }, 600);
   tools?.refresh(); avisos?.update();
 });
-$('snd').onclick = async () => { const r = await sound.test(); note(r.ok ? T`Sonido listo ✓` : T`El navegador sigue sin dejar sonar: Herramientas → Sonido y avisos.`, r.ok ? 3000 : 7000); };
+$('snd').onclick = async () => { const r = await sound.test(); note(r.ok ? T`Sonido listo ✓` : T`El navegador sigue sin dejar sonar: Ajustes → Sonido.`, r.ok ? 3000 : 7000); };
 let hitos = store.get('lb.hitos') !== '0', hitoT = 0;
 const hitosOf = m => (hitos && !kLock && m ? milestones(m, chain) : []);
 function setHitos(on) { hitos = !!on; if (hitos) store.del('lb.hitos'); else store.set('lb.hitos', '0'); clearTimeout(hitoT); renderHistory(); if (report?.isOpen && viewing) report.render(viewing, hlPool); }
@@ -2000,8 +2062,8 @@ const txv = createTxView({
   bell: { state: id => (push && !demo && (push.supported || push.installFirst || push.iosOld) ? { on: push.has(id) } : null),
     card: (id, o) => (push && !demo ? createPushCard({ push, id, ...o }) : null), open: id => follow?.open(id),
     // la 🔔 ya aceptada una vez: activa a la primera (con este clic, el permiso incluido); false si hay que enseñar la tarjeta
-    quick: id => { if (!push?.supported || !push.consented || push.has(id) || push.busy(id)) return false; push.on(id).then(r => note(r.ok ? T`🔔 Te avisaremos aunque cierres la app` : push.whyText(r), r.ok ? 3500 : 8000)); return true; },
-    followed: id => { if (!push?.supported || !push.auto) return; push.on(id).then(r => note(r.ok ? T`🔔 Te avisaremos aunque cierres la app` : push.whyText(r), r.ok ? 3500 : 8000)); } },
+    quick: id => { if (!push?.supported || !push.consented || push.has(id) || push.busy(id)) return false; push.on(id).then(r => note(r.ok ? T`🔔 Aviso activado` : push.whyText(r), r.ok ? 3500 : 8000)); return true; },
+    followed: id => { if (!push?.supported || !push.auto) return; push.on(id).then(r => note(r.ok ? T`🔔 Aviso activado` : push.whyText(r), r.ok ? 3500 : 8000)); } },
   // a quién se le preguntaría en «Mirar más allá»: su nombre, si lo eligió quien mira, y si ahora responde el respaldo
   locked: () => kLock,
   // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor
@@ -2254,11 +2316,7 @@ function recList() { try { const a = JSON.parse(store.get('lb.recent') || '[]');
 function recAdd(v) { if (demo || !recOk(v)) return; store.set('lb.recent', JSON.stringify([v, ...recList().filter(x => x !== v)].slice(0, REC_MAX))); }
 function recShow() {
   const list = $('q').value ? [] : recList();
-  if (!list.length) {                                  // sin recientes: una línea que dice qué se puede buscar (no en la demo, que no las guarda)
-    qRec.hidden = demo || kLock || !!$('q').value;
-    qRec.replaceChildren(el('p', 'q-rec-0', T`Sin búsquedas aún: prueba un txid o una altura.`));
-    return;
-  }
+  if (!list.length) { qRec.hidden = true; qRec.replaceChildren(); return; }      // sin recientes, nada: la caja ya dice qué se puede buscar
   qRec.hidden = false;
   const wipe = el('button', 'q-rec-x', T`Borrar`); wipe.type = 'button'; wipe.title = T`Borrar las búsquedas recientes de este navegador`;
   wipe.onclick = () => { store.del('lb.recent'); recShow(); $('q').focus(); };
@@ -2288,10 +2346,44 @@ $('q-follow').onclick = () => {
   $('q').value = ''; qAct.hidden = true; $('q').blur();
   follow.open();
 };
-// Un solo buscador: txid, altura o hash de bloque. Solo consulta al enviar (nunca mientras escribes).
+// Un solo buscador: txid, altura o hash de bloque, y también una dirección, una xpub o un descriptor (esos
+// van a «Direcciones», que los comprueba allí: aquí no se pide nada). Solo consulta al enviar.
 let finding = 0, toldPriv = false;
+// 'addr' · 'key' (xpub o descriptor) · 'secret' (una clave privada) · null. Sin red: solo se mira la forma.
+function qKind(v) {
+  if (!v || v.length > 4000 || /^[0-9a-f]{64}$/i.test(v)) return null;
+  if (secretIn(v)) return 'secret';
+  const a = parseAddress(v);
+  if (a.ok) return 'addr';
+  if (a.why === 'wif' || a.why === 'xprv') return 'secret';
+  return keyKind(v) ? 'key' : null;
+}
+const qSay = why => {
+  const input = $('q');
+  if (document.activeElement === input) { const m = el('p', 'q-rec-0 bad', why); m.setAttribute('role', 'alert'); qRec.replaceChildren(m); qRec.hidden = false; } else note(why, 7000);
+};
+// «Pegar»: lee el portapapeles solo con tu toque; si el navegador no deja, no pasa nada (se pega a mano)
+const qPaste = $('q-paste');
+qPaste.hidden = !navigator.clipboard?.readText;
+qPaste.addEventListener('pointerdown', ev => ev.preventDefault());     // el foco no cambia de sitio (ni sale el teclado)
+qPaste.onclick = async () => {
+  let t = '';
+  try { t = String(await navigator.clipboard.readText() || '').trim().slice(0, 4000); } catch { return; }
+  if (!t) return;
+  const input = $('q');
+  if (qKind(t) === 'secret') { input.value = ''; qSay(addrWhy('xprv')); return; }     // una clave privada no llega ni a la caja
+  input.value = t; input.classList.remove('bad');
+  qAct.hidden = demo || !qTxid(); recShow();
+  // una dirección o una xpub van solas a «Direcciones» (sin red); un txid ofrece «Ver» o «★ Seguir»; lo demás
+  // se queda en la caja hasta que pulses Intro: pegar no pregunta nada a nadie
+  if (qKind(t) && addrs && !kLock) find(t);
+};
 for (const ev of ['input', 'blur']) $('q').addEventListener(ev, () => $('q').classList.remove('bad'));   // el rojo del error no se queda puesto
 async function find(raw) {
+  // una dirección, una xpub o un descriptor: a «Direcciones», con lo pegado ya en su caja
+  const kind = qKind(raw.trim());
+  if (kind === 'secret') { $('q').value = ''; qAct.hidden = true; qSay(addrWhy('xprv')); return; }
+  if (kind && addrs && !kLock) { $('q').value = ''; qAct.hidden = true; qRec.hidden = true; $('q').blur(); addrs.open(raw.trim()); return; }
   // también un enlace de la app (…?tx=<txid>) o de un explorador (…/tx/<txid>): se queda con el txid
   const low = raw.trim().toLowerCase(), link = /(?:[?&#]tx=|\/tx\/)([0-9a-f]{64})(?![0-9a-z])/.exec(low);
   const input = $('q'), q = link ? link[1] : low.replace(/^#/, '').replace(/(\d)[.,\s](?=\d{3}\b)/g, '$1');
@@ -2299,9 +2391,7 @@ async function find(raw) {
   if (!isId && !isH) {
     input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad');
     // el porqué, pegado a la caja (si el foco está en ella) y no en mitad de la escena; a un id casi entero se le dice cuánto le falta
-    const why = /^[0-9a-f]{9,}$/.test(q) ? T`Un txid tiene 64 caracteres: ese tiene ${q.length}.` : T`Busca un txid, una altura o un hash de bloque.`;
-    if (document.activeElement === input) { const m = el('p', 'q-rec-0 bad', why); m.setAttribute('role', 'alert'); qRec.replaceChildren(m); qRec.hidden = false; }
-    else note(why);
+    qSay(/^[0-9a-f]{9,}$/.test(q) ? T`Un txid tiene 64 caracteres: ese tiene ${q.length}.` : addrs ? T`Busca un txid, un bloque o una dirección.` : T`Busca un txid o un bloque.`);
     return;
   }
   // primera búsqueda: una línea, una vez. Lo que buscas lo ve el servidor al que preguntas.
@@ -2441,82 +2531,62 @@ tools = createTools({
   },
   onOpen: () => { if (guideOpen()) showGuide(false); report?.close(); },
   tab: { get: () => store.get('lb.tab'), set: v => { if (v === 'acc') store.del('lb.tab'); else store.set('lb.tab', v); } },
+  settings: () => openCfg(),
+  // quick: la ficha de arriba; d = su puesto en escritorio, m = en el teléfono (las seis primeras de cada uno).
+  // kw: otras palabras con las que el filtro la encuentra. tab 'aj': solo en el filtro (viven en Ajustes).
   groups: () => [
     { title: T`Pantalla`, tab: 'ver', items: [
-      { label: kiosk ? T`Salir del modo pantalla` : T`Modo pantalla`, note: kiosk ? '' : T`inmersivo`, kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? T`Salir de pantalla` : T`Modo pantalla`, on: kiosk } },
+      { label: kiosk ? T`Salir del modo pantalla` : T`Modo pantalla`, note: kiosk ? '' : T`inmersivo`, kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? T`Salir de pantalla` : T`Modo pantalla`, on: kiosk, d: 1 } },
       canFull && { label: document.fullscreenElement ? T`Salir de pantalla completa` : T`Pantalla completa`, kbd: 'f', run: toggleFull },
       pip.supported && !kLock && { label: pip.open ? T`Cerrar la ventana flotante` : T`Ventana flotante`, note: pip.open ? '' : T`siempre encima`, run: () => pip.toggle() },
       kiosk && { label: T`Bloquear la pantalla`, note: T`solo mirar · Esc sale`, run: () => setKiosk(true, true) },
-      { label: T`Color`, options: [
-        { label: T`Absoluto`, on: colorMode === 'abs', run: () => setColorMode('abs'), title: T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo` },
-        { label: T`Adaptativo`, on: colorMode === 'auto', run: () => setColorMode('auto'), title: T`El degradé se reparte entre las fees que hay ahora en el mempool` }] },
-      { label: T`Tema`, options: [
-        { label: T`Oscuro`, on: theme === 'dark', run: () => setTheme('dark') },
-        { label: T`Claro`, on: theme === 'light', run: () => setTheme('light'), title: T`Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee` }] },
-      { label: T`Paleta`, options: [
-        { label: T`Normal`, on: pal === 'std', run: () => setPal('std'), title: T`Índigo → magenta → naranja → amarillo` },
-        { label: T`Daltonismo`, on: pal === 'cb', run: () => setPal('cb'), title: T`Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde` }] },
       { label: T`Resaltar…`, note: pickK ? kindOf(pickK).label : band ? T`tramo de fee` : T`RBF · CPFP · espera`, keep: true, run: () => tools.show(T`Resaltar`, pickView()) },
     ].filter(Boolean) },
     { title: T`Aprender`, tab: 'ver', items: [
       { label: T`Modo aprender`, options: [
         { label: T`No`, on: !learn.on, run: () => learn.set(false) },
         { label: T`Sí`, on: learn.on, run: () => learn.set(true), title: T`Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica` }] },
-      { label: T`Glosario`, note: T`${learn.count} términos`, keep: true, run: () => tools.show(T`Glosario`, learn.glossary()) }] },
+      { label: T`Glosario`, note: T`${learn.count} términos`, keep: true, kw: T`ayuda palabras significado`, run: () => tools.show(T`Glosario`, learn.glossary()) },
+      { label: T`Cómo leerlo`, kbd: '?', kw: T`ayuda guía`, run: () => showGuide(true) },
+      hasKeys.matches && { label: T`Atajos de teclado`, keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) }].filter(Boolean) },
+    { title: T`Transacciones`, tab: 'acc', items: [
+      !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, kw: T`seguir estrella confirmación`, run: () => follow.open(), quick: { icon: 'star', m: 1 } },
+      { label: T`Buscar`, note: T`txid, bloque o dirección`, kbd: '/', run: () => $('q').focus() },
+      addrs && !kLock && { label: T`Direcciones`, note: addrs.note, keep: true, kw: T`cartera wallet saldo pagos xpub`, run: () => addrs.open() },
+      recap && !kLock && { label: T`Tu actividad`, note: recap.note, keep: true, kw: T`resumen registro historial`, run: () => recap.open() },
+      { label: T`Revisar mi tx antes de enviarla`, note: T`PSBT o hex`, keep: true, kw: T`privacidad`, run: openReview }].filter(Boolean) },
     !kLock && { title: T`En vivo`, tab: 'acc', items: [
       { label: paused ? T`Volver a lo vivo` : T`Pausar la escena`, note: paused ? T`en pausa` : '', kbd: 'p', run: () => setPause(!paused) }] },
     { title: T`Bloque`, tab: 'acc', items: [
-      { label: T`Informe`, note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report' } },
-      { label: T`Comparar con otro bloque`, off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: T`Comparar` } }] },
+      { label: T`Informe`, note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report', d: 2, m: 4 } },
+      { label: T`Comparar con otro bloque`, off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: T`Comparar`, d: 3, m: 7 } }] },
     { title: T`Mempool y fee`, tab: 'acc', items: [
-      { label: T`Mempool en el tiempo`, note: '2 h · 24 h', keep: true, run: () => trend.open(), quick: { icon: 'trend', label: T`Mempool 24 h` } },
-      { label: T`¿Cuánto pago?`, note: lastFees?.fastestFee > 0 ? T`ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, run: () => advisor.open(), quick: { icon: 'fee' } },
-      { label: T`Pulso de la red`, note: T`ritmo · halving`, keep: true, run: () => pulse.open() },
+      { label: T`Mempool en el tiempo`, note: '2 h · 24 h', keep: true, kw: T`gráfico historial`, run: () => trend.open(), quick: { icon: 'trend', label: T`Mempool 24 h`, d: 4, m: 5 } },
+      { label: T`¿Cuánto pago?`, note: lastFees?.fastestFee > 0 ? T`ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, kw: T`comisión fee tarifa`, run: () => advisor.open(), quick: { icon: 'fee', d: 5, m: 2 } },
+      { label: T`Pulso de la red`, note: T`ritmo · halving`, keep: true, run: () => pulse.open(), quick: { icon: 'pulse', label: T`Pulso`, m: 6 } },
       { label: T`¿Cuándo me conviene enviar?`, note: T`por día y hora`, keep: true, run: () => bestHour.open() },
-      alerts && { label: T`Alertas`, note: [alerts.on && alerts.summary, spikeOn && T`pico`].filter(Boolean).join(' · ') || T`fee · pico de entrada`, keep: true, run: () => alerts.open() }].filter(Boolean) },
-    { title: T`Transacciones`, tab: 'acc', items: [
-      { label: T`Buscar tx o bloque`, kbd: '/', run: () => $('q').focus() },
-      !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, run: () => follow.open() },
-      addrs && !kLock && { label: T`Direcciones`, note: addrs.note, keep: true, run: () => addrs.open() },
-      recap && !kLock && { label: T`Resumen`, note: recap.note, keep: true, run: () => recap.open() },
-      { label: T`Revisar mi tx antes de enviarla`, note: T`PSBT o hex`, keep: true, run: openReview }].filter(Boolean) },
+      alerts && { label: T`Aviso de comisión`, note: [alerts.on && alerts.summary, spikeOn && T`pico`].filter(Boolean).join(' · ') || T`fee · pico de entrada`, keep: true, kw: T`alerta fee notificación`, run: () => alerts.open() }].filter(Boolean) },
     { title: T`Compartir`, tab: 'acc', items: [
-      { label: T`Imagen…`, note: T`PNG para redes`, run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen` } },
+      { label: T`Imagen…`, note: T`PNG para redes`, kw: T`captura foto compartir`, run: () => shot.open(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen`, d: 6, m: 3 } },
       video && !kLock && (video.isOn ? { label: T`Parar la grabación`, run: () => video.stop() }
         : { label: T`La escena`, options: [
           { label: T`Captura PNG`, act: true, run: () => { video.photo(); }, title: T`Una imagen de la escena entera, con sus rótulos y el dominio. Se guarda en tu equipo` },
           video.supported && { label: T`Vídeo 10 s`, act: true, run: () => { setPause(false); tools.close(false); video.start(); }, title: T`10 segundos de la escena en ${video.ext.toUpperCase()}. Se graba en tu equipo` }].filter(Boolean) }),
       { label: T`Copiar enlace de esta vista`, run: copyLink }].filter(Boolean) },
-    { title: T`Escena`, tab: 'aj', items: [
-      { label: T`Hitos`, options: [
-        { label: T`No`, on: !hitos, run: () => setHitos(false) },
-        { label: T`Sí`, on: hitos, run: () => setHitos(true), title: T`Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes` }] },
-      !demo && { label: T`Cometas`, options: [
-        { label: T`No`, on: !comets, run: () => setComets(false) },
-        { label: T`Sí`, on: comets, run: () => setComets(true), title: T`Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto` }] },
-      sound.supported && { label: T`Sonido`, options: [
-        { label: T`No`, on: !sound.on, run: () => sound.set(false) },
-        { label: T`Sí`, on: sound.on, run: () => sound.set(true).then(r => { if (r && !r.ok) note(T`El navegador no ha dejado sonar: Herramientas → Sonido y avisos.`, 7000); }), title: T`Un aviso corto cuando se mina un bloque (y con los hitos, los cometas y al confirmarse una tx que sigues). Al encenderlo suena la muestra` }] },
-    ].filter(Boolean) },
     { title: T`Ajustes`, tab: 'aj', items: [
-      { label: T`Sonido y avisos`, note: avisos.summary, keep: true, run: () => avisos.open() },
-      !demo && watch.notify.supported && { label: T`Avisar al confirmarse`, deep: true, options: [
-        { label: T`No`, on: !watch.notify.want, run: () => watch.notify.set(false) },
-        { label: T`Sí`, on: watch.notify.want, title: T`Una notificación del navegador cuando se confirme una tx que sigues y no estés mirando la página`,
-          run: () => watch.notify.set(true).then(ok => { if (!ok) note(watch.notify.help, 9000); }) }] },
-      { label: T`Preferencias`, note: T`idioma · energía`, keep: true, run: () => tools.show(T`Preferencias`, prefsView()) },
-      ...prefItems().map(it => ({ ...it, deep: true })),
-      { label: T`Servidores`, note: demo ? 'demo' : host, run: () => $('settings').click() },
+      !demo && { label: T`Avisos`, note: avisos.levelName, keep: true, kw: T`notificaciones push campana privacidad`, run: () => openCfg('av') },
+      sound.supported && { label: T`Sonido`, note: avisos.soundNote, keep: true, kw: T`audio volumen estilo`, run: () => openCfg('snd') },
+      { label: T`Servidor`, note: demo ? 'demo' : host, kw: T`nodo mempool respaldo privacidad`, run: () => openServers() },
+      ...prefItems(), ...lookItems(), ...sceneItems(),
       // «Carteras (xpub)», en pruebas y apagado por defecto (lb.xpubon; addrs.js y wallets.js)
-      addrs && !kLock && { label: T`Carteras (xpub)`, note: addrs.flagNote, keep: true, run: () => tools.show(T`Carteras (xpub)`, addrs.flagView()) },
-      { label: T`Cómo leerlo`, kbd: '?', run: () => showGuide(true) },
-      { label: T`Recargar la app`, note: 'v' + VERSION, run: () => location.reload() },      // la PWA de iPhone no tiene gesto de recarga
-      hasKeys.matches && { label: T`Atajos de teclado`, keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) },
-      { label: T`Copiar diagnóstico`, note: T`sin datos personales`, deep: true, run: copyDiag },
-      installEv && !kLock && { label: T`Instalar app`, note: T`en tu equipo`, deep: true, run: installApp },      // en Preferencias (y en el filtro)
+      addrs && !kLock && { label: T`Carteras (xpub)`, note: addrs.flagNote, keep: true, kw: T`cartera wallet descriptor`, run: () => openCfg('xp') },
       !demo && !kLock && { label: T`Copia de seguridad`, options: [
         { label: T`Guardar`, act: true, run: backupSave, title: T`Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)` },
         { label: T`Restaurar…`, act: true, run: backupLoad, title: T`Elige un archivo de copia de live-blocks` }] },
+      !kLock && { label: T`Borrar mis datos locales`, keep: true, kw: T`privacidad`, run: () => openCfg('dat') },
+      { label: T`Recargar la app`, note: 'v' + VERSION, kw: T`actualizar versión`, run: () => location.reload() },      // la PWA de iPhone no tiene gesto de recarga
+      { label: T`Copiar diagnóstico`, note: T`sin datos personales`, run: copyDiag },
+      installEv && !kLock && { label: T`Instalar app`, note: T`en tu equipo`, run: installApp },
     ].filter(Boolean) },
   ].filter(Boolean),
 });
@@ -2526,9 +2596,9 @@ window.__card = shot;                                    // depuración (como __
 $('blk-img').onclick = () => shot.open('block');
 // Vídeo local de la escena (video.js): solo si el navegador sabe grabar; con la pantalla bloqueada, no.
 video = createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell: t => { $('sr').textContent = t; }, rest: () => $('tools-btn').focus({ preventScroll: true }), info: () => ({ height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
-// «Avisarme aunque cierre la app» (push.js): opcional, tx a tx; nada sale hasta que lo activas
+// El aviso con la app cerrada (push.js): opcional; nada sale hasta que lo activas
 push = createPush({ store, demo, locked: kLock, onChange: () => { follow?.update(); avisos?.update(); tools?.refresh(); txv.onPush(); } });
-// «Resumen» (recap.js): lo que ya saben «Siguiendo» y «Direcciones», apuntado solo aquí (lb.log, fuera de la copia de seguridad); sin red
+// «Tu actividad» (recap.js): lo que ya saben «Siguiendo» y «Direcciones», apuntado solo aquí (lb.log, fuera de la copia de seguridad); sin red
 const recap = demo ? null : createRecap({ tools, store, usd: () => usd, notify: () => watch?.notify, say: note, openTx: id => { tools.close(false); txv.open(id); }, name: a => addrs?.name(a) || '',
   has: () => ({ txs: watch?.list.length || 0, addrs: addrs?.count || 0 }), openFollow: () => follow?.open(), openAddrs: () => addrs?.open(), onChange: () => tools.refresh(), quiet: () => kiosk });
 // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
@@ -2558,9 +2628,9 @@ watch = createWatch({
 });
 push.sync(watch.list);
 push.refresh();
-// «Sonido y avisos»: el panel que lo prueba todo, y «Pantalla encendida» mientras esperas (avisos.js)
+// El control «Avisos» y Ajustes → Sonido (avisos.js), y «Pantalla encendida» mientras esperas
 awake = createAwake({ store, pending: () => watch.pending, onChange: () => avisos?.update() });
-avisos = createAvisos({ tools, sound, watch, awake, store, demo, push, openFollow: () => follow?.open() });
+avisos = createAvisos({ sound, watch, awake, demo, push });
 awake.sync();
 // tocar una notificación de tx (sw.js) con la página abierta: se enseña esa tx
 navigator.serviceWorker?.addEventListener('message', ev => { const id = ev.data?.tx; if (typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) && !kLock) txv.open(id); });
@@ -2607,12 +2677,12 @@ function backupLoad() {
   };
   inp.click();
 }
-follow = createFollow({ tools, watch, push, openTx: id => txv.open(id), say: note, save: saveFile, search: () => { tools.close(false); $('q').focus(); }, check: () => avisos.open(),
+follow = createFollow({ tools, watch, push, openTx: id => txv.open(id), say: note, save: saveFile, search: () => { tools.close(false); $('q').focus(); }, control: () => avisos.control(),
   next: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : proj[0]?.feeRange?.[0] ?? null) });
 // «Direcciones» (addrs.js): solo al servidor principal que elegiste, nunca al respaldo ni al de avisos;
 // no va en la copia de seguridad ni en ningún enlace. En la demo no existe; con la pantalla bloqueada, en pausa.
 // En modo pantalla (que puede estar a la vista de otros) no se anuncia nada: ni nombres ni importes.
-let addrs = demo ? null : createAddrs({ tools, store, notify: watch.notify, save: saveFile, say: note, quiet: () => kiosk, onChange: () => tools.refresh(),
+let addrs = demo ? null : createAddrs({ tools, store, notify: watch.notify, avisos: { name: () => avisos.levelName, open: () => openCfg('av') }, openFlag: () => openCfg('xp'), save: saveFile, say: note, quiet: () => kiosk, onChange: () => tools.refresh(),
   server: () => (kLock ? null : srv()),
   get: (path, o) => src.json(path, o.ms, 'json', o.max, src.primary, o.signal, 'main', o.tag),
   log: (a, evs, past) => recap?.logAddr(a, evs, past),
@@ -2622,7 +2692,7 @@ advisor = createAdvisor({
   offline: () => connState === 'error', retry: () => src.refresh(),
   onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
 });
-// Alertas de fee: locales, con las fees que ya llegan (la misma cifra que «Próximo bloque» arriba)
+// Aviso de comisión: local, con las fees que ya llegan (la misma cifra que «Próximo bloque» arriba)
 trend = createTrend({ tools, src, demo });
 pulse = createPulse({ tools, src, demo, chain: () => chain, da: () => daInfo, meminfo: () => memInfo, fees: () => lastFees });
 // «¿Cuándo me conviene enviar?» (besthour-view.js): patrón de fees por día y hora; una consulta al abrirla

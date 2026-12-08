@@ -7,8 +7,7 @@ import { cpfpChild } from './calc.js';
 import { etaText, watchCsv, NOTE_MAX, nextStep, nextStepText } from './follow-calc.js';
 import { icon } from './icons.js';
 import { T } from './i18n.js';
-import { quietHint } from './notify.js';
-import { consentBits, alwaysBox, activate, busyText, onText, pingRunner } from './pushcard.js';
+import { consentBits, busyText, onText, pingRunner } from './pushcard.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids); return n; };
 const btn = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } return b; };
@@ -17,8 +16,8 @@ const brief = id => id.slice(0, 6) + '…' + id.slice(-6);
 
 // watch: la lista (watch.js) · openTx(id) · say(texto): una nota breve · next(): fee para entrar en
 // el próximo bloque (sat/vB) o null · save(nombre, texto, tipo): descarga un archivo local · search(): al buscador
-// check(): abre «Sonido y avisos» (para probarlo) · push: el aviso con la app cerrada (push.js), opcional y tx a tx
-export function createFollow({ tools, watch, openTx, say, next, save, search, check, push }) {
+// control(): el control «Avisos» (avisos.js) · push: el aviso con la app cerrada (push.js), tx a tx
+export function createFollow({ tools, watch, openTx, say, next, save, search, control, push }) {
   let open = false, ui = null;
   const cards = new Map();                                        // id → { root, … }
 
@@ -38,18 +37,9 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
       if (!arm) { u.wipe.textContent = T`¿Seguro? Vaciar`; u.wipe.classList.add('warn'); arm = setTimeout(() => { arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); }, 3000); return; }
       clearTimeout(arm); arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); watch.clear(); u.root.closest('section')?.focus();
     };
-    // avisar al confirmarse: una notificación del navegador, solo si tú la enciendes
-    u.nf = el('div', 'fw-nf'); u.nf.setAttribute('role', 'group'); u.nf.setAttribute('aria-label', T`Avisar al confirmarse`);
-    u.no = btn('', T`No`); u.si = btn('', T`Sí`); u.si.title = T`Una notificación del navegador cuando se confirme una tx que sigues y no estés mirando la página`;
-    u.nf.append(el('span', '', T`Avisar al confirmarse`), el('span', 'sgc', null, u.no, u.si));
-    u.no.onclick = () => { watch.notify.set(false); update(); };
-    u.si.onclick = () => watch.notify.set(true).then(ok => { if (!ok) say(watch.notify.help, 9000); update(); });
-    u.nfh = el('p', 'fw-nfh');
-    // iPhone/iPad en Safari: el aviso con la app cerrada existe, pero solo con la app instalada
-    u.pih = el('p', 'fw-nfh', T`Para que te llegue con la app cerrada: en iPhone y iPad añade la app a la pantalla de inicio (Compartir → Añadir a pantalla de inicio; iOS 16.4 o posterior), ábrela desde ahí y actívalo en cada tx.`);
-    u.try = btn('fw-a', T`Sonido y avisos`); u.try.onclick = () => check?.();
-    u.acts.prepend(u.try);
-    u.root.append(u.top, u.empty, u.list, u.nf, u.nfh, u.pih, u.acts);
+    // «Avisos»: el mismo control que en Ajustes (Apagados · Con la app abierta · También cerrada)
+    u.nv = control?.() || null;
+    u.root.append(...[u.top, u.empty, u.list, u.nv?.root, u.acts].filter(Boolean));
     return u;
   }
 
@@ -74,12 +64,12 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     c.note.onblur = () => { if (!c.note.value.trim()) { c.note.hidden = true; c.pen.setAttribute('aria-expanded', 'false'); } };
     c.note.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); c.note.blur(); } };
     c.adv = el('p', 'fw-do');                    // «¿y ahora qué?»: una línea según el estado
-    // «Avisarme aunque cierre la app» (Web Push): un interruptor por tx; la primera vez, antes, qué sale.
+    // «Con la app cerrada» (Web Push): un interruptor por tx; la primera vez, antes, qué sale.
     // Ya activo: hasta cuándo y una prueba de verdad (la misma que en la vista de la tx).
     c.pu = el('div', 'fw-pu'); c.pu.hidden = true;
     if (push?.supported) {
-      c.pb = btn('fw-pb'); c.pb.append(el('span', 'fw-sw'), el('span', '', T`Avisarme aunque cierre la app`));
-      c.pb.title = T`Un aviso del sistema cuando se confirme, aunque cierres la app o bloquees la pantalla. Pasa por el servidor de avisos: ${push.host}`;
+      c.pb = btn('fw-pb'); c.pb.append(el('span', 'fw-sw'), el('span', '', T`Con la app cerrada`));
+      c.pb.title = T`Avisa al confirmarse también con la app cerrada. Pasa por el servidor de avisos: ${push.host}`;
       c.pb.setAttribute('aria-pressed', 'false');
       c.pb.onclick = () => pushToggle(id, c);
       c.pst = el('p', 'fw-pst'); c.pst.setAttribute('role', 'status'); c.pst.setAttribute('aria-live', 'polite');
@@ -95,22 +85,21 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
   async function pushToggle(id, c) {
     if (push.busy(id)) return;
     if (push.has(id)) { await push.off(id); return; }
-    if (!push.active && !push.consented) { consent(id, c); return; }               // primera vez en este dispositivo: antes, qué sale
+    if (!push.active && !push.consented && !push.auto) { consent(id, c); return; }               // primera vez en este dispositivo: antes, qué sale
     await push.on(id);
   }
   // Antes de la primera activación en este dispositivo: qué sale, a dónde, quién lo ve y cuánto dura
   // (lo mismo que dice la tarjeta de la tx). Nada se envía hasta pulsar «Activar el aviso».
   function consent(id, c) {
     if (c.pc) { c.pc.querySelector('button')?.focus(); return; }
-    const ok = btn('fw-a fw-go', T`Activar el aviso`), no = btn('fw-a', T`Cancelar`), all = alwaysBox();
-    all.root.hidden = push.auto;
-    c.pc = el('div', 'fw-pc', null, ...consentBits(push), all.root, el('div', 'fw-acts', null, ok, no));
+    const ok = btn('fw-a fw-go', T`Activar el aviso`), no = btn('fw-a', T`Cancelar`);
+    c.pc = el('div', 'fw-pc', null, ...consentBits(push), el('div', 'fw-acts', null, ok, no));
     c.pc.setAttribute('role', 'group'); c.pc.setAttribute('aria-label', T`Qué sale al activar el aviso con la app cerrada`);
     c.pb.setAttribute('aria-expanded', 'true');
     const close = () => { c.pc?.remove(); c.pc = null; c.pb.setAttribute('aria-expanded', 'false'); };
     no.onclick = () => { close(); c.pb.focus(); };
     // con este clic: el permiso (sin esperar nada antes), la suscripción y el envío
-    ok.onclick = () => { const al = all.box.checked; close(); c.pb.focus(); activate(push, id, al); };
+    ok.onclick = () => { close(); c.pb.focus(); push.on(id); };
     c.pu.append(c.pc); ok.focus();
   }
   const set = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -166,12 +155,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     set(ui.top, n ? T`${n} de ${watch.max} · solo en este navegador` : '');
     ui.top.hidden = !n; ui.empty.hidden = !!n; ui.acts.hidden = !n;
     ui.done.hidden = !list.some(d => d.c);
-    ui.nf.hidden = !n || !watch.notify.supported || list.every(d => d.c);
-    // pedido pero sin permiso (la petición no se vio, o está bloqueada): se dice cómo arreglarlo
-    set(ui.nfh, watch.notify.on ? quietHint(!!push?.supported) : watch.notify.help);
-    ui.nfh.hidden = ui.nf.hidden || !watch.notify.want;
-    ui.pih.hidden = !push?.installFirst || !list.some(d => !d.c && !d.gone);
-    ui.no.setAttribute('aria-pressed', String(!watch.notify.want)); ui.si.setAttribute('aria-pressed', String(watch.notify.want));
+    if (ui.nv) { ui.nv.root.classList.toggle('nv-off', !n || list.every(d => d.c)); ui.nv.paint(); }
     const live = new Set();
     for (const d of list) {
       let c = cards.get(d.id);

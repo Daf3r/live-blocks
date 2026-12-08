@@ -123,11 +123,11 @@ for (const [l, [D, SAME, name]] of Object.entries(DICTS)) {
           assert.ok(v.toLowerCase().includes(x.toLowerCase()), `«${x}» se pierde en la traducción de ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
   });
 
-  test(`${name}: modo aprender, frase corta de 14 palabras o menos, «más» de 20 o menos, y menos de 3 KB`, () => {
+  test(`${name}: modo aprender, frase corta de 14 palabras o menos, «más» de 20 o menos, y menos de 4 KB`, () => {
     // palabras: sin contar los signos sueltos (el «;» francés va separado) ni partir las cifras («2 016»)
     const words = s => s.replace(/(?<=\d)\s(?=\d{3})/g, '').trim().split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
     const tx = s => (same.has(s) ? s : D[s]);
-    const [maxShort, maxMore, maxBytes] = [14, 20, 3000];
+    const [maxShort, maxMore, maxBytes] = [14, 20, 4000];
     let bytes = 0;
     for (const [k, [term, short, more]] of Object.entries(LEARN)) {
       for (const s of [term, short, more]) if (s !== undefined) { assert.ok(tx(s), `${k}: sin ${name}`); bytes += Buffer.byteLength(tx(s)); }

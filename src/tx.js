@@ -67,7 +67,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // 🔔 junto a «Seguir»: el aviso con la app cerrada (Web Push) de esta tx. Se activa en su tarjeta,
   // aquí mismo (bell.card, pushcard.js), que sale sola al seguirla; este botón la trae a la vista.
   const bellBtn = document.createElement('button'); bellBtn.type = 'button'; bellBtn.id = 'txv-bell'; bellBtn.hidden = true; bellBtn.textContent = '🔔';
-  bellBtn.setAttribute('aria-label', T`Avisarme aunque cierre la app`);
+  bellBtn.setAttribute('aria-label', T`Aviso con la app cerrada`);
   const root = $('txv'), body = $('txv-body'), badge = $('txv-badge'), idEl = $('txv-id'), copyBtn = $('txv-copy'), ext = $('txv-ext'), live = $('txv-live'), watchBtn = $('txv-watch'), imgBtn = $('txv-img');
   const narrow = matchMedia('(max-width:760px)'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = document.querySelector('main'), flow = document.getElementById('flow');
@@ -295,7 +295,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const bs = on && !watchBtn.hidden && !st.confirmed && bell ? bell.state(c.txid) : null;
     if (!bellBtn.parentNode) watchBtn.after(bellBtn);
     bellBtn.hidden = !bs; bellBtn.setAttribute('aria-pressed', String(!!bs?.on));
-    bellBtn.title = bs?.on ? T`Aviso activado: ver, probar o quitar` : T`Avisarme aunque cierre la app`;
+    bellBtn.title = bs?.on ? T`Aviso activado: ver, probar o quitar` : T`Aviso con la app cerrada`;
     bellBtn.setAttribute('aria-label', bellBtn.title);
     watchBtn.title = on ? T`Dejar de seguirla` : T`La marco con ★ en la escena y te aviso aquí cuando se confirme (se guarda solo en este navegador)`;
     c.pc?.update({ show: on && !st.confirmed && c.phase === 'ok' && !demo });
@@ -321,7 +321,9 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const keep = body.scrollTop, v = demo ? demoTx(c) : view(c);
     if (!v) return body.replaceChildren(problem({ ...c, phase: 'simgone' }));
     const io = !demo && inside(c);
-    const rest = [io, !demo && family(c), !demo && privacy(c, io), !demo && more(c, v),
+    // la privacidad se calcula una vez (aquí, sin red) y vale para el chip de la cabecera y para su panel
+    c.pv = demo ? null : analyze(c.tx, { spends: c.spends, uses: c.beyond?.uses });
+    const rest = [io, !demo && family(c), !demo && privacy(c, io, c.pv), !demo && more(c, v),
       demo && h('p', { class: 'sim-note', text: T`Simulada: con un servidor real (⚙) se ve por dentro.` })].filter(Boolean);
     if (c.pre) { c.pre = false; if (!anim) rest.forEach(n => n.classList.add('late')); }       // lo recién llegado entra con un fundido
     // el aviso con la app cerrada, justo debajo de por dónde va (una vez por tx: conserva su estado)
@@ -329,7 +331,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (c.pc) c.pc.update({ show: !!watch?.has(c.txid) && !v.status.confirmed });
     const had = c.pc?.root.contains(document.activeElement) ? document.activeElement : null;    // al repintar no se pierde el foco
     const pw = c.pubAsk && !watch?.has(c.txid) && !v.status.confirmed ? pubCard(c) : null;      // «estás usando un servidor público», antes de seguirla
-    body.replaceChildren(...[hero(v), life(c, v, anim), pw, c.pc?.root, ...rest].filter(Boolean));
+    body.replaceChildren(...[hero(v, c.pv), life(c, v, anim), pw, c.pc?.root, ...rest].filter(Boolean));
     body.scrollTop = keep;
     if (had && had !== document.activeElement) had.focus({ preventScroll: true });
   }
@@ -410,10 +412,25 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   const model = c => (demo ? demoTx(c) : c.tx ? view(c) : sceneTx(c));
 
   // repinta solo el cuadrado y las cifras (p. ej. al confirmarse), sin tocar lo demás
-  function hero_(c) { body.querySelector('.tx-hero')?.replaceWith(hero(view(c))); }
+  function hero_(c) { body.querySelector('.tx-hero')?.replaceWith(hero(view(c), c.pv)); }
+
+  // El veredicto de privacidad, a la vista en la cabecera: un toque baja a su panel. Se distingue por el
+  // icono (lleno, medio, vacío) y por la palabra, no solo por el color. «Coinjoin probable» se explica solo.
+  function pvChip(r) {
+    const b = h('button', { type: 'button', class: 'pv-chip pv-' + r.grade, title: T`Ver el análisis de privacidad` },
+      h('i', { class: 'pv-i', 'aria-hidden': 'true' }), r.coinjoin ? null : h('span', { class: 'pv-k', text: T`Privacidad` }), h('b', { text: r.label }), h('span', { class: 'pv-go', 'aria-hidden': 'true', text: '›' }));
+    b.addEventListener('click', () => {
+      const t = body.querySelector('.pv-c');
+      if (!t) return;
+      body.scrollTo({ top: t.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 8, behavior: reduce.matches ? 'auto' : 'smooth' });
+      t.tabIndex = -1; t.focus({ preventScroll: true });
+      t.classList.remove('pv-hey'); void t.offsetWidth; t.classList.add('pv-hey');
+    });
+    return b;
+  }
 
   // ---------- la tx: su cuadrado y sus cifras ----------
-  function hero(v) {
+  function hero(v, pv) {
     const u = usd(), sq = square(v.cb ? '#ffffff' : feeCss(v.eff), v.vsize, v.status.confirmed ? 'ok' : 'pend');
     const kv = (k, val, sub) => h('div', {}, h('dt', { text: k }), h('dd', {}, h('b', { class: 'num', text: val }), sub ? h('small', { text: sub }) : null));
     const sub = v.cb && v.status.height != null ? subsidy(v.status.height) : 0;
@@ -434,7 +451,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
           kv(T`Tamaño`, `${nf.format(v.vsize)} vB`),
           !v.cb && (v.sim ? v.value != null && kv(T`Mueve`, fmtBTC(v.value))
             : v.pre ? v.value > 0 && kv(T`Mueve`, fmtBTC(v.value), u ? `≈ ${fmtUSD(v.value / 1e8 * u)}` : '')
-            : kv(T`Mueve`, fmtBTC(v.sumOut), u ? `≈ ${fmtUSD(v.sumOut / 1e8 * u)}` : '')))));
+            : kv(T`Mueve`, fmtBTC(v.sumOut), u ? `≈ ${fmtUSD(v.sumOut / 1e8 * u)}` : ''))),
+        pv && !v.pre && !v.sim ? pvChip(pv) : null));
   }
 
   // Lo secundario, plegado: quien lo quiera lo abre.
@@ -705,8 +723,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // Cada hallazgo señala en el diagrama de arriba las entradas y salidas de las que habla: al
   // pasar el puntero o enfocarlo, y fijo al pulsarlo (o tocarlo). Lo señalado lleva un cerco y el
   // resto se atenúa: no depende del color. Al pulsarlo se despliega además su porqué (uno cada vez).
-  function privacy(c, io) {
-    const r = analyze(c.tx, { spends: c.spends, uses: c.beyond?.uses });
+  function privacy(c, io, r) {
     if (!r) return null;
     const wi = r.grade !== 'buena' && !r.coinjoin ? pvWhatIf(c.tx, { spends: c.spends, uses: c.beyond?.uses })[0] : null;   // lo que más la mejoraría
     const tiles = io ? [...io.querySelectorAll('.io-t[data-io]')] : [], btns = new Map();
@@ -869,7 +886,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     return h('div', { class: 'pc pw', role: 'alertdialog', 'aria-label': title },
       h('b', { text: title }),
       sv?.backup ? h('p', { text: T`Tu servidor no responde: ahora contesta el respaldo.` }) : null,
-      h('p', { text: T`Seguirla le envía tu IP y este txid cada ~30 s hasta que se confirme. Con tu nodo (⚙ Servidores) no lo ve nadie más.` }),
+      h('p', { text: T`Seguirla le envía tu IP y este txid cada ~30 s hasta que se confirme. Con tu nodo (⚙ → Servidor) no lo ve nadie más.` }),
       h('div', { class: 'pc-a' }, go, no));
   }
   // Seguir / dejar de seguir (lista local, máx. 20)

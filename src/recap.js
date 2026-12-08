@@ -1,4 +1,4 @@
-// «Resumen» (Herramientas → Transacciones): lo que la app ya sabe de lo que sigues, apuntado solo en
+// «Tu actividad» (Herramientas → Transacciones): lo que la app ya sabe de lo que sigues, apuntado solo en
 // este navegador (lb.log) y resumido por hoy, 7 y 30 días: txs confirmadas, cuánto esperaron, la fee que
 // pagaron, las que salieron del mempool y los pagos que llegaron a tus direcciones, con una lista corta
 // para abrir cada tx. Aquí no se pide nada a la red: watch.js («Siguiendo») y addrs.js («Direcciones»)
@@ -228,7 +228,7 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
       if (!ui) ui = build();
       if (!tools.isOpen) tools.open();
       open = true; all = false; paint();
-      tools.show(T`Resumen`, ui.root, () => { open = false; clearArm(); });
+      tools.show(T`Tu actividad`, ui.root, () => { open = false; clearArm(); });
     },
     update: paint,
   };

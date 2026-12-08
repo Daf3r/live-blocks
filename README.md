@@ -56,7 +56,7 @@ elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, 
 | <img src="docs/tx.webp" alt="Vista de una transacción sin confirmar"> | <img src="docs/siguiendo.webp" alt="Panel Siguiendo con una tx y su aviso al confirmarse"> |
 | **Una tx por dentro.** Su recorrido (mempool → próximo bloque → cadena), cuánto le falta y un consejo según su estado. | **Siguiendo.** Hasta 20 txs, con nota, ETA y aviso al confirmarse (solo si lo activas). |
 | <img src="docs/herramientas.webp" alt="Menú Herramientas con fichas y pestañas"> | <img src="docs/en.webp" alt="La interfaz en inglés"> |
-| **Herramientas.** Fichas rápidas y pestañas Acciones · Ver · Ajustes; `Ctrl+K` abre la paleta. | **Español, inglés, portugués y francés.** Sigue el idioma del navegador; se cambia sin recargar. |
+| **Herramientas.** Fichas rápidas, Acciones · Ver y ⚙ Ajustes; `Ctrl+K` abre la paleta. | **Español, inglés, portugués y francés.** Sigue el idioma del navegador; se cambia sin recargar. |
 
 <p align="center">
   <img src="docs/movil.webp" width="300" alt="live-blocks en el móvil: mempool arriba, bloque abajo">
@@ -114,7 +114,7 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   siguen en «Pulso de la red» y «Mempool en el tiempo». El cubo del bloque cede lo justo para que el
   mosaico suba un salto de escala (va a medios píxeles físicos) y el próximo bloque entero siga
   cabiendo. Con menos de 700 px de alto (un iPhone en Safari, un SE) la cabecera va en una sola fila
-  (Servidores queda en el menú, en Ajustes), la cadena pierde el título y la fila «ENTRANDO» no sale:
+  (el ⚙ queda en el menú: «⚙ Ajustes»), la cadena pierde el título y la fila «ENTRANDO» no sale:
   el mempool pasa del 40 % del alto visible. El modo pantalla y `?overlay=1` no cambian.
 - **Cadena** (pie): próximos bloques estimados (+3 +2 +1) → ahora → bloques confirmados. Clic en uno
   confirmado para verlo; «⟲» para regresar al último. Con `←` `→` (o ‹ › junto a la altura) pasas de
@@ -153,8 +153,10 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   cada rótulo clave (altura, mempool, vB, próximo bloque, halving, cola, bloque, sat/vB, corte,
   próximos y confirmados). Al tocarlo o enfocarlo sale una frase de 14 palabras como mucho, y un
   «Más» con otra. En la vista de una tx, el «qué significa» y el «qué puedes hacer» de cada hallazgo
-  de privacidad quedan a la vista. El **Glosario** (mismo sitio) reúne los 18 términos. Todo son
-  cadenas cortas (menos de 3 KB, vigilado por un test), sin red; apagado, no deja nada en la página.
+  de privacidad quedan a la vista. El **Glosario** (mismo sitio) reúne los 27 términos, incluida la
+  jerga de la ficha de una tx (reutilización, cambio, coinjoin, PayJoin, Stonewall, RBF, CPFP,
+  SegWit/Taproot, OP_RETURN). Todo son cadenas cortas (menos de 4 KB, vigilado por un test), sin
+  red; apagado, no deja nada en la página.
 - **Copia de seguridad** (Herramientas → Ajustes): «Guardar» descarga un JSON con tus ajustes y las
   txs que sigues; «Restaurar…» lo vuelve a cargar (solo claves conocidas, validadas al leerlas). No
   incluye la dirección de tu servidor, la caché, tus búsquedas recientes, tus direcciones ni tus
@@ -180,7 +182,7 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   sale señal. Los navegadores no dejan sonar a una página hasta que la tocas: tras recargar, si el
   sonido está encendido pero bloqueado, una pastilla «🔇 Toca para activar el sonido» lo dice (y
   cualquier toque o tecla lo activa).
-- **Estilos de sonido** (Sonido y avisos → Estilo; `lb.snd`, guardado solo si no es el clásico): cuatro,
+- **Estilos de sonido** (⚙ Ajustes → Sonido → Estilo; `lb.snd`, guardado solo si no es el clásico): cuatro,
   con los mismos cinco avisos y la misma escala, para que elijas el que mejor te suene. Lo de arriba es
   el **Clásico**, que no cambia. **Marimba**: notas de madera, cálidas; el bloque son tres notas que
   suben (re, la, re) y un acorde de re mayor que se abre y se queda sonando, y tu tx, el mismo acorde
@@ -201,20 +203,31 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   compresor se rehacía al cambiar de mono a estéreo y tardaba 0,13 s en dar su ganancia: el clásico
   salía con el golpe flojo; ahora le entra siempre una señal estéreo que no se oye, y suena igual que
   en los otros dos).
-- **Sonido y avisos** (Herramientas → Ajustes, o «Sonido y avisos» en *Siguiendo*): un panel
-  para comprobarlo todo con un resultado explícito. **Estilo** Clásico / Marimba / Calma / Mínimo
-  (`lb.snd`, ver arriba); **Volumen** Bajo / Normal / Alto (`lb.vol`; −10 dB,
-  0 y +5 dB, para todos los avisos; en Normal un aviso suelto no llega al limitador, así que Alto suena
-  de verdad 4–5 dB más, y sin pasar de −1 dBTP); **Escuchar**: Bloque, Tu tx, Hito
-  y Cometa suenan cada aviso tal cual, también con el sonido apagado (no lo enciende; apagado, estilo,
-  volumen y pruebas quedan plegados bajo «Estilo, volumen y prueba»). «Probar sonido»
-  mide la señal que sale («✓ Ha sonado (−10 dB)» o por qué no); «Probar notificación» y «Probar en 10 s» (para salir de la pestaña o
-  bloquear la pantalla y ver si llega, y cuánto se retrasó el temporizador); en iPhone, «Con el iPhone
-  en silencio: Calla / Suena» (`lb.ring`, donde Safari lo permite); y **Pantalla encendida** (`lb.wake`,
-  apagado por defecto): mientras esperas una tx y la página está a la vista, la pantalla no se apaga
-  (gasta batería). Explica también qué puede llegar en cada plataforma y, en **Con la app cerrada**,
-  el estado del aviso por push (en cuántas txs y cuándo caduca la primera), «Aviso de prueba» (la
-  prueba de verdad, por el servidor de avisos), «Qué guarda de mí» y «Borrar todo».
+- **Ajustes** (el ⚙ de la cabecera, o «⚙ Ajustes» en Herramientas): una sola pantalla con todo lo
+  que se configura, por secciones. **General**: Servidor (abre su diálogo), Idioma, Tema, Color,
+  Paleta, Contraste y Hora. **Sonido**: No / Sí y, plegado bajo «Estilo, volumen y prueba»,
+  **Estilo** Clásico / Marimba / Calma / Mínimo (`lb.snd`, ver arriba), **Volumen** Bajo / Normal /
+  Alto (`lb.vol`; −10 dB, 0 y +5 dB, para todos los avisos; en Normal un aviso suelto no llega al
+  limitador, así que Alto suena de verdad 4–5 dB más, y sin pasar de −1 dBTP), **Escuchar** (Bloque,
+  Tu tx, Hito y Cometa suenan tal cual, también con el sonido apagado; no lo enciende), «Probar
+  sonido» (mide la señal que sale: «✓ Ha sonado (−10 dB)» o por qué no) y, en iPhone, «Con el iPhone
+  en silencio: Calla / Suena» (`lb.ring`, donde Safari lo permite). **Avisos**: el control de tres
+  niveles (siguiente punto), **Pantalla encendida** (`lb.wake`, apagado por defecto: mientras
+  esperas una tx y la página está a la vista, la pantalla no se apaga; gasta batería), «Qué sale y
+  quién lo ve» (tres líneas; a un toque, «Más detalle», «Qué guarda de mí» y «Borrar todo») y «Tu
+  propio servidor de avisos». **Escena**: Hitos, Cometas, Cámara y Ahorro de energía. **Datos**:
+  copia de seguridad y «Borrar mis datos locales» (pide un segundo toque). **Carteras**: el
+  interruptor de *Carteras (xpub)*, apagado por defecto. **App**: Cómo leerlo, Recargar, Copiar
+  diagnóstico, Instalar app y la versión. Cada ajuste se encuentra también escribiendo su nombre en
+  el filtro de Herramientas.
+- **Avisos**: un solo control con las mismas tres palabras en Ajustes y en *Siguiendo*
+  (*Direcciones* enlaza a él): **Apagados · Con la app abierta · También cerrada**. «Con la app
+  abierta» pide el permiso de notificaciones y avisa mientras la página siga viva (`lb.notify`).
+  «También cerrada» añade el aviso por push de cada tx que sigas (`lb.notify` + `lb.pauto`): la
+  primera vez enseña qué sale y espera a «Activar»; después, un toque. Bajar de nivel quita tus txs
+  del servidor de avisos. Debajo, una línea solo si hay algo que decir (cuántas txs avisan y hasta
+  cuándo, o qué hacer si el permiso está bloqueado) y «Probar» (con «También cerrada» y alguna tx,
+  la prueba de verdad por el servidor de avisos). No guarda nada nuevo: son las claves de siempre.
 - **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
   en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
@@ -333,10 +346,13 @@ copia el enlace (ver *Privacidad*).
 
 El botón **☰ Herramientas** de la cabecera (o `Ctrl+K` / `⌘K`, con filtro al escribir) reúne todo lo
 que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja inferior en móvil.
-Arriba, seis fichas con lo de todos los días (**Rápido**: modo pantalla, informe, comparar, mempool
-en el tiempo, ¿cuánto pago?, imagen); debajo, tres pestañas (**Acciones · Ver · Ajustes**) que
-recuerdan la última (`lb.tab`). Al escribir en el filtro queda una sola lista con todo. Con teclado:
-flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
+Arriba, seis fichas con lo de todos los días: en escritorio, modo pantalla, informe, comparar,
+mempool 24 h, ¿cuánto pago? e imagen; en el teléfono, **Siguiendo** primero y luego ¿cuánto pago?,
+imagen, informe, mempool 24 h y pulso. Debajo, dos pestañas (**Acciones · Ver**, que recuerdan la
+última en `lb.tab`) y **⚙ Ajustes**, que abre la pantalla de ajustes (la misma que el ⚙ de la
+cabecera). Al escribir en el filtro queda una sola lista con todo, ajustes incluidos, y entiende
+sinónimos («tema», «notificaciones», «historial»…). Con teclado: flechas para moverse (← → entre
+fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
 
 - **Color**: Absoluto / Adaptativo.
 - **Resaltar…** (Ver): atenúa todo menos lo que elijas. Por **tipo** (RBF, CPFP, OP_RETURN) o por
@@ -356,7 +372,7 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   a ese aumento (nítidos, no una imagen estirada) y en la esquina un minimapa marca qué parte ves.
   Señalar, abrir, seguir y las flechas funcionan igual. Al llegar un bloque o cambiar de tamaño vuelve a 1×. Un panel
   muy pequeño (menos de ~96 px, como en un móvil de 320 px) no se amplía.
-- **Preferencias** (Ajustes): **Idioma** (ver abajo), **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
+- **Preferencias** (⚙ Ajustes): **Idioma** (ver abajo), **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
   se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
   **Contraste** alto (texto y bordes más marcados, txs con contorno) y **Cámara** (apagada por defecto:
   al sellarse un bloque nuevo la escena se acerca a él un momento y vuelve; no actúa con «reducir
@@ -386,7 +402,7 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   mucho (RBF si lo señaliza, CPFP si no); mirar el monedero si ya no está; y «Listo» con sus
   confirmaciones. Sale de lo que ya se sabe: no pide nada.
   Mientras alguna espera, una banda bajo la cabecera dice cuántos bloques le faltan; al confirmarse
-  se celebra. «Avisar al confirmarse» (apagado por defecto) pide permiso de notificaciones al
+  se celebra. **Avisos → Con la app abierta** (apagado por defecto) pide permiso de notificaciones al
   activarlo y avisa si no estás mirando la página (pestaña oculta u otra ventana delante); si la
   miras, o la notificación no sale, suena el acorde de confirmación (con el sonido encendido) y, si la
   miras en Android, vibra. La primera vez que se concede sale una de prueba. Si el navegador no
@@ -398,11 +414,11 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   solo con la app añadida a la pantalla de inicio (Compartir → Añadir a pantalla de inicio, y
   abrirla desde ahí). Así llega mientras el sistema mantenga la página viva; con la pantalla
   bloqueada el móvil la congela en un rato y lo ves al volver (se comprueba en cuanto vuelves).
-  «Pantalla encendida» (ver *Sonido y avisos*) ayuda mientras esperas.
-  **Avisarme aunque cierre la app** (opcional, tx a tx): un aviso del sistema al confirmarse aunque
+  «Pantalla encendida» (⚙ Ajustes → Avisos) ayuda mientras esperas.
+  **Aviso con la app cerrada** (opcional: tx a tx con la 🔔, o todas con *Avisos → También cerrada*): un aviso del sistema al confirmarse aunque
   cierres la app o bloquees la pantalla, por Web Push. Pasa por un servidor de avisos
   (`push.polarzero.dev`, [relay/](relay/README.md)). Al pulsar «☆ Seguir», la propia vista de la tx
-  enseña su tarjeta «🔔 Avisarme aunque cierre la app»: junto al botón, en una frase, qué sale (este
+  enseña su tarjeta «🔔 Aviso con la app cerrada»: junto al botón, en una frase, qué sale (este
   txid y la dirección de avisos del navegador, sellados para ese servidor), quién ve qué (Cloudflare
   solo la IP y un paquete de tamaño fijo; Apple, Google o Mozilla entregan el aviso cifrado) y cuánto
   dura (se borra al avisarte o a las 72 h), con el detalle completo a un toque; «Activar el aviso» o
@@ -422,9 +438,9 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   instalarla y un botón que copia el txid para pegarlo en la app instalada (el buscador acepta
   también un enlace `…?tx=<txid>` o de un explorador `…/tx/<txid>`); con un iOS anterior a 16.4, dice
   que hay que actualizarlo. En *Siguiendo* sigue el interruptor de cada tx (con el mismo
-  consentimiento y la misma prueba), y en *Sonido y avisos* el estado (cuántas, hasta cuándo),
-  «Aviso de prueba», «avisar siempre así» (opcional y apagado: cada tx que sigas se activa
-  sola en ese dispositivo), «Qué guarda de mí» y «Borrar todo».
+  consentimiento y la misma prueba) y, arriba, el control **Avisos**; en ⚙ Ajustes → Avisos, además,
+  «Qué guarda de mí» y «Borrar todo». Con **También cerrada**, cada tx que sigas se activa sola en
+  ese dispositivo (`lb.pauto`).
   Ver [qué ve cada parte](#avisos-con-la-app-cerrada-qué-ve-cada-parte).
   **Verla viajar**: cada tx que sigues lleva un banderín ★ sobre su cuadrado, en la cola y luego en su
   bloque, y un punto en el raíl de la banda (un tramo por bloque estimado; el próximo, a la derecha).
@@ -446,7 +462,7 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   confirma («Confirmado: el pago de 0,0015 BTC a Mi cartera, en el bloque #N»), cuando uno que
   esperaba se reemplaza (RBF) o desaparece del mempool (tras dos rondas seguidas sin verlo), si cambia
   el saldo sin que llegue la lista de movimientos y, al abrir, si hubo movimientos mientras no
-  mirabas. Con «Avisos del sistema» en Sí (el mismo ajuste que «Avisar al confirmarse») y la página
+  mirabas. Con **Avisos** encendidos (el mismo control; las direcciones solo avisan con la app abierta) y la página
   sin mirar, además una notificación del sistema por movimiento (como mucho 3 por ronda; tocarla
   abre esa tx). Cada fila: nombre, dirección abreviada (entera al tocarla) y su tipo, saldo
   confirmado y lo que cambia lo que espera, el último movimiento (o «Sin actividad») con «Ver la tx»,
@@ -456,7 +472,7 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   general); «Vaciar» la borra. Con el mempool.space público como servidor, antes de añadir una (o de
   reanudar las añadidas con otro servidor) sale la misma tarjeta que en la vista de una tx: «Estás
   usando un servidor público». Ver [Privacidad](#privacidad).
-- **Resumen** (Herramientas → Acciones, junto a *Direcciones*): lo que ha pasado con lo que sigues,
+- **Tu actividad** (Herramientas → Acciones, junto a *Direcciones*): lo que ha pasado con lo que sigues,
   **hoy, en 7 días o en 30 días** (días naturales en tu hora local, o en UTC si elegiste fechas en
   UTC). De las txs que sigues: cuántas se confirmaron, la espera media y la mediana (desde que
   empezaste a seguirla, o desde que entró en el mempool si se sabe, hasta su bloque), la que más
@@ -470,12 +486,12 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   el servidor principal (dos respuestas «no existe» separadas al menos 20 s, y nunca con el respaldo
   activo), la app lo dice una vez: en directo («La tx … ya no está en el mempool: reemplazada (RBF) o
   descartada. Mira tu monedero.») o, al volver a abrirla, «Mientras no mirabas, una tx que sigues
-  salió del mempool…». Con «Avisos del sistema» en Sí y la página sin mirar, también una notificación
+  salió del mempool…». Con **Avisos** encendidos y la página sin mirar, también una notificación
   del sistema hecha por tu navegador. **Con la app cerrada no se apunta nada ni hay este aviso**: el
   servidor de avisos no recibe nada nuevo y sigue sin guardar txids. «Guardar el registro» (Sí por
   defecto) lo apaga y lo borra, y «Borrar el registro» lo vacía.
 - **Carteras (xpub) · en pruebas** (dentro de *Direcciones*; **apagado por defecto**, se enciende en
-  Herramientas → Ajustes → *Carteras (xpub)*). Es nuevo y experimental: puede fallar con carteras
+  ⚙ Ajustes → *Carteras*). Es nuevo y experimental: puede fallar con carteras
   grandes o servidores lentos, y cuesta bastantes más consultas que una dirección suelta. Pegas en la
   caja de «Direcciones» una clave pública extendida (xpub, ypub o zpub) o un descriptor de una sola
   firma —`pkh()`, `wpkh()`, `sh(wpkh())` o `tr()` de una clave (BIP 86), con `/<0;1>/*`, `/0/*` o `/1/*`,
@@ -495,7 +511,7 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   cambio (por si llega algo a una nueva, y la ventana se corre sola) y, como mucho una cada 30 min, por
   una ya usada y vacía. Avisa en la app cuando llega o sale un pago, se confirma, se reemplaza (RBF) o
   desaparece, con lo que cambia el saldo de **toda** la cartera (un gasto con su cambio cuenta solo lo
-  que sale); con la página sin mirar y «Avisos del sistema» en Sí, también con una notificación (como
+  que sale); con la página sin mirar y **Avisos** encendidos, también con una notificación (como
   mucho 3 por ronda; tocarla abre esa tx). Lo que hubiera ya pendiente al buscar no se anuncia como
   nuevo. Cada cartera: un nombre que solo vive aquí (✎), la clave abreviada (nunca entera), el tipo, el
   saldo total (y lo que espera), cuántas direcciones se han usado, el último movimiento, «Ver las txs»
@@ -510,14 +526,14 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   privada (xprv, yprv, zprv, también dentro de un descriptor) se borra de la caja al instante, como un
   WIF. Ver [Privacidad](#privacidad) y [Qué se pide](#qué-se-pide).
 - **Compartir → Imagen…**: ver *Imagen para compartir*.
-- **Copiar enlace de esta vista**, **Servidores** y **Cómo leerlo**: la guía de tres puntos. En un
+- **Copiar enlace de esta vista** y **Cómo leerlo**: la guía de tres puntos. En un
   teléfono son tres líneas al pie («Cada cuadrado es una transacción…») con «Entendido»: salen solas
   la primera vez, no tapan el mosaico y se van al tocarlo. Se recuerda en `lb.guide`, como la guía.
 
 ### Imagen para compartir
 
 Una tarjeta PNG del **mempool**, del **bloque** que miras, de la **transacción** abierta (con su
-cuadrado señalado y «Ocultar el importe») o un **resumen** de los últimos bloques cargados (cuántos,
+cuadrado señalado y «Ocultar el importe») o los **últimos bloques** cargados (cuántos,
 fee mediana, pool líder, relleno medio y una barra por bloque), en cuatro medidas: horizontal 1200×630, cuadrada
 1080×1080, vertical 1080×1350 e historia 1080×1920 (sale al doble de píxeles para que el mosaico
 se vea nítido; si así pasara de 1,5 MB, a su medida). El mosaico se dibuja como en la app: píxel a
@@ -532,9 +548,9 @@ Herramientas → **Mempool en el tiempo**: cuánto había en cola en las última
 Si tu servidor guarda histórico (`/api/v1/statistics`, como mempool) se dibuja el suyo; si no, lo que
 la página ha visto desde que la abriste, y lo dice. Solo se pide al abrir la gráfica.
 
-### Alertas
+### Aviso de comisión
 
-Herramientas → Acciones → **Alertas**: «avísame si la fee del próximo bloque baja a X sat/vB o
+Herramientas → Acciones → **Aviso de comisión**: «avísame si la fee del próximo bloque baja a X sat/vB o
 menos» y/o «si sube a Y o más» (entre 0,1 y 2.000). **Solo funciona con esta pestaña abierta**: lo
 comprueba tu navegador con las fees que ya recibe (la misma cifra «Próximo bloque» de la cabecera),
 sin servidores, sin push y sin una petición más. El permiso de notificaciones se pide al pulsar
@@ -542,7 +558,7 @@ sin servidores, sin push y sin una petición más. El permiso de notificaciones 
 de la página, y el panel lo dice. Con la página a la vista, o si la notificación no sale, suena el
 aviso de hito (si el sonido está encendido). Hay un aviso por cruce: para
 volver a avisar, la fee tiene que alejarse antes un 10 % del umbral. La primera cifra tras abrir la
-página solo sitúa, no avisa. No hay alertas en la demo ni con la pantalla bloqueada.
+página solo sitúa, no avisa. No lo hay en la demo ni con la pantalla bloqueada.
 
 En el mismo panel, **Pico de entrada** (apagado por defecto, `lb.spike`): una nota dentro de la
 página si lo que entra (vB/s, la cifra de la cabecera) dobla la media de los últimos 10 minutos.
@@ -581,8 +597,13 @@ sale quitando el parámetro de la URL.
 
 ### Buscar y enlazar
 
-El buscador (`/`) acepta un **txid**, una **altura** (`978630`) o un **hash de bloque**. Solo
-consulta al enviar. Con la caja vacía ofrece las **recientes** (lo último que abriste desde él: txids
+El buscador (`/`) acepta un **txid**, una **altura** (`978630`), un **hash de bloque**, una
+**dirección** o una **xpub / descriptor**. Solo consulta al enviar, y solo txids y bloques: una
+dirección abre *Direcciones* con ella puesta y validada (falta pulsar «Añadir»; nada sale antes) y
+una xpub, *Carteras* (si está apagado, lo dice en una línea con «Activarlo en Ajustes» y no se lee
+ni se envía nada). Con la caja vacía y el foco en ella, **Pegar** trae lo copiado: lee el
+portapapeles solo al tocarlo, una clave privada no llega a la caja y, si el navegador no deja, no
+pasa nada. Con la caja vacía ofrece también las **recientes** (lo último que abriste desde él: txids
 y alturas, máx. 8, `lb.recent`): se quedan en este navegador, no van en la copia de seguridad y
 «Borrar» las quita de un toque. Enlaces con estado, siempre limpios:
 
@@ -602,14 +623,14 @@ y alturas, máx. 8, `lb.recent`): se quedan en este navegador, no van en la copi
 
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · `p` pausa ·
 con el foco en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` cerrar. La
-lista entera: Herramientas → Ajustes → **Atajos de teclado** (o «Todos los atajos» en la guía).
+lista entera: Herramientas → Ver → **Atajos de teclado** (o «Todos los atajos» en la guía).
 En táctil, deslizar en horizontal sobre el bloque pasa al anterior o al siguiente.
 
 ### Idioma
 
 La interfaz está en **español, inglés, portugués (de Brasil, con «você») y francés (con «tu»)**. Por
 defecto sigue al navegador por el principio de su idioma («es…» español, «pt…» portugués, «fr…»
-francés; cualquier otro, inglés) y se cambia en Herramientas → Ajustes → Preferencias → **Idioma**
+francés; cualquier otro, inglés) y se cambia en ⚙ Ajustes → **Idioma**
 (cada uno con su nombre: Español, English, Português, Français), al momento y sin recargar. Con el
 idioma cambian también `<html lang>` y el formato de cifras y fechas, con `Intl`: «978.742» y «0,10»
 en español y portugués, «978,742» y «0.10» en inglés, «978 742» y «0,10» en francés (con espacio
@@ -670,8 +691,9 @@ este navegador y se aplica antes de pintar, sin parpadeo.
   fee mediana). Las notas pasajeras no se repiten en voz.
 - **Texto ampliado** (150–200 % en el navegador): la cabecera pasa a menos columnas y el menú a
   fichas más anchas, sin cifras montadas. Los rótulos de dentro de la escena pueden apretarse al 200 %.
-- **Contraste alto** propio y **ahorro de energía**: en Herramientas → Ajustes → Preferencias.
+- **Contraste alto** propio y **ahorro de energía**: en ⚙ Ajustes.
 - Todo se maneja con teclado y los objetivos táctiles miden 44 px (salvo `›` en tabletas, 30 px).
+- En el teléfono ningún rótulo baja de 11 px ni ninguna frase de 13 px.
 
 ## Servidores
 
@@ -774,7 +796,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | ¿Cuándo me conviene enviar? | `GET /api/v1/mining/blocks/fee-rates/1m` (~200 KB), solo al abrir la vista y al servidor que se esté usando (un reintento si falla por red o 5xx; se guarda en memoria 6 h: al volver a abrirla no se pide otra vez). Opcional: sin él la vista dice que tu servidor no lo da |
 | Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`), solo al principal: sin cobertura y nunca al respaldo, ni aunque vaya lento o no responda (entonces esperan); en pausa con la pestaña oculta, salvo que hayas activado el aviso; al volver a la pestaña (o a la red), una ronda enseguida, como mucho una cada 5 s |
 | Direcciones | Solo las que añades a «Direcciones», solo al principal y solo con la app abierta: `GET /api/address/:dirección` cada ~60 s por dirección (~3 min en segundo plano con los avisos del sistema; si no, en pausa) y, si algo cambió o hay algo esperando, `/api/address/:dirección/txs`. Con el respaldo activo, en pausa |
-| Resumen | Nada: lee el registro local (`lb.log`). El aviso de tx fuera del mempool sale de la misma consulta de «Txs seguidas» |
+| Tu actividad | Nada: lee el registro local (`lb.log`). El aviso de tx fuera del mempool sale de la misma consulta de «Txs seguidas» |
 | Carteras (xpub) · en pruebas | Apagado por defecto. Solo con una clave que pegas y confirmas, solo al principal y solo con la app abierta: `GET /api/address/:dirección` por cada dirección derivada (al menos 40 por cartera al empezar, también cada vez que abres la app con una recordada; luego ~2 por minuto con una cartera sin saldo, algo más por cada dirección con saldo o pendiente) y `/api/address/:dirección/txs` solo si algo cambió, si al buscar hay algo pendiente o al pulsar «Ver las txs» (de 3 direcciones como mucho). De una en una entre todas las carteras: 5 s como poco entre una y otra (y no menos de lo que tardó la anterior), nunca más de 12 por minuto, nunca la misma dirección dos veces en 2 min. Si el servidor falla (429, 5xx, red o 20 s sin contestar) espera 15 s y luego 30 s (o lo que pida `Retry-After`, hasta 15 min; entre rondas, el doble cada vez) y al tercer fallo seguido se para hasta que pulses «Reintentar». Con el respaldo activo, sin red, con la pantalla bloqueada, en pausa o en segundo plano sin los avisos del sistema: nada |
 | Avisos con la app cerrada | Solo si los activas, tx a tx, y al **servidor de avisos** (no al de mempool): `GET /v1/key` y `POST /v1/op` (un sobre sellado de tamaño fijo) al activar, quitar, consultar, borrar o pedir un aviso de prueba |
 
@@ -799,16 +821,16 @@ reorgs, timeouts y errores en español.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.snd` (estilo del sonido, solo si no es el clásico), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
   20, con tu nota, cuándo empezaste a seguirlos y, mientras esperan, si ya se vio en el mempool y si
-  ya se avisó de que salió de él), `lb.log` (el registro de «Resumen»: ver abajo), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
+  ya se avisó de que salió de él), `lb.log` (el registro de «Tu actividad»: ver abajo), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
   nombre, cuándo la añadiste, si confirmaste consultarla en el mempool.space público, cuántos movimientos tenía
   y el último —para decir qué pasó mientras no mirabas—; fuera de la copia de seguridad general), `lb.xpubon`
   (*Carteras (xpub)* encendido; fuera de la copia), `lb.xpub` (solo las carteras en las que marcas
   «Recordarla en este navegador», máx. 3: la clave o el descriptor tal cual, su nombre, el tipo si lo
   elegiste, cuándo la añadiste, con qué servidor confirmaste consultarla, si está en pausa, cuántos
-  movimientos tenía y el último; ni una dirección derivada; fuera de la copia de seguridad), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (aviso al confirmarse), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales de las alertas de fee), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
+  movimientos tenía y el último; ni una dirección derivada; fuera de la copia de seguridad), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (Avisos encendidos: «Con la app abierta» o «También cerrada»), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales del aviso de comisión), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
   que da el servidor de avisos para poder borrar, a cuál, qué txs, cuándo caduca cada una y una huella
-  corta de la suscripción; fuera de la copia de seguridad), `lb.pauto` (solo si marcas «avisar siempre así»: cada tx que sigas se activa sola en ese dispositivo; se apaga en
-  «Sonido y avisos» o con «Borrar todo»; fuera de la copia), `lb.pok` (una marca: ya activaste un aviso en este dispositivo, así que la 🔔 activa a la primera sin repetir qué sale; se borra con «Borrar todo» o al cambiar de relé; fuera de la copia), `lb.relay` (tu propio servidor de avisos, si lo pusiste; fuera de la
+  corta de la suscripción; fuera de la copia de seguridad), `lb.pauto` (solo con Avisos en «También cerrada»: cada tx que sigas se activa sola en ese dispositivo; se apaga al bajar de nivel
+  o con «Borrar todo»; fuera de la copia), `lb.pok` (una marca: ya activaste un aviso en este dispositivo, así que la 🔔 activa a la primera sin repetir qué sale; se borra con «Borrar todo» o al cambiar de relé; fuera de la copia), `lb.relay` (tu propio servidor de avisos, si lo pusiste; fuera de la
   copia) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
@@ -824,7 +846,7 @@ reorgs, timeouts y errores en español.
   respaldo, ni aunque el principal vaya lento); la lista no sale de tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
   ese momento, nunca al cargar. Las crea tu propio navegador (con `sw.js`, que se registra al
   activarlas o al probarlas): así ningún tercero —ni el autor, ni Apple, Google o Mozilla— sabe qué
-  txs sigues. La excepción es opcional y tx a tx: «Avisarme aunque cierre la app» (abajo).
+  txs sigues. La excepción es opcional: «Aviso con la app cerrada» (abajo).
 - **«Direcciones»** vive en tu navegador (`lb.addr`). Lo único que sale es cada dirección, y solo al
   servidor principal que elegiste, cada minuto mientras la app está abierta: quien lo opera ve tu IP
   junto a ella y puede deducir que te interesa (que es tuya o que esperas un pago); con tu propio nodo
@@ -843,7 +865,7 @@ reorgs, timeouts y errores en español.
   y `node --test tests/addrwatch.test.mjs` (lista, respuestas reales recortadas de los dos tipos de
   servidor, pagos nuevos, confirmados, reemplazados y desaparecidos, respuestas raras o truncadas, ritmo
   y frases).
-- **«Resumen»** guarda en tu navegador (`lb.log`) un registro de lo que *Siguiendo* y *Direcciones* ya
+- **«Tu actividad»** guarda en tu navegador (`lb.log`) un registro de lo que *Siguiendo* y *Direcciones* ya
   detectan, y nada más: tx seguida confirmada (txid, hora de su bloque, altura, fee pagada y cuánto
   esperó), tx seguida que salió del mempool (txid y hora), y pago a una de tus direcciones que llega,
   se confirma, se reemplaza o desaparece (txid, hora, importe, altura si se confirmó y la dirección
@@ -851,7 +873,7 @@ reorgs, timeouts y errores en español.
   últimos 90 días**; lo más viejo se borra solo. El txid se guarda igual que en `lb.watch`. **Solo en
   este navegador**: no se envía a ningún servidor (ni al de mempool, ni al de avisos, ni al autor), no
   va en la copia de seguridad general, ni en enlaces, ni en «Copiar diagnóstico». Se borra con
-  «Borrar el registro» en «Resumen» y con «Borrar mis datos locales» en ⚙; con «Guardar el registro»
+  «Borrar el registro» en «Tu actividad» y con «Borrar mis datos locales» en ⚙ Ajustes → Datos; con «Guardar el registro»
   en No se vacía y no se apunta nada más. **Con la app cerrada no se apunta nada ni avisa de nada**:
   al volver a abrirla se apunta lo que ya se sabe (las confirmaciones, con la hora de su bloque, y los
   pagos que llegaron a tus direcciones), y una tx que salió del mempool mientras tanto se avisa al
@@ -893,7 +915,9 @@ reorgs, timeouts y errores en español.
 - **«¿Cuándo me conviene enviar?»** pide al servidor que estés usando las medianas de fee de los
   bloques del último mes, solo al abrir esa vista: no lleva nada tuyo ni se guarda en el navegador.
 - **«Privacidad» en la vista de una tx** se calcula en tu navegador con la tx ya cargada: no pide nada
-  más ni consulta el historial de ninguna dirección. Son indicios estadísticos (direcciones
+  más ni consulta el historial de ninguna dirección. La nota va también arriba, en un chip junto a
+  las cifras («Privacidad · Buena / Media / Débil», con icono lleno, medio o vacío además del color):
+  sale del mismo cálculo y un toque baja al panel. Son indicios estadísticos (direcciones
   reutilizadas, entradas unidas, cambio probable, coinjoin, huella del wallet), no pruebas. Heurísticas
   de Möser y Narayanan (2022), Schnoering y Vazirgiannis (2023), BIP 125 (nSequence), BIP 69 (orden
   de entradas y salidas, solo si el azar lo explicaría menos de 1 vez de cada 720) y BIP 341 (una
@@ -1061,24 +1085,24 @@ Antes de desplegar tu propia copia:
 - `src/review.js` – «Revisar mi tx antes de enviarla» (se carga al abrirla); `src/psbt.js` – lector de PSBT (BIP 174 y 370) y de txs en hex, con direcciones (base58check, bech32 y bech32m); puro, con límites y tests
 - `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
-- `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)
+- `src/alerts.js` – «Aviso de comisión»: avisos de fee locales (umbral, histéresis y notificación)
 - `src/notify.js` – permiso de notificaciones, notificación de prueba, `show()` (primero vía `sw.js`,
   si no directa, con un resultado comprobado) y qué puede llegar en cada plataforma, con tests
 - `src/swlang.js` – copia `lb.lang` en IndexedDB (base `lb`) para que `sw.js` escriba los push en tu
   idioma; solo con `sw.js` registrado, sin red, la borra «Borrar mis datos locales»; con tests
-- `src/avisos.js` – panel «Sonido y avisos» (probar sonido y notificación, «Probar en 10 s», iPhone en
-  silencio), «Pantalla encendida» (Wake Lock, opcional), «Con la app cerrada» (estado, aviso de
-  prueba, lo que guarda de mí, borrar) y, en Preferencias, «Tu propio servidor de avisos»
-- `src/push.js` – «Avisarme aunque cierre la app»: suscripción push y operaciones selladas con el
+- `src/avisos.js` – el control «Avisos» (Apagados · Con la app abierta · También cerrada) y las
+  secciones Sonido y Avisos de Ajustes: probar, iPhone en silencio, «Pantalla encendida» (Wake Lock),
+  «Qué sale y quién lo ve», lo que guarda de mí, borrar y «Tu propio servidor de avisos»
+- `src/push.js` – «Aviso con la app cerrada»: suscripción push y operaciones selladas con el
   servidor de avisos (clave fijada, `lb.push`, `lb.relay`), pasos con tiempo máximo, caducidad, aviso
   de prueba y una frase con qué hacer para cada fallo, con tests
 - `src/pushcard.js` – su tarjeta en la vista de la tx (consentimiento junto al botón, activar,
-  probar, quitar; pasos para instalarla en iPhone) y las piezas que comparten «Siguiendo» y «Sonido y
-  avisos»
+  probar, quitar; pasos para instalarla en iPhone) y las piezas que comparten «Siguiendo» y
+  Ajustes
 - `src/seal.js` – el sobre sellado con WebCrypto; da los mismos bytes que el del relé (test con vector)
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
-- `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, avisos (también
-  «Avisarme aunque cierre la app») y CSV
+- `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, el control «Avisos», la 🔔 de
+  cada tx y CSV
 - `src/follow-calc.js` – cálculos puros de ese panel (urgencia, ETA, atasco, nota, CSV, copia), con tests
 - `src/addrs.js` – panel «Direcciones»: lista local (`lb.addr`), consultas mientras la app está abierta,
   tarjeta del servidor público y avisos; y el interruptor de *Carteras (xpub)* (`lb.xpubon`), que es lo
@@ -1087,8 +1111,8 @@ Antes de desplegar tu propia copia:
   lo es (txid, Lightning, xpub, clave privada…); puro, con tests
 - `src/addrwatch.js` – lo puro de «Direcciones»: la lista, sanear lo que contesta el servidor, qué ha
   cambiado (pago nuevo, confirmado, reemplazado, desaparecido), el ritmo de las consultas y las frases; con tests
-- `src/recap.js` – vista «Resumen» y aviso local de tx fuera del mempool; guarda el registro (`lb.log`)
-- `src/journal.js` – lo puro de «Resumen»: el registro acotado (200 / 90 días), las cuentas por hoy / 7 /
+- `src/recap.js` – vista «Tu actividad» y aviso local de tx fuera del mempool; guarda el registro (`lb.log`)
+- `src/journal.js` – lo puro de «Tu actividad»: el registro acotado (200 / 90 días), las cuentas por hoy / 7 /
   30 días en tu zona o en UTC (media, mediana, máxima, fee) y las frases; con tests
 - `src/xpub.js` – *Carteras (xpub)*, en pruebas: leer xpub/ypub/zpub y descriptores sencillos y derivar sus
   direcciones (secp256k1 con BigInt, BIP 32 público, RIPEMD-160, BIP 86); puro, con los vectores oficiales.

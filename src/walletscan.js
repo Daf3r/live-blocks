@@ -379,6 +379,6 @@ export function keyWhy(why) {
 export function serverText(sv) {
   if (!sv) return '';
   if (sv.own) return T`Se consultan en ${sv.name}, el servidor que elegiste. Si no es tu nodo, quien lo opera ve tu IP junto a todas las direcciones y puede unirlas.`;
-  if (sv.pub) return T`Se consultan en ${sv.name}, un servidor público: ve tu IP junto a todas las direcciones de la cartera y puede unirlas como tuyas, con saldo e historial. Con tu nodo (⚙ Servidores) no lo ve nadie más.`;
-  return T`Se consultan en ${sv.name}: quien lo opera ve tu IP junto a todas las direcciones de la cartera y puede unirlas. Con tu nodo (⚙ Servidores) no lo ve nadie más.`;
+  if (sv.pub) return T`Se consultan en ${sv.name}, un servidor público: ve tu IP junto a todas las direcciones de la cartera y puede unirlas como tuyas, con saldo e historial. Con tu nodo (⚙ → Servidor) no lo ve nadie más.`;
+  return T`Se consultan en ${sv.name}: quien lo opera ve tu IP junto a todas las direcciones de la cartera y puede unirlas. Con tu nodo (⚙ → Servidor) no lo ve nadie más.`;
 }

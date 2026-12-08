@@ -33,11 +33,11 @@ const narrow = () => innerWidth < 520;
 // store: lb.* · off: sin «Direcciones» (demo, pantalla bloqueada) · server(): servers.js (serverInfo) del
 // servidor elegido (pub = público conocido; hold = el de un enlace sin confirmar; backup = contesta el respaldo) · get(ruta,
 // { ms, max, signal }): JSON del servidor PRINCIPAL · tip(): altura · notify: el aviso del sistema que ya
-// usa «Siguiendo» (lb.notify) · say(texto, ms): nota en la app · save(nombre, texto, tipo): archivo local ·
+// usa «Siguiendo» (lb.notify) · avisos: { name(), open() }, el nivel de Ajustes → Avisos y cómo abrirlo · openFlag(): Ajustes → Carteras · say(texto, ms): nota en la app · save(nombre, texto, tipo): archivo local ·
 // openTx(txid) · onChange(): algo cambió (para el menú) · quiet(): no anunciar nada (modo pantalla) ·
 // log(dirección, avisos, pasados): lo que acaba de verse, para «Resumen» (recap.js); pasados: al volver a
 // abrir la app, los movimientos nuevos desde la última vez (los primeros de la lista que ya se ha pedido)
-export function createAddrs({ tools, store, off = false, server, get, tip, notify, say, save, openTx, onChange, quiet, log }) {
+export function createAddrs({ tools, store, off = false, server, get, tip, notify, avisos, openFlag, say, save, openTx, onChange, quiet, log }) {
   let list = off ? [] : loadAddrs(store.get(KEY));
   const live = new Map();                    // dirección → lo sabido en esta sesión (solo en memoria)
   const flights = new Map();                 // dirección → la consulta en vuelo (para cortarla al quitarla)
@@ -70,7 +70,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     paint(); onChange?.();
     return true;
   }
-  // Herramientas → Ajustes → «Carteras (xpub)»: qué es, lo que cuesta y quién ve qué, y el interruptor
+  // Ajustes → Carteras: qué es, lo que cuesta y quién ve qué, y el interruptor
   function flagView() {
     const v = el('div', 'fw xf'), no = btn('', T`No`), si = btn('', T`Sí`), st = el('p', 'fw-nfh xf-st'), go = btn('fw-a fw-go', T`Abrir Direcciones`);
     const row = el('div', 'fw-nf', null, el('span', '', T`Carteras (xpub)`), el('span', 'sgc', null, no, si));
@@ -278,10 +278,10 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     u.wask = el('div', 'ad-ask');                                               // la de antes de buscar una cartera
     u.priv = el('p', 'ad-priv');
     // una clave o un descriptor con «Carteras (xpub)» apagado: se dice qué es y cómo encenderlo (nada más)
-    u.offGo = btn('fw-a', T`Cómo activarlo`);
-    u.off = el('div', 'ad-off', null, el('p', '', T`Parece una xpub o un descriptor. Seguir carteras está en pruebas y apagado: no se ha leído ni enviado nada.`), u.offGo);
+    u.offGo = btn('fw-a', T`Activarlo en Ajustes`);
+    u.off = el('div', 'ad-off', null, el('p', '', T`Es una xpub o un descriptor. «Carteras» está apagado: no se ha leído ni enviado nada.`), u.offGo);
     u.off.hidden = true;
-    u.offGo.onclick = () => { open = false; ask = null; u.ask.replaceChildren(); u.wask.replaceChildren(); tools.show(T`Carteras (xpub)`, flagView()); };
+    u.offGo.onclick = () => { open = false; ask = null; u.ask.replaceChildren(); u.wask.replaceChildren(); if (openFlag) openFlag(); else tools.show(T`Carteras (xpub)`, flagView()); };
     const lab = (text, input) => { const s = el('span', 'sr', text), l = el('label', 'ad-f', null, s, input); return [l, s]; };
     const [la, ls] = lab(T`Dirección Bitcoin`, u.addr);
     u.ls = ls; u.ht = el('b', 'ad-ht', T`Añadir una dirección`);
@@ -308,15 +308,10 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       }
       set(u.hint, p.ok ? T`✓ Dirección válida · ${typeName(p.type, p.v)}` : '');
     };
-    // avisos del sistema: el mismo ajuste que «Avisar al confirmarse» (lb.notify)
-    u.nf = el('div', 'fw-nf'); u.nf.setAttribute('role', 'group'); u.nf.setAttribute('aria-label', T`Avisos del sistema`);
-    u.no = btn('', T`No`); u.si = btn('', T`Sí`);
-    u.si.title = T`Una notificación del sistema cuando llegue o salga un pago, o se confirme, si no estás mirando la página. Es el mismo ajuste que «Avisar al confirmarse».`;
-    u.nf.append(el('span', '', T`Avisos del sistema`), el('span', 'sgc', null, u.no, u.si));
-    u.no.onclick = () => { notify.set(false); paint(); };
-    u.si.onclick = () => notify.set(true).then(okay => { if (!okay) say?.(notify.help, 9000); paint(); schedule(); });
-    u.nfh = el('p', 'fw-nfh');
-    u.how = el('p', 'ad-how', T`Con la app cerrada no se avisa nada.`);
+    // avisos: el mismo ajuste que «Siguiendo» (Ajustes → Avisos); aquí se dice cómo está y se abre de un toque
+    u.nf = btn('fw-a ad-nv', '');
+    u.nf.onclick = () => avisos?.open();
+    u.how = el('p', 'ad-how', T`Las direcciones solo avisan con la app abierta.`);
     u.exp = btn('fw-a', T`Guardar la lista`); u.imp = btn('fw-a', T`Cargar una lista…`); u.wipe = btn('fw-a', T`Vaciar`);
     u.exp.title = T`Un archivo en tu equipo con tus direcciones y sus nombres`;
     u.acts = el('div', 'fw-acts', null, u.exp, u.imp, u.wipe);
@@ -326,7 +321,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       clearTimeout(arm); arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); clear(); u.addr.focus();
     };
     u.bk = el('p', 'ad-how', T`No va en la copia de seguridad.`);
-    u.root.append(u.top, u.stop, u.resume, u.empty, u.list, u.wal, u.add, u.nf, u.nfh, u.how, u.acts, u.bk);
+    u.root.append(u.top, u.stop, u.resume, u.empty, u.list, u.wal, u.add, u.nf, u.how, u.acts, u.bk);
     return u;
   }
   const err = t => { if (!ui) return; set(ui.err, t); ui.err.hidden = !t; ui.addr.setAttribute('aria-invalid', String(!!t)); if (t) set(ui.hint, ''); };
@@ -369,7 +364,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     if (no) no.onclick = cancel;
     const title = T`${host()} es un servidor público`;
     const c = el('div', 'pc ad-pc', null, el('b', 'pc-t', title), text ? el('p', 'pc-d', text) : null,
-      el('p', 'pc-d', T`Verá tu IP y cada dirección una vez por minuto, con la app abierta: puede unirlas a sus pagos y su saldo. Con tu nodo (⚙ Servidores) no lo ve nadie más.`),
+      el('p', 'pc-d', T`Verá tu IP y cada dirección una vez por minuto, con la app abierta: puede unirlas a sus pagos y su saldo. Con tu nodo (⚙ → Servidor) no lo ve nadie más.`),
       el('div', 'pc-a', null, yes, no));
     c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-label', title);
     return c;
@@ -503,11 +498,9 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       : s.pub ? T`${s.name}, un servidor público, verá tu IP y la dirección cada minuto con la app abierta.`
         : T`Quien opera ${s.name} verá tu IP y la dirección, cada minuto con la app abierta.`) + ' ' + T`El nombre no sale de este navegador.`);
     u.add.hidden = n >= ADDR_MAX && (!fo || !!wl?.full);
-    // avisos del sistema
-    u.nf.hidden = (!n && !nW) || !notify?.supported;
-    u.no.setAttribute('aria-pressed', String(!notify?.want)); u.si.setAttribute('aria-pressed', String(!!notify?.want));
-    set(u.nfh, notify?.on ? '' : notify?.want ? notify.help : '');
-    u.nfh.hidden = u.nf.hidden || !u.nfh.textContent;
+    // avisos: el nivel elegido en Ajustes
+    u.nf.hidden = (!n && !nW) || !notify?.supported || !avisos;
+    if (!u.nf.hidden) set(u.nf, T`Avisos: ${avisos.name()}` + ' ›');
     // las filas, en el orden en que se añadieron
     const want = [];
     for (const w of list) {
@@ -549,7 +542,8 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     // «Carteras (xpub)» en Herramientas → Ajustes
     get flagNote() { return flagOn() ? T`en pruebas · encendido` : T`en pruebas · apagado`; },
     flagView,
-    open() {
+    // value: lo pegado en el buscador (una dirección, una xpub o un descriptor), ya en la caja y comprobado aquí
+    open(value) {
       if (off) return;
       if (!ui) ui = build();
       if (!tools.isOpen) tools.open();
@@ -558,6 +552,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       // con el dedo, abrir el panel no saca el teclado: el foco, en el panel y no en la caja
       if (document.activeElement?.tagName === 'INPUT' && !matchMedia('(hover:hover) and (pointer:fine)').matches) ui.root.focus({ preventScroll: true });
       if (list.length && !running && Date.now() - last > 20000) schedule(300);   // al abrir, datos frescos
+      if (typeof value === 'string' && value) { ui.name.value = ''; ui.addr.value = value; ui.addr.oninput(); ui.add.scrollIntoView?.({ block: 'nearest' }); }
     },
     // bloque nuevo: si algo esperaba, puede haberse confirmado
     onBlock() { if (!off && [...live.values()].some(st => st.pend > 0)) schedule(4000); if (flagOn()) wl?.onBlock(); },

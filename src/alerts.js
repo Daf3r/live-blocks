@@ -1,8 +1,8 @@
-// Alertas de fee: «avísame si la fee del próximo bloque baja a X o sube a Y». Todo ocurre en este
+// Aviso de comisión: «avísame si la fee del próximo bloque baja a X o sube a Y». Todo ocurre en este
 // navegador: se compara con las fees que ya llegan del servidor (ni una petición más), el umbral
 // se guarda en localStorage (lb.alert) y el aviso es una notificación del navegador, con el permiso
 // pedido al pulsar «Activar». Sin servidores ni push: solo funciona con esta pestaña abierta.
-import { askPermission, permHelp, quietHint, show, installHelp, ios } from './notify.js';
+import { askPermission, permHelp, show, installHelp, ios } from './notify.js';
 import { fmtRate, numStr } from './format.js';
 import { T, N, tr } from './i18n.js';
 
@@ -65,7 +65,7 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
     // (la primera vez que se concede sale una de prueba; si el navegador no lo da, se dice cómo arreglarlo)
     const on = lo != null || hi != null, p = on && can ? await askPermission(store) : 'granted';
     onChange?.(); render();
-    if (open) { if (p === 'granted') note(on ? T`Alerta guardada: solo con esta pestaña abierta.` : T`Alertas de fee quitadas.`); else note(permHelp(p), 9000); }
+    if (open) { if (p === 'granted') note(on ? T`Aviso guardado: solo con la app abierta.` : T`Aviso de comisión quitado.`); else note(permHelp(p), 9000); }
   }
 
   function build() {
@@ -81,7 +81,7 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
     const root = el('div', 'adv al', null, now,
       row(loI, T`Avísame si baja a`, T`sat/vB o menos`), row(hiI, T`Avísame si sube a`, T`sat/vB o más`), err,
       el('div', 'al-acts', null, go, off), st,
-      el('p', 'adv-n', T`Solo con esta pestaña abierta: lo comprueba tu navegador con las fees que ya recibe, sin servidores ni push. ` + (can ? T`Al activar, el navegador te pedirá permiso para mostrar notificaciones; sin permiso, el aviso solo se ve aquí dentro. ` : '') + T`Un aviso por cruce.`));
+      el('p', 'adv-n', T`Solo con la app abierta. Un aviso por cruce.`));
     const more = extra?.(); if (more) root.append(more);
     return { root, lo: loI, hi: hiI, now, err, st, go, off };
   }
@@ -97,7 +97,7 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
       if (hi != null && !armHi) parts.push(T`Ya está en ${fmtRate(hi)} o más: avisaré la próxima vez que suba hasta ahí.`);
     }
     if (!can) parts.push((ios ? installHelp() : tr(why)) + tr(inside));
-    else if (on) parts.push(failed ? T`Este navegador no ha dejado mostrar la notificación.` + tr(inside) : p === 'granted' ? T`Notificaciones permitidas.` + ' ' + quietHint() : permHelp(p) + tr(inside));
+    else if (on) parts.push(failed ? T`Este navegador no ha dejado mostrar la notificación.` + tr(inside) : p === 'granted' ? '' : permHelp(p) + tr(inside));
     ui.st.textContent = parts.join(' ');
   }
 
@@ -110,7 +110,7 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
       ui = build(); open = true;
       ui.lo.value = lo == null ? '' : numStr(lo); ui.hi.value = hi == null ? '' : numStr(hi);
       render();
-      tools.show(T`Alertas`, ui.root, () => { open = false; });
+      tools.show(T`Aviso de comisión`, ui.root, () => { open = false; });
     },
   };
 }

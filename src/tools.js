@@ -1,12 +1,14 @@
 // Menú «Herramientas» y paleta (Ctrl+K): es el mismo panel. Arriba, lo de todos los días en seis
-// fichas («Rápido»); debajo, tres pestañas (Acciones · Ver · Ajustes). Al escribir en el filtro
-// desaparecen fichas y pestañas y queda una sola lista con todo lo que coincide. Todo lo que tiene
-// atajo está también aquí como botón. Popover en escritorio, hoja inferior en móvil.
+// fichas («Rápido»: en el teléfono, las del teléfono); debajo, dos pestañas (Acciones · Ver) y, a su
+// lado, «Ajustes», que abre su pantalla. Al escribir en el filtro desaparecen fichas y pestañas y queda
+// una sola lista con todo lo que coincide, ajustes incluidos. Todo lo que tiene atajo está también aquí
+// como botón. Popover en escritorio, hoja inferior en móvil.
 // Los grupos se piden cada vez que se abre (pueden cambiar: txs seguidas, modo de color…).
 //
-// Un grupo es { title, tab: 'acc' | 'ver' | 'aj', items }. Un elemento es { label, note?, kbd?, run,
-// keep?, quick?, deep? } (acción; quick: { icon, label } la sube a las fichas; deep: solo sale al
-// filtrar, porque ya vive en otro panel), { label, options: [{ label,
+// Un grupo es { title, tab: 'acc' | 'ver' | 'aj', items } ('aj': solo sale al filtrar; vive en Ajustes).
+// Un elemento es { label, note?, kbd?, run, keep?, quick?, deep?, kw? } (acción; quick: { icon, label, d, m }
+// la sube a las fichas, en el puesto d en escritorio y m en el teléfono; deep: solo sale al filtrar, porque
+// ya vive en otro panel; kw: otras palabras con las que el filtro la encuentra), { label, options: [{ label,
 // on, run }] } (elección entre varias) o { label, note?, run, del, delLabel } (acción con «quitar»).
 import { icon } from './icons.js';
 import { T, N, tr } from './i18n.js';
@@ -24,14 +26,17 @@ export function swallow(ev) {
   addEventListener('click', eat, true); addEventListener('pointerup', later, true); addEventListener('pointercancel', done, true);
 }
 
-const TABS = [['acc', N`Acciones`], ['ver', N`Ver`], ['aj', N`Ajustes`]];
+const TABS = [['acc', N`Acciones`], ['ver', N`Ver`]];
+const phone = matchMedia('(max-width:760px)');
+const rank = it => (it.quick ? (phone.matches ? it.quick.m : it.quick.d) : 0) || 0;     // su puesto entre las fichas (0: no es ficha aquí)
 
 // tab: { get(), set(v) } recuerda la última pestaña (solo su nombre)
 // miss(texto) → un elemento que ofrecer cuando el filtro no encuentra nada (o null)
-export function createTools({ btn, groups, onOpen, tab, miss }) {
+// settings() abre la pantalla de Ajustes (una subvista: llama a show)
+export function createTools({ btn, groups, onOpen, tab, miss, settings }) {
   const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back'), top = $('tools-top');
   let opener = null, sub = null, from = null, cur = TABS.some(t => t[0] === tab?.get()) ? tab.get() : 'acc';   // from: lo que abrió la subvista (para devolverle el foco)
-  const tiles = el('div', 'tl-tiles'), tabs = el('div', 'tl-tabs');
+  const tiles = el('div', 'tl-tiles'), tabs = el('div', 'tl-tabs'), bar = el('div', 'tl-bar'), cfg = el('button', 'tl-tab tl-cfg', T`Ajustes`);
   tiles.setAttribute('role', 'group'); tiles.setAttribute('aria-label', T`Rápido`);
   tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', T`Secciones`);
   const tabBtn = new Map();
@@ -41,7 +46,10 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     b.onclick = () => setTab(k, true);
     tabBtn.set(k, b); tabs.append(b);
   }
-  top.append(tiles, tabs);
+  cfg.type = 'button'; cfg.dataset.id = '⚙'; cfg.hidden = !settings;
+  cfg.onclick = () => { from = '⚙'; settings(); };
+  bar.append(tabs, cfg);
+  top.append(tiles, bar);
   const enter = cls => { body.classList.remove('sw', 'fwd', 'bck'); void body.offsetWidth; body.classList.add(cls); };
   body.addEventListener('animationend', ev => { if (ev.target === body) body.classList.remove('sw', 'fwd', 'bck'); });
   function setTab(k, focus) {
@@ -101,18 +109,19 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
   function render() {
     if (sub) return;
     const q = plain(filter.value.trim()), out = [], all = groups();
+    const picks = all.flatMap(g => g.items).filter(rank).sort((a, b) => rank(a) - rank(b)).slice(0, 6);
     // sin filtro: fichas + la pestaña elegida (sin repetir lo que ya está en las fichas)
     top.hidden = !!q;
     if (!q) {
       const act = document.activeElement, ti = [...tiles.children].indexOf(act);
-      tiles.replaceChildren(...all.flatMap(g => g.items).filter(it => it.quick).slice(0, 6).map(tile));
+      tiles.replaceChildren(...picks.map(tile));
       if (ti >= 0) (tiles.children[ti] || root).focus();
       for (const [k, b] of tabBtn) { b.setAttribute('aria-selected', String(k === cur)); b.tabIndex = k === cur ? 0 : -1; }
       body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', 'tl-tab-' + cur);
     } else { body.removeAttribute('role'); body.removeAttribute('aria-labelledby'); }
     for (const g of all) {
       if (!q && g.tab !== cur) continue;
-      const items = g.items.filter(it => (q ? true : !it.quick && !it.deep) && (!q || plain(`${g.title} ${it.label} ${it.note || ''} ${(it.options || []).map(o => o.label).join(' ')}`).includes(q)));
+      const items = g.items.filter(it => (q ? true : !picks.includes(it) && !it.deep) && (!q || plain(`${g.title} ${it.label} ${it.note || ''} ${(it.options || []).map(o => o.label).join(' ')} ${it.kw || ''}`).includes(q)));
       if (!items.length && !(g.empty && !q)) continue;
       const sec = el('section', 'tl-g'), h = el('h3', '', g.title);
       sec.append(h, ...items.map(it => item(it)));
@@ -122,7 +131,7 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     if (!out.length) {
       // nada coincide: si lo escrito parece un txid o una altura, se ofrece buscarlo en la cadena
       const alt = miss?.(filter.value);
-      out.push(el('p', 'tl-empty', alt ? T`Ninguna herramienta se llama así.` : T`Nada con ese nombre. Prueba «tema», «alertas», «imagen»…`));
+      out.push(el('p', 'tl-empty', alt ? T`Ninguna herramienta se llama así.` : T`Nada con ese nombre. Prueba «tema», «avisos», «imagen»…`));
       if (alt) out.push(item(alt));
     }
     body.replaceChildren(...out);
@@ -167,7 +176,7 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     render();
     if (!focus) return;
     if (s) enter('bck');
-    const origin = from != null && [...root.querySelectorAll('.tl-t,button.tl-i')].find(b => b.dataset.id === from && !b.disabled);
+    const origin = from != null && [...root.querySelectorAll('.tl-t,button.tl-i,.tl-cfg')].find(b => b.dataset.id === from && !b.disabled);
     from = null;
     if (origin) origin.focus();
     else if (matchMedia('(hover:hover) and (pointer:fine)').matches) filter.focus();
@@ -191,7 +200,10 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
         if (dx) T[(k + dx + T.length) % T.length].focus();
         else if (T[k + dy * 3]) T[k + dy * 3].focus();
         else (dy > 0 ? tabBtn.get(cur) : filter).focus();
-      } else if (dx) { const n = TABS.findIndex(t => t[0] === cur); setTab(TABS[(n + dx + TABS.length) % TABS.length][0], true); }
+      } else if (dx) {                                    // las pestañas y, tras ellas, «Ajustes»
+        const B = [...tabBtn.values(), ...(cfg.hidden ? [] : [cfg])], to = B[(B.indexOf(act) + dx + B.length) % B.length];
+        if (to === cfg) cfg.focus(); else setTab(TABS[B.indexOf(to)][0], true);
+      }
       else if (dy < 0) (T[Math.min(T.length - 1, 3)] || filter).focus();
       else (body.querySelector('button') || filter).focus();
       return;

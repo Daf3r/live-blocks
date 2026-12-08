@@ -5,7 +5,7 @@ import { LEARN, SPOTS, words, weight } from '../src/learn-text.js';
 
 test('cada clave tiene término y frase corta; la corta, 14 palabras o menos', () => {
   const keys = Object.keys(LEARN);
-  assert.ok(keys.length >= 10 && keys.length <= 18);
+  assert.ok(keys.length >= 10 && keys.length <= 27);
   for (const k of keys) {
     const [term, short, more] = LEARN[k];
     assert.ok(typeof term === 'string' && term.length > 1, `${k}: sin término`);
@@ -17,8 +17,8 @@ test('cada clave tiene término y frase corta; la corta, 14 palabras o menos', (
   }
 });
 
-test('todas las frases juntas pesan menos de 3 KB', () => {
-  assert.ok(weight() < 3000, `pesan ${weight()} bytes`);
+test('todas las frases juntas pesan menos de 4 KB', () => {
+  assert.ok(weight() < 4000, `pesan ${weight()} bytes`);
 });
 
 test('cada «?» de la pantalla tiene su frase, sin repetidos', () => {

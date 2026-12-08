@@ -15,6 +15,8 @@ const ICONS = {
   image: ['M3.5 5h17v14h-17z', 'M3.5 16l4.5-5 3.5 3.5 2.5-2.5 6.5 5', 'M15.5 9h.01'],
   // seguir: una estrella
   star: ['M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z'],
+  // pulso de la red: un latido
+  pulse: ['M3 12.5h4l2.2-6.5 4 12 2.3-5.5H21'],
 };
 export function icon(name, size = 22) {
   const svg = document.createElementNS(NS, 'svg');

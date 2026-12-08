@@ -1,8 +1,8 @@
 // node --test tests/notify.test.mjs — qué sistema es a efectos de avisos (notify.js: platform) y que
-// para cada uno haya una frase honesta de lo que llega (reach) y de dónde mirar si no se ve (osHint).
+// para cada uno haya una frase corta de qué hacer si no hay notificaciones y de dónde mirar si no se ve (osHint).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { platform, reach, osHint, permHelp } from '../src/notify.js';
+import { platform, installHelp, noNotify, osHint, permHelp } from '../src/notify.js';
 
 const UA = {
   iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
@@ -31,14 +31,10 @@ test('Android, ordenadores y navegadores sin notificaciones', () => {
   assert.equal(platform({ ua: UA.winChrome }), 'none');
 });
 
-test('cada caso tiene su frase, y las que pueden fallar sin servidor lo dicen', () => {
-  for (const p of ['desktop', 'android', 'ios-app', 'ios-tab', 'mobile', 'none']) assert.ok(reach(p).length > 20, p);
-  for (const p of ['desktop', 'android', 'ios-app', 'mobile']) {
-    assert.match(reach(p), /No hay servidor de avisos/, `${p}: sin relé, dice que con la app cerrada no llega`);
-    assert.match(reach(p, true), /Avisarme aunque cierre la app/, `${p}: con relé, dice cómo se activa`);
-    assert.doesNotMatch(reach(p, true), /No hay servidor/);
-  }
-  assert.match(reach('ios-tab'), /pantalla de inicio/);
+test('sin notificaciones: qué hacer en el iPhone y qué pasa en los demás; si no se ve, dónde mirar', () => {
+  assert.match(installHelp(), /pantalla de inicio/);
+  assert.match(noNotify(), /dentro de la página/);
+  for (const t of [installHelp(), noNotify()]) assert.ok(t.split(/\s+/).length <= 20, 'una frase corta: ' + t);
   assert.match(osHint('desktop', UA.macChrome), /Ajustes del Sistema/);
   assert.match(osHint('desktop', UA.winChrome), /No molestar/);
   assert.match(osHint('android'), /Chrome/);
@@ -58,4 +54,5 @@ test('permiso quitado o sin elegir: dónde se cambia en cada sistema, y que vuel
   for (const t of all) assert.match(t, /otra vez/, 'y qué hacer después');
   assert.equal(permHelp('denied', 'ios-tab', UA.iphone), all[0]);
   assert.equal(permHelp('denied', 'desktop', UA.macChrome), all[3], 'Chrome en Mac no es Safari');
+  for (const t of all) assert.ok(t.split(/\s+/).length <= 24, 'corta y con el camino: ' + t);
 });

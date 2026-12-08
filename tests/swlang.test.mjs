@@ -56,7 +56,7 @@ test('«Borrar mis datos locales» borra la base (y no la crea si no estaba); co
 
 test('cableado: al registrar sw.js, al cambiar de idioma, al abrir la app y al borrar los datos locales', () => {
   const main = read('src/main.js'), notify = read('src/notify.js');
-  const wipe = main.slice(main.indexOf("$('cfg-wipe').onclick"), main.indexOf('// Probar conexión'));
+  const wipe = main.slice(main.indexOf('async function wipeLocal'), main.indexOf('// Probar conexión'));
   assert.match(wipe, /wipeBrowser\(\{ store, forgetIdb: \(\) => forgetSwLang\(\) \}\)/);
   assert.match(wipe, /await wipe\(\)/, 'el borrado espera a la base del idioma antes de recargar');
   const setLanguage = main.slice(main.indexOf('async function setLanguage'), main.indexOf('const prefItems'));

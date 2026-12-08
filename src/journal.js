@@ -1,4 +1,4 @@
-// «Resumen»: el registro local de lo que la app ya sabe de lo que sigues —txs de «Siguiendo» que se
+// «Tu actividad»: el registro local de lo que la app ya sabe de lo que sigues —txs de «Siguiendo» que se
 // confirman o salen del mempool y pagos que llegan a tus «Direcciones»— y sus cuentas por hoy, 7 y
 // 30 días. Puro (sin DOM ni red): tests/journal.test.mjs.
 //

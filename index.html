@@ -77,14 +77,15 @@
   <time id="kclock" class="num" hidden aria-label="Hora local"></time>
   <div class="tools">
     <form id="search" role="search" autocomplete="off">
-      <input id="q" type="search" placeholder="Buscar tx o bloque" spellcheck="false" autocapitalize="off" autocorrect="off" title="txid, altura o hash de bloque" aria-label="Buscar: txid, altura o hash de bloque (atajo: /)">
+      <input id="q" type="search" placeholder="txid, bloque o dirección" spellcheck="false" autocapitalize="off" autocorrect="off" title="txid, bloque o dirección" aria-label="Buscar: txid, bloque o dirección (atajo: /)">
       <kbd aria-hidden="true">/</kbd>
       <svg class="q-i" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+      <button id="q-paste" class="q-paste" type="button" hidden>Pegar</button>
       <div id="q-act" class="q-act" hidden><span>txid</span><button id="q-see" type="submit">Ver</button><button id="q-follow" type="button">★ Seguir</button></div>
       <div id="q-rec" class="q-rec" hidden role="group" aria-label="Búsquedas recientes"></div>
     </form>
     <button id="tools-btn" type="button" title="Herramientas (Ctrl+K)" aria-label="Herramientas" aria-haspopup="dialog" aria-controls="tools" aria-expanded="false"><span aria-hidden="true">☰</span><span class="lbl">Herramientas</span></button>
-    <button id="settings" type="button" title="Servidores (tu nodo, tus reglas)"><span aria-hidden="true">⚙</span><span id="api-label">mempool.polarzero.dev</span></button>
+    <button id="settings" type="button" title="Ajustes"><span aria-hidden="true">⚙</span><span id="api-label">mempool.polarzero.dev</span></button>
   </div>
 </header>
 
@@ -189,7 +190,7 @@
 
 <dialog id="cfg" aria-labelledby="cfg-t">
   <form method="dialog">
-    <h2 id="cfg-t">Servidores</h2>
+    <h2 id="cfg-t">Servidor</h2>
     <p class="srv"><span>Principal</span><b id="cfg-main">mempool.polarzero.dev</b><i id="cfg-def">por defecto</i></p>
     <dl id="cfg-state" class="state" aria-label="Estado de la conexión" hidden>
       <div><dt>Estado</dt><dd id="st-now">…</dd></div>
@@ -229,7 +230,7 @@
       <summary>Qué ve tu servidor</summary>
       <div id="cfg-seen" class="see"></div>
     </details>
-    <p class="priv">El servidor al que consultas ve lo que buscas. Sin cookies ni rastreo: tus ajustes se quedan en tu navegador. <button id="cfg-wipe" type="button">Borrar mis datos locales</button></p>
+    <p class="priv">El servidor al que consultas ve lo que buscas. Sin cookies ni rastreo: tus ajustes se quedan en tu navegador.</p>
     <p class="about"><a href="https://github.com/Daf3r/live-blocks/issues" target="_blank" rel="noopener noreferrer" title="Ideas y fallos: se abre GitHub en otra pestaña">Sugerencias ↗</a><span id="cfg-ver" title="Versión de live-blocks"></span></p>
   </form>
 </dialog>
@@ -237,7 +238,7 @@
 <dialog id="card" aria-labelledby="card-t">
   <div class="card-h"><h2 id="card-t">Imagen para compartir</h2><button id="card-x" class="x" type="button" aria-label="Cerrar" title="Cerrar">×</button></div>
   <div class="card-o">
-    <div id="card-kind" class="sgc" role="group" aria-label="Qué se ve"><button type="button" data-k="pool">Mempool</button><button type="button" data-k="block">Bloque</button><button type="button" data-k="tx" aria-label="Transacción">Tx</button><button type="button" data-k="sum">Resumen</button></div>
+    <div id="card-kind" class="sgc" role="group" aria-label="Qué se ve"><button type="button" data-k="pool">Mempool</button><button type="button" data-k="block">Bloque</button><button type="button" data-k="tx" aria-label="Transacción">Tx</button><button type="button" data-k="sum">Últimos bloques</button></div>
     <div id="card-fmt" class="sgc" role="group" aria-label="Medida"><button type="button" data-f="h" title="1200×630 · X, LinkedIn, vista previa de enlaces">Horizontal</button><button type="button" data-f="sq" title="1080×1080 · feed">Cuadrado</button><button type="button" data-f="v" title="1080×1350 · Instagram, X en el móvil">Vertical</button><button type="button" data-f="st" title="1080×1920 · historias">Historia</button></div>
   </div>
   <div id="card-pv" class="card-pv wait"><canvas id="card-cv" role="img" width="0" height="0"></canvas></div>

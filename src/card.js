@@ -10,7 +10,7 @@ import { T, N, tr } from './i18n.js';
 const SITE = 'live-blocks.polarzero.dev';
 const MAX_BYTES = 1.5e6;                             // más que esto es mucho para compartir en redes
 export const FORMATS = { h: [1200, 630, N`Horizontal`], sq: [1080, 1080, N`Cuadrado`], v: [1080, 1350, N`Vertical`], st: [1080, 1920, N`Historia`] };
-const KINDS = { pool: 'Mempool', block: N`Bloque`, tx: N`Transacción`, sum: N`Resumen` };
+const KINDS = { pool: 'Mempool', block: N`Bloque`, tx: N`Transacción`, sum: N`Últimos bloques` };
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace';
 const OR = '#f7931a', OR2 = '#ffb347', FG = '#f5f1e8', DIM = '#aea89d', MUTE = '#938d83', OK = '#46d483';
