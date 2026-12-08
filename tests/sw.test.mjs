@@ -5,23 +5,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { fakeIdb } from './helpers/fake-idb.mjs';
+import { saveSwLang, forgetSwLang } from '../src/swlang.js';
 
 const SRC = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-function load(language = 'es-ES') {
+// language: navigator.language del sistema; idb: IndexedDB de mentira (tests/helpers/fake-idb.mjs) o
+// nada (como un navegador sin él); timer: el setTimeout que ve sw.js
+function load(language = 'es-ES', { idb, timer = setTimeout } = {}) {
   const on = {}, shown = [], opened = [], posted = [];
   let fetched = 0;
   const win = { focus: async () => 'focused', postMessage: m => posted.push(JSON.parse(JSON.stringify(m))) };
   const self = {
     addEventListener: (type, fn) => { on[type] = fn; },
-    skipWaiting() {}, navigator: { language },
+    skipWaiting() {}, navigator: { language }, indexedDB: idb,
     registration: { showNotification: async (title, opts) => { shown.push(JSON.parse(JSON.stringify({ title, ...opts }))); } },
     clients: { claim: async () => {}, matchAll: async () => (self.windows ? [win] : []), openWindow: async url => { opened.push(url); } },
     windows: false,
   };
-  vm.runInNewContext(SRC, { self, Intl, JSON, Number, String, fetch: () => { fetched++; }, console });
+  const ctx = vm.createContext({ self, Intl, JSON, Number, String, setTimeout: timer, fetch: () => { fetched++; }, console });
+  vm.runInContext(SRC, ctx);
   const fire = async (type, ev) => { let p; on[type]({ ...ev, waitUntil: x => { p = x; } }); await p; };
   const push = data => fire('push', { data: data === undefined ? null : { text: () => (typeof data === 'string' ? data : JSON.stringify(data)) } });
-  return { on, shown, opened, posted, self, push, fire, fetched: () => fetched };
+  return { on, shown, opened, posted, self, push, fire, fetched: () => fetched, ctx, txt: () => vm.runInContext('TXT', ctx) };
 }
 const TX = 'c0ffee'.repeat(10) + 'beef';
 
@@ -117,4 +122,120 @@ test('sigue sin caché ni intercepción de peticiones', () => {
   const sw = load();
   assert.deepEqual(Object.keys(sw.on).sort(), ['activate', 'install', 'notificationclick', 'push']);
   assert.ok(!/caches\.|addEventListener\(['"]fetch/.test(SRC));
+});
+
+// ── Idioma de los push: es/en/pt/fr. El elegido a mano en la app (lb.lang, copiado en IndexedDB por
+// src/swlang.js) manda; si no hay, el del sistema; si no es ninguno de los cuatro, inglés.
+const LANGS = ['es', 'en', 'pt', 'fr'];
+const now = fn => setImmediate(fn);      // un setTimeout que «vence» enseguida: para no esperar 1 s de verdad
+
+test('textos: cada clave en los cuatro idiomas, no vacía y traducida', () => {
+  const T = load().txt();
+  assert.deepEqual(Object.keys(T).sort(), [...LANGS].sort());
+  const keys = Object.keys(T.es).sort();
+  assert.deepEqual(keys, ['block', 'other', 'ping', 'pingBody', 'tx']);
+  for (const l of LANGS) {
+    assert.deepEqual(Object.keys(T[l]).sort(), keys, `${l}: mismas claves que el español`);
+    for (const k of keys) {
+      assert.equal(typeof T[l][k], 'string', `${l}.${k}`);
+      assert.ok(T[l][k].trim().length > 0, `${l}.${k} vacía`);
+      assert.ok(!/[<>]/.test(T[l][k]), `${l}.${k}: sin HTML`);
+      if (l !== 'es') assert.notEqual(T[l][k], T.es[k], `${l}.${k} sin traducir`);
+    }
+  }
+});
+
+test('tipografía: francés con espacio fino antes de : ; ! ? y sin comillas rectas; portugués sin comillas rectas', () => {
+  const T = load().txt();
+  for (const v of Object.values(T.fr)) {
+    assert.ok(!/[ \u00a0][:;!?]/.test(v), `fr: antes de un signo doble va U+202F: ${JSON.stringify(v)}`);
+    assert.ok(!/« | »/.test(v), `fr: espacio normal junto a « »: ${JSON.stringify(v)}`);
+    assert.ok(!/['"]/.test(v), `fr: apóstrofo y comillas curvos: ${JSON.stringify(v)}`);
+  }
+  assert.match(T.fr.pingBody, /tx\u202f:/);
+  for (const v of Object.values(T.pt)) assert.ok(!/['"]/.test(v), `pt: comillas curvas: ${JSON.stringify(v)}`);
+  assert.match(T.pt.pingBody, /\bsua tx\b/, 'pt-BR: «sua» (você)');
+  assert.match(T.fr.pingBody, /\bta tx\b/, 'fr: «ta» (tu)');
+});
+
+test('del sistema: portugués y francés con sus cifras; cualquier otro idioma, inglés; sin idioma, español', async () => {
+  const pt = load('pt-BR');
+  await pt.push({ v: 1, tx: TX, h: 927123 });
+  assert.equal(pt.shown[0].title, 'Transação confirmada');
+  assert.equal(pt.shown[0].body, 'c0ffeec0…ffeebeef · bloco #927.123');
+  assert.equal(pt.shown[0].lang, 'pt');
+  const fr = load('fr-CA');
+  await fr.push({ v: 1, tx: TX, h: 927123 });
+  assert.equal(fr.shown[0].title, 'Transaction confirmée');
+  assert.equal(fr.shown[0].body, 'c0ffeec0…ffeebeef · bloc #' + new Intl.NumberFormat('fr').format(927123));
+  assert.equal(fr.shown[0].lang, 'fr');
+  await fr.push({ v: 1, ping: 1 });
+  assert.equal(fr.shown[1].title, 'Alerte de test');
+  await fr.push('basura');
+  assert.equal(fr.shown[2].body, 'Ouvre l’app pour voir ce qui s’est passé.');
+  for (const [sys, title] of [['de-DE', 'Transaction confirmed'], ['ja', 'Transaction confirmed'], ['PT-pt', 'Transação confirmada'], ['', 'Transacción confirmada'], [undefined, 'Transacción confirmada']]) {
+    const sw = load(sys);
+    await sw.push({ v: 1, tx: TX });
+    assert.equal(sw.shown[0].title, title, `sistema ${sys}`);
+  }
+});
+
+test('el idioma elegido en la app (IndexedDB «lb») manda sobre el del sistema; la conexión se cierra', async () => {
+  const idb = fakeIdb();
+  assert.equal(await saveSwLang('fr', idb), true);
+  const sw = load('en-US', { idb });
+  await sw.push({ v: 1, tx: TX, h: 927123 });
+  assert.equal(sw.shown[0].title, 'Transaction confirmée');
+  assert.equal(sw.shown[0].lang, 'fr');
+  await sw.push({ v: 1, ping: 1 });
+  assert.equal(sw.shown[1].title, 'Alerte de test');
+  assert.equal(idb.openConnections, 0, 'sw.js cierra la base al leer (si no, bloquearía el borrado)');
+  assert.equal(await saveSwLang('pt', idb), true);
+  await sw.push({ v: 1, tx: TX });
+  assert.equal(sw.shown[2].title, 'Transação confirmada', 'cambiarlo en la app vale para el siguiente push');
+  assert.equal(await forgetSwLang(idb), true);        // «Borrar mis datos locales»
+  await sw.push({ v: 1, tx: TX });
+  assert.equal(sw.shown[3].title, 'Transaction confirmed', 'borrado: vuelve al del sistema');
+  assert.equal(sw.fetched(), 0);
+});
+
+test('respaldo: sin base, base sin almacén, valor raro, error o base que no contesta → idioma del sistema (y siempre se enseña)', async () => {
+  // sin base: se lee sin crearla
+  const none = fakeIdb(), a = load('pt-BR', { idb: none });
+  await a.push({ v: 1, tx: TX });
+  assert.equal(a.shown[0].title, 'Transação confirmada');
+  assert.equal(none.dbs.size, 0, 'sw.js no crea la base');
+  assert.equal(none.openConnections, 0);
+  // base sin el almacén «kv»
+  const bare = fakeIdb();
+  await new Promise(r => { const q = bare.open('lb', 1); q.onsuccess = () => { q.result.close(); r(); }; });
+  const b = load('fr', { idb: bare }); await b.push({ v: 1, tx: TX });
+  assert.equal(b.shown[0].title, 'Transaction confirmée');
+  // valores que no son un idioma de la app
+  for (const v of ['de', 'ES', '', 42, null, { lang: 'pt' }, '<b>']) {
+    const idb = fakeIdb();
+    await saveSwLang('pt', idb);
+    idb.dbs.get('lb').stores.get('kv').set('lang', v);
+    const sw = load('en-GB', { idb }); await sw.push({ v: 1, tx: TX });
+    assert.equal(sw.shown[0].title, 'Transaction confirmed', `valor ${JSON.stringify(v)}`);
+  }
+  // open falla
+  const f = load('es-ES', { idb: fakeIdb('fail') }); await f.push({ v: 1, tx: TX });
+  assert.equal(f.shown[0].title, 'Transacción confirmada');
+  // open no contesta nunca: se deja de esperar (con el plazo vencido enseguida)
+  const h = load('fr-FR', { idb: fakeIdb('hang'), timer: now }); await h.push({ v: 1, ping: 1 });
+  assert.equal(h.shown.length, 1); assert.equal(h.shown[0].title, 'Alerte de test');
+  // indexedDB que lanza al abrir
+  const t = load('pt-PT', { idb: { open() { throw new Error('SecurityError'); } } }); await t.push({ v: 1, tx: TX });
+  assert.equal(t.shown[0].title, 'Transação confirmada');
+});
+
+test('respaldo por clave: si a un idioma le faltara un texto, sale en inglés (nunca vacío)', async () => {
+  const sw = load('pt-BR');
+  vm.runInContext('delete TXT.pt.other; delete TXT.pt.block', sw.ctx);
+  await sw.push('no es json');
+  assert.equal(sw.shown[0].body, 'Open the app to see what happened.');
+  await sw.push({ v: 1, tx: TX, h: 5 });
+  assert.equal(sw.shown[1].title, 'Transação confirmada');
+  assert.equal(sw.shown[1].body, 'c0ffeec0…ffeebeef · block #5');
 });

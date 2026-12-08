@@ -581,8 +581,12 @@ fino); las fechas, como en cada sitio («5 dic» · «5 Dec» · «5 de dez.» �
 (`lb.lang`) si eliges uno distinto del de tu navegador. `?lang=es`, `en`, `pt` o `fr` lo fijan para un
 enlace sin guardar nada. Los nombres de pools y de servidores, los txid, las unidades (sat/vB, vB, ₿) y
 los nombres de los archivos que se descargan no se traducen. Las notificaciones push que enseña
-`sw.js` con la app cerrada solo tienen español e inglés (según el idioma del sistema): en portugués y
-francés llegan en inglés.
+`sw.js` con la app cerrada llegan en los cuatro idiomas: en el que elegiste a mano (un service worker
+no puede leer `localStorage`, así que `src/swlang.js` copia `lb.lang` en IndexedDB, base `lb`, solo si
+este navegador ya tiene `sw.js`) o, si no elegiste, en el de tu sistema, con la misma regla que la app.
+Esa copia no sale del navegador (el servidor de avisos no sabe el idioma: el texto lo pone `sw.js`) y
+la borra «Borrar mis datos locales». Con `?lang=` no se guarda nada, así que los push siguen en el idioma
+guardado o el del sistema.
 
 El español es la fuente y vive en el propio código: las frases van en plantillas ``T`…` `` (o
 ``N`…` `` en tablas) y los textos de `index.html` se leen del propio HTML. Cada otro idioma es un
@@ -767,7 +771,9 @@ reorgs, timeouts y errores en español.
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían (lo que se consulta de `lb.watch` y `lb.addr` es cada txid o dirección, sin
   nota ni nombre; de `lb.xpub`, cada dirección derivada, nunca la clave) y se borran con «Borrar mis datos locales» en ⚙ (que, si activaste avisos
-  con la app cerrada, borra antes también lo del servidor de avisos).
+  con la app cerrada, borra antes también lo del servidor de avisos). Aparte, en IndexedDB, solo la base
+  `lb` con una copia de `lb.lang` para que `sw.js` escriba los push en tu idioma (solo si elegiste
+  idioma y este navegador tiene `sw.js`; no sale nunca y el mismo botón la borra).
 - **Seguir una tx** solo añade consultas de su estado al servidor que ya usas; la lista no sale de
   tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
   ese momento, nunca al cargar. Las crea tu propio navegador (con `sw.js`, que se registra al
@@ -986,7 +992,8 @@ Antes de desplegar tu propia copia:
   la notificación que la página le pide y, si activaste avisos con la app cerrada, la de cada push
   (validado; si no se entiende, una genérica) y la del aviso de prueba («Prueba de aviso», que se cierra
   sola y le dice a la página abierta que llegó); al tocarla, abre la app en esa tx (txid validado) o la
-  trae al frente. Se registra únicamente al activar o probar los avisos, con tu clic.
+  trae al frente. Se registra únicamente al activar o probar los avisos, con tu clic. Los textos de los
+  push van en el propio archivo en es/en/pt/fr (el idioma, de IndexedDB o del sistema: ver «Idioma»).
   Si la red cae con la página abierta, lo que hay en pantalla se queda y una franja dice «Sin conexión ·
   datos de hace N min» hasta que vuelve sola (y el «Reintentar» del arranque sin datos reintenta sin recargar)
 - `src/main.js` – interfaz: cabecera, etiquetas, cadena, buscador, diálogo de servidores, teclado
@@ -1003,6 +1010,8 @@ Antes de desplegar tu propia copia:
 - `src/alerts.js` – alertas de fee locales (umbral, histéresis y notificación)
 - `src/notify.js` – permiso de notificaciones, notificación de prueba, `show()` (primero vía `sw.js`,
   si no directa, con un resultado comprobado) y qué puede llegar en cada plataforma, con tests
+- `src/swlang.js` – copia `lb.lang` en IndexedDB (base `lb`) para que `sw.js` escriba los push en tu
+  idioma; solo con `sw.js` registrado, sin red, la borra «Borrar mis datos locales»; con tests
 - `src/avisos.js` – panel «Sonido y avisos» (probar sonido y notificación, «Probar en 10 s», iPhone en
   silencio), «Pantalla encendida» (Wake Lock, opcional), «Con la app cerrada» (estado, aviso de
   prueba, lo que guarda de mí, borrar) y, en Preferencias, «Tu propio servidor de avisos»

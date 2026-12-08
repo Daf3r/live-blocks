@@ -2,6 +2,7 @@
 // puede esperar en cada sistema. Sin push: una notificación solo sale mientras el navegador mantiene
 // viva la página (en el móvil, poco: al bloquear la pantalla la congela).
 import { T } from './i18n.js';
+import { syncSwLang } from './swlang.js';
 
 const TESTED = 'lb.ntest';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -10,11 +11,14 @@ const can = () => typeof Notification === 'function';
 export const perm = () => (can() ? Notification.permission : 'unsupported');
 
 // El service worker (sw.js) solo muestra notificaciones y abre la app al tocarlas: no cachea ni
-// intercepta nada. Se registra al activar los avisos (con tu clic) y se reutiliza después.
+// intercepta nada. Se registra al activar los avisos (con tu clic) y se reutiliza después. Al
+// registrarlo se le deja el idioma elegido a mano (lb.lang), para sus push (swlang.js).
 let regP = null;
+const manualLang = () => { try { return localStorage.getItem('lb.lang'); } catch { return null; } };
 export function register() {
   if (!nav?.serviceWorker) return Promise.resolve(null);
-  regP ||= nav.serviceWorker.register('sw.js').then(() => Promise.race([nav.serviceWorker.ready, sleep(5000).then(() => null)]))
+  regP ||= nav.serviceWorker.register('sw.js').then(r => { syncSwLang(manualLang(), { has: async () => !!r }).catch(() => {}); })
+    .then(() => Promise.race([nav.serviceWorker.ready, sleep(5000).then(() => null)]))
     .catch(() => { regP = null; return null; });                // Firefox privado y similares: sin service worker
   return regP;
 }

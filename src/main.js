@@ -31,6 +31,7 @@ import { createAvisos, createAwake, relayPref } from './avisos.js';
 import { createPush } from './push.js';
 import { createPushCard } from './pushcard.js';
 import { perm as notifyPerm } from './notify.js';
+import { syncSwLang, forgetSwLang } from './swlang.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
 import { VERSION, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
 import { T, N, tr, getLang, setLang, autoLang, onLang } from './i18n.js';
@@ -457,6 +458,7 @@ $('cfg-wipe').onclick = async () => {
   b.disabled = true;
   const r = push?.active ? await push.wipe(4000) : { ok: true };
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('lb.')) localStorage.removeItem(k); } catch { /* sin almacenamiento */ }
+  await forgetSwLang();                                // y la copia del idioma para sw.js (IndexedDB «lb»)
   const q = new URLSearchParams(location.search); q.delete('api');
   const go = () => location.assign(pageUrl(q));
   if (r.ok) { go(); return; }
@@ -914,6 +916,7 @@ async function setLanguage(l) {
   if (l === getLang()) return;
   if (await setLang(l) !== l) { note(T`No se pudo cargar el idioma.`); return; }
   if (l === autoLang()) store.del('lb.lang'); else store.set('lb.lang', l);
+  syncSwLang(store.get('lb.lang')).catch(() => {});      // el idioma de los push de sw.js (solo en este navegador)
   if (params.has('lang')) { params.delete('lang'); const q = new URLSearchParams(location.search); q.delete('lang'); history.replaceState(history.state, '', pageUrl(q)); }
 }
 const prefItems = () => [
@@ -2540,6 +2543,8 @@ avisos = createAvisos({ tools, sound, watch, awake, store, demo, push, openFollo
 awake.sync();
 // tocar una notificación de tx (sw.js) con la página abierta: se enseña esa tx
 navigator.serviceWorker?.addEventListener('message', ev => { const id = ev.data?.tx; if (typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) && !kLock) txv.open(id); });
+// si ya tiene el service worker, su copia del idioma (swlang.js) queda como lb.lang (p. ej. tras restaurar una copia)
+if (!kLock) syncSwLang(store.get('lb.lang')).catch(() => {});
 if (store.get('lb.learn') === '1') learn.set(true, false);     // el modo aprender, si lo dejaste encendido
 // «Revisar mi tx antes de enviarla» (review.js, que solo se descarga al abrirlo): se lee y se analiza
 // aquí; completar las entradas pide las txs anteriores al principal, solo si se confirma
