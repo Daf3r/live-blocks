@@ -1,0 +1,86 @@
+{
+ "muestra": {
+  "n": 6637,
+  "from": 978704,
+  "to": 978706,
+  "coinbase": 3,
+  "sinPrevout": 2
+ },
+ "etiquetas": {
+  "Sin indicios": 1724,
+  "Débil": 3319,
+  "Buena": 1120,
+  "Media": 472,
+  "Coinjoin probable": 2
+ },
+ "hallazgos": {
+  "reuse (alta)": 3255,
+  "opreturn": 1114,
+  "match": 15,
+  "change (media)": 301,
+  "wallet": 43,
+  "join": 1062,
+  "dust": 127,
+  "mixed": 391,
+  "change (baja)": 109,
+  "multisig": 187,
+  "tapscript": 211,
+  "htlc": 83,
+  "coinjoin": 2,
+  "coinjoin-vis": 2
+ },
+ "dudosos": {},
+ "reglasSueltas": {
+  "2x2 limpias": 212,
+  "2x2 con una salida mayor que toda entrada": 107,
+  "4 salidas con un par igual (≥ 5.000 sats)": 2,
+  "entradas con OP_CODESEPARATOR": 0
+ },
+ "formas": {
+  "stonewall": [
+   "8580dee399d828f5715de5664ed8eb765f73c8b3b72f0aaaef602e5fda92412a",
+   "fd03a301bd9506ad7a92f184a69ac0fe7298aada45a9fa815d4cf0c40163f89c"
+  ],
+  "stonewall-like": [],
+  "payjoin": [],
+  "match": [
+   "03af89a5a99f9706e91770147963ae79af08c466dbb53ab04676e395cc1844cd",
+   "09a1c34945871fc29a2ccdefa3e4cf6876ac469e8f5d10c61f1de2c87a1d0469",
+   "255af3839e6badce7b813f7f92cc127422a02289146237759e707350004b2d48",
+   "31ee757def8e7f06ca78bccd28498296b47e03588028a927937f920904b2e13b",
+   "4a0e1b00e572dd80f5f4833d5da86e0f64f5c610779eaa55731690f67ff6cf68",
+   "4ed519e61a8ee59fab64c881548b5b65e4ab37a93e523ceb46ad8c69ce8a2170",
+   "6afdb1a023ca4cc47ff83d9dd78ab7b4d013a81c2b4ed60b4482809acf8b06cc",
+   "a5201f40fc21b2f73bb0a6d123fe93ef79214c0b5c2286a618a9ab668c08b3d5",
+   "a8ea6bc9042bc269c496ba20eb605c9b2dbe0b0acee6081e82e6a5917055260e",
+   "cf7efe100d45770787b81ed0e6a914fad6e6ecd3bbb26da437027684d107de64",
+   "dc7280e2ffd1fcf679d51e8b32ae536a2f7be04398201b2e76cc2c75ae30fea9",
+   "e7dc2648cd3ed8f8525d2a2e311ac5a53f5cf50e21a1861c110aa90a0e2b5746",
+   "f510bbea4b41391ce87b541d213803809d20c37c0a6a981129be8d57dcf73136",
+   "fdc42c4afa5079a28289ae30c25b2fc02cf176d776b52741847883f514fe795e",
+   "fe299af626f5d1cf0386ad6081f6d8d3ab88b4a44d2b5de509bc630abfa52065"
+  ],
+  "pqsb": []
+ },
+ "notas": [
+  115,
+  9,
+  24,
+  114,
+  6,
+  35,
+  105,
+  965,
+  1946,
+  12,
+  4,
+  10,
+  105,
+  14,
+  327,
+  117,
+  63,
+  619,
+  2047
+ ]
+}
