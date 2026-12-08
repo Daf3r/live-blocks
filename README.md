@@ -577,7 +577,7 @@ y alturas, máx. 8, `lb.recent`): se quedan en este navegador, no van en la copi
 | `?tx=<txid>` | esa transacción |
 | `?block=<altura o hash>` | ese bloque |
 | `?vs=<altura>` | el comparador, con ese otro bloque (no lo pide: si no está en memoria, lo ofrece) |
-| `?api=https://tu-mempool` | otro servidor (ver abajo) |
+| `?api=https://tu-mempool` | otro servidor (ver abajo; si no es el tuyo de ⚙, pide confirmación) |
 | `?color=auto` | escala de color adaptativa |
 | `?palette=cb` | paleta para daltonismo (azul → verde → amarillo) |
 | `?screen=1` | modo pantalla (inmersivo e interactivo); `?kiosk=1` es un alias |
@@ -673,6 +673,13 @@ Habla con cualquier servidor con la API de **mempool.space** (REST + WebSocket).
   desde donde sirvas la página. Con servidor propio el respaldo está **apagado** salvo que lo actives
   en ⚙: si falla, verás un aviso con el botón «Usar mempool.space», pero no se conmuta a tus espaldas.
 
+**Qué es cada servidor** (`src/servers.js`, una sola regla para toda la app, conservadora a propósito):
+el **por defecto** lo opera el autor; **público** es mempool.space (y sus subdominios) o una instancia
+pública conocida (`mempool.emzy.de`, `mempool.bisq.services`): antes de preguntarle por una dirección,
+una cartera o una tx seguida se avisa; el que **guardas en ⚙** es «el servidor que elegiste», y ni así se
+le llama «tu nodo», porque la página no puede saberlo. El que llega **solo por un enlace** (`?api=` que
+no es el guardado, ni el por defecto, ni mempool.space) pide confirmación: ver [Privacidad](#privacidad).
+
 En ⚙ también puedes **probar la conexión** (latencia medida desde tu navegador, altura y si abre el
 WebSocket), restaurar los valores por defecto y borrar tus datos locales. Y, plegados:
 
@@ -701,9 +708,8 @@ El principal se da por caído al sumar 3 puntos en 2 minutos (un tropiezo suelto
 | Error de red, HTTP 5xx o 429 en el sondeo | 1 cada vez |
 | Una petición ligera (cifras, altura) tarda más de 3,5 s en empezar a contestar, o el respaldo gana la carrera de una tx | 1 (como mucho uno cada 20 s) |
 
-Si lo que más ha pesado es la lentitud, el aviso lo dice: «Tu nodo va lento: usando el respaldo» (o
-«El servidor…» con el principal por defecto). Con el respaldo apagado no se conmuta: solo se avisa
-de que va lento.
+Si lo que más ha pesado es la lentitud, el aviso lo dice: «El servidor va lento: usando el respaldo».
+Con el respaldo apagado no se conmuta: solo se avisa de que va lento.
 
 **Estado en ⚙.** El diálogo de servidores enseña la conexión de ahora: estado, altura (y si va al
 día frente al otro servidor), latencia de las peticiones ligeras e ida y vuelta del WebSocket. La
@@ -726,6 +732,7 @@ servidor: si el principal tarda más de 3 s en dar una tx (o falla por red, 5xx 
 petición sale también al respaldo, gana la primera respuesta válida y la otra se cancela. Si gana
 el respaldo, durante un minuto las dos salen casi a la vez. Un 404 del principal es una respuesta:
 no se pregunta a nadie más. Solo con el respaldo activado; sin él, nunca se consulta a un tercero.
+El sondeo de las txs que sigues no usa la cobertura: va solo al principal.
 
 ### Nota para quien aloja el principal
 
@@ -751,7 +758,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Pulso de la red · ¿está barato? | `GET /api/v1/statistics/1w` (~0,6 MB), una vez por carga y solo al abrir la vista (opcional: sin él esa sección no aparece) |
 | Pulso de la red · Quién mina | `GET /api/v1/mining/pools/24h` (~2 KB), una vez por carga y solo al abrir la vista, al servidor principal (opcional: sin él esa sección no aparece) |
 | ¿Cuándo me conviene enviar? | `GET /api/v1/mining/blocks/fee-rates/1m` (~200 KB), solo al abrir la vista y al servidor que se esté usando (un reintento si falla por red o 5xx; se guarda en memoria 6 h: al volver a abrirla no se pide otra vez). Opcional: sin él la vista dice que tu servidor no lo da |
-| Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`); en pausa con la pestaña oculta, salvo que hayas activado el aviso; al volver a la pestaña (o a la red), una ronda enseguida, como mucho una cada 5 s |
+| Txs seguidas | `GET /api/tx/:txid/status` cada ~30 s mientras esperan (y `/api/tx/:txid`), solo al principal: sin cobertura y nunca al respaldo, ni aunque vaya lento o no responda (entonces esperan); en pausa con la pestaña oculta, salvo que hayas activado el aviso; al volver a la pestaña (o a la red), una ronda enseguida, como mucho una cada 5 s |
 | Direcciones | Solo las que añades a «Direcciones», solo al principal y solo con la app abierta: `GET /api/address/:dirección` cada ~60 s por dirección (~3 min en segundo plano con los avisos del sistema; si no, en pausa) y, si algo cambió o hay algo esperando, `/api/address/:dirección/txs`. Con el respaldo activo, en pausa |
 | Resumen | Nada: lee el registro local (`lb.log`). El aviso de tx fuera del mempool sale de la misma consulta de «Txs seguidas» |
 | Carteras (xpub) · en pruebas | Apagado por defecto. Solo con una clave que pegas y confirmas, solo al principal y solo con la app abierta: `GET /api/address/:dirección` por cada dirección derivada (al menos 40 por cartera al empezar, también cada vez que abres la app con una recordada; luego ~2 por minuto con una cartera sin saldo, algo más por cada dirección con saldo o pendiente) y `/api/address/:dirección/txs` solo si algo cambió, si al buscar hay algo pendiente o al pulsar «Ver las txs» (de 3 direcciones como mucho). De una en una entre todas las carteras: 5 s como poco entre una y otra (y no menos de lo que tardó la anterior), nunca más de 12 por minuto, nunca la misma dirección dos veces en 2 min. Si el servidor falla (429, 5xx, red o 20 s sin contestar) espera 15 s y luego 30 s (o lo que pida `Retry-After`, hasta 15 min; entre rondas, el doble cada vez) y al tercer fallo seguido se para hasta que pulses «Reintentar». Con el respaldo activo, sin red, con la pantalla bloqueada, en pausa o en segundo plano sin los avisos del sistema: nada |
@@ -795,9 +802,12 @@ reorgs, timeouts y errores en español.
   nota ni nombre; de `lb.xpub`, cada dirección derivada, nunca la clave) y se borran con «Borrar mis datos locales» en ⚙ (que, si activaste avisos
   con la app cerrada, borra antes también lo del servidor de avisos). Aparte, en IndexedDB, solo la base
   `lb` con una copia de `lb.lang` para que `sw.js` escriba los push en tu idioma (solo si elegiste
-  idioma y este navegador tiene `sw.js`; no sale nunca y el mismo botón la borra).
-- **Seguir una tx** solo añade consultas de su estado al servidor que ya usas; la lista no sale de
-  tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
+  idioma y este navegador tiene `sw.js`; no sale nunca y el mismo botón la borra). Ese botón, además, da
+  de baja `sw.js` y vacía cualquier caché del sitio; y desde el clic la página ya no escribe nada
+  (ni `lb.last` al cerrarse ni una tx o dirección que se consultaba en ese momento), así que tras
+  recargar no queda ni una clave `lb.*` (`tests/store.test.mjs`).
+- **Seguir una tx** solo añade consultas de su estado al servidor principal que elegiste (nunca al
+  respaldo, ni aunque el principal vaya lento); la lista no sale de tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
   ese momento, nunca al cargar. Las crea tu propio navegador (con `sw.js`, que se registra al
   activarlas o al probarlas): así ningún tercero —ni el autor, ni Apple, Google o Mozilla— sabe qué
   txs sigues. La excepción es opcional y tx a tx: «Avisarme aunque cierre la app» (abajo).
@@ -905,6 +915,14 @@ reorgs, timeouts y errores en español.
   monedas vas a gastar), se piden las txs anteriores al principal —nunca al respaldo— y cada una se
   comprueba contra su txid. Lo pedido sale en «Qué ve tu servidor».
   Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node --test tests/txtype.test.mjs tests/boltzmann.test.mjs tests/privacy-more.test.mjs tests/psbt.test.mjs tests/privacy-formas.test.mjs` (txs reales recortadas, los ejemplos publicados de Boltzmann, los vectores de BIP 174, 370, 173 y 350, fuzzing del lector de PSBT, y Stonewall, Stowaway, PQSB y datos dudosos con txs reales y los esquemas de KYCP.org), `node tests/hitos.test.mjs`, `node --test tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño y no moleste: energía entre 500 Hz y 4 kHz, sobre todo entre 1 y 4 kHz, nada por debajo de 400 Hz ni por encima de 5 kHz, envolventes sin chasquidos que acaban en silencio, la sonoridad de cada aviso con un altavoz de móvil de modelo (BS.1770) y el pico, el orden de sonoridad entre avisos, el reparto cuando coinciden, el volumen y `lb.vol`, y que no queden nodos de audio conectados), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
+- **Un enlace no elige por ti a quién se le pregunta por lo tuyo.** Si `?api=` trae un servidor que no
+  es el que guardaste en ⚙, ni el por defecto, ni mempool.space, el mempool se dibuja con él (como
+  siempre), pero una franja dice «Este enlace usa *servidor*» y, hasta que pulses «Usar este servidor»,
+  no se le pregunta nada de tus txs seguidas, tus direcciones ni tus carteras (y no se escribe `lb.last`).
+  La confirmación vale solo para esa visita: vive en memoria, no se guarda y no va en ningún enlace;
+  «Ignorar» recarga sin `?api=`, con tu servidor. ⚙ tampoco ofrece guardar ese servidor sin confirmarlo.
+  Así, abrir un enlace con un servidor ajeno no le entrega a quien lo opera tu lista de direcciones ni
+  de txs (`tests/servers.test.mjs`).
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único

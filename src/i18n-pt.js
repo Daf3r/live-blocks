@@ -1107,7 +1107,6 @@ export default {
   // main.js
   'el respaldo': 'a reserva',
   'el servidor': 'o servidor',
-  'Tu nodo': 'Seu nó',
   'El servidor': 'O servidor',
   'respaldo · {}': 'reserva · {0}',
   '{} {}: usando el respaldo y reintentando': '{0} {1}: usando a reserva e tentando de novo',
@@ -1162,7 +1161,6 @@ export default {
   'Cambiar servidor': 'Mudar de servidor',
   '{} responde despacio ({} ms)': '{0} responde devagar ({1} ms)',
   'De vuelta en {}': 'De volta em {0}',
-  'tu nodo': 'seu nó',
   'Respaldo: {}': 'Reserva: {0}',
   '{} {}: usando el respaldo': '{0} {1}: usando a reserva',
   'Pico de entrada: {} vB/s, {}× la media de 10 min': 'Pico de entrada: {0} vB/s, {1}× a média de 10 min',
@@ -1195,7 +1193,6 @@ export default {
   'Vuelven a la cola: otras pagan más': 'Voltam à fila: outras pagam mais',
   'Fuera del mempool: minadas, sustituidas (RBF) o en conflicto': 'Fora da mempool: mineradas, substituídas (RBF) ou em conflito',
   'la demo': 'a demo',
-  'tu servidor': 'seu servidor',
   'Volver a lo vivo': 'Voltar ao vivo',
   'En pausa': 'Em pausa',
   '+{} bloque{}': '+{0} bloco{1}',
@@ -2012,6 +2009,13 @@ export default {
   'Apagado: no se pide nada.': 'Desligado: nada é pedido.',
   'Con la app cerrada no se avisa nada.': 'Nada avisa você com a app fechada.',
   'No va en la copia de seguridad.': 'Não vai na cópia de segurança.',
+  // servidor de un enlace (?api=) sin confirmar: servers.js y main.js
+  'Este enlace usa {}': 'Este link usa {0}',
+  'txs seguidas y direcciones, en pausa': 'txs seguidas e endereços, em pausa',
+  'Servidor del enlace': 'Servidor do link',
+  'Hasta que lo confirmes no se le pregunta por tus txs seguidas, direcciones ni carteras. No se guarda.': 'Até você confirmar, ele não é consultado sobre suas txs seguidas, endereços nem carteiras. Nada é salvo.',
+  'Usando {} en esta visita': 'Usando {0} nesta visita',
+  'En pausa hasta que confirmes el servidor del enlace.': 'Em pausa até você confirmar o servidor do link.',
 };
 export const SAME = [
   'Buscando… {}/{}',
@@ -2262,4 +2266,7 @@ export const SAME = [
   'Mínimo',
   // pulido: avisos de tx (tarjeta 🔔, Siguiendo, Sonido y avisos, servidor público)
   'Preparando…',
+  // servidor de un enlace (?api=)
+  'Usar este servidor',
+  'Ignorar',
 ];

@@ -1205,7 +1205,6 @@ export default {
   // main.js
   'el respaldo': 'le secours',
   'el servidor': 'le serveur',
-  'Tu nodo': 'Ton nœud',
   'El servidor': 'Le serveur',
   'respaldo · {}': 'secours · {0}',
   '{} {}: usando el respaldo y reintentando': '{0} {1} : passage au secours et nouvel essai',
@@ -1269,7 +1268,6 @@ export default {
   'Cambiar servidor': 'Changer de serveur',
   '{} responde despacio ({} ms)': '{0} répond lentement ({1} ms)',
   'De vuelta en {}': 'De retour sur {0}',
-  'tu nodo': 'ton nœud',
   'Respaldo: {}': 'Secours : {0}',
   '{} {}: usando el respaldo': '{0} {1} : passage au secours',
   'Pico de entrada: {} vB/s, {}× la media de 10 min': 'Pic d’afflux : {0} vB/s, {1}× la moyenne sur 10 min',
@@ -1309,7 +1307,6 @@ export default {
   'Vuelven a la cola: otras pagan más': 'Retour dans la file : d’autres paient plus',
   'Fuera del mempool: minadas, sustituidas (RBF) o en conflicto': 'Hors de la mempool : minées, remplacées (RBF) ou en conflit',
   'la demo': 'la démo',
-  'tu servidor': 'ton serveur',
   'Volver a lo vivo': 'Revenir au direct',
   'En pausa': 'En pause',
   '+{} bloque{}': '+{0} bloc{1}',
@@ -2200,6 +2197,15 @@ export default {
   'Apagado: no se pide nada.': 'Désactivé : rien n’est demandé.',
   'Con la app cerrada no se avisa nada.': 'Rien ne te prévient quand l’app est fermée.',
   'No va en la copia de seguridad.': 'Elle n’est pas dans la sauvegarde.',
+  // servidor de un enlace (?api=) sin confirmar: servers.js y main.js
+  'Este enlace usa {}': 'Ce lien utilise {0}',
+  'txs seguidas y direcciones, en pausa': 'txs suivies et adresses, en pause',
+  'Usar este servidor': 'Utiliser ce serveur',
+  'Ignorar': 'Ignorer',
+  'Servidor del enlace': 'Serveur du lien',
+  'Hasta que lo confirmes no se le pregunta por tus txs seguidas, direcciones ni carteras. No se guarda.': 'Tant que tu ne l’as pas confirmé, il n’est pas interrogé sur tes txs suivies, adresses ou portefeuilles. Rien n’est enregistré.',
+  'Usando {} en esta visita': 'Utilisation de {0} pour cette visite',
+  'En pausa hasta que confirmes el servidor del enlace.': 'En pause jusqu’à ce que tu confirmes le serveur du lien.',
 };
 export const SAME = [
   '1080×1080 · feed',

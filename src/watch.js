@@ -3,7 +3,8 @@
 // celebra (y se avisa con una notificación solo si lo activaste). Y se las ve viajar: llevan un
 // banderín ★ en la escena y un punto en el raíl de la banda, que solo se mueven cuando de verdad
 // cambia algo (la cola del servidor o un bloque). Lo único que sale de aquí
-// son las consultas de estado al servidor que ya usas (/api/tx/:txid y /api/tx/:txid/status).
+// son las consultas de estado al servidor PRINCIPAL que elegiste (/api/tx/:txid y /api/tx/:txid/status):
+// sin cobertura y nunca al respaldo, ni siquiera cuando el principal va lento o no responde.
 import { askPermission, permHelp, show, needsInstall, installHelp, perm, onPermChange, firstTest } from './notify.js';
 import { nf } from './format.js';
 import { TXID } from './api.js';
@@ -23,7 +24,8 @@ const took = w => { const m = w.t > 0 && w.ct > w.t ? Math.round((w.ct - w.t) / 
 // log(e): lo que acaba de pasar, para «Resumen» (recap.js): { k: 'conf', id, h, f, fs, since, bt } al confirmarse
 // (con lo que ya se sabe: fee, cuándo la vio el servidor, cuándo la seguiste y la hora de su bloque) o
 // { k: 'gone', id, seen } cuando sale del mempool (seen: la última vez que se la vio esperando en esta sesión)
-export function createWatch({ src, scene, store, demo, proj, tip, blockMs, flight, openTx, openMenu, celebrate, hop, ping, onChange, log }) {
+// hold(): no preguntar nada todavía (el servidor de un enlace que aún no has confirmado: servers.js)
+export function createWatch({ src, scene, store, demo, proj, tip, blockMs, flight, openTx, openMenu, celebrate, hop, ping, onChange, log, hold }) {
   const band = $('watch'), text = $('watch-t'), sub = $('watch-n'), when = $('watch-e'), rail = $('watch-r');
   let list = load(), party = null, partyT = 0, showT = 0, hopT = 0, busy = false, swept = 0;
   const dots = new Map();                                        // id → su punto en el raíl
@@ -156,16 +158,17 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   }
 
   async function check(w) {
+    if (hold?.()) return;                                        // ni una consulta al servidor de un enlace sin confirmar
     // lo que la cola ya dice de ella (sin pedir nada): su fee y cuándo la vio el servidor, para «Resumen»
     const pe = scene.pool.get(w.id);
     if (pe) { if (pe.time > 0) w.fs = pe.time; if (w.fee == null && pe.fee >= 0) { w.fee = pe.fee; if (pe.vsize > 0) w.vs = pe.vsize; } }
     try {
       let st;
       if (w.rate == null && !pe) {                               // la primera vez (o tras recargar): su fee
-        const tx = await src.fetchTx(w.id);
+        const tx = await src.fetchTx(w.id, { main: true });
         w.rate = tx.weight > 0 ? tx.fee / (tx.weight / 4) : null; st = tx.status;
         if (tx.weight > 0 && tx.fee >= 0) { w.fee = tx.fee; w.vs = Math.ceil(tx.weight / 4); }
-      } else st = await src.fetchTxStatus(w.id);
+      } else st = await src.fetchTxStatus(w.id, { main: true });
       if (!list.includes(w) || w.c) return;
       if (st.confirmed) confirmed(w, st.height, w.fresh, st.time);
       else {
@@ -179,7 +182,8 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
         // Se avisa (y se apunta en «Resumen») una vez, si antes se la vio esperando y el servidor principal
         // sigue sin encontrarla en una ronda al menos 20 s después de la primera que falló (w.miss: cuándo
         // fue): un solo 404 puede ser un servidor de varios que aún no la tiene, o uno guardado un momento.
-        // El respaldo no cuenta: puede no tener una tx que solo llegó a tu nodo.
+        // (La consulta va siempre al principal; aun así, mientras contesta el respaldo no se avisa: el
+        // principal puede estar a medias.)
         if (w.s && !w.g && !src.onBackup) {
           if (!w.miss) w.miss = Date.now();
           else if (Date.now() - w.miss >= 20000) { w.g = 1; save(); log?.({ k: 'gone', id: w.id, seen: w.ok || 0 }); }
@@ -190,7 +194,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   // Una ronda: las pendientes, de una en una (como mucho 10 consultas ligeras). Con la pestaña
   // oculta solo si pediste que se te avise.
   async function sweep() {
-    if (busy || demo || (document.hidden && !notifyOn())) return;
+    if (busy || demo || hold?.() || (document.hidden && !notifyOn())) return;
     swept = Date.now();
     const pend = list.filter(w => !w.c);
     if (!pend.length) return;
@@ -266,6 +270,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     clear() { list = []; party = null; clearTimeout(partyT); save(); render(); onChange?.(); },
     update: render,                                              // la cola ha cambiado
     onBlock() { setTimeout(sweep, 2500); },                      // un bloque nuevo: ¿ha entrado alguna?
+    resume() { setTimeout(sweep, 300); },                        // confirmaste el servidor del enlace: una ronda ya
     // want: lo pediste · on: además el navegador deja · perm: 'granted' | 'denied' | 'default' | 'unsupported'
     notify: { get supported() { return canNotify || needsInstall(); }, get on() { return notifyOn(); }, get want() { return want(); }, get perm() { return perm(); },
       get blocked() { return canNotify && Notification.permission === 'denied'; },

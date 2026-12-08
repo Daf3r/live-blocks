@@ -15,6 +15,7 @@ import { cleanNote, NOTE_MAX } from './follow-calc.js';
 import { show } from './notify.js';
 import { ago, nf, fix } from './format.js';
 import { T } from './i18n.js';
+import { pauseWhy } from './servers.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const btn = (cls, text, label) => { const b = el('button', cls, text); b.type = 'button'; if (label) { b.title = label; b.setAttribute('aria-label', label); } return b; };
@@ -23,7 +24,7 @@ const stopped = () => Object.assign(new Error('paused'), { stopped: true });
 const rate = v => (v < 10 ? fix(v, 1) : nf.format(Math.round(v)));
 let uid = 0;
 
-// server(): { name, own, pub, backup } del principal (null con la pantalla bloqueada) · get(ruta, { ms, max,
+// server(): el principal según servers.js (serverInfo) (null con la pantalla bloqueada) · get(ruta, { ms, max,
 // signal, tag }): JSON del PRINCIPAL · tip(): altura · notify: el ajuste de avisos del sistema · say(texto,
 // ms) · openTx(txid) · quiet(): no anunciar nada (modo pantalla) · onChange(): algo cambió (panel y menú)
 export function createWallets({ store, server, get, tip, notify, say, openTx, quiet, onChange }) {
@@ -34,7 +35,7 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
   const host = () => sv()?.name || T`el servidor`;
   // a cada cartera solo se le pregunta al servidor que confirmaste para ella
   const okFor = w => !!sv() && w.ok === sv().name;
-  const halted = () => (!sv() ? 'off' : sv().backup ? 'backup' : typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : null);
+  const halted = () => pauseWhy(sv());                     // 'off' · 'link' · 'backup' · 'offline' · null (servers.js)
   const away = () => document.hidden && !notify?.on;                   // en segundo plano sin avisos: nada
   const can = w => !dead && ws.includes(w) && !w.z && okFor(w) && !halted() && !away();
   const persist = () => { if (ws.some(w => w.keep)) store.set(STORE_KEY, saveWallets(ws)); else store.del(STORE_KEY); };
@@ -309,6 +310,7 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
       : w.err.why === 'net' ? T`${host()} no ha respondido` : w.err.why === 'derive' ? T`no se han podido derivar sus direcciones` : T`${host()} ha contestado algo que no se entiende`) : '';
     const st = w.z ? T`En pausa: no se pregunta nada por ella.`
       : !s ? T`En pausa mientras la pantalla está bloqueada.`
+        : why === 'link' ? T`En pausa hasta que confirmes el servidor del enlace.`
         : !mine ? T`En pausa: se añadió con otro servidor y a ${s.name} aún no se le ha preguntado por ella.`
           : why === 'backup' ? T`En pausa mientras responde el respaldo: al respaldo nunca se le pregunta por tus carteras.`
             : why === 'offline' ? T`En pausa: sin conexión.`
@@ -377,6 +379,7 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
     // el panel pone aquí la lista; focus(): adónde va el foco al quitar la última
     mount(into, focus) { box = into; flash = focus; box.setAttribute('role', 'list'); box.setAttribute('aria-label', T`Carteras que sigues`); paint(); },
     paint,
+    resume: wake,                                                       // confirmaste el servidor del enlace: ya se puede
     onBlock() {
       for (const w of ws) if (w.phase === 'ready' && !w.busy && can(w) && totals(w).pend) { clearTimeout(w.timer); w.timer = setTimeout(() => run(w), 4000); }
     },

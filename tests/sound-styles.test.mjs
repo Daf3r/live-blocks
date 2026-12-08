@@ -322,7 +322,7 @@ test('lb.snd va en la copia de seguridad, se borra con «Borrar mis datos locale
   const keys = /const BACKUP_KEYS = \[([^\]]+)\]/.exec(main)[1].split(',').map(k => k.trim().replace(/'/g, ''));
   assert.ok(keys.includes('lb.snd'), 'lb.snd en BACKUP_KEYS');
   for (const k of ['lb.sound', 'lb.vol', 'lb.ring']) assert.ok(keys.includes(k), `${k} sigue en la copia`);
-  assert.match(main, /for \(const k of Object\.keys\(localStorage\)\) if \(k\.startsWith\('lb\.'\)\) localStorage\.removeItem\(k\)/, '«Borrar mis datos locales» borra todas las claves lb.*');
+  assert.match(main, /wipeBrowser\(\{ store,/, '«Borrar mis datos locales» borra todas las claves lb.* (store.js, tests/store.test.mjs)');
   for (const s of STYLES) assert.ok(avisos.includes(`['${s}', T\``), `${s}: sin botón en «Sonido y avisos»`);
   assert.match(avisos, /sound\.setStyle\(id\); update\(\); listen\('block'\)/, 'al elegir un estilo suena su bloque');
   assert.ok(!/innerHTML|insertAdjacentHTML/.test(avisos.replace(/^\s*\/\/.*$/gm, '')), 'el panel no mete HTML');

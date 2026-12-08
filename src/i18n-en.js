@@ -1211,7 +1211,6 @@ export default {
   // main.js
   'el respaldo': 'the backup',
   'el servidor': 'the server',
-  'Tu nodo': 'Your node',
   'El servidor': 'The server',
   'respaldo · {}': 'backup · {0}',
   '{} {}: usando el respaldo y reintentando': '{0} {1}: using the backup and retrying',
@@ -1275,7 +1274,6 @@ export default {
   'Cambiar servidor': 'Change server',
   '{} responde despacio ({} ms)': '{0} is responding slowly ({1} ms)',
   'De vuelta en {}': 'Back on {0}',
-  'tu nodo': 'your node',
   'Respaldo: {}': 'Backup: {0}',
   '{} {}: usando el respaldo': '{0} {1}: using the backup',
   'Pico de entrada: {} vB/s, {}× la media de 10 min': 'Inflow spike: {0} vB/s, {1}× the 10-min average',
@@ -1316,7 +1314,6 @@ export default {
   'Vuelven a la cola: otras pagan más': 'Back to the queue: others pay more',
   'Fuera del mempool: minadas, sustituidas (RBF) o en conflicto': 'Out of the mempool: mined, replaced (RBF) or conflicting',
   'la demo': 'the demo',
-  'tu servidor': 'your server',
   'Volver a lo vivo': 'Back to live',
   'En pausa': 'Paused',
   '+{} bloque{}': '+{0} block{1}',
@@ -2192,6 +2189,15 @@ export default {
   'Apagado: no se pide nada.': 'Off: nothing is requested.',
   'Con la app cerrada no se avisa nada.': 'Nothing alerts you while the app is closed.',
   'No va en la copia de seguridad.': 'It’s not in the backup.',
+  // servidor de un enlace (?api=) sin confirmar: servers.js y main.js
+  'Este enlace usa {}': 'This link uses {0}',
+  'txs seguidas y direcciones, en pausa': 'followed txs and addresses, paused',
+  'Usar este servidor': 'Use this server',
+  'Ignorar': 'Ignore',
+  'Servidor del enlace': 'Server from the link',
+  'Hasta que lo confirmes no se le pregunta por tus txs seguidas, direcciones ni carteras. No se guarda.': 'Until you confirm it, it isn’t asked about your followed txs, addresses or wallets. Nothing is saved.',
+  'Usando {} en esta visita': 'Using {0} for this visit',
+  'En pausa hasta que confirmes el servidor del enlace.': 'Paused until you confirm the server from the link.',
 };
 export const SAME = [
   '1080×1080 · feed',

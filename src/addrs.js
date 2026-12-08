@@ -18,6 +18,7 @@ import { cleanNote } from './follow-calc.js';
 import { show } from './notify.js';
 import { ago, VERSION } from './format.js';
 import { T } from './i18n.js';
+import { pauseWhy } from './servers.js';
 
 const KEY = 'lb.addr', MS = 20000, ONE_MAX = 65536, TXS_MAX = 6e6, HOT = 10 * 60000;
 // el interruptor y la lista de carteras (solo si la recuerdas); lo que cuesta, para decirlo antes de
@@ -29,8 +30,8 @@ const btn = (cls, text, label) => { const b = el('button', cls, text); b.type = 
 const set = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 const narrow = () => innerWidth < 520;
 
-// store: lb.* · off: sin «Direcciones» (demo, pantalla bloqueada) · server(): { name, own, pub, backup } del
-// servidor elegido (pub = es el mempool.space público; backup = ahora contesta el respaldo) · get(ruta,
+// store: lb.* · off: sin «Direcciones» (demo, pantalla bloqueada) · server(): servers.js (serverInfo) del
+// servidor elegido (pub = público conocido; hold = el de un enlace sin confirmar; backup = contesta el respaldo) · get(ruta,
 // { ms, max, signal }): JSON del servidor PRINCIPAL · tip(): altura · notify: el aviso del sistema que ya
 // usa «Siguiendo» (lb.notify) · say(texto, ms): nota en la app · save(nombre, texto, tipo): archivo local ·
 // openTx(txid) · onChange(): algo cambió (para el menú) · quiet(): no anunciar nada (modo pantalla) ·
@@ -105,7 +106,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
   const host = () => sv()?.name || T`el servidor`;
   // en el servidor público solo se pregunta por las que confirmaste allí; al respaldo, nunca
   const allowed = w => !!sv() && (!sv().pub || w.p === 1);
-  const halted = () => (!sv() ? 'off' : sv().backup ? 'backup' : typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : null);
+  const halted = () => pauseWhy(sv());                     // 'off' · 'link' · 'backup' · 'offline' · null (servers.js)
   const stateOf = w => {
     let st = live.get(w.a);
     if (!st) live.set(w.a, st = { known: new Map(), maxH: 0, base: false, hot: 0, pend: 0, stats: null, txs: null, err: null, txErr: null, first: true });
@@ -458,6 +459,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     r.tx.hidden = !txid;
     if (txid) { r.tx.onclick = () => openTx(txid); r.tx.setAttribute('aria-label', T`Ver la tx ${txid.slice(0, 8)}…${txid.slice(-6)}`); }
     const stTxt = !okHere ? T`En pausa: el servidor es público y aún no lo has confirmado.`
+      : why === 'link' ? T`En pausa hasta que confirmes el servidor del enlace.`
       : why === 'backup' ? T`En pausa mientras responde el respaldo.` : why === 'offline' ? T`En pausa: sin conexión.`
         : st?.err ? errText(st.err, host())
           : !s ? T`Consultando…`
@@ -477,7 +479,8 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     u.addr.placeholder = fo ? T`bc1q…, xpub…, zpub… o wpkh(…)` : T`bc1q…, bc1p…, 1… o 3…`;
     u.emptyX.hidden = !fo;
     if (fo) wl?.paint(); else u.wal.hidden = true;
-    set(u.stop, why === 'backup' ? T`En pausa: tu servidor no responde, y al respaldo no se le pregunta por tus direcciones. Se reanuda sola cuando vuelva.`
+    set(u.stop, why === 'link' ? T`En pausa hasta que confirmes el servidor del enlace.`
+      : why === 'backup' ? T`En pausa: tu servidor no responde, y al respaldo no se le pregunta por tus direcciones. Se reanuda sola cuando vuelva.`
       : why === 'offline' ? T`Sin conexión: en pausa hasta que vuelva la red.` : '');
     u.stop.hidden = !u.stop.textContent;
     // el servidor es el público y hay direcciones que se añadieron con otro: en pausa hasta que lo confirmes
@@ -540,7 +543,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     get note() {
       const nW = flagOn() ? wl?.count || 0 : 0, cw = nW === 1 ? T`1 cartera` : nW ? T`${nW} carteras` : '';
       if (!list.length) return !nW ? T`ninguna todavía` : wl.held ? T`${cw} · en pausa` : cw;
-      const a = halted() === 'backup' || list.some(w => !allowed(w)) || (nW && wl.held) ? T`${list.length} · en pausa` : T`${list.length} de ${ADDR_MAX}`;
+      const a = halted() === 'backup' || halted() === 'link' || list.some(w => !allowed(w)) || (nW && wl.held) ? T`${list.length} · en pausa` : T`${list.length} de ${ADDR_MAX}`;
       return cw ? `${a} · ${cw}` : a;
     },
     // «Carteras (xpub)» en Herramientas → Ajustes
@@ -559,6 +562,8 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     // bloque nuevo: si algo esperaba, puede haberse confirmado
     onBlock() { if (!off && [...live.values()].some(st => st.pend > 0)) schedule(4000); if (flagOn()) wl?.onBlock(); },
     update: paint,
+    // confirmaste el servidor del enlace (main.js): una ronda ya, sin esperar al minuto
+    resume() { if (off) return; if (list.length) schedule(500); wl?.resume(); },
   };
   return api;
 }

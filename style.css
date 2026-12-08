@@ -13,7 +13,7 @@
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%;background:var(--bg);color:var(--fg);font:14px/1.4 var(--sans);-webkit-font-smoothing:antialiased}
-body{display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);overflow:hidden;
+body{display:grid;grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);overflow:hidden;
   background:radial-gradient(900px 520px at 78% 42%,rgba(247,147,26,.075),transparent 65%),
              radial-gradient(700px 400px at 8% 100%,rgba(169,63,189,.05),transparent 60%),var(--bg)}
 button,input{font:inherit;color:inherit}
@@ -152,7 +152,7 @@ body>header:has(.q-rec:not([hidden])):focus-within{z-index:4}      /* en móvil 
 #q-follow{border-color:var(--or);background:var(--or);color:var(--onor)}#q-follow:hover,#q-follow:focus-visible{color:var(--onor);box-shadow:0 0 0 3px rgba(247,147,26,.3)}
 .q-i{display:none}
 /* filas de la página: cabecera, banda de txs seguidas (solo si sigues alguna), escena y pie */
-body>header{grid-row:1}.off{grid-row:2}.watch{grid-row:3}main{grid-row:5}body>footer{grid-row:6}      /* la fila 4 es de la leyenda en móvil */
+body>header{grid-row:1}.off{grid-row:2}.lnk{grid-row:3}.watch{grid-row:4}main{grid-row:6}body>footer{grid-row:7}      /* la fila 5 es de la leyenda en móvil */
 /* se ha caído la red: lo que hay en pantalla se queda, con su antigüedad a la vista */
 .off{display:flex;align-items:center;justify-content:center;gap:8px;min-height:28px;padding:4px 14px;background:color-mix(in srgb,var(--err) 12%,transparent);border-bottom:1px solid var(--line);font:500 12px var(--sans);color:var(--dim);white-space:nowrap;overflow:hidden}
 .off[hidden]{display:none}
@@ -160,6 +160,17 @@ body>header{grid-row:1}.off{grid-row:2}.watch{grid-row:3}main{grid-row:5}body>fo
 .off b{font:800 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--fg)}
 .off span{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:380px){.off .rt{display:none}}      /* 320 px: «reintentando…» no cabe; el punto rojo y la antigüedad ya lo dicen */
+/* el servidor de un enlace (?api=) que aún no has confirmado: una línea, con su nombre y dos botones */
+.lnk{display:flex;align-items:center;gap:8px;min-height:30px;padding:4px 14px;background:color-mix(in srgb,var(--amb) 12%,transparent);border-bottom:1px solid var(--line);font:500 12px var(--sans);color:var(--dim);white-space:nowrap;overflow:hidden}
+.lnk i{width:7px;height:7px;border-radius:50%;background:var(--amb);flex:none}
+.lnk-t{color:var(--fg);font-weight:700;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.lnk-m{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.lnk-a{display:flex;gap:6px;margin-left:auto;flex:none}
+.lnk-a button{min-height:28px;padding:3px 10px;border-radius:6px;border:0;font:700 11px var(--sans)}
+.lnk-y{color:var(--onor);background:var(--amb)}.lnk-y:hover{background:var(--or3)}
+.lnk-n{color:var(--fg);background:none;box-shadow:inset 0 0 0 1px var(--line2)}.lnk-n:hover{background:rgba(var(--hi),.06)}
+@media (max-width:640px){.lnk-m{display:none}}
+@media (pointer:coarse){.lnk-a button{min-height:40px}}
 body.offline :is(.stats dd,#projected){opacity:.5}
 .watch{display:flex;align-items:center;gap:10px;width:100%;min-height:30px;padding:5px 18px;border:0;border-bottom:1px solid var(--line);
   background:linear-gradient(90deg,rgba(247,147,26,.13),rgba(247,147,26,.03) 60%);color:var(--fg);font:12px var(--sans);text-align:left;cursor:pointer;transition:background .2s}
@@ -1537,8 +1548,8 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   /* la escala de color sube junto al mempool (antes quedaba bajo el bloque, lejos de lo que explica);
      el pie se queda solo con la cadena. En modo pantalla todo sigue en el pie, que allí aparece y se va */
   body:not(.kiosk)>footer{display:contents}
-  body:not(.kiosk)>footer .legend{grid-row:4;align-self:auto;padding:3px 12px 3px;background:var(--s4);border-bottom:1px solid var(--line);position:relative;z-index:3}
-  body:not(.kiosk)>footer .chain{grid-row:6;padding:4px 12px 8px;border-top:1px solid var(--line);background:linear-gradient(0deg,var(--bg2),var(--s4));position:relative;z-index:3;
+  body:not(.kiosk)>footer .legend{grid-row:5;align-self:auto;padding:3px 12px 3px;background:var(--s4);border-bottom:1px solid var(--line);position:relative;z-index:3}
+  body:not(.kiosk)>footer .chain{grid-row:7;padding:4px 12px 8px;border-top:1px solid var(--line);background:linear-gradient(0deg,var(--bg2),var(--s4));position:relative;z-index:3;
     padding-bottom:max(8px,env(safe-area-inset-bottom))}
   .future,.now{display:none}
   .row{gap:18px}

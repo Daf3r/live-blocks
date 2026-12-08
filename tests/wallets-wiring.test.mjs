@@ -51,7 +51,8 @@ test('la clave no va a ningún otro sitio: ni copia de seguridad, ni enlaces, ni
   const wallets = read('wallets.js');
   assert.match(wallets, /get\(path, \{ \.\.\.o, tag: 'wallet' \}\)/);
   assert.match(wallets, /halted\(\) \|\| away\(\) \? Promise\.reject\(stopped\(\)\)/, 'con el respaldo, la pantalla bloqueada o sin avisos en segundo plano, no sale');
-  assert.match(wallets, /sv\(\)\.backup \? 'backup'/);
+  assert.match(wallets, /const halted = \(\) => pauseWhy\(sv\(\)\);/, 'la misma regla de pausa que «Direcciones» (servers.js)');
+  assert.match(read('servers.js'), /s\.hold \? 'link' : s\.backup \? 'backup'/, 'el servidor de un enlace sin confirmar y el respaldo: en pausa');
   const main = read('main.js');
   assert.match(main, /get: \(path, o\) => src\.json\(path, o\.ms, 'json', o\.max, src\.primary, o\.signal, 'main', o\.tag\)/);
   assert.match(main, /server: \(\) => \(kLock \? null : /, 'con la pantalla bloqueada, sin servidor: en pausa');

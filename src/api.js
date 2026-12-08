@@ -701,15 +701,17 @@ export class MempoolSource extends Emitter {
   // Las consultas de la vista van «con cobertura» (ver hedged) y pasan por una caché en memoria:
   // reabrir una tx, o abrirla mientras la lista de seguidas la consulta, no repite la petición.
   // `via: 'backup'` las pide al respaldo (botón «Probar con …» de la vista); `fresh` salta la caché.
-  async fetchTx(txid, { via = null, fresh = false } = {}) {
+  // `main: true` (el sondeo de las txs seguidas, watch.js): solo al servidor PRINCIPAL, sin cobertura y
+  // también estando en el respaldo: la lista de lo que sigues no sale nunca hacia el respaldo.
+  async fetchTx(txid, { via = null, fresh = false, main = false } = {}) {
     return this.#memo('tx:' + txid, fresh || !!via, async () => {
-      const t = normFullTx(await this.hedged(`/api/tx/${txid}`, { max: MAX_BIG, via }));
+      const t = normFullTx(await (main ? this.json(`/api/tx/${txid}`, TX_MS, 'json', MAX_BIG, this.primary) : this.hedged(`/api/tx/${txid}`, { max: MAX_BIG, via })));
       if (!t) throw badFormat('/api/tx/…');
       return t;
     }, t => (t.status.confirmed ? TX_TTL_OK : TX_TTL), t => t.nIn + t.nOut <= 4000);
   }
-  async fetchTxStatus(txid, { via = null } = {}) {
-    const st = normStatus(await this.hedged(`/api/tx/${txid}/status`, { via }));
+  async fetchTxStatus(txid, { via = null, main = false } = {}) {
+    const path = `/api/tx/${txid}/status`, st = normStatus(await (main ? this.json(path, TX_MS, 'json', MAX_BODY, this.primary) : this.hedged(path, { via })));
     const hit = this.memo.get('tx:' + txid);
     if (st.confirmed && hit?.v && !hit.v.status.confirmed) this.#forget(txid);      // ha cambiado: lo guardado ya no vale
     return st;

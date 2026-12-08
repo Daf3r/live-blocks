@@ -32,6 +32,8 @@ import { createPush } from './push.js';
 import { createPushCard } from './pushcard.js';
 import { perm as notifyPerm } from './notify.js';
 import { syncSwLang, forgetSwLang } from './swlang.js';
+import { createStore, wipeBrowser } from './store.js';
+import { DEFAULT_API, PUBLIC_API, hostOf, serverInfo } from './servers.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
 import { VERSION, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
 import { T, N, tr, getLang, setLang, autoLang, onLang } from './i18n.js';
@@ -41,10 +43,7 @@ const $ = id => document.getElementById(id);
 // txid) entran SIEMPRE por aquí (textContent); no hay ni un innerHTML en el proyecto.
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const params = new URLSearchParams(location.search);
-const DEFAULT_API = 'https://mempool.polarzero.dev';   // instancia propia por defecto
-const PUBLIC_API = 'https://mempool.space';
 const demo = params.has('demo');
-// localStorage puede faltar o estar bloqueado (cookies desactivadas, iframe aislado): nunca debe tumbar la página
 // Modo pantalla (?screen=1, o el antiguo ?kiosk=1): inmersivo y con todo funcionando; la interfaz se
 // aparta sola. Con &lock=1 es pasivo (para dejarlo en una tele): no se toca nada, no se escribe nada
 // en este navegador y el nombre del servidor no sale. Se entra y se sale en caliente (setKiosk, abajo).
@@ -54,24 +53,21 @@ const overlay = params.get('overlay') === '1';
 if (overlay) document.documentElement.classList.add('ovl');
 let kiosk = overlay || params.get('kiosk') === '1' || params.get('screen') === '1';
 let kLock = overlay || (kiosk && params.get('lock') === '1');
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { if (kLock) return false; try { localStorage.setItem(k, v); return true; } catch { return false; } },
-  del(k) { if (kLock) return; try { localStorage.removeItem(k); } catch { /* sin almacenamiento */ } },
-};
+// lb.* en este navegador (store.js): con la pantalla bloqueada no se escribe; al borrar, se congela antes
+const store = createStore({ locked: () => kLock });
 // El servidor: ?api= manda sobre lo guardado con ⚙; ambos se validan (solo http/https) y se
 // normalizan sin barras finales ni sufijo /api. Si ?api= no vale, se ignora y se avisa.
-const askedApi = params.get('api');
-const base = parseApi(askedApi) || parseApi(store.get('lb.api')) || DEFAULT_API;
+const askedApi = params.get('api'), asked = parseApi(askedApi), saved = parseApi(store.get('lb.api'));
+const base = asked || saved || DEFAULT_API;
 const badApi = !demo && !!askedApi && !parseApi(askedApi);
 // Respaldo: mempool.space toma el relevo si el principal cae. Con el servidor por defecto va
 // activado (salvo que lo apagues); con tu propio mempool, apagado salvo que lo actives.
-const hostOf = u => u.replace(/^https?:\/\//, '');
 const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
 const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
 let host = demo ? 'demo' : hostOf(base);
 const hostTxt = () => (kLock && !demo ? (src.onBackup ? T`el respaldo` : T`el servidor`) : host);   // con la pantalla bloqueada el nombre del servidor no sale
-const ownNode = !(base === DEFAULT_API || base === PUBLIC_API), subject = () => (ownNode ? T`Tu nodo` : T`El servidor`);   // de quién se habla en los avisos
+// De quién se habla en los avisos: nunca «tu nodo», porque no se sabe si lo es (servers.js)
+const subject = () => T`El servidor`;
 // Color: ?color=auto|abs manda sobre lo guardado; cualquier otro valor se ignora (y sale de la URL).
 const askedColor = params.get('color'), badColor = askedColor != null && askedColor !== 'auto' && askedColor !== 'abs';
 if (badColor) params.delete('color');
@@ -87,6 +83,11 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- estado ----------
 const src = demo ? new DemoSource() : new MempoolSource({ base, backup: PUBLIC_API, auto: autoBackup });
+// Qué es el servidor principal, para todos los módulos (servers.js): { name, def, pub, link, hold, own, backup }.
+// linkOk: confirmaste en esta visita el servidor que trajo un enlace (?api=). Solo en memoria: no se guarda
+// ni viaja en ningún enlace; al recargar se vuelve a preguntar.
+let linkOk = false;
+const srv = () => serverInfo({ base, asked, saved, ok: linkOk, backup: !demo && !!src.onBackup });
 // En kiosco y pantalla grande todo crece a la vez (1080p ≈ ×1,25 · 4K ≈ ×2,45) para leerse desde lejos.
 // Las medidas del DOM llegan en px de pantalla: cssBox() las devuelve en px de CSS.
 let pageZoom = 1;
@@ -442,7 +443,8 @@ function cfgState() {
   if (ask && (performance.now() - peerAt > 30000 || !peerAt)) { peerAt = performance.now(); src.peer().then(v => { peerInfo = v; if (cfg.open) cfgState(); }); }
 }
 $('settings').onclick = () => {
-  cfgUrl.value = demo || !custom ? '' : base; bkTouched = false; cfgBad(false); cfgSync();
+  const shown = srv().hold ? saved : base;           // el de un enlace sin confirmar no se ofrece para guardar
+  cfgUrl.value = demo || !shown || shown === DEFAULT_API ? '' : shown; bkTouched = false; cfgBad(false); cfgSync();
   $('cfg-state').hidden = demo; peerInfo = undefined; peerAt = 0; peerOn = false; cfgState();
   clearInterval(stateTimer); stateTimer = setInterval(cfgState, 1000);
   $('cfg-node').open = $('cfg-sees').open = false;
@@ -451,16 +453,19 @@ $('settings').onclick = () => {
 cfgUrl.addEventListener('input', () => { cfgBad(false); cfgSync(); });
 cfgBk.addEventListener('change', () => { bkTouched = true; });
 $('cfg-ver').textContent = 'v' + VERSION;
-// Borrar mis datos locales: todo lo que esta página guarda en este navegador (claves lb.*). Si
-// activaste avisos con la app cerrada, primero se borra también lo del servidor de avisos.
+// Borrar mis datos locales: todo lo que esta página guarda en este navegador (claves lb.*, la base
+// IndexedDB «lb», sw.js y cualquier caché). Lo primero, congelar store: desde ese clic nada vuelve a
+// escribir (ni lb.last al irse, ni un sondeo de «Siguiendo» o «Direcciones» durante la espera). Si
+// activaste avisos con la app cerrada, antes se borra también lo del servidor de avisos.
 $('cfg-wipe').onclick = async () => {
   const b = $('cfg-wipe');
   b.disabled = true;
+  store.freeze();
   const r = push?.active ? await push.wipe(4000) : { ok: true };
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith('lb.')) localStorage.removeItem(k); } catch { /* sin almacenamiento */ }
-  await forgetSwLang();                                // y la copia del idioma para sw.js (IndexedDB «lb»)
+  const wipe = () => wipeBrowser({ store, forgetIdb: () => forgetSwLang() });
+  await wipe();
   const q = new URLSearchParams(location.search); q.delete('api');
-  const go = () => location.assign(pageUrl(q));
+  const go = () => wipe().finally(() => location.assign(pageUrl(q)));   // otra pasada justo antes de irse: no cuesta nada
   if (r.ok) { go(); return; }
   $('cfg-res').className = 'warn';
   $('cfg-res').textContent = T`Borrado aquí. El servidor de avisos no respondía: este navegador ya anuló su suscripción (no te llegará nada) y lo que guardaba se borra solo en 72 h como mucho.`;
@@ -681,7 +686,7 @@ src.on('server', s => {
   held = []; hist = null; histAsk = performance.now() - 22000;   // el servidor nuevo ya manda sus cifras; si no traen la cola, se pide en 3 s
   serverLabel();
   $('banner').hidden = true; clearTimeout(errTimer);
-  note(!s.backup ? T`De vuelta en ${ownNode ? T`tu nodo` : host}` : s.why === 'a mano' ? T`Respaldo: ${hostTxt()}` : T`${subject()} ${s.why === 'lento' ? T`va lento` : T`no responde`}: usando el respaldo`);
+  note(!s.backup ? T`De vuelta en ${hostTxt()}` : s.why === 'a mano' ? T`Respaldo: ${hostTxt()}` : T`${subject()} ${s.why === 'lento' ? T`va lento` : T`no responde`}: usando el respaldo`);
 });
 // Pico de entrada (apagado por defecto, lb.spike): si lo que entra (vB/s, la cifra que ya manda el
 // servidor) dobla la media de los últimos 10 minutos, una nota aquí dentro. Como mucho una cada 10
@@ -1053,7 +1058,7 @@ function mergeHistory(list) {
 // ---------- arranque: mosaico fantasma y últimas cifras conocidas ----------
 // Mientras no hay datos, el sitio del mempool y el del bloque enseñan un mosaico fantasma y a quién
 // se espera. El nombre de un servidor propio no se escribe en pantalla (una captura no lo delata).
-const connName = () => (demo ? T`la demo` : kLock ? T`el servidor` : base === DEFAULT_API || base === PUBLIC_API ? hostOf(base) : T`tu servidor`);
+const connName = () => (demo ? T`la demo` : kLock ? T`el servidor` : srv().def || srv().pub ? hostOf(base) : T`el servidor`);
 function ghosts() {
   for (const [id, on] of [['ghost-pool', !scene.pool.size], ['ghost-block', !scene.block.ents.length && !scene.flight]]) {
     const g = $(id);
@@ -1070,7 +1075,7 @@ const blockLite = b => ({ id: b.id, height: b.height, timestamp: b.timestamp, tx
 const fin = (v, max = 1e12) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
 let stale = 0;                                             // ms de la captura que se está enseñando (0 = datos reales)
 function saveLast() {
-  if (demo || stale || !chain.length || connState !== 'ok' || !mem) return;
+  if (demo || srv().hold || stale || !chain.length || connState !== 'ok' || !mem) return;
   store.set(LAST_KEY, JSON.stringify({ v: 1, t: Date.now(), api: base, chain: chain.slice(0, 8).map(blockLite),
     fees: lastFees, mem: { count: mem.count, vsize: mem.vsize }, proj: proj.slice(0, 8) }));
 }
@@ -1988,8 +1993,7 @@ const txv = createTxView({
   locked: () => kLock,
   // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor
   onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
-  server: () => demo || kLock ? null : ({ name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, backup: !!src.onBackup,
-    pub: base === PUBLIC_API || !!src.onBackup }),      // ¿se está consultando el mempool.space público? (ahora o por respaldo)
+  server: () => (demo || kLock ? null : (s => ({ ...s, pub: s.pub || s.backup }))(srv())),      // pub: ¿se consulta un servidor público? (ahora o por respaldo)
   onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },      // la guía y una tx nunca a la vez
   onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
   keyboard: () => kbd,
@@ -2537,6 +2541,7 @@ watch = createWatch({
   },
   onChange: () => { tools.refresh(); txv.onWatch(); push.sync(watch.list); follow?.update(); awake?.sync(); avisos?.update(); },
   log: e => recap?.log(e),
+  hold: () => !demo && srv().hold,
 });
 push.sync(watch.list);
 push.refresh();
@@ -2553,7 +2558,7 @@ if (store.get('lb.learn') === '1') learn.set(true, false);     // el modo aprend
 // aquí; completar las entradas pide las txs anteriores al principal, solo si se confirma
 let reviewMod = null;
 function openReview() {
-  const go = m => { reviewMod = m; tools.show(T`Revisar mi tx`, m.reviewView({ server: () => (demo ? null : { name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, backup: !!src.onBackup }), fetchPrev: id => src.fetchPrevTx(id) })); };
+  const go = m => { reviewMod = m; tools.show(T`Revisar mi tx`, m.reviewView({ server: () => (demo ? null : srv()), fetchPrev: id => src.fetchPrevTx(id) })); };
   if (reviewMod) go(reviewMod);
   else import('./review.js').then(go).catch(() => note(T`No se ha podido cargar «Revisar mi tx».`, 6000));
 }
@@ -2595,7 +2600,7 @@ follow = createFollow({ tools, watch, push, openTx: id => txv.open(id), say: not
 // no va en la copia de seguridad ni en ningún enlace. En la demo no existe; con la pantalla bloqueada, en pausa.
 // En modo pantalla (que puede estar a la vista de otros) no se anuncia nada: ni nombres ni importes.
 let addrs = demo ? null : createAddrs({ tools, store, notify: watch.notify, save: saveFile, say: note, quiet: () => kiosk, onChange: () => tools.refresh(),
-  server: () => (kLock ? null : { name: hostOf(base), own: base !== DEFAULT_API && base !== PUBLIC_API, pub: base === PUBLIC_API, backup: !!src.onBackup }),
+  server: () => (kLock ? null : srv()),
   get: (path, o) => src.json(path, o.ms, 'json', o.max, src.primary, o.signal, 'main', o.tag),
   log: (a, evs, past) => recap?.logAddr(a, evs, past),
   tip: () => chain[0]?.height ?? 0, openTx: id => { tools.close(false); txv.open(id); } });
@@ -2798,6 +2803,28 @@ document.addEventListener('keydown', ev => {
 });
 
 if (badApi) note(T`?api= no válida: usando ${hostTxt()}.`);
+// El servidor llegó solo por un enlace (?api=: ni el tuyo de ⚙, ni el por defecto, ni mempool.space).
+// El mempool se dibuja con él, como siempre; pero tus txs seguidas, direcciones y carteras esperan hasta
+// que lo confirmes, una vez por visita. «Ignorar» recarga sin ?api= (con tu servidor). Nada se guarda.
+function linkStrip() {
+  const box = $('lnk');
+  if (!srv().hold || demo || kLock) { box.hidden = true; return; }
+  const h = srv().name, why = T`Hasta que lo confirmes no se le pregunta por tus txs seguidas, direcciones ni carteras. No se guarda.`;
+  const use = el('button', 'lnk-y', T`Usar este servidor`), skip = el('button', 'lnk-n', T`Ignorar`);
+  use.type = skip.type = 'button';
+  const t = el('span', 'lnk-t', T`Este enlace usa ${h}`), n = el('span', 'lnk-m', T`txs seguidas y direcciones, en pausa`);
+  t.title = n.title = why;
+  box.setAttribute('role', 'region'); box.setAttribute('aria-label', T`Servidor del enlace`);
+  box.replaceChildren(el('i', '', null), t, n, el('span', 'lnk-a', null, use, skip));
+  use.onclick = () => {
+    linkOk = true; box.hidden = true; box.replaceChildren();
+    watch?.resume(); addrs?.resume(); tools?.refresh();
+    note(T`Usando ${h} en esta visita`);
+  };
+  skip.onclick = () => { const q = new URLSearchParams(location.search); q.delete('api'); location.assign(pageUrl(q)); };
+  box.hidden = false;
+}
+linkStrip();
 loadLast();
 src.start();
 // enlace directo a una transacción: ?tx=<txid>
