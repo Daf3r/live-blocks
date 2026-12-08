@@ -22,7 +22,7 @@ export class Emitter {
 
 import { cutFromVsizes, poolShare } from './calc.js';
 import { T } from './i18n.js';
-import { hints } from './script.js';
+import { hints, asm, pubKeyOf, pqsb } from './script.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STALE_MS = 60000;             // sin un solo mensaje (ni pong) en este tiempo, el WebSocket se da por colgado
@@ -103,15 +103,33 @@ const tapPath = (type, w) => {
   const annex = w.length >= 2 && typeof w[w.length - 1] === 'string' && w[w.length - 1].startsWith('50');
   return w.length - (annex ? 1 : 0) >= 2 ? 'script' : 'key';
 };
+// ¿Gasta un script PQSB (script.js)? Solo se mira lo largo: el witnessScript (SegWit) o el script de una
+// salida de tipo no estándar (Legacy, que no cabe en `asm` de normOut). Ambos, acotados; si el servidor
+// no da el asm, se lee del hex (también acotado). Del testigo solo se cuentan sus elementos.
+const ONE_KEY = new Set(['v0_p2wpkh', 'p2sh', 'p2pkh']);     // tipos que firman con una clave sola (P2SH, solo si envuelve un P2WPKH)
+const STD = new Set(['v0_p2wpkh', 'v0_p2wsh', 'v1_p2tr', 'p2pkh', 'p2sh', 'p2pk', 'multisig', 'op_return', 'anchor', 'p2a']);
+const postQ = i => {
+  const w = Array.isArray(i?.witness) ? i.witness : [], last = typeof w[w.length - 1] === 'string' ? w[w.length - 1] : '';
+  const items = Math.min(w.length, 10000), type = i?.prevout?.scriptpubkey_type;
+  if (type === 'v0_p2wsh' && items >= 20) {
+    const ws = str(i?.inner_witnessscript_asm, 20000) || asm(last.slice(0, 20000));
+    return ws.length >= 2000 ? pqsb({ ws, items, bytes: Math.floor(Math.min(last.length, 40000) / 2) }) : null;
+  }
+  const hex = str(i?.prevout?.scriptpubkey, 20000);
+  if (items || STD.has(type) || hex.length < 2000 || typeof i?.scriptsig !== 'string') return null;
+  return pqsb({ spk: str(i?.prevout?.scriptpubkey_asm, 60000) || asm(hex), bytes: hex.length / 2, ss: Math.floor(Math.min(i.scriptsig.length, 40000) / 2) });
+};
 export function normFullTx(t) {
   if (!t || !TXID.test(t.txid)) return null;
   return {
     txid: t.txid, version: num(t.version), locktime: num(t.locktime), size: num(t.size), weight: num(t.weight), fee: num(t.fee),
-    status: normStatus(t.status),
+    status: normStatus(t.status), served: true,       // datos de las entradas puestos por el servidor (privacy.js los contrasta)
     nIn: Array.isArray(t.vin) ? t.vin.length : 0, nOut: Array.isArray(t.vout) ? t.vout.length : 0,   // reales, aunque la lista se acote
     vin: cap(t.vin, MAX_IO).map(i => ({ ...normOut(i?.prevout), txid: TXID.test(i?.txid) ? i.txid : null, vout: num(i?.vout),
       coinbase: i?.is_coinbase === true, sequence: opt(i?.sequence) ?? 0xffffffff, witness: Array.isArray(i?.witness) && i.witness.length > 0,
       scriptsig: str(i?.scriptsig, 600), tap: tapPath(i?.prevout?.scriptpubkey_type, i?.witness),
+      pk: ONE_KEY.has(i?.prevout?.scriptpubkey_type) ? pubKeyOf(i?.witness, asm(str(i?.scriptsig, 600))) : null,   // para contrastar los datos (privacy.js)
+      pq: postQ(i),                                                      // firma poscuántica experimental (PQSB, script.js) o null
       ...hints(str(i?.inner_witnessscript_asm, 20000) || str(i?.inner_redeemscript_asm, 20000)) })),   // multifirma, sobre de datos, HTLC (ver script.js)
     vout: cap(t.vout, MAX_IO).map(normOut),
   };

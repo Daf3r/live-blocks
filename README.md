@@ -845,9 +845,19 @@ reorgs, timeouts y errores en español.
   reutilizadas, entradas unidas, cambio probable, coinjoin, huella del wallet), no pruebas. Heurísticas
   de Möser y Narayanan (2022), Schnoering y Vazirgiannis (2023), BIP 125 (nSequence), BIP 69 (orden
   de entradas y salidas, solo si el azar lo explicaría menos de 1 vez de cada 720) y BIP 341 (una
-  entrada Taproot gastada por script publica sus condiciones). No se afirma payjoin, ni se miran la
-  posición del cambio, las firmas de R baja o el redondeo de la comisión: con una sola tx no se
-  pueden comprobar o no distinguen a nadie.
+  entrada Taproot gastada por script publica sus condiciones). Reconoce también la forma de un
+  **Stonewall** (o Stonewall x2: por la forma no se distinguen) por su reparto exacto de la comisión,
+  y entonces juntar entradas pesa menos; sospecha un **PayJoin tipo Stowaway** solo con una regla
+  estrecha (nunca pasa de «posible»: la mayoría de los payjoins no se ven, a propósito); señala una
+  **entrada que sale igual** en una salida, y reconoce una **firma poscuántica experimental (PQSB,
+  Espresso Systems)** por la huella de su script, sin decir que proteja: el propio proyecto dice
+  que no está auditado. No se miran la posición del cambio, las firmas de R baja o el redondeo de la
+  comisión: con una sola tx no se pueden comprobar o no distinguen a nadie. Debajo de la nota dice
+  **por qué** sale (lo que más resta y cuánto), qué juega **a favor** y **qué la cambiaría**. Si los
+  datos de las entradas que da el servidor no cuadran (importes frente a la comisión, o la misma
+  dirección firmando con claves distintas) no afirma reutilización y lo dice; con la tx sin
+  confirmar y sin firmas que lo prueben, «varias entradas de la misma dirección» se dice con cautela
+  y pesa menos.
   Calibrado con las 6.637 txs de los bloques 978.704 a 978.706 (diciembre de 2026): el 50 % sale
   «Débil» (el 49 % reutiliza alguna dirección), el 26 % «Sin indicios», el 17 % «Buena» y el 7 %
   «Media». Versión, locktime 0 y nSequence final no cuentan como huella: los llevan entre el 20 % y
@@ -866,7 +876,7 @@ reorgs, timeouts y errores en español.
   que gasta; para completarlos, y solo si lo confirmas tras leer a qué servidor y qué revela (qué
   monedas vas a gastar), se piden las txs anteriores al principal —nunca al respaldo— y cada una se
   comprueba contra su txid. Lo pedido sale en «Qué ve tu servidor».
-  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node --test tests/txtype.test.mjs tests/boltzmann.test.mjs tests/privacy-more.test.mjs tests/psbt.test.mjs` (txs reales recortadas, los ejemplos publicados de Boltzmann, los vectores de BIP 174, 370, 173 y 350 y fuzzing del lector de PSBT), `node tests/hitos.test.mjs`, `node --test tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño y no moleste: energía entre 500 Hz y 4 kHz, sobre todo entre 1 y 4 kHz, nada por debajo de 400 Hz ni por encima de 5 kHz, envolventes sin chasquidos que acaban en silencio, la sonoridad de cada aviso con un altavoz de móvil de modelo (BS.1770) y el pico, el orden de sonoridad entre avisos, el reparto cuando coinciden, el volumen y `lb.vol`, y que no queden nodos de audio conectados), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
+  Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node --test tests/txtype.test.mjs tests/boltzmann.test.mjs tests/privacy-more.test.mjs tests/psbt.test.mjs tests/privacy-formas.test.mjs` (txs reales recortadas, los ejemplos publicados de Boltzmann, los vectores de BIP 174, 370, 173 y 350, fuzzing del lector de PSBT, y Stonewall, Stowaway, PQSB y datos dudosos con txs reales y los esquemas de KYCP.org), `node tests/hitos.test.mjs`, `node --test tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño y no moleste: energía entre 500 Hz y 4 kHz, sobre todo entre 1 y 4 kHz, nada por debajo de 400 Hz ni por encima de 5 kHz, envolventes sin chasquidos que acaban en silencio, la sonoridad de cada aviso con un altavoz de móvil de modelo (BS.1770) y el pico, el orden de sonoridad entre avisos, el reparto cuando coinciden, el volumen y `lb.vol`, y que no queden nodos de audio conectados), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
 - **Compartir no filtra tu nodo**: el enlace que copia «Compartir» nunca lleva `?api=` de un servidor
   propio o local (solo el de mempool.space, que es público).
 - **La imagen para compartir tampoco**: se genera en tu navegador, no se envía a nadie y su único
@@ -984,7 +994,7 @@ Antes de desplegar tu propia copia:
   peticiones con cobertura
 - `src/tx.js` – vista de transacción
 - `src/privacy.js` – panel «Privacidad»: hallazgos, nota y «qué cambiaría si…»; puro, con tests
-- `src/txtype.js`, `src/script.js` – qué parece una tx (coinjoin, Lightning, multifirma, Runes…) y lo que dicen sus scripts; puros, con tests
+- `src/txtype.js`, `src/script.js` – qué parece una tx (coinjoin, Stonewall, posible PayJoin, Lightning, multifirma, Runes, PQSB…) y lo que dicen sus scripts; puros, con tests (y la calibración en `tests/fixtures/calibracion-formas.json`, de `tests/tools/calibrate.mjs`)
 - `src/privacy-more.js` – «Análisis completo» (se carga al abrirlo); `src/boltzmann.js` – entropía de Boltzmann, pura, con tests;
   `src/privacy-tools.js` – herramientas sugeridas y su fecha de comprobación; `src/privacy-sample.js` – la muestra del percentil
 - `src/review.js` – «Revisar mi tx antes de enviarla» (se carga al abrirla); `src/psbt.js` – lector de PSBT (BIP 174 y 370) y de txs en hex, con direcciones (base58check, bech32 y bech32m); puro, con límites y tests

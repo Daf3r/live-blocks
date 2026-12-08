@@ -8,7 +8,7 @@
 import { T } from './i18n.js';
 import { nf, fmtBTC, fmtRate, numStr } from './format.js';
 import { decodeText, parse, parseTx, complete, LIMITS } from './psbt.js';
-import { analyze, clueText } from './privacy.js';
+import { analyze, clueText, weighText } from './privacy.js';
 import { confText } from './txtype.js';
 import * as more from './privacy-more.js';
 import './boltzmann.js';                 // «Entropía» lo importa al abrirse: así ya está aquí y no pide nada
@@ -218,7 +218,9 @@ export function reviewView({ server = () => null, fetchPrev = null } = {}) {
     if (miss) kids.push(h('p', { class: 'pv-g' }, h('b', { text: T`Sin nota` }), h('span', { text: r.findings.length ? T`lo que ya se ve en las salidas` : T`nada llamativo en las salidas` })));
     else kids.push(h('p', { class: 'pv-g' }, h('i', { class: 'pv-i', 'aria-hidden': 'true' }), h('b', { text: r.label }),
       h('span', { text: r.findings.length ? T`lo que dejaría ver esta tx` : T`nada llamativo en esta tx` })),
-    r.type && h('p', { class: 'pv-type' }, h('span', { text: T`Parece: ` }), h('b', { text: r.type.label }), h('span', { text: ` · ${confText(r.type.conf)}` })));
+    r.type && h('p', { class: 'pv-type' }, h('span', { text: T`Parece: ` }), h('b', { text: r.type.label }), h('span', { text: ` · ${confText(r.type.conf)}` })),
+    !miss && r.weighs.length > 0 && r.fixed == null ? h('p', { class: 'pv-sum' }, h('b', { text: T`Por qué «${r.label}»: ` }), weighText(r)) : null,
+    !miss && r.pros.length > 0 ? h('p', { class: 'pv-pro' }, h('b', { text: T`A favor: ` }), r.pros.join(' ')) : null);
     if (r.findings.length) kids.push(h('ul', { class: 'pv-l' }, r.findings.map(item)));
     if (r.tips.length) kids.push(h('details', { class: 'tx-more pv-how' }, h('summary', { text: T`Cómo mejorarlo` }), h('ul', {}, r.tips.map(t => h('li', { text: t })))));
     if (!miss) {

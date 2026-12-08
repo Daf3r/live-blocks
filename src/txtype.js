@@ -9,8 +9,11 @@ import { nf } from './format.js';
 //     forzado; el cooperativo, versión 2 y un 2-de-2, se confunde con cualquier otro 2-de-2);
 //   · datos: sobre «OP_0 OP_IF» (inscripciones), OP_RETURN OP_13 (Runes), BIP 47 (notificación);
 //   · forma: consolidación y pago por lotes con los cocientes de mempool.space (5:1).
-// Lo que no se puede ver con una tx, no se intenta: payjoin, MuSig2/FROST por clave y silent payments
-// son indistinguibles de un pago corriente por diseño.
+//   · colaboración: Stonewall / Stonewall x2 por su reparto exacto, y PayJoin (Stowaway) solo como
+//     sospecha, con una regla estrecha que no da falsos positivos en la muestra (ver payjoinOf);
+//   · PQSB: firmas poscuánticas experimentales, por la huella de su script (script.js).
+// Lo que no se puede ver con una tx, no se intenta: la mayoría de los payjoins, MuSig2/FROST por clave
+// y silent payments son indistinguibles de un pago corriente por diseño.
 
 const POOLS = [100000, 1000000, 5000000, 50000000, 2500000, 25000000];     // Whirlpool (Samourai) y Ashigaru (0,025 y 0,25 ₿)
 const keyOf = o => o.address || o.script || '';
@@ -49,6 +52,110 @@ export function coinjoinOf(tx) {
   return null;
 }
 
+// --- formas de colaboración (Samourai/Ashigaru) y piezas que cuadran solas. Solo importes y direcciones:
+// nada aquí sabe quién firmó. Calibrado con las 6.637 txs de los bloques 978704 a 978706 (sección 9 de
+// docs/analisis-de-cadena.md; tests/tools/calibrate.mjs lo repite y tests/fixtures/calibracion-formas.json
+// guarda lo que salió).
+const zeros = v => { let n = 0; while (v > 0 && v % 10 === 0) { v /= 10; n++; } return n; };
+const MIN_SW = 5000;           // sats: por debajo, «dos salidas iguales» son polvo o sellos de protocolo
+const known = tx => tx.vin.every(i => (i.type || i.script) && Number.isSafeInteger(i.value) && i.value > 0);
+// sumas de todos los subconjuntos (máscara → suma); n ≤ 16
+const subsetSums = vals => { const s = new Float64Array(1 << vals.length); for (let m = 1; m < s.length; m++) { const low = m & -m; s[m] = s[m ^ low] + vals[31 - Math.clz32(low)]; } return s; };
+const bitsOf = m => { const l = []; for (let k = 0; m; k++, m >>>= 1) if (m & 1) l.push(k); return l; };
+
+// Stonewall (una cartera) o Stonewall x2 (dos que colaboran): siempre 4 salidas, dos de ellas del mismo
+// importe (el pago y su señuelo) a direcciones nuevas, y las entradas en dos grupos que cubren cada uno
+// ese importe; cada grupo se lleva una salida igual y un cambio y paga la MITAD de la comisión. Esa
+// mitad exacta es la firma: en la muestra, las 2 txs con 4 salidas y un par igual la cumplen y ningún
+// otro reparto la cumple por casualidad (la ventana es de 1 sat). Las entradas de una misma dirección van
+// siempre al mismo grupo, como hace el wallet. Por la forma no se distingue una cartera de dos.
+// → null o { strong, value, outs: [índices de las iguales], groups: [[entradas], [entradas]] | null, half }
+//   strong = false: la forma (4 salidas, un par igual) sin el reparto a medias: «parecido a Stonewall».
+export function stonewallOf(tx) {
+  if (!tx || !Array.isArray(tx.vin) || !Array.isArray(tx.vout) || tx.vin.length < 2 || tx.vout.length !== 4 || !known(tx)) return null;
+  const outs = tx.vout.map((o, n) => ({ ...o, n }));
+  if (outs.some(o => !(o.value > 0) || o.type === 'op_return' || o.type === 'anchor' || !keyOf(o))) return null;
+  const inKeys = new Set(tx.vin.map(keyOf));
+  if (new Set(outs.map(keyOf)).size !== 4 || outs.some(o => inKeys.has(keyOf(o)))) return null;
+  const by = new Map();
+  for (const o of outs) by.set(o.value, (by.get(o.value) || []).concat(o.n));
+  if ([...by.values()].some(l => l.length > 2)) return null;
+  const pairs = [...by].filter(([v, l]) => l.length === 2 && v >= MIN_SW).sort((a, b) => b[0] - a[0]);
+  if (!pairs.length) return null;
+  const [E, eq] = pairs[0], rest = outs.filter(o => o.value !== E).map(o => o.value);
+  const fee = tx.vin.reduce((s, i) => s + i.value, 0) - outs.reduce((s, o) => s + o.value, 0);
+  const res = { strong: false, value: E, outs: eq, groups: null, half: 0 };
+  // grupos completos por dirección, y el reparto: un lado se lleva E + rest[0], el otro E + rest[1]
+  const at = new Map(), groups = [];
+  tx.vin.forEach((x, k) => { const key = keyOf(x); if (!at.has(key)) { at.set(key, groups.length); groups.push({ v: 0, ins: [] }); } groups[at.get(key)].v += x.value; groups[at.get(key)].ins.push(k); });
+  if (fee < 0 || groups.length < 2 || groups.length > 16) return res;
+  const S = subsetSums(groups.map(g => g.v)), side = E + rest[0], full = (1 << groups.length) - 1;
+  for (let m = 1; m < full; m++) {
+    const a = S[m] - side, b = fee - a;                  // lo que sobra en cada lado: su parte de la comisión
+    if (a >= 0 && b >= 0 && Math.abs(a - b) <= 1) {
+      const pick = new Set(bitsOf(m)), ga = [], gb = [];
+      groups.forEach((g, k) => (pick.has(k) ? ga : gb).push(...g.ins));
+      return { ...res, strong: true, groups: [ga.sort((x, y) => x - y), gb.sort((x, y) => x - y)], half: Math.floor(fee / 2) };
+    }
+  }
+  return res;
+}
+
+// PayJoin del tipo Stowaway: quien cobra pone una entrada y se lleva esa entrada más el pago. Con 2
+// entradas y 2 salidas queda una salida mayor que cualquier entrada… igual que en la mitad de los pagos
+// normales que necesitan sus dos monedas (107 de 212 en la muestra), así que eso solo no vale. Lo que sí
+// separa: esa salida NO es redonda y la diferencia con una de las entradas SÍ (el importe pagado suele
+// serlo). En la muestra: 0 de 212; con la salida redonda también, 4 (pagos redondos con una entrada
+// redonda), y por eso se exige que no lo sea. Un Stowaway de importes todos redondos no se ve: es un
+// falso negativo a sabiendas. Nunca pasa de «posible».
+// → null o { big: índice de la salida, recv: índice de la entrada de quien cobraría, pay: importe }
+export function payjoinOf(tx) {
+  if (!tx || !Array.isArray(tx.vin) || !Array.isArray(tx.vout) || tx.vin.length !== 2 || tx.vout.length !== 2 || !known(tx)) return null;
+  const [a, b] = tx.vin, keys = new Set([keyOf(a), keyOf(b)]);
+  if (keys.size !== 2 || tx.vout.some(o => !(o.value > 0) || !keyOf(o) || keys.has(keyOf(o))) || keyOf(tx.vout[0]) === keyOf(tx.vout[1])) return null;
+  const big = tx.vout.findIndex(o => o.value > a.value && o.value > b.value);
+  if (big < 0 || zeros(tx.vout[big].value) >= 3) return null;
+  for (const recv of [0, 1]) {
+    const pay = tx.vout[big].value - tx.vin[recv].value;
+    if (pay >= 1000 && zeros(pay) >= 3) return { big, recv, pay };
+  }
+  return null;
+}
+
+// Una parte de la tx que cuadra sola, sin comisión: una entrada que sale igual en una salida, o varias
+// entradas que suman justo lo que unas salidas (≤ 16 por lado). Quien analiza la separa del resto como un
+// simple traspaso. Solo importes de 5.000 sats o más: por debajo están los sellos de inscripciones y
+// tokens (546, 600…), que coinciden por diseño. En la muestra (sin contar inscripciones, Runes y txs a
+// la misma dirección): 15 de 6.637 txs, 14 con una moneda que pasa entera mientras otra paga la comisión
+// y 1 con una entrada que vale justo lo que dos salidas iguales. Con varias entradas, solo si la parte
+// que cuadra es la única de su tamaño (si no, son importes redondos que cuadran de muchas formas).
+// → null o { ins: [índices], outs: [índices], value, sum } (sum: las salidas suman el importe; si no,
+//   cada una de ellas vale lo mismo que la entrada)
+export function matchOf(tx) {
+  if (!tx || !Array.isArray(tx.vin) || !Array.isArray(tx.vout) || tx.vin.length < 2 || !known(tx)) return null;
+  const inKeys = new Set(tx.vin.map(keyOf));
+  const outs = tx.vout.map((o, n) => ({ v: o.value, n, ok: o.value >= MIN_SW && o.type !== 'op_return' && !inKeys.has(keyOf(o)) })).filter(o => o.ok);
+  if (!outs.length || tx.vout.filter(o => o.value > 0 && o.type !== 'op_return').length < 2) return null;
+  const at = new Map();
+  for (const o of outs) at.set(o.v, (at.get(o.v) || []).concat(o.n));          // si hay dos salidas iguales, las dos
+  for (let k = 0; k < tx.vin.length; k++) if (tx.vin[k].value >= MIN_SW && at.has(tx.vin[k].value)) return { ins: [k], outs: at.get(tx.vin[k].value), value: tx.vin[k].value, sum: false };
+  const ins = tx.vin.map((i, k) => ({ v: i.value, n: k })).filter(i => i.v >= MIN_SW);
+  if (ins.length < 2 || outs.length < 2 || ins.length > 16 || outs.length > 16) return null;
+  const SO = subsetSums(outs.map(o => o.v)), SI = subsetSums(ins.map(i => i.v)), want = new Map();
+  const allI = (1 << ins.length) - 1, allO = (1 << outs.length) - 1;
+  for (let m = 1; m < allO; m++) if (!want.has(SO[m])) want.set(SO[m], m);
+  // la más pequeña, y solo si es la única de su tamaño: si varias cuadran igual (importes redondos, como
+  // 4 × 1.000.000 en un Stonewall de ejemplo), no se sabe qué parte «se lee aparte» y no se dice nada
+  let best = null, ties = 0;
+  for (let m = 1; m <= allI; m++) {
+    const o = want.get(SI[m]);
+    if (o === undefined || m === allI && ins.length === tx.vin.length) continue;
+    const size = bitsOf(m).length + bitsOf(o).length;
+    if (!best || size < best.size) { best = { size, m, o }; ties = 0; } else if (size === best.size) ties++;
+  }
+  return best && !ties ? { ins: bitsOf(best.m).map(k => ins[k].n), outs: bitsOf(best.o).map(k => outs[k].n), value: SI[best.m], sum: true } : null;
+}
+
 const INFO = {
   'cj-whirlpool': [N`Coinjoin de 5 × 5 (tipo Whirlpool)`, N`Cinco personas aportan una moneda y se llevan una igual: cada salida puede ser de cualquiera de las cinco entradas.`],
   'cj-wabisabi': [N`Coinjoin de denominaciones (tipo WabiSabi)`, N`Muchas personas juntan monedas y salen importes estándar repetidos: dentro de cada importe no se sabe qué salida es de quién.`],
@@ -68,6 +175,10 @@ const INFO = {
   simple: [N`Pago con cambio`, N`La forma más común: un pago y la vuelta. Saber cuál es cuál es lo que buscan las heurísticas del cambio.`],
   multi: [N`Pago a varios`, N`Tres o cuatro salidas: varios pagos o pagos con cambio; cuanto más se parezcan, menos se distinguen.`],
   other: [N`Sin forma típica`, N`No encaja en ninguna forma conocida; eso también es raro y puede llamar la atención.`],
+  pqsb: [N`Posible firma poscuántica experimental (PQSB)`, N`Firmas de un solo uso basadas en hashes, hechas con el Script de hoy para aguantar a un ordenador cuántico. El propio proyecto dice que es experimental y que no está auditado: no se puede dar por hecho que proteja.`],
+  stonewall: [N`Stonewall (o Stonewall x2)`, N`Parece un pago por lotes, pero dos salidas iguales esconden cuál es el pago. Puede ser de una cartera (Stonewall) o de dos que colaboran (Stonewall x2): por la forma no se distingue.`],
+  'stonewall-like': [N`Parecido a un Stonewall`, N`Cuatro salidas, dos de ellas iguales, pero sin el reparto exacto de un Stonewall: también puede ser un pago a varios.`],
+  payjoin: [N`Posible PayJoin (tipo Stowaway)`, N`Quien cobra pondría también una entrada: entonces las entradas no son de un solo dueño y lo pagado no es ninguna de las salidas. Por la forma solo se sospecha.`],
 };
 const msOf = k => { const [m, n] = k.split('/'); return T`${m} de ${n}`; };      // '2/3' → «2 de 3»
 const CONF = { alta: N`confianza alta`, media: N`confianza media`, baja: N`confianza baja` };
@@ -88,9 +199,19 @@ export function classify(tx) {
     else ev.push(T`${cj.n} salidas de ${nf.format(cj.value)} sats a direcciones distintas, con entradas de al menos ${cj.n} direcciones.`);
     set(cj.kind === 'equal' && !cj.strong ? 'cj-maybe' : 'cj-' + cj.kind, cj.kind === 'whirlpool' ? 'alta' : cj.strong ? 'media' : 'baja');
   }
+  // PQSB (script.js): antes que Lightning, porque su número de un solo uso va en nLockTime y nSequence
+  // y alguna vez podría caer en las marcas de un cierre de canal
+  const lt = tx.locktime >>> 0, s0 = ins[0]?.sequence >>> 0, pq = ins.find(i => i.pq)?.pq;
+  if (pq) {
+    ev.push(pq.kind === 'segwit'
+      ? T`Gasta un script de ${nf.format(pq.bytes)} bytes con ${pq.sep} OP_CODESEPARATOR y ${pq.csv} OP_CHECKSIGVERIFY, y ${pq.items} elementos en el testigo.`
+      : T`Gasta un script no estándar de ${nf.format(pq.bytes)} bytes con ${pq.sep} OP_CODESEPARATOR y ${pq.csv} OP_CHECKSIGVERIFY, firmado en el scriptSig, sin testigo.`);
+    if (pq.kind === 'segwit' && s0 >>> 31 && s0 < 0xfffffffd && lt >= 500000000) ev.push(T`nLockTime y nSequence con valores fuera de lo normal: el esquema los usa como número de un solo uso.`);
+    ev.push(T`Ninguna de las 26.118 entradas de la muestra de calibración lleva un solo OP_CODESEPARATOR.`);
+    set('pqsb', 'alta');
+  }
   // Lightning (BOLT 3)
-  const lt = tx.locktime >>> 0, s0 = ins[0]?.sequence >>> 0;
-  if (ins.length === 1 && (tx.version === 2 || tx.version === 3) && lt >>> 24 === 0x20 && s0 >>> 24 === 0x80) {
+  if (!pq && ins.length === 1 && (tx.version === 2 || tx.version === 3) && lt >>> 24 === 0x20 && s0 >>> 24 === 0x80) {
     ev.push(T`nLockTime y nSequence con las marcas de un cierre de canal (BOLT 3).`);
     set('ln-force', 'alta');
   }
@@ -112,6 +233,21 @@ export function classify(tx) {
   // forma
   const inKeys = new Set(ins.map(keyOf));
   if (!id && pay.length && ins.every(i => keyOf(i)) && pay.every(o => inKeys.has(keyOf(o)))) { ev.push(T`Todas las salidas vuelven a una dirección de entrada.`); set('self', 'alta'); }
+  // Stonewall y PayJoin (ver stonewallOf y payjoinOf): antes que consolidación y lotes
+  const sw = !id ? stonewallOf(tx) : null, pj = !id && !sw ? payjoinOf(tx) : null;
+  if (sw) {
+    const eq = pairOf(tx, sw);
+    ev.push(eq ? T`4 salidas a direcciones nuevas, en dos pares iguales: ${nf.format(eq[0])} y ${nf.format(eq[1])} sats.` : T`4 salidas a direcciones nuevas: dos de ${nf.format(sw.value)} sats y otras dos distintas.`);
+    ev.push(sw.strong ? T`Las entradas se reparten en dos grupos (${sw.groups[0].length} y ${sw.groups[1].length}); cada uno paga una salida igual, un cambio y la mitad justa de la comisión (${nf.format(sw.half)} sats).`
+      : T`Ningún reparto de las entradas paga la mitad de la comisión por lado, como haría un Stonewall.`);
+    if (sw.strong) ev.push(T`Una cartera o dos (Stonewall x2): por la forma no se distingue.`);
+    set(sw.strong ? 'stonewall' : 'stonewall-like', sw.strong ? 'media' : 'baja');
+  }
+  if (pj) {
+    ev.push(T`Dos entradas y dos salidas; la salida ${pj.big + 1} es la entrada ${pj.recv + 1} más ${nf.format(pj.pay)} sats justos.`,
+      T`La diferencia es redonda y la salida no: así queda cuando quien cobra suma su entrada al pago. Un pago normal casi nunca (0 de 212 en la muestra).`);
+    set('payjoin', 'baja');
+  }
   if (!id && nIn >= 5 && (pay.length <= 2 || nIn / Math.max(1, pay.length) >= 5)) { ev.push(T`${nf.format(nIn)} entradas para ${pay.length === 1 ? T`una salida` : T`${pay.length} salidas`}.`); set('consolidation', 'alta'); }
   if (!id && pay.length >= 5 && pay.length / nIn >= 5) { ev.push(T`${nIn === 1 ? T`Una entrada` : T`${nf.format(nIn)} entradas`} para ${nf.format(pay.length)} salidas.`); set('batch', 'alta'); }
   if (!id && pay.length === 1) { ev.push(T`Una sola salida con valor.`); set('sweep', 'media'); }
@@ -126,5 +262,11 @@ export function classify(tx) {
   const [label, means] = INFO[id];
   let lab = tr(label);
   if (id === 'multisig' && new Set(ms).size === 1) lab = T`Gasto de una multifirma de ${msOf(ms[0])}`;
-  return { id, label: lab, conf, means: tr(means), ev: ev.slice(0, 3), traits: traits.slice(0, 3), cj };
+  return { id, label: lab, conf, means: tr(means), ev: ev.slice(0, 3), traits: traits.slice(0, 3), cj, sw, pj };
+}
+// Stonewall con dos pares iguales (el de los ejemplos de testnet): los dos importes, de mayor a menor; si no, null
+function pairOf(tx, sw) {
+  const c = new Map(); for (const o of tx.vout) c.set(o.value, (c.get(o.value) || 0) + 1);
+  const two = [...c].filter(([, n]) => n === 2).map(([v]) => v).sort((a, b) => b - a);
+  return two.length === 2 && two[0] === sw.value ? two : null;
 }

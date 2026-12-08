@@ -24,6 +24,24 @@ publica en el sitio. Revisado el **4 de diciembre de 2026**. Criterios:
 | Fulcrum, electrs | servidor Electrum propio | Activos. **[establecido]** | repositorios |
 | Tor Browser | consultar exploradores sin enseñar la IP | Activo. **[establecido]** | torproject.org |
 
+Lo que el panel reconoce en una tx hecha con algunas de ellas (detalle y cifras en
+`analisis-de-cadena.md`, secciones 3, 8 y 9). Reconocer no es recomendar: `src/privacy-tools.js` no
+cambia con esto.
+
+- **Stonewall y Stonewall x2** (Samourai; que Ashigaru los mantenga: **[no verificado]**): por la
+  forma (4 salidas, dos iguales, comisión a medias exacta). No se distingue una cartera de dos. Lo
+  único que se dice a favor es que no se sabe cuál de las dos salidas iguales es el pago; si la tx
+  reutiliza direcciones o una moneda sale igual, eso sigue pesando. **[establecido]** la forma,
+  medido aquí el resto.
+- **Stowaway y payjoins BIP 78/77** (Samourai/Ashigaru; Sparrow, BTCPay Server, Bull Bitcoin, Cake
+  Wallet, Payjoin Dev Kit): la mayoría no se ve, y es lo que buscan. Solo un Stowaway que paga un
+  importe redondo con una salida que no lo es deja una pista: «posible PayJoin», nunca «seguro».
+- **PQSB** (Espresso Systems, 2026): firmas de un solo uso basadas en hashes, escritas con el Script
+  de hoy. No es una herramienta de privacidad y no se sugiere; el panel la reconoce para decir que
+  la tx destaca. El propio proyecto dice que es experimental y que no está auditado: el panel no
+  dice que proteja de nada. **[establecido]** la huella (tres txs reales), **[no verificado]** su
+  seguridad.
+
 Descartadas o retiradas, y por qué:
 
 - **Samourai Wallet / Whirlpool original**: cerrado por el FBI en abril de 2024.

@@ -1,6 +1,6 @@
 import { T, N, tr } from './i18n.js';
 import { nf, numStr } from './format.js';
-import { coinjoinOf, classify } from './txtype.js';
+import { coinjoinOf, classify, matchOf } from './txtype.js';
 // Privacidad de una tx: qué puede deducir de ella quien mire la cadena. Función pura, sin DOM y
 // sin red: solo lee la tx que ya está cargada (no se consulta el historial de ninguna dirección).
 // Son heurísticas conocidas del análisis de cadena y todas fallan a veces: aquí se formulan como
@@ -18,7 +18,14 @@ import { coinjoinOf, classify } from './txtype.js';
 //   · gasto posterior: salidas de esta tx gastadas juntas en otra (con el /outspends ya cargado);
 //   · Taproot gastado por script (BIP 341): las condiciones de gasto quedan a la vista;
 //   · huella del wallet: solo rasgos raros (nSequence distinto entre entradas, BIP 125; orden BIP 69
-//     cuando el azar lo explicaría menos de 1 vez de cada 720), como dato menor.
+//     cuando el azar lo explicaría menos de 1 vez de cada 720), como dato menor;
+//   · forma de colaboración (txtype.js): con forma de Stonewall exacta o de posible PayJoin, juntar
+//     entradas es lo esperable y pesa 5 puntos menos; se dice a favor de qué juega;
+//   · una parte que cuadra sola (una entrada que sale igual en una salida): se lee aparte;
+//   · PQSB (script.js): un script poscuántico experimental marca la tx como rara;
+//   · datos dudosos: si faltan las entradas, si sus importes no cuadran con la comisión del servidor o
+//     si dos entradas «de la misma dirección» firman con claves distintas, no se afirma reutilización y
+//     se dice; con la tx sin confirmar y sin firmas que lo confirmen, la reutilización baja a «media».
 // Comprobado con las 6.637 txs no coinbase de los bloques 978704 a 978706 (tests/tools/calibrate.mjs):
 // lo que llevan casi todas las txs (locktime 0, nSequence final, versión 1 o 2, RBF) no distingue a
 // nadie y no se enseña. Fuera, por no poder comprobarse con una sola tx o por no distinguir a nadie:
@@ -38,6 +45,8 @@ const TIPS = {
   tap: N`Con Taproot, si puedes gastar con la clave no se ve qué condiciones tenía la moneda.`,
   dust: N`No gastes el polvo junto con otras monedas: muchos wallets permiten apartarlo o congelarlo.`,
   node: N`Consulta con tu propio nodo: así nadie más ve qué txs y direcciones miras.`,
+  match: N`Que ninguna moneda entre y salga con el mismo importe: elige otra entrada o cambia un poco las cantidades.`,
+  stonewall: N`Para un Stonewall, pocas entradas que no se hayan visto juntas y de direcciones sin reutilizar.`,
 };
 // El porqué de cada hallazgo: en qué se apoya y qué haría con él quien analiza la cadena.
 const WHY = {
@@ -57,6 +66,8 @@ const WHY = {
   multisig: N`Una multifirma P2SH o P2WSH enseña al gastarse todas sus claves y cuántas firmas pide: pocas monedas se gastan así, y las demás de la misma multifirma se reconocen.`,
   htlc: N`Un HTLC se cobra enseñando un secreto cuyo hash está en el script; ese mismo hash aparece en la otra parte del intercambio (o del pago) y permite enlazarlas.`,
   lightning: N`El cierre de un canal publica su capacidad y el reparto final; un cierre forzado, además, se reconoce sin duda por sus campos.`,
+  match: N`Si una moneda entra y sale con el mismo importe, esa parte se separa sola del resto: quien analiza la sigue como un traspaso, y lo que queda tiene menos lecturas posibles.`,
+  pqsb: N`Es un esquema de firmas de un solo uso basadas en hashes que se escribe con el Script de hoy; al gastar se publica entero. Que aguante a un ordenador cuántico depende de supuestos que el propio proyecto dice no haber auditado.`,
 };
 // Cuánto fiarse de cada hallazgo, cuándo falla y de dónde sale (lo que enseña «Ver evidencia»).
 const EVID = {
@@ -74,12 +85,17 @@ const EVID = {
   opreturn: ['alta', N`Que lleva datos es un hecho; qué servicio los puso no siempre se sabe.`, N`Bitcoin Core (política de OP_RETURN)`],
   dust: ['media', N`Puede ser un resto legítimo y no un intento de enlazar monedas.`, N`Bitcoin wiki, «Privacy» (forced address reuse)`],
   wallet: ['baja', N`Varios programas comparten rasgos: la huella acota la lista, no identifica.`, N`BIP 69; BIP 125; Bitcoin wiki, «Privacy»`],
+  match: ['media', N`Puede ser casualidad, sobre todo con importes redondos. En la muestra sale en 15 de 6.637 txs, casi siempre una moneda que pasa entera y otra que paga la comisión.`, N`Bitcoin wiki, «Privacy» (importes exactos); calibración propia`],
+  pqsb: ['alta', N`Otro script con tantos OP_CODESEPARATOR y comprobaciones de firma sería rarísimo. Que proteja de verdad no lo dice esta huella.`, N`Espresso Systems, PQSB (2026)`],
 };
+// La reutilización «de entrada» con la tx sin confirmar y sin firmas que la confirmen: se dice más bajo
+const UNCONF = [N`Con la tx sin confirmar, algunos servidores dan los datos de las entradas incompletos o desfasados. Vuelve a mirarla cuando se confirme.`, N`Bitcoin wiki, «Privacy»; los datos del servidor`];
 // Nombre corto de cada hallazgo para el desglose de la nota.
 const NAME = {
   reuse: N`Reutilización de direcciones`, join: N`Entradas juntas`, change: N`Cambio reconocible`, mixed: N`Salidas de tipos distintos`,
   cospend: N`Salidas gastadas juntas`, tapscript: N`Script Taproot a la vista`, multisig: N`Multifirma a la vista`, htlc: N`Contrato HTLC`,
   lightning: N`Cierre de canal`, opreturn: N`Datos OP_RETURN`, dust: N`Salida de polvo`, wallet: N`Huella del wallet`,
+  match: N`Entrada que sale igual`, pqsb: N`Script poscuántico a la vista`,
 };
 // Las pistas del cambio, con su peso (ver la cabecera)
 const CLUE = { round: [2, N`importe no redondo`], uih1: [1, N`menor que cualquier entrada`], type: [1, N`mismo tipo que las entradas`] };
@@ -89,6 +105,7 @@ const zeros = v => { let n = 0; while (v > 0 && v % 10 === 0) { v /= 10; n++; } 
 const keyOf = o => o.address || o.script || '';
 const sats = v => (v >= 1e5 ? numStr(+(v / 1e8).toFixed(8)) + ' ₿' : nf.format(v) + ' sats');
 const msOf = k => { const [m, n] = k.split('/'); return T`${m} de ${n}`; };
+const list = l => (l.length <= 1 ? l.join('') : T`${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}`);    // «1, 3 y 5» (la misma frase que privacy-more.js)
 
 // analyze(tx, { spends, uses }) → { score, grade, label, coinjoin, type, findings, tips, breakdown, fixed }
 // o null si no hay nada que analizar (sin datos, coinbase o listas incompletas).
@@ -111,6 +128,28 @@ export function beyondTargets(tx, r) {
   return [...out].slice(0, 6);
 }
 
+// Datos de las entradas que no son de fiar (los da el servidor, que puede ir con retraso con una tx sin
+// confirmar, o estar mal): 'missing' (faltan), 'sum' (sus importes no cuadran con la comisión que da el
+// mismo servidor), 'keys' (dos entradas «de la misma dirección» firman con claves distintas: imposible).
+// En la muestra de calibración, ninguna de las 6.637 txs da 'sum' ni 'keys'.
+function doubtOf(tx, known) {
+  if (!known) return 'missing';
+  const pk = new Map();
+  for (const i of tx.vin) if (i.pk && keyOf(i)) { if (pk.has(keyOf(i)) && pk.get(keyOf(i)) !== i.pk) return 'keys'; pk.set(keyOf(i), i.pk); }
+  if (tx.served && tx.fee > 0 && tx.vin.every(i => Number.isSafeInteger(i.value) && i.value > 0)
+    && tx.vin.reduce((s, i) => s + i.value, 0) - tx.vout.reduce((s, o) => s + (o.value || 0), 0) !== tx.fee) return 'sum';
+  return null;
+}
+const DOUBT = {
+  missing: N`Faltan datos de algunas entradas: no se puede ver si reutilizan direcciones ni buscar el cambio, así que la nota puede salir mejor de lo que toca.`,
+  sum: N`Los importes de las entradas no cuadran con la comisión que da el servidor: no se afirma ninguna reutilización. Vuelve a mirarla más tarde o con otro servidor.`,
+  keys: N`El servidor da la misma dirección a entradas que firman con claves distintas, y eso no puede ser: no se afirma ninguna reutilización. Vuelve a mirarla más tarde o con otro servidor.`,
+};
+export const doubtText = d => tr(DOUBT[d] || '');
+// «reutilización de direcciones (−55) y entradas juntas (−20).»: lo que más resta, para el «por qué» de la nota
+const low = s => (/^\p{Lu}\p{Ll}/u.test(s) ? s[0].toLocaleLowerCase() + s.slice(1) : s);
+export const weighText = r => list((r?.weighs || []).map(b => `${low(b.name)} (−${b.cost})`)) + '.';    // «(−10)» no se queda solo en una línea
+
 export function analyze(tx, { spends = null, uses = null } = {}) {
   if (!tx || !Array.isArray(tx.vin) || !Array.isArray(tx.vout) || !tx.vin.length || !tx.vout.length) return null;
   if (tx.vin.some(i => i.coinbase)) return null;
@@ -128,14 +167,26 @@ export function analyze(tx, { spends = null, uses = null } = {}) {
     score -= cost; if (tip) tips.add(tip);
   };
 
+  // --- ¿son de fiar los datos de las entradas? (los pone el servidor: no van en la tx)
+  const doubt = doubtOf(tx, known), bad = doubt === 'sum' || doubt === 'keys';      // contradictorios: no se usan
+
   // --- coinjoin: salidas iguales a direcciones distintas, con la forma de un coordinador conocido
-  const cjx = known ? coinjoinOf(tx) : null, cj = cjx?.strong ? cjx : null;
+  const cjx = known && !bad ? coinjoinOf(tx) : null, cj = cjx?.strong ? cjx : null;
 
   // --- reutilización de dirección dentro de la tx
   const inKeys = ins.map(keyOf).filter(Boolean), inSet = new Set(inKeys);
-  const back = pay.filter(o => keyOf(o) && inSet.has(keyOf(o)));
+  const back = bad ? [] : pay.filter(o => keyOf(o) && inSet.has(keyOf(o)));
   if (back.length) { const bk = new Set(back.map(keyOf)); add('reuse', 'alta', 55, T`Una dirección de entrada vuelve a salir: delata cuál es el cambio.`, 'reuse', all(ins).filter(k => bk.has(keyOf(ins[k]))), nums(back), WHY['reuse-back'], { how: 'back' }); }
-  else if (known && inSet.size < inKeys.length) { const cnt = new Map(); for (const k of inKeys) cnt.set(k, (cnt.get(k) || 0) + 1); add('reuse', 'alta', 55, T`Varias entradas gastan de la misma dirección: está reutilizada.`, 'reuse', all(ins).filter(k => cnt.get(keyOf(ins[k])) > 1), [], WHY['reuse-in'], { how: 'in' }); }
+  else if (known && !bad && inSet.size < inKeys.length) {
+    const cnt = new Map(); for (const k of inKeys) cnt.set(k, (cnt.get(k) || 0) + 1);
+    const dup = all(ins).filter(k => cnt.get(keyOf(ins[k])) > 1);
+    // Con la tx ya en un bloque, o con dos firmas de la misma clave en cada dirección repetida (en P2WPKH y
+    // P2PKH la misma dirección es por fuerza la misma clave), se afirma. Si no, se dice más bajo.
+    const keyed = new Map(); for (const k of dup) if (ins[k].pk) keyed.set(keyOf(ins[k]), (keyed.get(keyOf(ins[k])) || 0) + 1);
+    const sure = !tx.served || tx.status?.confirmed !== false || [...new Set(dup.map(k => keyOf(ins[k])))].every(a => keyed.get(a) >= 2);
+    if (sure) add('reuse', 'alta', 55, T`Varias entradas gastan de la misma dirección: está reutilizada.`, 'reuse', dup, [], WHY['reuse-in'], { how: 'in' });
+    else add('reuse', 'media', 30, T`Según el servidor, varias entradas gastan de la misma dirección; con la tx aún sin confirmar, tómalo con cautela.`, 'reuse', dup, [], WHY['reuse-in'], { how: 'in', conf: 'media', fp: tr(UNCONF[0]), src: tr(UNCONF[1]) });
+  }
 
   // --- más allá de esta tx (solo si se preguntó): direcciones usadas más de una vez
   if (uses && !found.length) {
@@ -146,7 +197,7 @@ export function analyze(tx, { spends = null, uses = null } = {}) {
     if (ri.length || ro.length) add('reuse', 'alta', 55, text, 'reuse', ri, ro, WHY['reuse-out'], { how: 'uses' });
   }
 
-  let fixed = null;
+  let fixed = null, sw = null, pj = null;
   if (cj) {
     const text = cj.kind === 'whirlpool' ? T`Parece un coinjoin de 5 × 5: salidas idénticas de ${sats(cj.value)}. Aquí no vale unir entradas ni buscar el cambio.`
       : cj.kind === 'wabisabi' ? T`Parece un coinjoin de denominaciones: ${cj.outs.length} salidas en ${cj.denoms} importes repetidos. Aquí no vale unir entradas ni buscar el cambio.`
@@ -156,13 +207,29 @@ export function analyze(tx, { spends = null, uses = null } = {}) {
     score = fixed = back.length || found[0].id === 'reuse' ? 55 : 90;
   } else {
     if (cjx) add('coinjoin-maybe', 'info', 0, T`Podría ser un coinjoin: ${cjx.n} salidas idénticas de ${sats(cjx.value)} a direcciones distintas.`, null, [], cjx.outs, WHY.coinjoin);
-    // --- propiedad común de las entradas
+    // --- formas de colaboración y partes que cuadran solas (txtype.js), con datos de fiar
+    sw = !bad && type?.sw?.strong ? type.sw : null; pj = !bad && type?.pj ? type.pj : null;
+    const match = !bad && !['self', 'inscription', 'runes', 'pqsb'].includes(type?.id) ? matchOf(tx) : null;
+    // --- propiedad común de las entradas: con forma de Stonewall o de PayJoin, juntarlas es lo esperable
+    // (pueden ser de dos personas) y pesa 5 menos; con una parte que cuadra sola, esa duda se pierde
     const n = ins.length;
     if (n >= 2 && inSet.size !== 1) {
-      const cons = n >= 5 && pay.length <= 2;
-      add('join', n >= 4 ? 'alta' : 'media', n >= 10 ? 55 : n >= 4 ? 25 : 10,
-        cons ? T`Consolidación: ${nf.format(n)} entradas quedan enlazadas entre sí.` : T`${nf.format(n)} entradas juntas: quien mire supondrá que son del mismo dueño.`, 'join', all(ins));
+      const cons = n >= 5 && pay.length <= 2, soft = sw && !match || pj ? 5 : 0;
+      add('join', n >= 4 && !sw && !pj ? 'alta' : 'media', (n >= 10 ? 55 : n >= 4 ? 25 : 10) - soft,
+        sw ? T`${nf.format(n)} entradas juntas: en un Stonewall es lo esperable, aunque quien mire puede suponer un solo dueño.`
+          : pj ? T`2 entradas juntas: con esta forma también podría ser un PayJoin, y entonces serían de dos personas.`
+            : cons ? T`Consolidación: ${nf.format(n)} entradas quedan enlazadas entre sí.` : T`${nf.format(n)} entradas juntas: quien mire supondrá que son del mismo dueño.`, sw ? 'stonewall' : 'join', all(ins));
       tips.add('cj');
+    }
+    if (match) {
+      const v = sats(match.value), num = l => list(l.map(k => k + 1)), i0 = match.ins[0] + 1;
+      const outsT = match.outs.length === 1 ? T`la salida ${match.outs[0] + 1}` : match.sum ? T`las salidas ${num(match.outs)}` : T`una de las salidas ${num(match.outs)}`;
+      add('match', 'media', 10, !match.sum
+        ? (sw ? T`Tiene forma de Stonewall, pero la entrada ${i0} sale igual en ${outsT} (${v}): esa moneda se puede leer como un simple traspaso, y quedan menos lecturas.`
+          : T`La entrada ${i0} sale igual en ${outsT} (${v}): esa parte se lee aparte, como un simple traspaso.`)
+        : match.ins.length === 1 ? T`La entrada ${i0} vale justo lo que ${outsT} juntas (${v}): esa parte se lee aparte, como un traspaso.`
+          : T`Las entradas ${num(match.ins)} suman justo lo que ${outsT} (${v}): esa parte se lee aparte, como un traspaso.`,
+      'match', match.ins, match.outs);
     }
     // --- lo que el tipo de tx revela por sí mismo
     if (type?.id === 'ln-force') add('lightning', 'media', 10, T`Cierre forzado de un canal Lightning: se ven el canal, su capacidad y el reparto.`, null, all(ins));
@@ -215,6 +282,10 @@ export function analyze(tx, { spends = null, uses = null } = {}) {
   const taps = all(ins).filter(k => ins[k].tap === 'script');
   if (taps.length) add('tapscript', 'baja', 5, taps.length === 1 ? T`Una entrada Taproot se gasta enseñando su script: sus condiciones quedan publicadas.` : T`${taps.length} entradas Taproot se gastan enseñando su script: sus condiciones quedan publicadas.`, 'tap', taps);
 
+  // --- firma poscuántica experimental (PQSB): un script que casi nadie usa marca la tx
+  const pqs = all(ins).filter(k => ins[k].pq);
+  if (pqs.length) add('pqsb', 'baja', 5, T`Gasta un script poscuántico experimental (PQSB): casi nadie lo usa, así que la tx se reconoce a simple vista.`, null, pqs);
+
   // --- datos y polvo
   if (tx.vout.some(o => o.type === 'op_return')) add('opreturn', 'baja', 5, T`Lleva un OP_RETURN: datos públicos que pueden señalar un servicio.`, null, [], all(tx.vout).filter(k => tx.vout[k].type === 'op_return'));
   if (pay.some(o => o.value < DUST)) add('dust', 'baja', 5, T`Tiene una salida de polvo: gastarla con otras monedas las enlazaría.`, 'dust', [], nums(pay.filter(o => o.value < DUST)));
@@ -236,8 +307,14 @@ export function analyze(tx, { spends = null, uses = null } = {}) {
   const breakdown = found.filter(f => f.cost > 0).map(f => ({ id: f.id, name: tr(NAME[f.id] || ''), cost: f.cost }));
   found.sort((p, q) => SEV[p.sev] - SEV[q.sev]);
   if (found.some(f => f.sev !== 'info') || !found.length) tips.add('node');
+  // lo que juega a favor (la forma de colaboración, si es de fiar)
+  const pros = [];
+  if (sw) pros.push(T`Forma de Stonewall: no se sabe cuál de las dos salidas de ${sats(sw.value)} es el pago, y pudo hacerse entre dos carteras.`);
+  if (pj) pros.push(T`Puede ser un PayJoin: si lo es, las entradas son de dos personas y el pago no es lo que parece.`);
   return {
-    score, grade, coinjoin: !!cj, type, breakdown, fixed,
+    score, grade, coinjoin: !!cj, type, breakdown, fixed, pros, doubt,
+    // lo que más resta, de más a menos (3 como mucho): el «por qué» de la nota
+    weighs: [...breakdown].sort((a, b) => b.cost - a.cost).slice(0, 3),
     label: cj ? T`Coinjoin probable` : !found.length ? T`Sin indicios` : { buena: T`Buena`, media: T`Media`, debil: T`Débil` }[grade],
     findings: found.slice(0, 5),
     tips: [...tips].slice(0, 3).map(k => tr(TIPS[k])),
@@ -258,6 +335,9 @@ export function whatIf(tx, { spends = null, uses = null } = {}) {
   const reuse = has('reuse'), change = has('change'), mixed = has('mixed');
   if (reuse?.how === 'back') { const t = copy(); reuse.outs.forEach((n, k) => fresh(t.vout[n], k)); run('fresh', T`Con el cambio a una dirección nueva`, t); }
   if (reuse?.how === 'uses') run('unused', T`Si esas direcciones no se hubieran usado antes`, tx, { spends, uses: null });
+  if (reuse?.how === 'in') { const t = copy(); reuse.ins.forEach((k, j) => { fresh(t.vin[k], 'e' + j); t.vin[k].pk = null; }); run('distinct', T`Si cada entrada viniera de una dirección distinta`, t); }
+  const match = has('match');
+  if (match) { const t = copy(); for (const k of match.ins) t.vin[k].value += 1; t.fee = (tx.fee || 0) + match.ins.length; run('nomatch', T`Si ninguna entrada saliera igual en una salida`, t); }
   // pagar con una sola moneda: solo si se sabe cuál es el cambio y una entrada alcanza para el resto
   const chg = change?.outs[0] ?? (reuse?.how === 'back' ? reuse.outs[0] : null);
   if (has('join') && chg != null && tx.vin.every(i => i.value > 0)) {

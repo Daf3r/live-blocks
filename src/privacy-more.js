@@ -5,7 +5,7 @@
 // SEGURIDAD: solo textContent y atributos de texto; nada de innerHTML.
 import { T, tr } from './i18n.js';
 import { nf, numStr } from './format.js';
-import { whatIf } from './privacy.js';
+import { whatIf, weighText, doubtText } from './privacy.js';
 import { confText } from './txtype.js';
 import { SAMPLE, percentile } from './privacy-sample.js';
 import { toolsFor, VERIFIED, staleMonths } from './privacy-tools.js';
@@ -76,6 +76,9 @@ export function report({ tx, r, what, bz, when = new Date() }) {
   const p = percentile(r.score);
   if (p != null) L.push(T`- Más privada que el ${p} % de ${nf.format(SAMPLE.n)} txs reales (bloques ${nf.format(SAMPLE.from)} a ${nf.format(SAMPLE.to)}, ${month(SAMPLE.date)}): referencia, no verdad.`);
   if (r.type) L.push(T`- Parece: ${r.type.label} (${confText(r.type.conf)})`);
+  if (r.weighs?.length && r.fixed == null) L.push(T`- Por qué «${r.label}»: ${weighText(r)}`);
+  for (const p of r.pros || []) L.push(T`- A favor: ${p}`);
+  if (r.doubt) L.push(T`- Datos: ${doubtText(r.doubt)}`);
   if (r.findings.length) {
     L.push('', T`## Hallazgos`);
     for (const f of r.findings) L.push(`- ${f.text}` + (f.conf ? ` ${T`[${confText(f.conf)}]`}` : '') + (f.fp ? ` ${T`Falla: ${f.fp}`}` : '') + (f.src ? ` ${T`Fuente: ${f.src}.`}` : ''));

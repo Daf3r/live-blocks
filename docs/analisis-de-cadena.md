@@ -1,7 +1,9 @@
 # Análisis de cadena y privacidad en Bitcoin: lo que sirve para live-blocks
 
 Estudio de base para el panel «Privacidad» de la vista de transacción. No se publica en el sitio
-(`docs/` está en `.assetsignore`). Fecha de la revisión: **4 de diciembre de 2026**.
+(`docs/` está en `.assetsignore`). Fecha de la revisión: **4 de diciembre de 2026**; formas de
+colaboración (Stonewall, Stowaway), partes que cuadran solas, PQSB y datos dudosos: **8 de
+diciembre de 2026** (secciones 3, 8 y 9).
 
 Cómo leerlo. Cada afirmación lleva una etiqueta:
 
@@ -172,7 +174,10 @@ Tabla 4 (TPR = aciertos sobre los cambios reales; FPR = señala como cambio el p
 | Tx0 de Whirlpool | salidas de denominación + ε, una de comisión, un `OP_RETURN` | media |
 | Coinjoin WabiSabi (Wasabi 2) | ≥ 15-50 entradas, la mayoría de salidas en denominaciones estándar (2ⁿ, 3ⁿ, 2·3ⁿ, 10ⁿ, 2·10ⁿ, 5·10ⁿ ≥ 5.000 sats), sin RBF, scripts distintos | media-alta |
 | Coinjoin JoinMarket | n salidas iguales (3 ≤ n ≤ scripts de entrada), ≤ 2n salidas, scripts distintos | media; falsos positivos posibles |
-| Payjoin (BIP 78/77) | indistinguible por diseño de un pago con dos entradas | no detectable |
+| Stonewall / Stonewall x2 (Samourai, Ashigaru) | 4 salidas a direcciones nuevas, dos del mismo importe (pago y señuelo); las entradas, en dos grupos completos por dirección, pagan cada uno una salida igual, un cambio y **la mitad exacta de la comisión** (±1 sat) | media; Stonewall (una cartera) y Stonewall x2 (dos) no se distinguen por la forma; sin el reparto a medias, «parecido a un Stonewall» con confianza baja |
+| Payjoin (BIP 78/77) | indistinguible por diseño de un pago con dos entradas | no detectable en general |
+| Stowaway (payjoin de Samourai) | 2 × 2; la salida mayor que las dos entradas **no** es redonda y le saca a una entrada un importe **redondo** (lo que se pagó) | baja: «posible PayJoin», nunca más; uno con todos los importes redondos no se ve |
+| Firma poscuántica experimental (PQSB, Espresso Systems, 2026) | SegWit: P2WSH con un witnessScript de ~2 kB, 9-10 `OP_CODESEPARATOR`, 36-40 `OP_CHECKSIGVERIFY`, varios `OP_SIZE`, muchos empujes de 20 bytes y `OP_PICK`/`OP_ROLL`, 51-52 elementos en el testigo; `nLockTime` ≥ 500.000.000 y `nSequence` con el bit 31, usados como número de un solo uso. Legacy: script desnudo no estándar de ~10 kB gastado con un scriptSig de ~1,7 kB y sin testigo | alta en la huella, al gastar; **que proteja no se afirma**: el propio proyecto dice que es experimental y no está auditado |
 | Lightning: apertura | salida P2WSH (o P2TR en canales Taproot) de un 2-de-2; sin marca en la propia tx | baja hasta que se gasta |
 | Lightning: cierre unilateral (commitment) | gasta un P2WSH 2-de-2; `nLockTime` con byte alto 0x20 y `nSequence` con byte alto 0x80 (BOLT 3); anclas de 330 sats o P2A de 240 | alta |
 | Lightning: cierre cooperativo | gasta un P2WSH 2-de-2, versión 2, locktime 0 | media (otros 2-de-2 se ven igual) |
@@ -190,7 +195,11 @@ Fuentes: Schnoering y Vazirgiannis 2023 ([arXiv:2311.12491](https://arxiv.org/ab
 para Whirlpool, Wasabi y JoinMarket; código de Wasabi `DenominationBuilder.cs`; Svenda et al.,
 PoPETs 2026(2) 557-592 ([doi:10.56553/popets-2026-0061](https://doi.org/10.56553/popets-2026-0061));
 BOLT 3; BIP 47, 352, 431; documentación de Ordinals y Runes; mempool.space
-`backend/src/api/common.ts`.
+`backend/src/api/common.ts`; para Stonewall, Stonewall x2 y Stowaway, los esquemas de «Bitcoin
+Graphics» con los ejemplos de KYCP.org y de testnet, y la guía de estudiobitcoin.com; para PQSB, el
+[README de EspressoSystems/PQSB](https://github.com/EspressoSystems/PQSB) y tres txs reales
+(fa160ab…, aa73b4… y ec6e77…, bloques 978.542, 978.456 y 978.560). am-i.exposed (MIT) se ha
+mirado solo como guía de qué formas existen: no se ha copiado su código ni su puntuación.
 
 Notas de rigor:
 
@@ -302,6 +311,53 @@ Revisión de lo que había en `src/privacy.js` antes de este cambio:
    de la sección 9, quitar los datos de las entradas sube la nota a 3.645 de 6.639 txs (+23 puntos
    de media), las «Débil» pasan de 3.292 a 255 y la reutilización detectada, de 3.147 a 0.
    [establecido, medido aquí]
+7. **El panel no decía qué forma tenía una tx hecha para confundir, ni por qué salía «Débil»**
+   (diciembre de 2026). Ahora:
+   - **Stonewall / Stonewall x2** (`stonewallOf`, `src/txtype.js`): la forma de la sección 3 con el
+     reparto a medias de la comisión. Ahí juntar entradas es lo esperable (pueden ser de dos
+     carteras), así que «entradas juntas» lo dice y resta 5 puntos menos; «A favor» explica que no
+     se sabe cuál de las dos salidas iguales es el pago. Por la forma, una cartera o dos no se
+     distinguen, y se dice.
+   - **PayJoin tipo Stowaway** (`payjoinOf`): la regla estrecha de la sección 3, «posible» y nada
+     más; «entradas juntas» también resta 5 menos y dice que podrían ser de dos personas.
+   - **Una parte que cuadra sola** (`matchOf`): una entrada que sale igual en una salida, o varias
+     entradas que suman justo unas salidas (búsqueda acotada a 16 por lado, importes ≥ 5.000 sats,
+     y solo si esa parte es la única de su tamaño: con 4 entradas de 1.000.000, tres cualesquiera
+     suman dos salidas de 1.500.000 y eso no dice nada).
+     Quien analiza la separa como un traspaso y lo que queda tiene menos lecturas: −10. Si pasa
+     dentro de un Stonewall, la rebaja de «entradas juntas» se pierde (la parte que cuadra sola
+     delata cómo se repartió).
+   - **PQSB** (`pqsb`, `src/script.js`): «Posible firma poscuántica experimental», confianza alta
+     por la huella; como hallazgo, «Script poscuántico a la vista» (−5, baja): casi nadie lo usa y la
+     tx se reconoce. En ningún sitio se dice que proteja.
+   - **Datos dudosos** (`doubtOf`, `src/privacy.js`): los datos de las entradas los pone el
+     servidor. Si sus importes no cuadran con la comisión que da ese mismo servidor, o si dos
+     entradas «de la misma dirección» firman con claves distintas (imposible en P2WPKH y P2PKH), no
+     se afirma ninguna reutilización y el panel lo dice. Con la tx sin confirmar y sin dos firmas de
+     la misma clave que lo prueben, «varias entradas gastan de la misma dirección» baja a media (−30
+     en vez de −55) y lo dice («según el servidor…»). Una PSBT revisada antes de enviarla no pasa por
+     aquí: sus entradas no las da un servidor.
+   - **Por qué esa nota**: debajo de la etiqueta, lo que más resta y cuánto («Por qué «Débil»:
+     reutilización de direcciones (−55) y entradas juntas (−20).»), lo que juega a favor y, si no es
+     «Buena», lo primero de «qué cambiaría si…» con la nota que saldría.
+
+**La escala** (sin cambios, revisada): se empieza en 100, cada hallazgo resta lo suyo, se redondea a
+múltiplos de 5 y se deja entre 5 y 95 (una tx sola no demuestra nada).
+
+| Nota | Etiqueta | Qué suele haber |
+|---|---|---|
+| 80-95 | Buena | nada o solo rasgos menores (OP_RETURN, multifirma, Taproot por script, PQSB, polvo: −5 cada uno) |
+| 50-75 | Media | entradas juntas (−10 con 2-3; −25 con 4-9), un cambio probable (−25), una parte que cuadra sola (−10), salidas de tipos distintos (−10), HTLC o cierre de canal (−10) |
+| 5-45 | Débil | reutilización de direcciones (−55; −30 si es dudosa), salidas gastadas juntas (−25) sumadas a otra cosa, 10 o más entradas juntas (−55) |
+| — | Sin indicios | ningún hallazgo (95) |
+| 90 / 55 | Coinjoin probable | nota fija: 90, o 55 con reutilización |
+
+La reutilización sola deja una tx en 45, «Débil»: es lo único que enlaza sin margen de error (la
+misma dirección es la misma clave). Con forma de Stonewall exacta, 9 entradas y una dirección
+repetida, se queda en 25: la forma no tapa la reutilización, y el panel dice que eso es lo que pesa
+y qué cambiaría (direcciones distintas: 80). Los umbrales siguen en 80 y 50: con ellos, en la
+muestra, «Débil» sale casi en la misma proporción que «reutiliza alguna dirección» (50,0 % frente a
+49,0 %) y «Media» queda para lo discutible. Las etiquetas son Buena / Media / Débil (no «Fuerte»).
 
 Lo que se descarta, con motivo:
 
@@ -310,6 +366,12 @@ Lo que se descarta, con motivo:
 - **Firmas de R baja**: normFullTx no guarda el testigo, y en la muestra separa poco (sección 9).
 - **Huella de wallet concreto por nombre**: no se nombra ningún programa como autor; solo rasgos.
 - **Cadenas de pelado, tiempo, correlación entre cadenas**: no caben en una tx sola.
+- **PayJoin «suelto»** (2 × 2 con una salida mayor que las dos entradas): sale en 107 de las 212
+  txs 2 × 2 limpias de la muestra, casi todas pagos normales que necesitan sus dos monedas. Solo se
+  queda la regla estrecha (sección 3).
+- **Distinguir Stonewall de Stonewall x2**: la forma es la misma; nada en una tx lo separa.
+- **Seguir una salida de un Stonewall en el siguiente** (p. ej., la salida igual de uno que entra
+  en otro): necesita la tx siguiente o la anterior, fuera del alcance de una tx sola.
 
 ## 9. Calibración con datos reales
 
@@ -342,17 +404,51 @@ de la muestra) y HTLC (1,3 %).
 
 **Ahora, por hallazgo:** reutilización 49,0 % · OP_RETURN 16,8 % · entradas juntas 16,0 % ·
 salidas de tipos distintos 5,9 % · cambio 6,2 % (4,5 % probable) · script Taproot 3,2 % ·
-multifirma 2,8 % · polvo 1,9 % · HTLC 1,3 % · huella del wallet 0,6 %.
+multifirma 2,8 % · polvo 1,9 % · HTLC 1,3 % · huella del wallet 0,6 % · una entrada que sale
+igual 0,2 % (15).
 
 **Por tipo (txtype.js):** pago con cambio 40,7 % · sin cambio 23,9 % · Runes 13,0 % ·
-consolidación 6,3 % · pago a varios 4,3 % · inscripción 2,8 % · multifirma 2,7 % · lotes 2,0 % ·
+consolidación 6,3 % · pago a varios 4,2 % · inscripción 2,8 % · multifirma 2,7 % · lotes 2,0 % ·
 a la misma dirección 1,6 % · sin forma típica 1,3 % · HTLC 1,3 % · posible cierre cooperativo 5 ·
-coinjoin WabiSabi 2. Ningún Whirlpool ni cierre forzado en la muestra (se prueban con casos
-sintéticos en `tests/txtype.test.mjs`).
+coinjoin WabiSabi 2 · Stonewall 2. Ningún Whirlpool, cierre forzado, PayJoin ni PQSB en la muestra
+(se prueban con casos sintéticos y con txs reales de fuera de la muestra en
+`tests/txtype.test.mjs` y `tests/privacy-formas.test.mjs`).
 
-**Nota:** reparto de 5 a 95 = 114 · 7 · 25 · 116 · 6 · 34 · 96 · 966 · 1.955 · 12 · 2 · 10 · 107 ·
-14 · 327 · 117 · 63 · 621 · 2.045. La mitad de las txs reutiliza alguna dirección, así que «más
+**Nota:** reparto de 5 a 95 = 115 · 9 · 24 · 114 · 6 · 35 · 105 · 965 · 1.946 · 12 · 4 · 10 · 105 ·
+14 · 327 · 117 · 63 · 619 · 2.047. La mitad de las txs reutiliza alguna dirección, así que «más
 privada que el 50 %» no es un listón alto: el panel lo dice.
+
+**Formas de colaboración, partes que cuadran solas y PQSB** (diciembre de 2026; mismas 6.637 txs,
+`tests/tools/calibrate.mjs <carpeta> --json` → `tests/fixtures/calibracion-formas.json`, que los
+tests comparan con el código). Sin «verdad» con la que comparar: los falsos positivos se miden como
+cuántas txs corrientes caen en cada regla, y los falsos negativos, con los ejemplos publicados.
+
+| Regla | En la muestra | Falsos negativos conocidos |
+|---|---|---|
+| Stonewall (reparto a medias, ±1 sat) | 2 de 6.637 (las únicas 2 con 4 salidas y un par igual ≥ 5.000 sats: 8580de…, 3 entradas, y fd03a3…, 2 entradas, comisión 108 + 108); ninguna «parecida» | exige 4 salidas exactas, entradas con datos, ≤ 16 direcciones de entrada y un par ≥ 5.000 sats. Detecta los esquemas de KYCP.org, testnet y Stonewall x2, y los dos casos revisados a mano (6ba7c7… y 2fbb9b…) |
+| PayJoin tipo Stowaway (regla estrecha) | 0 de 212 2 × 2 limpias (la regla suelta: 107; con la salida grande redonda permitida: 4, pagos redondos con una entrada redonda) | un Stowaway con todos los importes redondos (el de testnet: 0,01 + 0,008 → 0,00299504 + 0,015) no se ve. El de KYCP.org sí |
+| Una parte que cuadra sola | 15 (14: una moneda pasa entera y otra paga la comisión; 1: una entrada de 1 ₿ vale justo dos salidas de 0,5 ₿, 03af89…) | partes con importes < 5.000 sats; más de 16 entradas o salidas de ≥ 5.000 sats (la búsqueda de sumas no se hace); sumas que cuadran de varias formas (se callan a propósito). Con importes redondos sale a veces sin querer: en el esquema de Stonewall x2, la entrada de 1.500.000 sale igual en las salidas de 1.500.000 |
+| PQSB | 0 entradas, de 26.118, con un solo `OP_CODESEPARATOR` | otras variantes del esquema con otra huella; las salidas PQSB no se ven hasta gastarse (la tx que las crea, 0f48e4…, es un lote normal) |
+| Datos dudosos | 0 txs con importes que no cuadran y 0 con claves contradictorias. De 1.053 txs con una dirección de entrada repetida, 615 traen la misma clave en dos firmas de cada dirección repetida; las otras 438 (Taproot, P2WSH, multifirmas…) bajarían a «media» solo si estuvieran sin confirmar | lo que el servidor diga mal de forma coherente (importes y claves que cuadran entre sí) |
+
+La nota cambia en 17 de las 6.637 txs: las 2 Stonewall suben 5 (entradas juntas, −5 en vez de
+−10) y las 15 con una parte que cuadra sola bajan 10. Ninguna cambia de etiqueta. Ninguna tx tarda
+más de 50 ms en analizarse (clasificación incluida).
+
+`script.asm()` nombraba solo una parte de los opcodes: sin el asm del servidor, un script PQSB
+salía con `OP_UNKNOWN_79` (`OP_PICK`) y no se reconocía. Ahora los nombra todos como Esplora;
+comprobado contra el asm de mempool.space en los 70.107 scripts de la muestra y de los casos
+(salidas, scriptSig y witnessScript): ninguno distinto.
+
+**Un caso revisado a mano: «Débil» con «Varias entradas gastan de la misma dirección»** (caso
+anonimizado d4e5f6…). No era un fallo de datos. La tx gasta de verdad dos monedas de la misma dirección
+(entradas 5 y 7: 35.506 y 86.061 sats), está confirmada y las dos firmas llevan la misma clave. Es
+un Stonewall exacto (comisión a medias, 376 + 376), y aun así la reutilización pesa más que la
+forma: 25, «Débil». Lo que sí faltaba era decirlo: ahora sale «Por qué «Débil»: reutilización de
+direcciones (−55) y entradas juntas (−20).», «A favor: forma de Stonewall…» y «Qué cambiaría: si cada
+entrada viniera de una dirección distinta (25 → 80)». La tx siguiente, a1b2c3…, es
+otro Stonewall exacto que gasta una salida igual de d4e5f6… y la vuelve a sacar igual (250.000
+sats): sale «Media», 65, por esa parte que cuadra sola.
 
 **Boltzmann sobre la muestra:** se calcula en 6.559 txs (78 pasan del límite de 12 entradas o
 salidas); N = 1 en el 96,75 %; mediana < 0,01 ms, p99 0,05 ms, máximo 22 ms. Como casi todas dan

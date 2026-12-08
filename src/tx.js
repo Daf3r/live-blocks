@@ -11,7 +11,7 @@ import { TXID } from './api.js';
 import { feeCss, feePos, posFee, legendGradient } from './color.js';
 import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
-import { analyze, beyondTargets, clueText } from './privacy.js';
+import { analyze, beyondTargets, clueText, whatIf as pvWhatIf, weighText, doubtText } from './privacy.js';   // (whatIf a secas es el de la fee, más abajo)
 import { confText } from './txtype.js';
 import { nf, fix, fmtRate, fmtBTC, fmtUSD, ago, fmtDate, subsidy, pageUrl } from './format.js';
 import { cpfpChild } from './calc.js';
@@ -708,6 +708,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   function privacy(c, io) {
     const r = analyze(c.tx, { spends: c.spends, uses: c.beyond?.uses });
     if (!r) return null;
+    const wi = r.grade !== 'buena' && !r.coinjoin ? pvWhatIf(c.tx, { spends: c.spends, uses: c.beyond?.uses })[0] : null;   // lo que más la mejoraría
     const tiles = io ? [...io.querySelectorAll('.io-t[data-io]')] : [], btns = new Map();
     const hits = f => { const set = new Set(); if (f) for (const [side, l] of [['in', f.ins], ['out', f.outs]]) for (const n of l) set.add(`${side}:${n < MAX_IO ? n : 'more'}`); return set; };
     const mark = f => { const set = hits(f); io?.classList.toggle('pv-on', set.size > 0); for (const t of tiles) t.classList.toggle('pv-hit', set.has(t.dataset.io)); };
@@ -767,7 +768,12 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       h('p', { class: 'pv-g' }, h('i', { class: 'pv-i', 'aria-hidden': 'true' }), h('b', { text: r.label }),
         h('span', { text: r.findings.length ? T`lo que deja ver esta tx` : T`nada llamativo en esta tx` })),
       r.type && h('p', { class: 'pv-type' }, h('span', { text: T`Parece: ` }), h('b', { text: r.type.label }), h('span', { text: ` · ${confText(r.type.conf)}` })),
+      // por qué esa nota (lo que más resta), lo que juega a favor y si los datos son dudosos
+      r.weighs.length && r.fixed == null ? h('p', { class: 'pv-sum' }, h('b', { text: T`Por qué «${r.label}»: ` }), weighText(r)) : null,
+      r.pros.length ? h('p', { class: 'pv-pro' }, h('b', { text: T`A favor: ` }), r.pros.join(' ')) : null,
+      r.doubt ? h('p', { class: 'pv-doubt', role: 'note', text: doubtText(r.doubt) }) : null,
       list,
+      wi && h('p', { class: 'pv-wi1' }, h('b', { text: T`Qué cambiaría: ` }), `${wi.text} (${wi.from} → ${wi.to}).`),
       r.tips.length ? how : null,
       more,
       h('p', { class: 'pv-note', text: c.beyond?.uses ? T`Indicios estadísticos, no pruebas.` : T`Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.` }),

@@ -1263,6 +1263,13 @@ button.pv-f[aria-expanded=true]::after{transform:rotate(45deg);border-color:curr
 .pv-note{margin-top:10px;font:11px/1.4 var(--sans);color:var(--mute)}
 /* tipo aparente, evidencia de cada hallazgo y «Más detalles» (privacy-more.js) */
 .pv-type{margin-top:4px;font:11.5px/1.4 var(--sans);color:var(--mute)}.pv-type b{color:var(--fg);font-weight:600}
+/* por qué la nota, lo que juega a favor, datos dudosos y lo que más la mejoraría */
+.pv-sum,.pv-pro,.pv-wi1{margin-top:5px;font:11.5px/1.45 var(--sans);color:var(--dim);overflow-wrap:anywhere}
+.pv-sum b,.pv-pro b,.pv-wi1 b{color:var(--fg);font-weight:600}
+.pv-pro{padding-left:9px;border-left:2px solid var(--ok)}
+.pv-wi1{margin-top:9px}
+.pv-doubt{margin-top:7px;padding:6px 9px;border:1px dashed var(--amb);border-radius:6px;font:11.5px/1.45 var(--sans);color:var(--fg)}
+html.hc .pv-doubt{border-style:solid;border-width:2px}html.hc .pv-pro{border-left-width:3px}
 .pv-why p+p{margin-top:4px}
 .pv-ev{margin-top:5px}
 .pv-ev summary{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--sans);color:var(--dim);cursor:pointer;list-style:none;border-radius:4px;transition:color .15s}

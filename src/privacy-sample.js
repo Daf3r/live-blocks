@@ -5,7 +5,7 @@ export const SAMPLE = {
   n: 6637,              // txs no coinbase con todas sus entradas
   from: 978704, to: 978706,   // bloques
   date: '2026-12',      // cuándo se tomó
-  hist: [114, 7, 25, 116, 6, 34, 96, 966, 1955, 12, 2, 10, 107, 14, 327, 117, 63, 621, 2045],   // cuántas sacaron 5, 10, …, 95
+  hist: [115, 9, 24, 114, 6, 35, 105, 965, 1946, 12, 4, 10, 105, 14, 327, 117, 63, 619, 2047],   // cuántas sacaron 5, 10, …, 95
 };
 // Percentil «a medias»: las que sacaron menos, más la mitad de las que sacaron lo mismo (0-100).
 export function percentile(score, s = SAMPLE) {
