@@ -377,7 +377,9 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
   **Contraste** alto (texto y bordes más marcados, txs con contorno) y **Cámara** (apagada por defecto:
   al sellarse un bloque nuevo la escena se acerca a él un momento y vuelve; no actúa con «reducir
   movimiento», en modo pantalla ni con algo abierto, y cualquier gesto la corta). También ahí «Copiar diagnóstico»
-  e «Instalar app», que solo aparece si el navegador lo ofrece.
+  e «Instalar app»: en Chrome, Edge y similares, un botón cuando el navegador lo ofrece; en iPhone y
+  iPad (Safari), una línea que dice dónde está («Compartir → Añadir a pantalla de inicio»); con la app
+  ya instalada no sale. En el menú se encuentra escribiendo «instalar», «añadir a inicio» o «app».
 - **Compartir → La escena → Captura PNG**: la escena entera tal como la ves, con sus rótulos y la
   franja del dominio. Se guarda en tu equipo; no se sube.
 - **¿Cuánto pago?**: eliges la urgencia (ya, ~30 min, ~1 h, sin prisa) y el tamaño (140, 225, 400 vB
@@ -770,6 +772,12 @@ el respaldo, durante un minuto las dos salen casi a la vez. Un 404 del principal
 no se pregunta a nadie más. Solo con el respaldo activado; sin él, nunca se consulta a un tercero.
 El sondeo de las txs que sigues no usa la cobertura: va solo al principal.
 
+Pruebas, con servidores de mentira y el reloj en la mano (ni una petición real):
+`node --test tests/source.test.mjs` (paso al respaldo, que un tropiezo suelto no conmuta, sin red o con
+la pestaña oculta no se culpa al servidor, reintentos espaciados y `Retry-After`, «Reintentar», vuelta
+al principal) y `node --test tests/watch-poll.test.mjs` (las txs seguidas: solo al principal, cada
+30 s, en pausa cuando toca, y con la pantalla bloqueada sin escribir nada).
+
 ### Nota para quien aloja el principal
 
 Cada visitante abre un WebSocket y sondea `/api/mempool/recent` cada ~2 s (en pausa con la pestaña
@@ -841,7 +849,11 @@ reorgs, timeouts y errores en español.
   idioma y este navegador tiene `sw.js`; no sale nunca y el mismo botón la borra). Ese botón, además, da
   de baja `sw.js` y vacía cualquier caché del sitio; y desde el clic la página ya no escribe nada
   (ni `lb.last` al cerrarse ni una tx o dirección que se consultaba en ese momento), así que tras
-  recargar no queda ni una clave `lb.*` (`tests/store.test.mjs`).
+  recargar no queda ni una clave `lb.*` (`tests/store.test.mjs`). Si el navegador no deja guardar
+  (almacenamiento lleno, cookies bloqueadas), la página sigue con lo que tiene en memoria y lo dice:
+  una nota la primera vez que afecta a una lista tuya (txs seguidas, direcciones, carteras, alerta) y
+  una línea en Ajustes → Datos, «No se pudo guardar en este navegador», mientras siga así. Al recargar,
+  eso se pierde.
 - **Seguir una tx** solo añade consultas de su estado al servidor principal que elegiste (nunca al
   respaldo, ni aunque el principal vaya lento); la lista no sale de tu navegador. Las notificaciones están apagadas hasta que las actives, y el permiso se pide en
   ese momento, nunca al cargar. Las crea tu propio navegador (con `sw.js`, que se registra al
@@ -1057,6 +1069,24 @@ Antes de desplegar tu propia copia:
 - El **servidor de avisos** es el del autor: en `src/push.js`, pon en `RELAY` y `RELAY_KEYS` los de tu
   relé, o deja `RELAY_KEYS = []` (sin avisos con la app cerrada).
 
+### Qué se descarga al abrir
+
+Al abrir solo se descarga lo que pinta la pantalla principal: 23 módulos, unos 180 kB comprimidos
+(`index.html` los adelanta con `modulepreload`). Lo demás llega con `import()` cuando hace falta:
+
+- **Al primer toque o tecla** (o ya al arrancar, si usabas algo de eso —una tx seguida, sonido, avisos,
+  direcciones, alerta, modo aprender— o si el enlace trae `?tx=`): la vista de tx con su panel
+  «Privacidad», «Siguiendo», «Direcciones», «Tu actividad», sonido, avisos, vídeo y modo aprender.
+- **Al abrirlo**: la imagen para compartir, el informe y el comparador de bloques, «Pulso de la red»,
+  «¿Cuánto pago?», la mejor hora, «Verificar», «Revisar mi tx», «Qué ve tu servidor» y la demo.
+
+Si algo no se puede descargar (se fue la red), se dice («No se pudo cargar. Reintenta.») y el siguiente
+intento lo vuelve a pedir. Con la pantalla bloqueada no se descarga nada de eso. El diccionario de
+en/pt/fr se pide a la vez que el resto (lo adelanta `src/theme.js`); en español no se pide ninguno.
+`node --test tests/startup.test.mjs` falla si un módulo diferido vuelve al arranque, si la lista de
+`modulepreload` deja de coincidir con lo que `src/main.js` importa de entrada o si el arranque pasa de
+195 kB comprimidos.
+
 ## Estructura
 
 - `index.html`, `style.css` – página y estilos
@@ -1064,7 +1094,8 @@ Antes de desplegar tu propia copia:
 - `_headers` – cabeceras de seguridad y caché para Cloudflare Pages
 - `favicon.svg` (y `favicon-1…3.svg`, sus versiones según la congestión), `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app
-  («Añadir a pantalla de inicio»). Sin red no se abre: no cachea la página ni la API.
+  («Añadir a pantalla de inicio»), con dos atajos a enlaces que ya existen (`?screen=1` y `?demo=1`).
+  Sin red no se abre: no cachea la página ni la API.
 - `sw.js` – service worker mínimo, solo para notificaciones (en móvil una página no puede crearlas
   ella sola, y en ordenador también se usa). No cachea ni intercepta peticiones (sin `fetch`): muestra
   la notificación que la página le pide y, si activaste avisos con la app cerrada, la de cada push
@@ -1072,8 +1103,11 @@ Antes de desplegar tu propia copia:
   sola y le dice a la página abierta que llegó); al tocarla, abre la app en esa tx (txid validado) o la
   trae al frente. Se registra únicamente al activar o probar los avisos, con tu clic. Los textos de los
   push van en el propio archivo en es/en/pt/fr (el idioma, de IndexedDB o del sistema: ver «Idioma»).
-  Si la red cae con la página abierta, lo que hay en pantalla se queda y una franja dice «Sin conexión ·
-  datos de hace N min» hasta que vuelve sola (y el «Reintentar» del arranque sin datos reintenta sin recargar)
+  Sin conexión hay un solo mensaje, la franja bajo la cabecera: «Sin conexión» (o «Sin red», si es el
+  equipo el que no tiene) y «Reintentar», que insiste sin recargar. Con datos en pantalla se quedan y,
+  pasado un minuto, la franja dice desde cuándo («· hace N min»); vuelve sola. Sin datos (el servidor
+  no contesta al abrir) el mosaico fantasma deja de decir «Conectando…» y «Detalles» despliega lo
+  técnico: a quién se llamó, qué contestó, «Cambiar servidor» y «Ver la demo»
 - `src/main.js` – interfaz: cabecera, etiquetas, cadena, buscador, diálogo de servidores, teclado
 - `src/api.js` – cliente REST/WebSocket: validación, límites, reconexión, respaldo automático y
   peticiones con cobertura
@@ -1126,7 +1160,8 @@ Antes de desplegar tu propia copia:
 - `src/learn.js` – modo aprender: los «?», su globo y el glosario
 - `src/learn-text.js` – sus frases (término, frase corta, «más»), con test de longitud y peso
 - `src/flags.js` – marcas de cada tx (RBF, CPFP, OP_RETURN), rasgos resaltables y la cuenta del pico de entrada; puro, con tests
-- `src/theme.js` – aplica el tema guardado antes de pintar (script clásico, sin red)
+- `src/theme.js` – aplica el tema guardado antes de pintar y adelanta el diccionario del idioma (script clásico, sin red propia)
+- `src/store.js` – lo único que escribe en `localStorage` (claves `lb.*`): bloqueada no escribe, «Borrar mis datos» lo congela, y si no se puede guardar lo tiene en memoria y lo cuenta
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes) y «Verificar este bloque»
 - `src/replay.js` – el plan de «Ver cómo se llenó» (orden por hora de llegada o por fee); puro, con tests

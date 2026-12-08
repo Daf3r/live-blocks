@@ -1235,9 +1235,6 @@ export default {
   'En vivo por el respaldo ({})': 'En direct via le secours ({0})',
   'En vivo · tick tock': 'En direct · tic tac',
   'Conexión a medias: insistiendo…': 'Connexion à moitié : on insiste…',
-  '· datos de {}': '· données de {0}',
-  'hace un momento': 'il y a un instant',
-  ' · reintentando…': ' · nouvel essai…',
   'Ver la demo': 'Voir la démo',
   'Usar {}': 'Utiliser {0}',
   'Cambiar servidor': 'Changer de serveur',
@@ -2214,6 +2211,15 @@ export default {
   'Mezclar formatos en una tx ayuda a distinguir el cambio del pago.': 'Mélanger les formats dans une tx aide à distinguer le change du paiement.',
   'Salida que guarda datos y no se puede gastar.': 'Sortie qui stocke des données et ne peut pas être dépensée.',
   'Lo que se escribe ahí queda público en la cadena.': 'Ce qui y est écrit reste public sur la chaîne.',
+  // Carga diferida: un panel que no llega (sin red)
+  'No se pudo cargar. Reintenta.': 'Chargement impossible. Réessaie.',
+  // Instalar app: en iPhone y iPad, dónde está; y con qué palabras lo encuentra el filtro del menú
+  'Compartir → Añadir a pantalla de inicio': 'Partager → Sur l’écran d’accueil',
+  'añadir a inicio · añadir a pantalla de inicio · escritorio · pwa': 'ajouter à l’accueil · sur l’écran d’accueil · bureau · pwa',
+  // Sin conexión: la franja, cuando el equipo no tiene red
+  'Sin red': 'Pas de réseau',
+  // El navegador no deja guardar (lleno o bloqueado): nota y línea en Ajustes → Datos
+  'No se pudo guardar en este navegador': 'Impossible d’enregistrer dans ce navigateur',
 };
 export const SAME = [
   '1080×1080 · feed',

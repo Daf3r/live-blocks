@@ -82,7 +82,13 @@ export function platform({ ua = '', maxTouchPoints = 0, standalone = false, noti
   if (/Mobile|Silk|Kindle/.test(ua)) return 'mobile';
   return notification || sw ? 'desktop' : 'none';
 }
-export const here = () => platform({ ua, maxTouchPoints: nav?.maxTouchPoints || 0, standalone: typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || nav?.standalone === true), notification: can(), sw: !!nav?.serviceWorker });
+// ¿Abierta como app (desde la pantalla de inicio o instalada)?
+export const standalone = () => typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || nav?.standalone === true);
+export const here = () => platform({ ua, maxTouchPoints: nav?.maxTouchPoints || 0, standalone: standalone(), notification: can(), sw: !!nav?.serviceWorker });
+// «Instalar app» (Ajustes → App). Ya instalada: nada. Si el navegador ofrece su diálogo (beforeinstallprompt:
+// Android y Chromium de escritorio): 'prompt'. En iPhone y iPad solo se puede a mano, desde Compartir: 'ios'.
+// En los demás (Firefox, Safari de Mac) no hay forma que la página pueda ofrecer: nada.
+export const installWay = ({ standalone = false, ios = false, prompt = false } = {}) => (standalone ? null : prompt ? 'prompt' : ios ? 'ios' : null);
 // Sin notificaciones en este navegador: el aviso se queda dentro de la página.
 export const noNotify = () => T`Este navegador no tiene notificaciones: el aviso se queda dentro de la página.`;
 // Dónde mirar si se mostró pero no la ves (la página no puede saber lo que hace el sistema con ella).

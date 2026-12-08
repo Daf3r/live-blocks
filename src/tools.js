@@ -33,7 +33,8 @@ const rank = it => (it.quick ? (phone.matches ? it.quick.m : it.quick.d) : 0) ||
 // tab: { get(), set(v) } recuerda la última pestaña (solo su nombre)
 // miss(texto) → un elemento que ofrecer cuando el filtro no encuentra nada (o null)
 // settings() abre la pantalla de Ajustes (una subvista: llama a show)
-export function createTools({ btn, groups, onOpen, tab, miss, settings }) {
+// gate(fn): quien abre el menú desde su botón pasa por aquí (main.js espera a que esté cargado lo que el menú enseña)
+export function createTools({ btn, groups, onOpen, tab, miss, settings, gate = fn => fn() }) {
   const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back'), top = $('tools-top');
   let opener = null, sub = null, from = null, cur = TABS.some(t => t[0] === tab?.get()) ? tab.get() : 'acc';   // from: lo que abrió la subvista (para devolverle el foco)
   const tiles = el('div', 'tl-tiles'), tabs = el('div', 'tl-tabs'), bar = el('div', 'tl-bar'), cfg = el('button', 'tl-tab tl-cfg', T`Ajustes`);
@@ -183,7 +184,7 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings }) {
     else { body.scrollTop = 0; root.focus(); }
   }
 
-  btn.onclick = () => (root.hidden ? open() : close());
+  btn.onclick = () => (root.hidden ? gate(() => open()) : close());
   // el foco nunca debería salir del panel, pero si sale, Esc lo cierra igual
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !root.hidden && !root.contains(ev.target)) { ev.preventDefault(); ev.stopPropagation(); if (sub) home(); else close(); } }, true);
   $('tools-x').onclick = () => close();

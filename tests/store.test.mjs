@@ -71,7 +71,7 @@ test('borrar: la base IndexedDB «lb», los service workers de la página y las 
 
 test('cableado: todo pasa por store y el botón congela antes de esperar al servidor de avisos', () => {
   const main = read('src/main.js');
-  assert.match(main, /const store = createStore\(\{ locked: \(\) => kLock \}\);/);
+  assert.match(main, /const store = createStore\(\{ locked: \(\) => kLock, onFail: /);
   const wipe = main.slice(main.indexOf('async function wipeLocal'), main.indexOf('// Probar conexión'));
   const fz = wipe.indexOf('store.freeze()'), pw = wipe.indexOf('push.wipe(');
   assert.ok(fz > 0 && pw > fz, 'store.freeze() antes de push.wipe()');
@@ -82,4 +82,61 @@ test('cableado: todo pasa por store y el botón congela antes de esperar al serv
     const code = fs.readFileSync(new URL(f, dir), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
     assert.ok(!/localStorage\.(setItem|removeItem|clear)|sessionStorage/.test(code), `${f} escribe en el almacenamiento sin pasar por store`);
   }
+});
+
+// Un localStorage lleno o vetado no se ignora en silencio
+test('lleno: lo que no cabe sigue en memoria, set() dice que no se guardó y `unsaved` lo cuenta; al hacerse sitio, se guarda', () => {
+  const ls = fakeLs({ 'lb.watch': '[{"id":"aa"}]' });
+  let room = 20;
+  const real = ls.setItem;
+  ls.setItem = (k, v) => { if (String(v).length > room) throw Object.assign(new Error('lleno'), { name: 'QuotaExceededError' }); real(k, v); };
+  const failed = [];
+  const s = createStore({ ls: () => ls, onFail: k => failed.push(k) });
+  assert.equal(s.unsaved, 0);
+  const big = JSON.stringify([{ id: 'aa' }, { id: 'bb' }, { id: 'cc' }]);
+  assert.equal(s.set('lb.watch', big), false, 'no quedó guardado');
+  assert.deepEqual(failed, ['lb.watch']);
+  assert.equal(s.get('lb.watch'), big, 'la sesión sigue viendo lo último');
+  assert.equal(ls.getItem('lb.watch'), '[{"id":"aa"}]', 'lo guardado antes no se toca');
+  assert.equal(s.unsaved, 1);
+  assert.equal(s.set('lb.theme', 'light'), true, 'lo que cabe se guarda como siempre');
+  assert.equal(s.unsaved, 1);
+  // se hace sitio: la siguiente consulta lo guarda
+  room = 1000;
+  assert.equal(s.unsaved, 0);
+  assert.equal(ls.getItem('lb.watch'), big);
+  // otra vez lleno: borrar la clave la quita también de la memoria; «Borrar mis datos» no deja nada
+  room = 0;
+  s.set('lb.addr', '[1]'); s.set('lb.alert', '{}');
+  assert.equal(s.unsaved, 2);
+  s.del('lb.addr');
+  assert.equal(s.get('lb.addr'), null); assert.equal(s.unsaved, 1);
+  s.freeze(); assert.equal(s.clear(), 0);
+  assert.equal(s.get('lb.alert'), null); assert.equal(s.unsaved, 0);
+});
+
+test('vetado (cookies bloqueadas, sin localStorage): nada lanza, todo vive en memoria; bloqueada o congelada no se apunta nada', () => {
+  for (const bad of [() => null, () => { throw new Error('SecurityError'); }, () => ({ getItem() { throw new Error(); }, setItem() { throw new Error('SecurityError'); }, removeItem() { throw new Error(); } })]) {
+    const s = createStore({ ls: bad, onFail: () => { throw new Error('quien escucha falla'); } });
+    assert.equal(s.set('lb.watch', '[1]'), false);            // ni el fallo de onFail sale de aquí
+    assert.equal(s.get('lb.watch'), '[1]');
+    assert.equal(s.unsaved, 1);
+    s.del('lb.watch'); assert.equal(s.get('lb.watch'), null); assert.equal(s.unsaved, 0);
+  }
+  let lock = true;
+  const n = [], s = createStore({ ls: () => null, locked: () => lock, onFail: k => n.push(k) });
+  assert.equal(s.set('lb.watch', '[1]'), false); assert.equal(s.get('lb.watch'), null); assert.equal(s.unsaved, 0);
+  lock = false; s.freeze();
+  assert.equal(s.set('lb.watch', '[1]'), false); assert.equal(s.get('lb.watch'), null); assert.equal(s.unsaved, 0);
+  assert.deepEqual(n, [], 'no escribir a propósito no es un fallo');
+});
+
+test('cableado: Ajustes → Datos lo dice mientras siga así, y una lista hecha a mano avisa una vez', () => {
+  const main = read('src/main.js');
+  assert.match(main, /const SAVE_KO = N`No se pudo guardar en este navegador`;/);
+  assert.match(main, /sec\('dat', T`Datos`, [^\n]*store\.unsaved > 0 && saveKo\(\)\)/);
+  assert.match(main, /onFail: k => \{ if \(!saveSaid && \[[^\]]*'lb\.watch'[^\]]*\]\.includes\(k\)\) \{ saveSaid = true; setTimeout\(\(\) => note\(tr\(SAVE_KO\), 6000\), 4500\); \} \}/);
+  for (const l of ['en', 'pt', 'fr']) assert.match(read(`src/i18n-${l}.js`), /'No se pudo guardar en este navegador': '/);
+  // «Carteras (xpub)» sin poder guardar la marca: vale para la sesión, no se queda a medias
+  assert.match(read('src/addrs.js'), /store\.set\(FLAG, '1'\); if \(!flagOn\(\)\) return false;/);
 });

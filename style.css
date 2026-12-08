@@ -154,12 +154,17 @@ body>header:has(.q-rec:not([hidden])):focus-within{z-index:4}      /* en móvil 
 /* filas de la página: cabecera, banda de txs seguidas (solo si sigues alguna), escena y pie */
 body>header{grid-row:1}.off{grid-row:2}.lnk{grid-row:3}.watch{grid-row:4}main{grid-row:6}body>footer{grid-row:7}      /* la fila 5 es de la leyenda en móvil */
 /* se ha caído la red: lo que hay en pantalla se queda, con su antigüedad a la vista */
-.off{display:flex;align-items:center;justify-content:center;gap:8px;min-height:28px;padding:4px 14px;background:color-mix(in srgb,var(--err) 12%,transparent);border-bottom:1px solid var(--line);font:500 12px var(--sans);color:var(--dim);white-space:nowrap;overflow:hidden}
+.off{display:flex;align-items:center;justify-content:center;gap:8px;min-height:32px;padding:4px 14px;background:color-mix(in srgb,var(--err) 12%,transparent);border-bottom:1px solid var(--line);font:500 12px var(--sans);color:var(--dim);white-space:nowrap;overflow:hidden}
 .off[hidden]{display:none}
 .off i{width:7px;height:7px;border-radius:50%;background:var(--err);flex:none}
-.off b{font:800 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--fg)}
-.off span{overflow:hidden;text-overflow:ellipsis}
-@media (max-width:380px){.off .rt{display:none}}      /* 320 px: «reintentando…» no cabe; el punto rojo y la antigüedad ya lo dicen */
+.off b{flex:none;font:800 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--fg)}
+.off span{min-width:0;overflow:hidden;text-overflow:ellipsis}.off span:empty{display:none}
+.off button{flex:none;min-height:24px;padding:2px 10px;border:1px solid var(--line2);border-radius:6px;background:var(--panel2);font:600 12px var(--sans);color:var(--fg)}
+.off button[aria-busy]{animation:blink 1s steps(2) infinite;cursor:progress}
+.off #off-d{border-color:transparent;background:none;color:var(--dim);text-decoration:underline;text-underline-offset:3px;padding:2px 4px}
+@media (pointer:coarse){.off{min-height:44px}.off button{min-height:36px;padding:2px 12px}}
+@media (max-width:380px){.off{gap:6px;padding:4px 8px}.off i{display:none}.off button{padding:2px 8px}}      /* 320 px: sin el punto (el de la cabecera ya está en rojo) cabe hasta en francés */
+body.klock .off button{display:none}
 /* el servidor de un enlace (?api=) que aún no has confirmado: una línea, con su nombre y dos botones */
 .lnk{display:flex;align-items:center;gap:8px;min-height:30px;padding:4px 14px;background:color-mix(in srgb,var(--amb) 12%,transparent);border-bottom:1px solid var(--line);font:500 12px var(--sans);color:var(--dim);white-space:nowrap;overflow:hidden}
 .lnk i{width:7px;height:7px;border-radius:50%;background:var(--amb);flex:none}
@@ -544,13 +549,10 @@ body.klock .rec{display:none}
 
 #banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;width:min(460px,calc(100% - 32px));
   background:#120a08f2;border:1px solid #5d2a1f;border-top:3px solid var(--err);border-radius:12px;padding:18px 20px;box-shadow:0 20px 60px #000c}
-#banner b{font:900 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#ffb0a8}
-#banner p{color:var(--dim);font-size:13px;margin-top:6px;overflow-wrap:anywhere}
+#banner p{color:var(--dim);font-size:13px;overflow-wrap:anywhere}
 #banner code{color:var(--fg);font:12px var(--mono)}
 #banner .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 #banner .acts>*{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:6px 12px;font:600 12px var(--sans);color:var(--fg);text-decoration:none}
-#banner .acts>:first-child{background:var(--or);border-color:var(--or);color:var(--onor)}
-#banner .acts>[aria-busy]{animation:blink 1s steps(2) infinite;cursor:progress}
 
 /* ---------- modo aprender: puntitos «?», su globo y el glosario (learn.js) ---------- */
 .lq[hidden],.lq-pop[hidden],.lq-m[hidden],.lq-more[hidden]{display:none}
@@ -1861,7 +1863,7 @@ body.kiosk #toast .k{font-size:12px}body.kiosk #toast .m{font-size:52px}body.kio
 @media (max-width:760px){body.kiosk #kclock{display:none}body.kiosk:not(.klock) #kexit b{display:none}body.kiosk:not(.klock) #kexit{padding:0;width:30px;margin-left:6px}body.kiosk header .tools{margin-left:6px;flex:0 0 auto}
   body.kiosk #toast .m{font-size:38px}body.kiosk #toast .s{font-size:12px}}
 /* bloqueada: nada que pulsar salvo salir */
-body.klock .tools,body.klock #guide,body.klock #first,body.klock .rep,body.klock .blockl .nav,body.klock #blk-rep,body.klock #blk-img,body.klock #back,body.klock #banner .acts{display:none!important}
+body.klock .tools,body.klock #guide,body.klock #first,body.klock .rep,body.klock .blockl .nav,body.klock #blk-rep,body.klock #blk-img,body.klock #back{display:none!important}
 body.klock header,body.klock main,body.klock footer{pointer-events:none}
 body.klock header *,body.klock main *,body.klock footer *{pointer-events:none!important}
 body.klock :is(#kexit,#kfull){pointer-events:auto!important}
@@ -2046,6 +2048,9 @@ html.hc .bh-r>[role=gridcell].bh-win::after{width:7px;height:7px;margin:-3.5px 0
 .cf-s>h3{font:700 9.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--or);padding:12px 8px 4px}
 .cf .pf,.cf .xf{padding:0}.cf .fw-acts{padding:4px 8px}.cf .xf-tag,.cf .xf-p{margin-left:8px;margin-right:8px}.cf .xf .fw-nf{padding:0 8px}.cf .xf-st{margin:6px 8px 0}.cf .xf-m{margin:8px 8px 0}
 .cf-s>.av-r{padding-top:4px}.cf-s>.pf-n{padding-bottom:4px}
+/* «Instalar app» en iPhone y iPad: una línea con el icono de Compartir (allí no hay botón que valga) */
+.cf-inst{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;padding:8px 8px 4px;font-size:13px;line-height:1.35;color:var(--dim)}
+.cf-inst b{color:var(--fg);font-weight:600}.cf-inst .ico{flex:0 0 auto;color:var(--or)}
 .tl-i.sub.bk small{color:var(--amb)}
 .cf .tl-seg{flex-wrap:wrap}.cf .tl-seg .tl-l{flex:1 0 auto}.cf .tl-seg .sgc{margin-left:auto;max-width:100%}
 /* el menú: dos pestañas y, a su lado, «Ajustes» (abre su pantalla) */

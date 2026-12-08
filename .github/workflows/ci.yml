@@ -9,13 +9,16 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Tests
-        run: node --test tests/*.mjs
+        # De uno en uno: varios arrancan procesos y miden tiempos; en paralelo, en una máquina pequeña, se pisan.
+        timeout-minutes: 10
+        run: node --test --test-concurrency=1 tests/*.mjs
       - name: Sin innerHTML, insertAdjacentHTML ni eval en src/
         # Las líneas que son solo comentario no cuentan (hay comentarios que nombran innerHTML para decir que no se usa).
         run: |

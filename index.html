@@ -26,27 +26,34 @@
 <meta name="twitter:image" content="https://live-blocks.polarzero.dev/og.jpg">
 <link id="icon" rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<!-- Instalable como app (pantalla de inicio). Sin service worker: no cachea la página ni la API. -->
+<meta name="apple-mobile-web-app-title" content="Live·Blocks">
+<!-- Instalable como app (pantalla de inicio). sw.js solo enseña notificaciones: no cachea la página ni la API. -->
 <link rel="manifest" href="manifest.webmanifest">
+<!-- Lo que pinta la pantalla principal, pedido de una vez (y no en cascada). Lo demás lo pide main.js cuando hace falta;
+     tests/startup.test.mjs vigila que esta lista sea justo lo que main.js importa al abrir. -->
 <link rel="modulepreload" href="src/main.js">
 <link rel="modulepreload" href="src/i18n.js">
 <link rel="modulepreload" href="src/api.js">
-<link rel="modulepreload" href="src/demo.js">
 <link rel="modulepreload" href="src/scene.js">
-<link rel="modulepreload" href="src/pack.js">
 <link rel="modulepreload" href="src/color.js">
 <link rel="modulepreload" href="src/format.js">
-<link rel="modulepreload" href="src/tx.js">
+<link rel="modulepreload" href="src/pack.js">
+<link rel="modulepreload" href="src/grid.js">
+<link rel="modulepreload" href="src/replay.js">
+<link rel="modulepreload" href="src/script.js">
+<link rel="modulepreload" href="src/calc.js">
 <link rel="modulepreload" href="src/tools.js">
-<link rel="modulepreload" href="src/advisor.js">
+<link rel="modulepreload" href="src/icons.js">
 <link rel="modulepreload" href="src/watch.js">
-<link rel="modulepreload" href="src/node.js">
-<link rel="modulepreload" href="src/card.js">
-<link rel="modulepreload" href="src/report.js">
-<link rel="modulepreload" href="src/compare.js">
+<link rel="modulepreload" href="src/notify.js">
+<link rel="modulepreload" href="src/swlang.js">
+<link rel="modulepreload" href="src/follow-calc.js">
+<link rel="modulepreload" href="src/trend.js">
+<link rel="modulepreload" href="src/pip.js">
 <link rel="modulepreload" href="src/hitos.js">
-<link rel="modulepreload" href="src/video.js">
-<link rel="modulepreload" href="src/sound.js">
+<link rel="modulepreload" href="src/flags.js">
+<link rel="modulepreload" href="src/servers.js">
+<link rel="modulepreload" href="src/store.js">
 <script src="src/theme.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -89,7 +96,7 @@
   </div>
 </header>
 
-<div id="off" class="off" hidden role="status" aria-live="polite"><i aria-hidden="true"></i><b>Sin conexión</b><span id="off-t"></span></div>
+<div id="off" class="off" hidden role="status" aria-live="polite"><i aria-hidden="true"></i><b id="off-b">Sin conexión</b><span id="off-t"></span><button id="off-r" type="button">Reintentar</button><button id="off-d" type="button" aria-expanded="false" aria-controls="banner" hidden>Detalles</button></div>
 <div id="lnk" class="lnk" hidden></div>
 <button id="watch" class="watch" type="button" hidden><b class="w-s" aria-hidden="true">★</b><span id="watch-t" aria-live="polite"></span><span id="watch-n" class="num"></span><span id="watch-e" class="num"></span><span id="watch-r" class="w-r" aria-hidden="true"></span></button>
 
@@ -130,7 +137,7 @@
   <div id="rp" class="rp" hidden role="group" aria-label="Repetición: cómo se llenó el bloque"><button id="rp-play" type="button"></button><input id="rp-bar" type="range" min="0" max="1000" step="1" value="0" aria-label="Avance de la repetición"><span id="rp-t" class="num"></span><button id="rp-x" type="button" title="Salir de la repetición (Esc)" aria-label="Salir de la repetición">×</button></div>
   <div id="zm" class="zm" hidden role="group" aria-label="Lupa"><span id="zm-z" class="num" aria-live="off"></span><button id="zm-1" type="button" title="Volver a 1× (tecla 0)" aria-label="Quitar la lupa: volver a 1×">1×</button></div>
   <div id="tip" hidden></div>
-  <div id="banner" hidden role="alert"></div>
+  <div id="banner" hidden role="group" aria-label="Detalles"></div>
 
   <section id="txv" class="txv" role="dialog" aria-modal="true" aria-labelledby="txv-t" tabindex="-1" hidden>
     <button id="txv-grab" class="txv-grab" type="button" tabindex="-1" aria-label="Cerrar la transacción"></button>

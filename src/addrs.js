@@ -63,7 +63,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
   // Encender guarda el ajuste y nada más (no se descarga nada hasta que pegues una clave). Apagar para
   // las carteras, quita sus oyentes y las borra de este navegador.
   function setFlag(on) {
-    if (on) { if (off || !store.set(FLAG, '1')) return false; paint(); onChange?.(); return true; }
+    if (on) { if (off) return false; store.set(FLAG, '1'); if (!flagOn()) return false; paint(); onChange?.(); return true; }      // sin poder guardarlo vale para esta sesión (store lo tiene en memoria)
     wl?.destroy(); wl = null; wlP = null;
     store.del(FLAG); store.del(WKEY);
     if (ui) { ui.wal.replaceChildren(); ui.wal.hidden = true; ui.wask.replaceChildren(); ui.off.hidden = true; }

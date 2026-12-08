@@ -1133,9 +1133,6 @@ export default {
   'En vivo por el respaldo ({})': 'Ao vivo pela reserva ({0})',
   'En vivo · tick tock': 'Ao vivo · tick tock',
   'Conexión a medias: insistiendo…': 'Conexão pela metade: insistindo…',
-  '· datos de {}': '· dados de {0}',
-  'hace un momento': 'há um momento',
-  ' · reintentando…': ' · tentando de novo…',
   'Ver la demo': 'Ver a demo',
   'Cambiar servidor': 'Mudar de servidor',
   '{} responde despacio ({} ms)': '{0} responde devagar ({1} ms)',
@@ -2023,6 +2020,15 @@ export default {
   'Mezclar formatos en una tx ayuda a distinguir el cambio del pago.': 'Misturar formatos em uma tx ajuda a distinguir o troco do pagamento.',
   'Salida que guarda datos y no se puede gastar.': 'Saída que guarda dados e não pode ser gasta.',
   'Lo que se escribe ahí queda público en la cadena.': 'O que se escreve ali fica público na cadeia.',
+  // Carga diferida: un panel que no llega (sin red)
+  'No se pudo cargar. Reintenta.': 'Não deu para carregar. Tente de novo.',
+  // Instalar app: en iPhone y iPad, dónde está; y con qué palabras lo encuentra el filtro del menú
+  'Compartir → Añadir a pantalla de inicio': 'Compartilhar → Adicionar à Tela de Início',
+  'añadir a inicio · añadir a pantalla de inicio · escritorio · pwa': 'adicionar ao início · adicionar à tela de início · área de trabalho · pwa',
+  // Sin conexión: la franja, cuando el equipo no tiene red
+  'Sin red': 'Sem rede',
+  // El navegador no deja guardar (lleno o bloqueado): nota y línea en Ajustes → Datos
+  'No se pudo guardar en este navegador': 'Não foi possível salvar neste navegador',
 };
 export const SAME = [
   'Buscando… {}/{}',

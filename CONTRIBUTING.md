@@ -19,7 +19,7 @@ Gracias por mirar. El proyecto es pequeño a propósito; estas son sus reglas.
 ## Cómo probar
 
 ```sh
-node --test tests/*.mjs          # tests puros (Node 20 o más reciente), sin instalar nada
+node --test --test-concurrency=1 tests/*.mjs   # tests puros (Node 22), de uno en uno, sin instalar nada; o uno solo: node --test tests/store.test.mjs
 python3 -m http.server 8000      # y abre http://localhost:8000/?demo=1 (modo demo, sin red)
 ```
 

@@ -17,6 +17,8 @@ const ICONS = {
   star: ['M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z'],
   // pulso de la red: un latido
   pulse: ['M3 12.5h4l2.2-6.5 4 12 2.3-5.5H21'],
+  // compartir (el de iPhone y iPad): una caja con una flecha hacia arriba
+  share: ['M8.5 10H6v10.5h12V10h-2.5', 'M12 14.5V3.5', 'M8.5 7 12 3.5 15.5 7'],
 };
 export function icon(name, size = 22) {
   const svg = document.createElementNS(NS, 'svg');

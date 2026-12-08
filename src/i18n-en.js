@@ -1241,9 +1241,6 @@ export default {
   'En vivo por el respaldo ({})': 'Live via the backup ({0})',
   'En vivo · tick tock': 'Live · tick tock',
   'Conexión a medias: insistiendo…': 'Half a connection: still trying…',
-  '· datos de {}': '· data from {0}',
-  'hace un momento': 'a moment ago',
-  ' · reintentando…': ' · retrying…',
   'Ver la demo': 'See the demo',
   'Usar {}': 'Use {0}',
   'Cambiar servidor': 'Change server',
@@ -2205,6 +2202,15 @@ export default {
   'Mezclar formatos en una tx ayuda a distinguir el cambio del pago.': 'Mixing formats in one tx helps tell the change from the payment.',
   'Salida que guarda datos y no se puede gastar.': 'An output that stores data and cannot be spent.',
   'Lo que se escribe ahí queda público en la cadena.': 'Whatever is written there stays public on the chain.',
+  // Carga diferida: un panel que no llega (sin red)
+  'No se pudo cargar. Reintenta.': 'Couldn\'t load. Try again.',
+  // Instalar app: en iPhone y iPad, dónde está; y con qué palabras lo encuentra el filtro del menú
+  'Compartir → Añadir a pantalla de inicio': 'Share → Add to Home Screen',
+  'añadir a inicio · añadir a pantalla de inicio · escritorio · pwa': 'add to home · add to home screen · desktop · pwa',
+  // Sin conexión: la franja, cuando el equipo no tiene red
+  'Sin red': 'No network',
+  // El navegador no deja guardar (lleno o bloqueado): nota y línea en Ajustes → Datos
+  'No se pudo guardar en este navegador': 'Could not save in this browser',
 };
 export const SAME = [
   '1080×1080 · feed',
