@@ -26,6 +26,11 @@ const easeOut = t => 1 - (1 - t) ** 3;
 
 function makeLayer() { const c = document.createElement('canvas'); return { c, ctx: c.getContext('2d'), valid: false, ox: 0, oy: 0 }; }
 
+// Alto que pide el próximo bloque entero a escala s en un mempool de w px de ancho: sus 40.000 celdas (un 6 % más:
+// el redondeo de cada tx a celdas enteras y la holgura del empaquetado, ver tight()), el corte y el pasillo
+// (ver cut() y M) y, encima, 34 px para las etiquetas del corte y para que asome la cola.
+const bandNeed = (w, s) => (Math.ceil(BLOCK_COLS * BLOCK_COLS * 1.06 / Math.floor(w / s)) + 2 + Math.max(4, Math.round(6 / s)) + Math.max(1, Math.min(8, Math.round(7 / s)))) * s + 34;
+
 export class Scene {
   constructor(canvas) {
     this.cv = canvas;
@@ -78,6 +83,7 @@ export class Scene {
     this.replay = null; this.onReplay = null;  // repetición del bloque: { sorted, at, p, n, shown } (ver startReplay)
     this.zoom = null; this.onZoom = null;      // lupa: { which: 'pool'|'block', z, cx, cy } (centro de lo visible, en px de la escena) o null
     this.onLayout = null; this.onSettle = null; this.historyTarget = null; this.onArrive = null; this.onTemplate = null;
+    this.lowH = 0; this.low = false;           // vertical bajo: por debajo de lowH px de alto manda el mosaico; 0 = sin ajustes de móvil (ver computeRects y setLow)
     new ResizeObserver(() => this.resize()).observe(canvas);
     addEventListener('resize', () => this.resize());          // cambios de zoom / devicePixelRatio
     document.addEventListener('visibilitychange', () => { this.last = performance.now(); this.dirty = true; });
@@ -111,6 +117,20 @@ export class Scene {
     if (cut) this.onSettle?.(cut);
   }
 
+  // Por debajo de h px de alto, la escena en vertical se aprieta (0 = nunca, ni ajuste de móvil: modo pantalla y fondo transparente)
+  setLow(h) {
+    if (h === this.lowH) return;
+    this.lowH = h;
+    if (this.W) { this.W = -1; this.resize(); }
+  }
+
+  // La mayor escala del mosaico (a medios píxeles físicos, hasta 3 px) con la que el próximo bloque entero cabe en h px; 0 = ninguna
+  fitCell(w, h) {
+    const d2 = 2 * this.dpr;
+    for (let k = Math.floor(3 * d2); k >= d2 / 2; k--) if (bandNeed(w, k / d2) <= h) return k / d2;
+    return 0;
+  }
+
   computeRects() {
     const { W, H } = this;
     if (!W) return;
@@ -120,6 +140,10 @@ export class Scene {
     const v = this.vertical = (W < 700 && !flat) || W < H * 0.97;
     const rows = Math.max(BLOCK_COLS, this.block.rows || 0);
     const D = this.depth = v ? 7 : 11;            // profundidad del "cubo" del bloque
+    // Vertical y bajo (un móvil pequeño, o con las barras del navegador): manda el mosaico. La fila de
+    // llegadas no sale, el cubo cede y los márgenes se aprietan: el mempool pasa del 40 % del alto visible.
+    // narrow: vertical por estrecho (un móvil); ahí el reparto entre mosaico y cubo se ajusta a la escala (abajo).
+    const low = this.low = v && !!this.lowH && H < this.lowH, narrow = v && !!this.lowH && W < 700;
     let cell;
     if (!v) {
       const top = LABEL + D, availH = H - top - PAD - 4;
@@ -141,13 +165,21 @@ export class Scene {
       // En vertical manda el mempool, que es donde se ve llegar cada tx: el bloque va abajo,
       // más pequeño y con su etiqueta al lado si cabe; el mempool lleva su propia escala
       // (más grande), la mayor con la que le cabe el próximo bloque entero y algo de cola.
-      const w = W - 2 * PAD, top = LABEL + TICK_V, avail = H - top - GAP_V - D - PAD;
-      const area = Math.min(w - D, 300, Math.max(Math.min(96, avail * 0.4), avail * 0.36));      // el cubo, algo más de un tercio del alto
+      const gap = low ? 16 : GAP_V, pad = low ? 12 : PAD;
+      const w = W - 2 * PAD, top = LABEL + (low ? 0 : TICK_V), avail = H - top - gap - D - pad;
+      let area = Math.min(w - D, 300, Math.max(Math.min(low ? 84 : 96, avail * 0.4), avail * (low ? 0.27 : 0.36)));      // el cubo, algo más de un tercio del alto (bajo: algo más de un cuarto)
+      // Móvil: la escala del mosaico va a saltos (medios píxeles físicos), así que el reparto se ajusta al
+      // salto: el cubo cede lo justo (nunca por debajo de un quinto del alto) para que el próximo bloque
+      // entero quepa un salto más grande, y el mosaico llena su hueco en vez de dejar media franja vacía.
+      if (narrow) {
+        const min = Math.min(area, Math.max(80, avail * 0.2)), s = this.fitCell(w, avail - min);
+        if (s) area = Math.max(min, Math.min(area, avail - bandNeed(w, s)));
+      }
       const side = w - area - D - 12 >= 150;
       cell = area / BLOCK_COLS;
-      this.slot = { x: side ? W - PAD - D - area : (W - area - D) / 2, y: H - PAD - area, w: area, h: area };
-      this.poolRect = { x: PAD, y: top, w, h: Math.max(20, this.slot.y - D - GAP_V - (side ? 0 : LABEL) - top) };
-      this.labels = { pool: { x: PAD, y: 4, w }, feed: { x: PAD, y: LABEL - 2, w },
+      this.slot = { x: side ? W - PAD - D - area : (W - area - D) / 2, y: H - pad - area, w: area, h: area };
+      this.poolRect = { x: PAD, y: top, w, h: Math.max(20, this.slot.y - D - gap - (side ? 0 : LABEL) - top) };
+      this.labels = { pool: { x: PAD, y: 4, w }, feed: low ? null : { x: PAD, y: LABEL - 2, w },
         block: side ? { x: PAD, y: this.slot.y - D, w: this.slot.x - PAD - 12, side } : { x: PAD, y: this.slot.y - D - LABEL + 2, w } };
     }
     // bloques con más filas que columnas se encogen para caber; en horizontal el mempool usa
@@ -162,7 +194,7 @@ export class Scene {
     // si el ajuste a medio píxel le quitara mucho (pantallas de densidad 1), se ajusta a cuartos
     const pr = Math.min(3, Math.sqrt(P.w * P.h / (1.3 * BLOCK_COLS * BLOCK_COLS)));
     const pq = Math.floor(pr * d2) / d2;
-    const pc = this.cell = !v ? this.bcell : Math.max(this.bcell, pq >= pr * 0.85 ? pq : Math.floor(pr * 2 * d2) / (2 * d2));
+    const pc = this.cell = !v ? this.bcell : Math.max(this.bcell, (narrow && this.fitCell(P.w, P.h)) || (pq >= pr * 0.85 ? pq : Math.floor(pr * 2 * d2) / (2 * d2)));
     this.M = Math.max(1, Math.min(8, Math.round(7 / pc)));               // pasillo entre la franja y la cola (~7 px)
     this.lanes = Math.max(4, Math.floor((v ? P.w : P.h) / pc));        // carriles a lo largo del borde que da al bloque
     this.laneOff = v ? (P.w - this.lanes * pc) / 2 : 0;

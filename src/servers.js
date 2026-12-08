@@ -3,7 +3,8 @@
 //   · def: el servidor por defecto (mempool.polarzero.dev). Lo opera el autor: no es «tuyo».
 //   · pub: un servidor público conocido: mempool.space y sus subdominios, y las instancias públicas
 //     de PUBLIC_HOSTS. Antes de preguntarle por direcciones, carteras o una tx seguida se avisa.
-//   · link: vino solo de un enlace (?api=): no es el guardado en ⚙, ni el por defecto, ni mempool.space.
+//   · link: vino solo de un enlace (?api=): no es el guardado en ⚙ ni el por defecto. mempool.space
+//     también: es público, pero un enlace no decide que tus txs seguidas se le pregunten a él.
 //     Mientras no lo confirmes en esta visita (hold) no se le pregunta por tus txs seguidas, tus
 //     direcciones ni tus carteras. La confirmación vive en memoria: ni se guarda ni viaja en un enlace.
 //   · own: lo elegiste tú (guardado en ⚙, o el del enlace tras confirmarlo) y no es ni el por defecto
@@ -25,7 +26,7 @@ export function isPublic(url) {
 
 // ¿El servidor de ahora viene solo de un enlace? base: el que se usa · asked: el de ?api= (validado, o
 // null) · saved: el de ⚙ (lb.api, validado, o null)
-export const fromLink = ({ base, asked, saved }) => !!asked && base === asked && asked !== saved && asked !== DEFAULT_API && asked !== PUBLIC_API;
+export const fromLink = ({ base, asked, saved }) => !!asked && base === asked && asked !== saved && asked !== DEFAULT_API;
 
 // Lo que saben los módulos del servidor principal: { name, def, pub, link, hold, own, backup }.
 // ok: confirmaste el del enlace en esta visita · backup: ahora contesta el respaldo

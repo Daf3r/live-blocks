@@ -105,9 +105,17 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   ciclo. Las que entran en el próximo bloque cruzan el corte y se encienden, las que salen se apagan
   y retroceden, y las sustituidas se disuelven; entre lote y lote el mosaico queda quieto. Un chip
   «↻ +N −M ✕K» lo resume y se desvanece.
-- **Bloque** (derecha; abajo en móvil): el último bloque real con su pool, nº de txs y hace cuánto
-  (fees y mediana, en el tooltip). Al llegar uno nuevo: destello, vuelo de las txs que estabas viendo
+- **Bloque** (derecha; abajo en móvil): el último bloque real con su pool y nº de txs (fees y mediana,
+  en el tooltip). El tiempo desde el último bloque corre en la cabecera, junto a la altura, y no se
+  repite; un bloque anterior sí dice hace cuánto. Al llegar uno nuevo: destello, vuelo de las txs que estabas viendo
   y sello «✓ SELLADO».
+- **En el móvil** (de pie) manda el mosaico. La cabecera lleva la altura con su reloj y el fee del
+  próximo bloque (y «En ~1 h» si cabe); Entrada, Halving, Sats por $ y el nº de txs del mempool
+  siguen en «Pulso de la red» y «Mempool en el tiempo». El cubo del bloque cede lo justo para que el
+  mosaico suba un salto de escala (va a medios píxeles físicos) y el próximo bloque entero siga
+  cabiendo. Con menos de 700 px de alto (un iPhone en Safari, un SE) la cabecera va en una sola fila
+  (Servidores queda en el menú, en Ajustes), la cadena pierde el título y la fila «ENTRANDO» no sale:
+  el mempool pasa del 40 % del alto visible. El modo pantalla y `?overlay=1` no cambian.
 - **Cadena** (pie): próximos bloques estimados (+3 +2 +1) → ahora → bloques confirmados. Clic en uno
   confirmado para verlo; «⟲» para regresar al último. Con `←` `→` (o ‹ › junto a la altura) pasas de
   bloque en bloque, también más atrás de los que hay en la tira.
@@ -289,6 +297,9 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   «Próximos» resalta las txs de ese bloque. La escala es **absoluta** por defecto (un color
   significa siempre lo mismo); con **Adaptativo** (Herramientas → Ver → Color, o `?color=auto`) el degradé
   se reparte entre las fees que hay ahora en el mempool, para ver matices cuando el mercado está plano.
+  La leyenda dice el modo («absoluto» / «adaptativo») y esa palabra lo cambia. Si no has elegido y casi
+  todo el mempool cae en un mismo tono, el mosaico nace ya adaptado: se decide con el primer mempool
+  que llega, antes de pintarlo, sin aviso y sin guardarlo.
 
 ### Congestión
 
@@ -297,14 +308,15 @@ Solo con datos reales y solo cuando aplica:
   **Paleta para daltonismo** (Herramientas → Ver → Paleta, o `?palette=cb`): el mismo degradé en azul → verde
   → amarillo, que no cruza rojo con verde y sube de claridad de principio a fin; cambia a la vez la
   escena, la leyenda, las miniaturas, la vista de tx y la imagen para compartir.
-- Junto a «MEMPOOL» aparece **CON COLA / SATURADA / EN LLAMAS** según los bloques de cola
+- Junto a «MEMPOOL» aparece **CON COLA / SATURADA / EN LLAMAS** según los bloques en cola
   (vsize ÷ 1 MvB) y la fee de corte del próximo bloque.
-- En el hueco de la cola, bajo «+N txs», la **cola por fee**: una barra con lo que espera fuera del
-  próximo bloque, por tramos (`<N`, `≥N` sat/vB) y sus MvB. Solo si el servidor da `fee_histogram`
-  en `/api/mempool` (un mempool propio sin backend esplora lo deja vacío: entonces no se pinta).
-  Si un solo tramo reúne el 90 % o más (p. ej. casi todo a 0,1 sat/vB), en vez de un reparto que
-  no existe se dice tal cual: «casi toda la cola (99,6 %) paga menos de 0,15» y, si la hay, la parte
-  que paga más («solo 0,07 MvB paga 0,15 o más»), con una barra fina en sus colores.
+- Debajo, **una sola línea de estado** y un solo número de cola para toda la página: «32 bloques en
+  cola · casi todo paga 0,1–0,15». La segunda parte solo sale si un tramo reúne el 90 % o más de lo
+  que espera y el servidor da `fee_histogram` (con el dato que ya hay: no pide nada).
+- En el hueco de la cola, bajo «+N txs», la **cola por fee** cuando sí hay reparto que enseñar: una
+  barra con lo que espera fuera del próximo bloque, por tramos (`<N`, `≥N` sat/vB) y sus MvB. Solo si
+  el servidor da `fee_histogram` en `/api/mempool` (un mempool propio sin backend esplora lo deja
+  vacío: entonces no se pinta).
 - Junto a «Próximos», una **escalera de fees** con los bloques +4…+N de la cola. El último tramo que
   manda el servidor es el «resto» (todo lo demás junto): se marca como tal y no se le pone hora.
 
@@ -498,7 +510,9 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   privada (xprv, yprv, zprv, también dentro de un descriptor) se borra de la caja al instante, como un
   WIF. Ver [Privacidad](#privacidad) y [Qué se pide](#qué-se-pide).
 - **Compartir → Imagen…**: ver *Imagen para compartir*.
-- **Copiar enlace de esta vista**, **Servidores** y **Cómo leerlo**.
+- **Copiar enlace de esta vista**, **Servidores** y **Cómo leerlo**: la guía de tres puntos. En un
+  teléfono son tres líneas al pie («Cada cuadrado es una transacción…») con «Entendido»: salen solas
+  la primera vez, no tapan el mosaico y se van al tocarlo. Se recuerda en `lb.guide`, como la guía.
 
 ### Imagen para compartir
 
@@ -678,7 +692,7 @@ el **por defecto** lo opera el autor; **público** es mempool.space (y sus subdo
 pública conocida (`mempool.emzy.de`, `mempool.bisq.services`): antes de preguntarle por una dirección,
 una cartera o una tx seguida se avisa; el que **guardas en ⚙** es «el servidor que elegiste», y ni así se
 le llama «tu nodo», porque la página no puede saberlo. El que llega **solo por un enlace** (`?api=` que
-no es el guardado, ni el por defecto, ni mempool.space) pide confirmación: ver [Privacidad](#privacidad).
+no es el guardado ni el por defecto; mempool.space incluido) pide confirmación: ver [Privacidad](#privacidad).
 
 En ⚙ también puedes **probar la conexión** (latencia medida desde tu navegador, altura y si abre el
 WebSocket), restaurar los valores por defecto y borrar tus datos locales. Y, plegados:
@@ -916,7 +930,7 @@ reorgs, timeouts y errores en español.
   comprueba contra su txid. Lo pedido sale en «Qué ve tu servidor».
   Pruebas (casos sintéticos e invariantes, sin dependencias): `node tests/privacy.test.mjs`, `node --test tests/txtype.test.mjs tests/boltzmann.test.mjs tests/privacy-more.test.mjs tests/psbt.test.mjs tests/privacy-formas.test.mjs` (txs reales recortadas, los ejemplos publicados de Boltzmann, los vectores de BIP 174, 370, 173 y 350, fuzzing del lector de PSBT, y Stonewall, Stowaway, PQSB y datos dudosos con txs reales y los esquemas de KYCP.org), `node tests/hitos.test.mjs`, `node --test tests/sound.test.mjs` (que cada sonido se oiga en un altavoz pequeño y no moleste: energía entre 500 Hz y 4 kHz, sobre todo entre 1 y 4 kHz, nada por debajo de 400 Hz ni por encima de 5 kHz, envolventes sin chasquidos que acaban en silencio, la sonoridad de cada aviso con un altavoz de móvil de modelo (BS.1770) y el pico, el orden de sonoridad entre avisos, el reparto cuando coinciden, el volumen y `lb.vol`, y que no queden nodos de audio conectados), `node tests/notify.test.mjs` (qué se promete en cada plataforma) y `node --test tests/calc.test.mjs`.
 - **Un enlace no elige por ti a quién se le pregunta por lo tuyo.** Si `?api=` trae un servidor que no
-  es el que guardaste en ⚙, ni el por defecto, ni mempool.space, el mempool se dibuja con él (como
+  es el que guardaste en ⚙ ni el por defecto (también si es mempool.space), el mempool se dibuja con él (como
   siempre), pero una franja dice «Este enlace usa *servidor*» y, hasta que pulses «Usar este servidor»,
   no se le pregunta nada de tus txs seguidas, tus direcciones ni tus carteras (y no se escribe `lb.last`).
   La confirmación vale solo para esa visita: vive en memoria, no se guarda y no va en ningún enlace;

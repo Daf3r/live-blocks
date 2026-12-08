@@ -72,7 +72,7 @@ const subject = () => T`El servidor`;
 const askedColor = params.get('color'), badColor = askedColor != null && askedColor !== 'auto' && askedColor !== 'abs';
 if (badColor) params.delete('color');
 let colorMode = !badColor && askedColor ? askedColor : store.get('lb.color') === 'auto' ? 'auto' : 'abs';
-// ¿Lo ha elegido alguien (la URL o lb.color)? Si no, y el mempool sale de un solo color, se adapta solo (autoColor).
+// ¿Lo ha elegido alguien (la URL o lb.color)? Si no, y el mempool sale de un solo color, nace adaptado (autoColor).
 let colorChosen = (!badColor && !!askedColor) || !!store.get('lb.color');
 // Paleta: ?palette=cb|std manda sobre lo guardado (lb.palette). «cb» es la pensada para daltonismo.
 const askedPal = params.get('palette'), badPal = askedPal != null && askedPal !== 'cb' && askedPal !== 'std';
@@ -234,19 +234,30 @@ function renderBand() {
   lbar.parentNode.classList.toggle('hl', !!band);
   if (!band && pickK) {
     const kind = kindOf(pickK), s = scene.pickStats(scene.pick), name = kind.label, txt = txsN(s.n);
-    if (t.dataset.k !== name + txt) { t.dataset.k = name + txt; t.replaceChildren(el('b', '', name), ` · ${txt}`); }
+    if (t.dataset.k !== name + txt) { t.dataset.k = name + txt; delete t.dataset.m; t.replaceChildren(el('b', '', name), ` · ${txt}`); }
     t.title = T`${kind.tip}: ${txt} en el mempool que ves, ${nf.format(s.nb)} en el bloque`;
     lbar.setAttribute('aria-valuetext', T`sin filtro`); return;
   }
   if (!band) {
     delete t.dataset.k; t.removeAttribute('title');
-    if (colorMode === 'auto') t.replaceChildren(T`FEE · sat/vB · `, el('b', 'auto', T`adaptativo`)); else t.textContent = T`FEE · sat/vB`;
+    // el modo de color, a la vista y a un toque: la palabra es el interruptor (lo mismo que Herramientas → Color).
+    // Hasta que se sabe con cuál nace el mosaico (autoColor) no se dice ninguno: así el rótulo no cambia al llegar los datos.
+    const auto = colorMode === 'auto', word = auto ? T`adaptativo` : T`absoluto`;
+    const sig = colorChosen ? getLang() + word : '-';
+    if (!colorChosen) { if (t.dataset.m !== sig) { t.dataset.m = sig; t.textContent = T`FEE · sat/vB`; } }
+    else if (t.dataset.m !== sig) {
+      const b = el('button', 'lg-m' + (auto ? ' auto' : ''), word);
+      b.type = 'button'; b.setAttribute('aria-label', T`Color` + ': ' + word);
+      b.title = auto ? T`El degradé se reparte entre las fees que hay ahora en el mempool` : T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo`;
+      b.onclick = () => { setColorMode(auto ? 'abs' : 'auto'); tools?.refresh(); $('lg-t').querySelector('button')?.focus(); };
+      t.dataset.m = sig; t.replaceChildren(T`FEE · sat/vB · `, b);
+    }
     lbar.setAttribute('aria-valuetext', T`sin filtro`); return;
   }
   const s = scene.bandStats(band.lo, band.hi);
   const range = band.lo === 0 ? `< ${fmtRate(band.hi)}` : band.hi === Infinity ? `≥ ${fmtRate(band.lo)}` : `${fmtRate(band.lo)}–${fmtRate(band.hi)}`;
   const txt = T`${nf.format(s.n)} txs`;
-  if (t.dataset.k !== range + txt) { t.dataset.k = range + txt; t.replaceChildren(el('b', 'num', range), ` sat/vB · ${txt}`); }
+  if (t.dataset.k !== range + txt) { t.dataset.k = range + txt; delete t.dataset.m; t.replaceChildren(el('b', 'num', range), ` sat/vB · ${txt}`); }
   t.title = T`${range} sat/vB: ${txt}, ${fmtVsize(s.vs)} en el mempool que ves`;
   lbar.setAttribute('aria-valuenow', Math.round((band.t0 + band.t1) * 50));
   lbar.setAttribute('aria-valuetext', `${range} sat/vB, ${txt}`);
@@ -266,7 +277,7 @@ lbar.addEventListener('keydown', ev => {
   else if ((ev.key === 'Escape' || ev.key === 'Delete' || ev.key === 'Backspace') && band) { ev.stopPropagation(); setBand(null); }
 });
 $('lg-x').onclick = () => { setBand(null); setPick(null); lbar.focus(); };
-if (colorMode === 'auto') renderBand();
+renderBand();
 
 // ---------- color: escala absoluta o adaptativa ----------
 // Absoluta (por defecto): 0,1–100 sat/vB, siempre igual; un color significa lo mismo hoy que en
@@ -327,14 +338,18 @@ function scaleTo(lo, hi, instant = false) {
 }
 // La escala adaptativa sigue al mercado: como mucho cada 5 s y nunca en plena animación de bloque.
 // Con «Absoluto» y fees bajas todo el mempool cae en un mismo tono y deja de decir nada. Si nadie ha
-// elegido modo y el 70 % de la superficie a la vista cabe en una décima del degradé (un tono), se
-// pasa a «Adaptativo» una vez, se dice, y no se guarda: «Absoluto» en Herramientas lo deja fijo.
+// elegido modo y el 70 % de la superficie cabe en una décima del degradé (un tono), el mosaico nace
+// ya en «Adaptativo»: se decide con el primer mempool que llega, antes de pintarlo, sin transición y
+// sin aviso (la leyenda lo dice, y esa palabra lo cambia). Una vez por visita y sin guardarlo: lo que
+// se ve no cambia de color solo a media sesión.
+let autoTries = 0;
 function autoColor() {
-  if (colorChosen || colorMode !== 'abs' || performance.now() < 8000 || scene.flight || holding) return;
+  if (colorChosen || colorMode !== 'abs' || holding) return;      // también mientras el bloque se monta al cargar: es un repintado, no una animación
   const rs = [];
   let total = 0;
   for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) { rs.push(e); total += e.vsize || 0; }
-  if (rs.length < 400 || !total) return;
+  if (rs.length < 400 || !total) { if (rs.length && ++autoTries > 10) { colorChosen = true; renderBand(); } return; }   // un mempool casi vacío: unos segundos de margen y se queda en absoluto
+  colorChosen = true;                                 // decidido, sea lo que sea
   rs.sort((a, b) => a.rate - b.rate);                 // por superficie (vsize), que es lo que se ve: no por número de txs
   // la ventana de una décima del degradé (un tono) que más superficie reúne
   let best = 0;
@@ -343,10 +358,7 @@ function autoColor() {
     while (feePosAbs(rs[i].rate) - feePosAbs(rs[j].rate) > 0.1) acc -= rs[j++].vsize || 0;
     if (acc > best) best = acc;
   }
-  if (best < total * 0.7) return;
-  colorChosen = true;
-  setColorMode('auto', false);
-  note(T`Color adaptativo: casi todo paga igual · Herramientas → Color`);
+  if (best < total * 0.7) renderBand(); else setColorMode('auto', false);     // la leyenda ya dice el modo
 }
 function colorTick(force = false) {
   autoColor();
@@ -369,7 +381,7 @@ function setColorMode(mode, byUser = true) {
     try { history.replaceState(history.state, '', pageUrl(q)); } catch { /* p. ej. file:// */ }
   }
   if (mode === 'abs') scaleTo(FEE_MIN, FEE_MAX);
-  else { scaleTarget = null; const m = marketScale(); if (m) { scaleAt = performance.now(); scaleTo(m[0], m[1]); } }
+  else { scaleTarget = null; const m = marketScale(); if (m) { scaleAt = performance.now(); scaleTo(m[0], m[1], !byUser); } }   // el que nace adaptado, sin transición
   if (!band) renderBand();                              // el rótulo de la leyenda dice en qué modo está
 }
 // Paleta normal o para daltonismo: cambia el degradé entero (escena, leyenda, tarjetas, vista de tx,
@@ -520,13 +532,18 @@ cfg.addEventListener('close', () => {
 // ---------- guía ----------
 const guide = $('guide');
 let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null, avisos = null, awake = null, push = null;                   // se enlazan al crear la vista de tx y el menú
+// En un teléfono, en vez de la guía, tres líneas al pie (#first): no tapan el mosaico y se van al tocarlo.
+const first = $('first'), guideOpen = () => !guide.hidden || !first.hidden;
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
-  guide.hidden = !open;
+  const card = open && innerWidth < 760;
+  guide.hidden = !open || card; first.hidden = !card;
   if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
 }
-showGuide(!kiosk && !store.get('lb.guide') && innerWidth >= 760 && !params.has('tx'), false);   // nunca a la vez que una tx
+showGuide(!kiosk && !store.get('lb.guide') && !params.has('tx'), false);   // nunca a la vez que una tx
 $('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
+$('first-ok').onclick = () => showGuide(false);
+$('scene').addEventListener('pointerdown', () => { if (!first.hidden) showGuide(false); }, { passive: true });   // el primer toque en el mosaico ya es haberla leído
 // Atajos de teclado: la lista entera, en Herramientas (y desde la guía). Solo donde hay teclado.
 const KEYS = [
   ['/', N`Buscar una tx o un bloque`], ['Ctrl K', N`Herramientas, con filtro`], ['← →', N`Bloque anterior o siguiente`],
@@ -542,13 +559,14 @@ function keysView() {
 }
 $('guide-keys').onclick = () => { showGuide(false); tools.open(); tools.show(T`Atajos de teclado`, keysView()); };
 // Modo aprender (learn.js): apagado no deja nada en el DOM; lb.learn solo existe si está encendido
-const stDt = id => $(id)?.closest('.st')?.querySelector('dt') ?? null;
+const seen = n => (n && n.offsetWidth > 1 ? n : null);      // un rótulo recogido a 1 px (cabecera de una fila, cadena sin título) no lleva «?»
+const stDt = id => seen($(id)?.closest('.st')?.querySelector('dt'));
 learn = createLearn({
   store, before: document.querySelector('main'), hidden: () => kiosk,
   anchors: {
     altura: () => stDt('s-height'), mempool: () => stDt('s-count'), vb: () => stDt('s-inflow'), proximo: () => [stDt('s-fast'), [...$('s-fast').children].reverse().find(n => n.getClientRects().length)], halving: () => stDt('s-halving'),
     cola: () => $('pool-sub'), bloque: () => $('blk-sub'), satvb: () => $('lg-t'), corte: () => $('lg-cut'),
-    estimados: () => document.querySelector('.chain .future h3'), confirmados: () => document.querySelector('.chain .past h3'),
+    estimados: () => seen(document.querySelector('.chain .future h3')), confirmados: () => seen(document.querySelector('.chain .past h3')),
   },
   onChange: on => { $('guide-learn').hidden = on; tools?.refresh(); txv?.onLearn?.(); },
 });
@@ -592,13 +610,18 @@ scene.onLayout = L => {
   t.style.top = L.pool.y + (L.vertical ? 6 : 10) + 'px';      // sobre el mosaico: no tapa el rótulo ni las cifras del mempool
   t.classList.toggle('mini', L.vertical && L.pool.h < 160);   // mosaico muy bajo (móvil pequeño): solo la altura
   const fd = $('feed'), FL = L.labels.feed;
+  fd.hidden = !FL;                                            // vertical bajo: la fila de llegadas cede su sitio al mosaico
   fd.classList.toggle('v', L.vertical);
-  Object.assign(fd.style, { left: FL.x + 'px', top: FL.y + 'px', width: FL.w + 'px' });
+  if (FL) Object.assign(fd.style, { left: FL.x + 'px', top: FL.y + 'px', width: FL.w + 'px' });
   const f = $('flow');
   f.classList.toggle('v', L.vertical);
   if (L.vertical) Object.assign(f.style, { left: L.block.x + L.block.w / 2 + 'px', top: L.pool.y + L.pool.h + 11 + 'px' });
   else Object.assign(f.style, { left: (L.pool.x + L.pool.w + L.block.x) / 2 + 'px', top: L.block.y + L.block.h / 2 + 'px' });
 };
+// Por debajo de 540 px de alto de escena (un iPhone en Safari, un SE, la app instalada en uno normal) la
+// disposición vertical se aprieta para que mande el mosaico. En modo pantalla y fondo transparente, no.
+const LOW_H = 540;
+scene.lowH = kiosk ? 0 : LOW_H;
 scene.computeRects();
 document.querySelector('main').classList.add('ready');
 // el bloque saliente se encoge hacia la primera tarjeta del historial (la cadena)
@@ -1353,7 +1376,7 @@ function blockLabel(meta, o = {}) {
     const bits = [];
     if (pool && drop < 1) { const b = el('button', 'pool', pool); b.type = 'button'; b.title = T`Resaltar sus bloques recientes`; b.setAttribute('aria-pressed', String(hlPool === pool)); b.onclick = () => setPool(pool); b.dataset.p = poolIndex(pool); bits.push(b); }
     if (n) bits.push(el('span', '', null, num = el('span', 'num', nf.format(Math.round(n * k))), n === 1 ? T` tx` : T` txs`));
-    if (meta.timestamp) { const a = el('span', 'ago', ago(meta.timestamp)); a.dataset.ts = +meta.timestamp || 0; a.title = fmtDate(meta.timestamp); bits.push(a); }
+    if (meta.timestamp) { const a = el('span', 'ago' + (latest ? ' ago-tip' : ''), ago(meta.timestamp)); a.dataset.ts = +meta.timestamp || 0; a.title = fmtDate(meta.timestamp); bits.push(a); }   // ago-tip: el último; su tiempo ya corre en la cabecera (style.css)
     if (o.loading) bits.push(el('span', 'loading', '…'));
     sub.replaceChildren(...bits.flatMap((b, i) => { b.classList.add('bit'); return i ? [el('i', 'sep', '·'), b] : [b]; }));
   };
@@ -1502,7 +1525,7 @@ function startCompare(h) {
 }
 function toggleReport(open = !report.isOpen) {
   if (!open || !viewing) { report.close(); return; }
-  if (!guide.hidden) showGuide(false);
+  if (guideOpen()) showGuide(false);
   closeTx?.(); tools?.close(false);                 // el informe, la guía, una tx y el menú: nunca a la vez
   const was = report.isOpen, from = document.activeElement;
   report.open(viewing, hlPool);
@@ -1759,7 +1782,7 @@ function renderQueue() {
     return b;
   });
   box.replaceChildren(...bars.reverse());                    // el más lejano, a la izquierda
-  const all = rest.reduce((a, p) => a + Math.max(1, Math.round(p.blockVSize / 1e6)), 0);
+  const all = Math.max(1, mem ? queueBlocks() - 3 : rest.reduce((a, p) => a + Math.max(1, Math.round(p.blockVSize / 1e6)), 0));   // el mismo número que el rótulo, menos los tres ya dibujados
   box.setAttribute('aria-label', T`Más allá de +3: ≈ ${nf.format(all)} bloques de cola, hasta ${fmtRate(rest[rest.length - 1]?.medianFee)} sat/vB`);
 }
 
@@ -1793,6 +1816,9 @@ const num = n => el('span', 'num', nf.format(n));
 // en el próximo bloque. 0 = en calma (no se muestra nada).
 const PRESS_ES = [null, [N`CON COLA`, N`Paciencia.`], [N`SATURADA`, N`Stack sats, paga fee.`], [N`EN LLAMAS`, N`Fee market en llamas.`]];
 const PRESS = new Proxy(PRESS_ES, { get: (o, k) => (o[k] ? o[k].map(tr) : o[k]) });   // en el idioma de ahora
+// Los bloques en cola: UN número para toda la página (el rótulo del mempool, la ficha de congestión, el
+// termómetro y la tira): todo lo que espera, en bloques de 1 MvB.
+function queueBlocks() { return mem ? Math.round(mem.vsize / 1e6) : 0; }
 function pressure() {
   if (!mem) return null;
   const q = mem.vsize / 1e6, cut = proj[0]?.feeRange?.[0] ?? lastFees?.fastestFee ?? 0;
@@ -1800,11 +1826,16 @@ function pressure() {
 }
 let pressLvl = 0, pressSeen = false;
 function poolLabel() {
-  const st = scene.stats, P = pressure(), nq = P ? Math.round(P.q) : 0;
+  const st = scene.stats, P = pressure(), nq = queueBlocks();
+  // Una sola línea de estado. Con cola: cuántos bloques y, si casi toda paga lo mismo, cuánto
+  // («32 bloques en cola · casi todo paga 0,1–0,15»); sin cola, lo que hay a la vista.
   const bits = [];
-  if (scene.projMode) bits.push(num(st.band), T` txs → próximo bloque`);
+  if (nq >= 2) {
+    bits.push(num(nq), T` bloques en cola`);
+    const dom = scene.projMode && hist && performance.now() - histAt < 90000 ? queueDom(st.bandVsize) : null;   // solo con el dato que ya hay: aquí no se pide nada
+    if (dom) bits.push(el('i', 'sep', '·'), T`casi todo paga ${dom.a == null ? '< ' + cutLab(dom.b) : cutLab(dom.a) + '–' + cutLab(dom.b)}`);
+  } else if (scene.projMode) bits.push(num(st.band), T` txs → próximo bloque`);
   else if (st.total) bits.push(num(st.total), T` txs vistas`);
-  if (nq >= 2) bits.push(...(bits.length ? [el('i', 'sep', '·')] : []), T`cola `, num(nq), T` bloques`);
   setKids($('pool-sub'), bits);
   const press = $('press'), lvl = P?.lvl || 0;
   press.hidden = !lvl;
@@ -1848,13 +1879,12 @@ function poolLabel() {
     $('trm').hidden = !(!scene.vertical && !slim && !clean && F.w >= 250 && H >= 320 && trend?.mini($('trm'), Math.min(300, Math.floor(F.w - 48))));
     deep.classList.toggle('one', scene.vertical && H < (qh ? 126 : 96));       // poco alto: una sola línea
     const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
-    const arrow = scene.vertical ? '↑' : '←', nb = Math.round(restVs / 1e6);
+    const arrow = scene.vertical ? '↑' : '←';
     setKids(deep.querySelector('div'), !scene.projMode
       ? [el('b', '', arrow + ' ', num(mem.count), T` txs`), el('span', '', T`el mempool entero · ${fmtVsize(mem.vsize)}`)]
       : rest < 50 || restVs < 50_000        // casi vacío: todo lo que espera cabe en el próximo bloque
       ? [el('b', '', T`✓ MEMPOOL LIMPIO`), el('span', '', T`todo cabe en el próximo bloque: fees de saldo`)]
-      : [el('b', '', arrow + ' +', num(rest), T` txs`),
-        nb < 1 ? el('span', '', slim ? T`< 1 bloque` : T`menos de 1 bloque de cola`) : el('span', '', '≈ ', num(nb), ` ${nb === 1 ? T`bloque` : T`bloques`}${slim ? '' : T` de cola`}`)]);
+      : [el('b', '', arrow + ' +', num(rest), T` txs`)]);       // cuántas no caben en pantalla; los bloques de cola los dice el rótulo, una vez
   }
   if (!show) { $('qh').hidden = true; $('trm').hidden = true; }
   const empty = !scene.pool.size;
@@ -1877,26 +1907,9 @@ function renderQh(w, skip) {
     src.histogram().then(ok => { if (!ok) histAsk = performance.now() + 275000; });   // este servidor no lo da: reintento cada 5 min
   }
   const fresh = hist && now - histAt < 90000;
-  const dom = fresh && w >= 130 ? queueDom(skip) : null;
-  const segs = fresh && !dom ? queueSegs(skip, Math.min(4, Math.floor((w - 20) / 48))) : null;
-  box.hidden = !segs && !dom;
-  box.classList.toggle('dom', !!dom);
-  if (dom) {
-    // Casi toda la cola en un mismo tramo: no hay reparto que enseñar, pero sí se dice cuál es
-    // (una barra fina con su color y, si la hay, la parte que paga más en el suyo).
-    const pct = dom.share >= 0.9995 ? '> ' + numStr(99.9) : fix(dom.share * 100, 1);
-    const range = dom.a == null ? T`menos de ${cutLab(dom.b)}` : T`entre ${cutLab(dom.a)} y ${cutLab(dom.b)}`;
-    const sig = `dom|${pct}|${range}|${fmtVsize(dom.hi?.vs || 0)}|${dom.parts.map(p => feeCss(p.mid) + Math.round(p.vs / dom.total * 200)).join()}`;
-    if (sig !== qhSig) {
-      qhSig = sig;
-      box.style.setProperty('--w', '330px');
-      const bar = el('div', 'qh-1', null, ...dom.parts.map(p => { const i = el('i'); i.style.setProperty('--g', Math.max(1, Math.round(p.vs / 1e3))); i.style.setProperty('--c', feeCss(p.mid)); if (p !== dom.main) i.className = 't'; return i; }));
-      const tail = dom.hi ? T`solo ${fmtVsize(dom.hi.vs)} paga ${cutLab(dom.b)} o más` : '';
-      box.replaceChildren(el('small', '', T`cola por fee · sat/vB`), bar, el('p', '', T`casi toda la cola (`, el('b', '', pct + '\u00a0%'), T`) paga ${range}`), tail ? el('p', 't', tail) : '');
-      box.setAttribute('aria-label', T`Cola por fee: casi toda (${pct} %) paga ${range} sat/vB` + (tail ? `; ${tail}` : ''));
-    }
-    return true;
-  }
+  // Casi toda la cola en un mismo tramo: no hay reparto que enseñar; cuál es lo dice el rótulo del mempool (poolLabel)
+  const segs = fresh && !queueDom(skip) ? queueSegs(skip, Math.min(4, Math.floor((w - 20) / 48))) : null;
+  box.hidden = !segs;
   if (!segs) return false;
   const sig = segs.map(s => `${s.lo}|${fmtVsize(s.vs)}|${feeCss(s.mid)}`).join();
   if (sig !== qhSig) {
@@ -1908,7 +1921,7 @@ function renderQh(w, skip) {
       bit.style.setProperty('--c', feeCss(s.mid));
       return col;
     }));
-    box.replaceChildren(el('small', '', T`cola por fee · sat/vB`), bar);
+    box.replaceChildren(bar);
     box.setAttribute('aria-label', T`Cola por fee: ` + segs.map((s, i) => `${i ? T`desde ` + cutLab(s.lo) : T`menos de ` + cutLab(s.hi)} sat/vB, ${fmtVsize(s.vs)}`).join('; '));
   }
   return true;
@@ -1994,7 +2007,7 @@ const txv = createTxView({
   // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor
   onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
   server: () => (demo || kLock ? null : (s => ({ ...s, pub: s.pub || s.backup }))(srv())),      // pub: ¿se consulta un servidor público? (ahora o por respaldo)
-  onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },      // la guía y una tx nunca a la vez
+  onOpen: () => { if (guideOpen()) showGuide(false); report?.close(); },      // la guía y una tx nunca a la vez
   onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
   keyboard: () => kbd,
   onImage: () => shot.open('tx'),
@@ -2426,7 +2439,7 @@ tools = createTools({
     if (/^\d{1,8}$/.test(q)) return { label: T`Ir al bloque #${nf.format(+q)}`, kbd: '↵', run: () => find(q) };
     return null;
   },
-  onOpen: () => { if (!guide.hidden) showGuide(false); report?.close(); },
+  onOpen: () => { if (guideOpen()) showGuide(false); report?.close(); },
   tab: { get: () => store.get('lb.tab'), set: v => { if (v === 'acc') store.del('lb.tab'); else store.set('lb.tab', v); } },
   groups: () => [
     { title: T`Pantalla`, tab: 'ver', items: [
@@ -2635,7 +2648,7 @@ document.querySelector('body>footer').addEventListener('click', ev => { if (kios
 let kAttT = 0, kAttEndT = 0, kAttN = 0, kAttOn = null;       // paseo: temporizadores, turno y lo que está enseñando
 function kTick() { setText(kClock, fmtHM(new Date(), true)); }
 const canHover = matchMedia('(hover: hover)');
-const kBusy = () => !kLock && (txv.isOpen || tools.isOpen || cfg.open || shot.isOpen || report.isOpen && kAttOn !== 'rep' || !guide.hidden
+const kBusy = () => !kLock && (txv.isOpen || tools.isOpen || cfg.open || shot.isOpen || report.isOpen && kAttOn !== 'rep' || guideOpen()
   || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || canHover.matches && !!document.querySelector('body>header:hover,body>footer:hover'));   // en táctil «:hover» se queda pegado al último toque
 // El pie (leyenda y cadena) sale al acercarse al borde de abajo, con el teclado, al entrar y cuando cae un bloque
 function kFoot(ms = K_IDLE) {
@@ -2691,7 +2704,7 @@ function applyKiosk() {
   if (kiosk) {
     if (kLock) {
       // nada abierto y nada señalado: bloqueada solo se mira, y siempre el presente
-      closeTx?.(); tools?.close(false); report?.close(); if (cfg.open) cfg.close('cancel'); if (!guide.hidden) showGuide(false);
+      closeTx?.(); tools?.close(false); report?.close(); if (cfg.open) cfg.close('cancel'); if (guideOpen()) showGuide(false);
       unpin(); if (viewing && chain[0] && viewing.id !== chain[0].id) showBlock(chain[0]);
       if (document.activeElement && document.activeElement !== B) document.activeElement.blur();
     } else tools?.close(false);
@@ -2701,6 +2714,7 @@ function applyKiosk() {
     clearTimeout(kioskT); $('note').hidden = true;
   }
   if (!kLock) { saveLast(); alerts?.rearm(); alerts?.feed(); }     // bloqueada no se guardaba ni se avisaba: se retoma desde la cifra de ahora
+  scene.setLow(kiosk ? 0 : LOW_H);
   dispatchEvent(new Event('resize'));                    // zoom, escena, cabecera y leyenda se ajustan como ante un cambio de tamaño
   serverLabel(); if (!$('banner').hidden && lastStatus) showBanner(lastStatus);
   poolLabel();
@@ -2775,14 +2789,14 @@ document.addEventListener('keydown', ev => {
     if (txv.isOpen) { txv.close(); return; }
     if (report.isOpen) { report.close(); return; }
     if (rp) { scene.stopReplay(); return; }
-    const some = pinned || !guide.hidden || typing || band || pickK || hlPool || tools.isOpen || scene.zoom;
-    if (scene.zoom) scene.setZoom(null); if (pinned) unpin(); if (!guide.hidden) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (pickK) setPick(null); if (hlPool) setPool(null);
+    const some = pinned || guideOpen() || typing || band || pickK || hlPool || tools.isOpen || scene.zoom;
+    if (scene.zoom) scene.setZoom(null); if (pinned) unpin(); if (guideOpen()) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (pickK) setPick(null); if (hlPool) setPool(null);
     if (!some && kiosk && !document.fullscreenElement) setKiosk(false);       // nada que cerrar: Esc sale del modo pantalla
     return;
   }
   if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.key === '/') { ev.preventDefault(); $('q').focus(); }
-  else if (ev.key === '?') showGuide(guide.hidden);
+  else if (ev.key === '?') showGuide(!guideOpen());
   else if (ev.key === 'i' && !txv.isOpen) toggleReport();
   else if (ev.key === 'k' && !tools.isOpen) setKiosk(!kiosk);
   else if (ev.key === 'p' && !tools.isOpen && !txv.isOpen) setPause(!paused);
@@ -2803,7 +2817,7 @@ document.addEventListener('keydown', ev => {
 });
 
 if (badApi) note(T`?api= no válida: usando ${hostTxt()}.`);
-// El servidor llegó solo por un enlace (?api=: ni el tuyo de ⚙, ni el por defecto, ni mempool.space).
+// El servidor llegó solo por un enlace (?api=: ni el tuyo de ⚙ ni el por defecto; mempool.space también cuenta).
 // El mempool se dibuja con él, como siempre; pero tus txs seguidas, direcciones y carteras esperan hasta
 // que lo confirmes, una vez por visita. «Ignorar» recarga sin ?api= (con tu servidor). Nada se guarda.
 function linkStrip() {

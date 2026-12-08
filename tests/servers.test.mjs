@@ -21,8 +21,8 @@ test('clasificación: por defecto, público, el guardado en ⚙ y el de un enlac
   assert.deepEqual(def, { name: 'mempool.polarzero.dev', def: true, pub: false, link: false, hold: false, own: false, backup: false });
   const pub = serverInfo({ base: PUBLIC_API, saved: PUBLIC_API });
   assert.equal(pub.pub, true); assert.equal(pub.own, false);
-  // mempool.space desde un enlace: público (con sus avisos), pero no «de un enlace» que haya que confirmar
-  assert.equal(serverInfo({ base: PUBLIC_API, asked: PUBLIC_API }).hold, false);
+  // mempool.space guardado en ⚙ y también en el enlace: es el tuyo, no hay nada que confirmar
+  assert.equal(serverInfo({ base: PUBLIC_API, asked: PUBLIC_API, saved: PUBLIC_API }).hold, false);
   // el que guardaste en ⚙: lo elegiste tú (own), aunque llegue también por ?api=
   for (const o of [{ base: MINE, saved: MINE }, { base: MINE, asked: MINE, saved: MINE }]) {
     const s = serverInfo(o);
@@ -44,6 +44,14 @@ test('el de un enlace: en espera hasta confirmarlo, y la confirmación no cambia
   // un público conocido que no es mempool.space exacto, desde un enlace: también se confirma
   const w = serverInfo({ base: 'https://www.mempool.space', asked: 'https://www.mempool.space' });
   assert.equal(w.hold, true); assert.equal(w.pub, true); assert.equal(w.own, false);
+  // mempool.space desde un enlace, si no es el guardado en ⚙: como cualquier otro (y sigue siendo público)
+  for (const saved of [null, MINE, DEFAULT_API]) {
+    const m = serverInfo({ base: PUBLIC_API, asked: PUBLIC_API, saved });
+    assert.equal(m.link, true, String(saved)); assert.equal(m.hold, true); assert.equal(m.pub, true); assert.equal(m.own, false);
+    assert.equal(pauseWhy(m), 'link');
+    const ok = serverInfo({ base: PUBLIC_API, asked: PUBLIC_API, saved, ok: true });
+    assert.equal(ok.hold, false); assert.equal(ok.pub, true); assert.equal(ok.own, false, 'confirmado sigue siendo público, no «tuyo»');
+  }
   assert.equal(fromLink({ base: DEFAULT_API, asked: DEFAULT_API, saved: MINE }), false, 'el por defecto no hay que confirmarlo');
   assert.equal(fromLink({ base: MINE, asked: null, saved: MINE }), false);
 });
@@ -87,6 +95,8 @@ test('P1: el servidor de un enlace no recibe tus txs seguidas, direcciones ni ca
   // ni lb.last con ese servidor, ni ⚙ lo ofrece para guardar sin confirmarlo
   assert.match(main, /function saveLast\(\) \{\n\s+if \(demo \|\| srv\(\)\.hold \|\|/);
   assert.match(main, /const shown = srv\(\)\.hold \? saved : base;/);
+  // sin excepción para mempool.space: la regla no lo nombra
+  assert.ok(!/PUBLIC_API/.test(read('src/servers.js').match(/export const fromLink = .*/)[0]));
   // los enlaces que se comparten siguen sin llevar ?api= salvo el de mempool.space
   assert.match(main, /else if \(base === PUBLIC_API\) q\.set\('api', base\);/);
   // Direcciones y Carteras: en pausa con su motivo, y se reanudan al confirmar

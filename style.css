@@ -435,6 +435,11 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .blockl.side .sep{display:none}
 /* pantallas bajas: txs y «hace…» en una línea, para que la etiqueta no baje más que el bloque */
 @media (max-height:700px){.blockl.side .bit{display:inline}.blockl.side .sep{display:inline}}
+/* El tiempo desde el último bloque corre en la cabecera (el reloj junto a «Altura»): ni el rótulo del bloque ni su
+   tarjeta de la cadena lo repiten. Los bloques anteriores sí dicen su edad. Donde la cabecera no lleva reloj, vuelve. */
+@media not all and (max-height:480px) and (orientation:landscape){      /* (móvil apaisado: la cabecera se queda sin reloj) */
+  html:not(.ovl) #blk-sub .ago-tip,html:not(.ovl) #blk-sub .sep:has(+.ago-tip),#history .blk.tip .ago{display:none!important}
+}
 
 .flow{position:absolute;z-index:1;display:flex;gap:1px;transform:translate(-50%,-50%);pointer-events:none}
 .flow.v{transform:translate(-50%,-50%) rotate(90deg)}
@@ -478,14 +483,10 @@ body.stale :is(.stats dd,#projected,#history){opacity:.5}
 .trm small{font:600 10.5px/1 var(--mono);letter-spacing:.06em;color:var(--mute)}
 .trm canvas{display:block;width:100%;height:56px}
 #deep>.trm p{font:500 12px var(--sans);color:var(--dim)}#deep>.trm.trm p b{font:700 12.5px var(--mono);letter-spacing:0;color:var(--fg)}#deep>.trm.trm p b.up{color:var(--or2)}#deep>.trm.trm p b.down{color:var(--cool)}
-.qh small{font:inherit;letter-spacing:.04em;color:var(--faint)}
 .qh-b{display:flex;gap:2px}
 .qh-b>div{flex:var(--g) 1 0;min-width:46px;display:flex;flex-direction:column;gap:4px;white-space:nowrap}
 .qh-b i{height:6px;border-radius:1.5px;background:var(--c);opacity:.5}
 .qh-b b{font:inherit;color:var(--dim)}
-.qh-1{display:flex;gap:2px}.qh-1 i{flex:var(--g) 1 0;min-width:3px;height:4px;border-radius:1.5px;background:var(--c);opacity:.55}.qh-1 i.t{opacity:.9}
-.qh.dom p{font:500 10.5px/1.35 var(--sans);color:var(--dim);white-space:normal;text-wrap:balance}.qh.dom p b{font:700 10.5px var(--mono);color:var(--fg)}
-.qh.dom p.t{color:var(--mute);margin-top:-2px}
 #deep.one>div:not(.qh){flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 10px;padding:2px 8px}
 #deep.one>.qh{margin-top:2px;padding-bottom:2px}
 #deep.slim>div:not(.qh){padding:0 4px}#deep.slim>div:not(.qh) b{font-size:11px;letter-spacing:0;white-space:nowrap}#deep.slim>div:not(.qh) span{font-size:10.5px;white-space:nowrap}
@@ -899,6 +900,14 @@ main:has(#toast:not([hidden])) #guide{opacity:.1}     /* cae un bloque: el aviso
 .ks dd{margin:0;font:12.5px/1.35 var(--sans);color:var(--dim)}
 #guide .x{position:absolute;right:6px;top:4px;background:none;border:0;color:var(--dim);font-size:20px;line-height:1;width:30px;height:30px;border-radius:7px}
 #guide .x:hover{color:var(--or)}
+/* Primera visita en un teléfono: tres líneas al pie, sobre la cadena. No tapan el mosaico ni lo bloquean,
+   y se van con «Entendido» o al tocar el mosaico (main.js, showGuide). */
+#first{position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:6;max-width:420px;margin:0 auto;display:flex;align-items:center;gap:12px;
+  background:var(--s6);border:1px solid var(--line2);border-top:2px solid var(--or);border-radius:12px;padding:10px 10px 10px 14px;box-shadow:0 18px 50px #000c;animation:tipIn .2s ease-out}
+#first[hidden]{display:none}
+#first p{flex:1;min-width:0;font:13px/1.4 var(--sans);color:var(--dim);text-wrap:pretty}
+#first b{display:block;color:var(--fg)}
+#first button{flex:0 0 auto;min-height:44px;padding:0 14px;border:0;border-radius:9px;background:var(--or);color:var(--onor);font:700 13px var(--sans)}
 
 /* tooltip */
 #tip{position:fixed;z-index:9;pointer-events:none;width:max-content;max-width:290px;min-width:150px;background:rgba(var(--r3),.96);border:1px solid var(--line2);
@@ -940,7 +949,12 @@ body>footer{display:flex;gap:22px;align-items:stretch;padding:8px 18px 10px;bord
 #legend-mark::after{content:attr(data-v);position:absolute;bottom:7px;left:50%;transform:translateX(calc(-50% + var(--dx,0px)));transition:transform .12s;font:700 10px var(--mono);color:#fff;
   background:#000;padding:0 3px;border-radius:3px;white-space:nowrap}
 .ticks{position:relative;height:14px;margin-top:2px;transition:opacity .18s}.ticks.sw{opacity:0}
-#lg-t .auto{color:var(--or2);font-weight:600}
+/* el modo de color es un botón: la palabra (absoluto / adaptativo) lo cambia; su zona de toque crece hacia arriba y a los lados */
+.lg-m{position:relative;background:none;border:0;padding:0;font:inherit;letter-spacing:inherit;color:var(--dim);cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.lg-m.auto{color:var(--or2);font-weight:600}
+.lg-m:hover,.lg-m:focus-visible{color:var(--or)}
+.lg-m::after{content:"";position:absolute;inset:-9px -10px -3px}
+@media (pointer:coarse){.lg-m::after{inset:-18px -16px -5px}}
 .ticks i{position:absolute;top:0;width:1px;height:3px;background:var(--line2)}
 .ticks i.maj{height:5px;background:var(--mute)}
 .ticks i span{position:absolute;top:4px;left:0;transform:translateX(-50%);font-style:normal;white-space:nowrap}
@@ -1589,7 +1603,42 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
 @keyframes qIn{from{opacity:.4;clip-path:inset(0 0 0 60%)}to{opacity:1;clip-path:inset(0)}}
 @keyframes txvUp{from{opacity:0;transform:translateY(46%)}}
 @keyframes txvDown{to{opacity:0;transform:translateY(30%)}}
-@media (max-width:475px){#st-moscow{display:none}}    /* 3 columnas: 6 cifras, 2 filas justas */
+/* Móvil: las cifras, en UNA fila. Se quedan la altura (con su reloj) y las dos fees; el ritmo de entrada, el
+   halving y los sats por $ no salen aquí (están en «Mempool en el tiempo» y «Pulso de la red»), y en un teléfono
+   tampoco el recuento del mempool (la línea de estado ya dice cuánta cola hay). En modo pantalla, como siempre. */
+@media (max-width:760px){
+  body:not(.kiosk) .stats :is(.p3,#st-halving,#st-moscow){display:none}
+  .tpl{display:none}      /* «↻ +N −M»: sin tooltip en táctil no se explica; el mosaico ya enseña el cambio */
+}
+@media (max-width:520px){body:not(.kiosk) .stats #st-mem{display:none}}
+@media (max-width:475px){#st-moscow{display:none}}
+/* Teléfono bajo de pie (iPhone en Safari, SE, 320×568): manda el mosaico. La cabecera, en una sola fila: logo,
+   altura y fee del próximo bloque, lupa y menú (Servidores sigue en el menú, en Ajustes); la cadena, sin título
+   y con tarjetas pequeñas. La escena hace su parte (scene.js, low). */
+@media (max-width:520px) and (max-height:700px) and (orientation:portrait){
+  body:not(.kiosk)>header{flex-wrap:nowrap;gap:9px;padding-top:4px;padding-bottom:4px}
+  body:not(.kiosk) :is(.name,#settings){display:none}
+  body:not(.kiosk) .stats{order:0;flex:1 1 0;display:flex;gap:12px;border:0;padding:0;overflow-x:clip;overflow-y:visible}      /* (visible en vertical: la tilde de «PRÓXIMO») */
+  body:not(.kiosk) .stats .st:not(#st-height):not(:has(#s-fast)){display:none}
+  body:not(.kiosk) .stats .st dd{flex-wrap:nowrap}
+  body:not(.kiosk) .tools{flex:0 0 auto}
+  body:not(.kiosk) #search:focus-within{top:4px}
+  body:not(.kiosk) .brand:has(#demo-badge:not([hidden])) :is(.logo,.dot){display:none}
+  body:not(.kiosk)>footer .chain{padding-top:2px;padding-bottom:max(5px,env(safe-area-inset-bottom))}
+  body:not(.kiosk) .chain .seg h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body:not(.kiosk) .chain .row{min-height:0;padding-top:3px;padding-bottom:3px}
+  body:not(.kiosk) .chain .blk{padding:4px 9px 4px 4px;gap:8px}
+  body:not(.kiosk) .chain .blk canvas{width:32px;height:32px}
+  body:not(.kiosk) .chain .blk:not(.tip) .fl{display:none}      /* dos líneas por tarjeta: la altura y hace cuánto (la última, cuánto se llenó) */
+}
+@media (max-width:374px) and (max-height:700px) and (orientation:portrait){      /* 360 px: los rótulos, más apretados */
+  body:not(.kiosk)>header{gap:7px}body:not(.kiosk) .stats{gap:8px}body:not(.kiosk) .stats dt{letter-spacing:.02em}
+}
+@media (max-width:340px) and (max-height:700px) and (orientation:portrait){      /* 320 px: sin rótulos ni unidad, las dos cifras */
+  body:not(.kiosk) .stats{gap:9px}
+  body:not(.kiosk) .stats dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body:not(.kiosk) .stats #s-fast u{display:none}
+}
 @media (max-width:380px){
   .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px}
   .st dd{font-size:13px}.st.hero dd{font-size:15px}.st dd u{font-size:10px}.st dd small{font-size:9.5px}
@@ -1748,7 +1797,7 @@ html.light main::after{content:"";position:absolute;inset:0;z-index:1;pointer-ev
 html.hc{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
 html.hc :focus-visible{outline-width:3px}
 html.hc :is(#cfg-ver,.tl-b){color:var(--mute)}
-html.hc :is(dialog,.txv,.tlp,.rep,.rec,#note,#toast,#tip,#guide,.q-rec,.q-act){border-color:var(--fg);border-width:2px}html.hc dialog{border-top-color:var(--or)}
+html.hc :is(dialog,.txv,.tlp,.rep,.rec,#note,#toast,#tip,#guide,#first,.q-rec,.q-act){border-color:var(--fg);border-width:2px}html.hc dialog{border-top-color:var(--or)}
 html.hc :is(.watch,body>header,body>footer){border-color:var(--line2)}
 html.hc .txv-b{-webkit-mask-image:none;mask-image:none}
 html.hc ::placeholder{color:var(--dim);opacity:1}
@@ -1763,8 +1812,8 @@ html.hc.light main{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
    muestras de color de fee (leyenda, cuadrados, barras) no se tocan. */
 @media (forced-colors:active){
   main{forced-color-adjust:none;background:#050505}
-  .txv,.tlp,.rep,.rec,#note,#toast,#tip,#guide,#banner{forced-color-adjust:auto;background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none}
-  .logo,.fdot,.dot,.feed li i,.qh-b i,.qh-1 i,.qb,.chip,#legend-bar,.g-col,.lbar,.tx-sq,.tx-ghost,.ll-run,.mq,.feebar,.mo-tx,.fam-q,.wi input[type=range],.w-r,.fw-rail,.blk canvas,.rec-d{forced-color-adjust:none}
+  .txv,.tlp,.rep,.rec,#note,#toast,#tip,#guide,#first,#banner{forced-color-adjust:auto;background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none}
+  .logo,.fdot,.dot,.feed li i,.qh-b i,.qb,.chip,#legend-bar,.g-col,.lbar,.tx-sq,.tx-ghost,.ll-run,.mq,.feebar,.mo-tx,.fam-q,.wi input[type=range],.w-r,.fw-rail,.blk canvas,.rec-d{forced-color-adjust:none}
   .blk .hm{background:Highlight;box-shadow:none}
   .thermo::before{background:GrayText}.thermo i{background:Highlight;box-shadow:none}.thermo b{background:CanvasText}
   .txv-b{-webkit-mask-image:none;mask-image:none}
@@ -1812,7 +1861,7 @@ body.kiosk #toast .k{font-size:12px}body.kiosk #toast .m{font-size:52px}body.kio
 @media (max-width:760px){body.kiosk #kclock{display:none}body.kiosk:not(.klock) #kexit b{display:none}body.kiosk:not(.klock) #kexit{padding:0;width:30px;margin-left:6px}body.kiosk header .tools{margin-left:6px;flex:0 0 auto}
   body.kiosk #toast .m{font-size:38px}body.kiosk #toast .s{font-size:12px}}
 /* bloqueada: nada que pulsar salvo salir */
-body.klock .tools,body.klock #guide,body.klock .rep,body.klock .blockl .nav,body.klock #blk-rep,body.klock #blk-img,body.klock #back,body.klock #banner .acts{display:none!important}
+body.klock .tools,body.klock #guide,body.klock #first,body.klock .rep,body.klock .blockl .nav,body.klock #blk-rep,body.klock #blk-img,body.klock #back,body.klock #banner .acts{display:none!important}
 body.klock header,body.klock main,body.klock footer{pointer-events:none}
 body.klock header *,body.klock main *,body.klock footer *{pointer-events:none!important}
 body.klock :is(#kexit,#kfull){pointer-events:auto!important}
@@ -1840,7 +1889,7 @@ body.pip.boom{animation:pipBoom 1.6s ease-out}
 
 /* ?overlay=1 · solo la escena, sobre fondo transparente (OBS, proyector, fondo de pantalla) */
 html.ovl,html.ovl body,html.ovl main{background:none!important}
-html.ovl body>header,html.ovl body>footer,html.ovl :is(#feed,#flow,#thermo,#note,#tip,#banner,#rec,#pz,#rp,#zm,#txv,#rep,#guide,#kexit,#kfull,#kclock,.skip,.follow,.learn,.pulse){display:none!important}
+html.ovl body>header,html.ovl body>footer,html.ovl :is(#feed,#flow,#thermo,#note,#tip,#banner,#rec,#pz,#rp,#zm,#txv,#rep,#guide,#first,#kexit,#kfull,#kclock,.skip,.follow,.learn,.pulse){display:none!important}
 html.ovl .off,html.ovl .watch{display:none!important}
 html.ovl,html.ovl *{cursor:default!important}
 html.ovl main,html.ovl main *{pointer-events:none!important}
