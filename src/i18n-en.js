@@ -2165,7 +2165,7 @@ export default {
   'La entrada {} sale igual en {} ({}): esa parte se lee aparte, como un simple traspaso.': 'Input {0} comes out unchanged as {1} ({2}): that part reads on its own, as a plain transfer.',
   'La entrada {} vale justo lo que {} juntas ({}): esa parte se lee aparte, como un traspaso.': 'Input {0} is worth exactly {1} together ({2}): that part reads on its own, as a transfer.',
   'Las entradas {} suman justo lo que {} ({}): esa parte se lee aparte, como un traspaso.': 'Inputs {0} add up to exactly {1} ({2}): that part reads on its own, as a transfer.',
-  'Gasta un script poscuántico experimental (PQSB): casi nadie lo usa, así que la tx se reconoce a simple vista.': 'It spends an experimental post-quantum script (PQSB): almost nobody uses it, so the tx is recognisable at a glance.',
+  'Gasta un script poscuántico experimental (PQSB): casi nadie lo usa, así que la tx se reconoce a simple vista. La nota mide privacidad, no seguridad cuántica.': 'It spends an experimental post-quantum script (PQSB): almost nobody uses it, so the tx is recognisable at a glance. The grade measures privacy, not quantum safety.',
   'Forma de Stonewall: no se sabe cuál de las dos salidas de {} es el pago, y pudo hacerse entre dos carteras.': 'Stonewall shape: you cannot tell which of the two outputs of {0} is the payment, and it may have been made between two wallets.',
   'Puede ser un PayJoin: si lo es, las entradas son de dos personas y el pago no es lo que parece.': 'It may be a PayJoin: if so, the inputs belong to two people and the payment is not what it seems.',
   'Si cada entrada viniera de una dirección distinta': 'If each input came from a different address',

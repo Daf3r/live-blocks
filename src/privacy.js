@@ -284,7 +284,7 @@ export function analyze(tx, { spends = null, uses = null } = {}) {
 
   // --- firma poscuántica experimental (PQSB): un script que casi nadie usa marca la tx
   const pqs = all(ins).filter(k => ins[k].pq);
-  if (pqs.length) add('pqsb', 'baja', 5, T`Gasta un script poscuántico experimental (PQSB): casi nadie lo usa, así que la tx se reconoce a simple vista.`, null, pqs);
+  if (pqs.length) add('pqsb', 'baja', 5, T`Gasta un script poscuántico experimental (PQSB): casi nadie lo usa, así que la tx se reconoce a simple vista. La nota mide privacidad, no seguridad cuántica.`, null, pqs);
 
   // --- datos y polvo
   if (tx.vout.some(o => o.type === 'op_return')) add('opreturn', 'baja', 5, T`Lleva un OP_RETURN: datos públicos que pueden señalar un servicio.`, null, [], all(tx.vout).filter(k => tx.vout[k].type === 'op_return'));

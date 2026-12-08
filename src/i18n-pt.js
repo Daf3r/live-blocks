@@ -1990,7 +1990,7 @@ export default {
   'La entrada {} sale igual en {} ({}): esa parte se lee aparte, como un simple traspaso.': 'A entrada {0} sai igual em {1} ({2}): essa parte se lê à parte, como uma simples transferência.',
   'La entrada {} vale justo lo que {} juntas ({}): esa parte se lee aparte, como un traspaso.': 'A entrada {0} vale exatamente o mesmo que {1} juntas ({2}): essa parte se lê à parte, como uma transferência.',
   'Las entradas {} suman justo lo que {} ({}): esa parte se lee aparte, como un traspaso.': 'As entradas {0} somam exatamente o mesmo que {1} ({2}): essa parte se lê à parte, como uma transferência.',
-  'Gasta un script poscuántico experimental (PQSB): casi nadie lo usa, así que la tx se reconoce a simple vista.': 'Gasta um script pós-quântico experimental (PQSB): quase ninguém o usa, então a tx é reconhecida à primeira vista.',
+  'Gasta un script poscuántico experimental (PQSB): casi nadie lo usa, así que la tx se reconoce a simple vista. La nota mide privacidad, no seguridad cuántica.': 'Gasta um script pós-quântico experimental (PQSB): quase ninguém o usa, então a tx é reconhecida à primeira vista. A nota mede privacidade, não segurança quântica.',
   'Forma de Stonewall: no se sabe cuál de las dos salidas de {} es el pago, y pudo hacerse entre dos carteras.': 'Forma de Stonewall: não se sabe qual das duas saídas de {0} é o pagamento, e pode ter sido feita entre duas carteiras.',
   'Puede ser un PayJoin: si lo es, las entradas son de dos personas y el pago no es lo que parece.': 'Pode ser um PayJoin: se for, as entradas são de duas pessoas e o pagamento não é o que parece.',
   'Si cada entrada viniera de una dirección distinta': 'Se cada entrada viesse de um endereço diferente',
