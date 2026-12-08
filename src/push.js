@@ -23,7 +23,7 @@ export const RELAY = 'https://push.polarzero.dev';     // el relé oficial (rela
 // ofrecen (no hay relé con el que hablar).
 export const RELAY_KEYS = ['BBcuNkD5-RE50o4jc_nI7ggb_dSuVXSY4krh-hFP3HLR_CRq22WdW_r6f-eZTt0VX62VgIllhCsq2iB9T-89_z0'];
 export const RELAY_VIA = 'Cloudflare';                  // quién está delante del relé oficial ('' si nadie)
-const KEY = 'lb.push', OWN = 'lb.relay', AUTO = 'lb.pauto', TXID = /^[0-9a-f]{64}$/, SECRET = /^[A-Za-z0-9_-]{43}$/, MAX = 20, WAIT = 8000, TTL = 72 * 3600e3;
+const KEY = 'lb.push', OWN = 'lb.relay', AUTO = 'lb.pauto', OK = 'lb.pok', TXID = /^[0-9a-f]{64}$/, SECRET = /^[A-Za-z0-9_-]{43}$/, MAX = 20, WAIT = 8000, TTL = 72 * 3600e3;
 const ORIGIN = /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$|^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 export const hostOf = r => String(r).replace(/^https?:\/\//, '').replace(/\/.*$/, '');
 export { showFp };
@@ -328,7 +328,7 @@ export function createPush({ store, demo, locked, onChange }) {
       if (saved.relay === c.url) { const r = await sealed(c, { op: 'wipe', s: saved.secret }, wait); ok = r.ok; } else ok = false;
     }
     await dropBrowserSub();
-    saved = null; persist(); last.clear(); store.del(AUTO); changed();
+    saved = null; persist(); last.clear(); store.del(AUTO); store.del(OK); changed();
     return { ok };
   }
 
@@ -351,6 +351,9 @@ export function createPush({ store, demo, locked, onChange }) {
     // seguridad). Solo se enciende tras el consentimiento de la primera vez; «Borrar todo» lo apaga.
     get auto() { return can && ready() && store.get(AUTO) === '1'; },
     setAuto(on) { if (on && can && ready()) store.set(AUTO, '1'); else store.del(AUTO); changed(); },
+    // ya activaste un aviso en este dispositivo: la 🔔 activa a la primera, sin repetir qué sale (solo de este
+    // navegador; «Borrar todo» y cambiar de relé lo olvidan)
+    get consented() { return can && ready() && store.get(OK) === '1'; },
     get active() { return !!saved; },
     get count() { return saved?.txs.length || 0; },
     get fp() { return saved?.e.slice(0, 8) || ''; },
@@ -373,7 +376,7 @@ export function createPush({ store, demo, locked, onChange }) {
       let r;
       try { r = await enable(txid); } catch { r = { ok: false, why: 'bad' }; }
       busy.delete(txid); stage.delete(txid);
-      if (r.ok) last.delete(txid); else last.set(txid, r);
+      if (r.ok) { last.delete(txid); store.set(OK, '1'); } else last.set(txid, r);   // OK: ya aceptaste una vez qué sale
       changed();
       return r;
     },

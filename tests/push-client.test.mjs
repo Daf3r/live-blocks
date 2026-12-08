@@ -399,3 +399,16 @@ test('tu propio relé desde Preferencias: comprueba la huella antes de guardarlo
   assert.equal(env.relay.stats().subs, 0, 'al cambiar de relé, lo del anterior se borra');
   assert.equal(push.active, false);
 });
+
+test('«consented»: tras activar un aviso, la 🔔 activa a la primera; se olvida con «Borrar todo» y en la demo no existe', async t => {
+  const env = await setup(t), { push, store } = env;
+  assert.equal(push.consented, false, 'al principio no');
+  const a = env.tx();
+  assert.deepEqual(await push.on(a), { ok: true });
+  assert.equal(push.consented, true); assert.equal(store.get('lb.pok'), '1');
+  assert.deepEqual(await push.off(a), { ok: true });
+  assert.equal(push.consented, true, 'aunque no quede ningún aviso activo');
+  assert.deepEqual(await push.wipe(), { ok: true });
+  assert.equal(push.consented, false); assert.equal(store.get('lb.pok'), null);
+  assert.equal(P.createPush({ store: memStore({ 'lb.pok': '1' }), demo: true }).consented, false, 'en la demo, nunca');
+});

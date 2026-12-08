@@ -95,7 +95,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
   async function pushToggle(id, c) {
     if (push.busy(id)) return;
     if (push.has(id)) { await push.off(id); return; }
-    if (!push.active) { consent(id, c); return; }               // primera vez en este dispositivo: antes, qué sale
+    if (!push.active && !push.consented) { consent(id, c); return; }               // primera vez en este dispositivo: antes, qué sale
     await push.on(id);
   }
   // Antes de la primera activación en este dispositivo: qué sale, a dónde, quién lo ve y cuánto dura

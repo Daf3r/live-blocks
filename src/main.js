@@ -1981,6 +1981,8 @@ const txv = createTxView({
   // En iPhone/iPad sin instalar (o con un iOS viejo) también: la tarjeta dice qué hacer.
   bell: { state: id => (push && !demo && (push.supported || push.installFirst || push.iosOld) ? { on: push.has(id) } : null),
     card: (id, o) => (push && !demo ? createPushCard({ push, id, ...o }) : null), open: id => follow?.open(id),
+    // la 🔔 ya aceptada una vez: activa a la primera (con este clic, el permiso incluido); false si hay que enseñar la tarjeta
+    quick: id => { if (!push?.supported || !push.consented || push.has(id) || push.busy(id)) return false; push.on(id).then(r => note(r.ok ? T`🔔 Te avisaremos aunque cierres la app` : push.whyText(r), r.ok ? 3500 : 8000)); return true; },
     followed: id => { if (!push?.supported || !push.auto) return; push.on(id).then(r => note(r.ok ? T`🔔 Te avisaremos aunque cierres la app` : push.whyText(r), r.ok ? 3500 : 8000)); } },
   // a quién se le preguntaría en «Mirar más allá»: su nombre, si lo eligió quien mira, y si ahora responde el respaldo
   locked: () => kLock,

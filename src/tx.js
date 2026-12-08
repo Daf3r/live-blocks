@@ -891,7 +891,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     head();
     if (r === 'on') cur.pc?.reveal(false);                   // la tarjeta del aviso, a la vista (sin quitarle el foco a «Seguir»)
   }
-  bellBtn.onclick = () => { if (cur?.pc) cur.pc.reveal(true); else if (cur) bell?.open?.(cur.txid); };
+  bellBtn.onclick = () => { if (cur && bell?.quick?.(cur.txid)) { cur.pc?.reveal(false); return; } if (cur?.pc) cur.pc.reveal(true); else if (cur) bell?.open?.(cur.txid); };
   idEl.onclick = () => {                            // el txid, abreviado o entero
     const full = idEl.getAttribute('aria-expanded') !== 'true';
     idEl.setAttribute('aria-expanded', String(full));

@@ -126,7 +126,7 @@ export function createPushCard({ push, id, copy, onHide }) {
         : mode === 'on' ? onText(push, id) : '');
     desc.hidden = !desc.textContent;
     steps.hidden = mode !== 'install';
-    consent.hidden = mode !== 'off' && mode !== 'busy';
+    consent.hidden = (mode !== 'off' && mode !== 'busy') || push.consented;      // ya aceptado una vez: solo el botón
     all.root.hidden = consent.hidden || push.auto;
     all.box.disabled = mode === 'busy';
     b1.hidden = mode === 'old'; b2.hidden = mode === 'busy';
