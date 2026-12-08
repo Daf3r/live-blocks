@@ -1081,6 +1081,17 @@ Antes de desplegar tu propia copia:
 - `relay/` – el servidor de avisos (Node 18+, sin dependencias), su unidad systemd, el bloque de Caddy
   y la guía de despliegue ([relay/README.md](relay/README.md)). No se publica con el sitio
 
+## Créditos y fuentes
+
+El panel «Privacidad» y la detección de tipos de tx se apoyan en trabajo ajeno. Aquí queda dicho, aunque la licencia no lo exija:
+
+- **[am-i.exposed](https://am-i.exposed/)** (MIT): se miró solo como guía de qué formas y heurísticas existen y cómo se explican. No se copió su código, ni sus textos, ni su puntuación: los pesos, los umbrales (80 y 50) y las reglas de este proyecto son propios, y están calibrados y documentados en [docs/analisis-de-cadena.md](docs/analisis-de-cadena.md). Una nota que suma y resta puntos es un enfoque corriente en este tipo de herramientas.
+- **LaurentMT / OXT** (entropía de Boltzmann y análisis de importes) y **Samourai/Ashigaru** (Stonewall, Stonewall x2, Stowaway), de cuyas descripciones públicas salen esas formas.
+- **Espresso Systems** ([PQSB](https://github.com/EspressoSystems/PQSB)), para reconocer sus firmas poscuánticas experimentales.
+- **mempool.space** (API y datos) y el resto de fuentes de [docs/analisis-de-cadena.md](docs/analisis-de-cadena.md#10-fuentes).
+
+Si crees que falta alguien, o que algo se parece demasiado a tu trabajo, abre un issue y se corrige.
+
 ## Licencia
 
 [MIT](LICENSE). Úsalo, cámbialo y compártelo; solo conserva el aviso de copyright.
