@@ -28,7 +28,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     // vacío: qué es esto, cómo se empieza y un botón que te lleva al buscador
     u.go = btn('fw-a fw-go', T`Buscar una tx`); u.go.onclick = () => search();
     u.empty = el('div', 'fw-empty', null, el('b', '', T`Aún no sigues ninguna transacción`),
-      el('p', '', T`Abre una tx y pulsa «☆ Seguir»: aquí verás por dónde va en la cola, cuánto le falta y cuándo se confirma. La lista se queda en este navegador.`), u.go);
+      el('p', '', T`Abre una tx y pulsa «☆ Seguir». La lista no sale de este navegador.`), u.go);
     u.csv = btn('fw-a', T`Exportar CSV`); u.done = btn('fw-a', T`Quitar confirmadas`); u.wipe = btn('fw-a', T`Vaciar`);
     u.acts = el('div', 'fw-acts', null, u.csv, u.done, u.wipe);
     u.csv.onclick = () => { save(`live-blocks-seguidas-${new Date().toISOString().slice(0, 10)}.csv`, watchCsv(watch.list.map(w => ({ ...w, gone: w.st === 'gone' }))), 'text/csv'); say(T`CSV guardado en tu equipo ✓`); };
@@ -47,7 +47,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     u.nfh = el('p', 'fw-nfh');
     // iPhone/iPad en Safari: el aviso con la app cerrada existe, pero solo con la app instalada
     u.pih = el('p', 'fw-nfh', T`Para que te llegue con la app cerrada: en iPhone y iPad añade la app a la pantalla de inicio (Compartir → Añadir a pantalla de inicio; iOS 16.4 o posterior), ábrela desde ahí y actívalo en cada tx.`);
-    u.try = btn('fw-a', T`Probar sonido y avisos…`); u.try.onclick = () => check?.();
+    u.try = btn('fw-a', T`Sonido y avisos`); u.try.onclick = () => check?.();
     u.acts.prepend(u.try);
     u.root.append(u.top, u.empty, u.list, u.nf, u.nfh, u.pih, u.acts);
     return u;
@@ -83,7 +83,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
       c.pb.setAttribute('aria-pressed', 'false');
       c.pb.onclick = () => pushToggle(id, c);
       c.pst = el('p', 'fw-pst'); c.pst.setAttribute('role', 'status'); c.pst.setAttribute('aria-live', 'polite');
-      c.pt = btn('fw-a fw-pt', T`Enviarme un aviso de prueba`); c.pt.hidden = true;
+      c.pt = btn('fw-a fw-pt', T`Aviso de prueba`); c.pt.hidden = true;
       c.ptn = el('p', 'fw-pst'); c.ptn.setAttribute('role', 'status'); c.ptn.setAttribute('aria-live', 'polite'); c.ptn.hidden = true;
       c.pr = pingRunner(push, (t, k) => { set(c.ptn, t); c.ptn.dataset.k = k; c.ptn.hidden = !t; });
       c.pt.onclick = () => { if (!push.busy(id)) c.pr.run(); };
@@ -104,7 +104,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, ch
     if (c.pc) { c.pc.querySelector('button')?.focus(); return; }
     const ok = btn('fw-a fw-go', T`Activar el aviso`), no = btn('fw-a', T`Cancelar`), all = alwaysBox();
     all.root.hidden = push.auto;
-    c.pc = el('div', 'fw-pc', null, el('b', '', T`Antes de activarlo`), ...consentBits(push), all.root, el('div', 'fw-acts', null, ok, no));
+    c.pc = el('div', 'fw-pc', null, ...consentBits(push), all.root, el('div', 'fw-acts', null, ok, no));
     c.pc.setAttribute('role', 'group'); c.pc.setAttribute('aria-label', T`Qué sale al activar el aviso con la app cerrada`);
     c.pb.setAttribute('aria-expanded', 'true');
     const close = () => { c.pc?.remove(); c.pc = null; c.pb.setAttribute('aria-expanded', 'false'); };

@@ -906,7 +906,8 @@ function prefsView() {
     it.options.forEach((o, k) => { const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on)); b.dataset.k = n + '-' + k; if (o.lang) b.lang = o.lang;
       b.onclick = async () => { await o.run(); draw(); box.querySelector(`[data-k="${n}-${k}"]`)?.focus(); }; seg.append(b); });
     row.append(el('span', 'tl-l', it.label), seg);
-    return [row, el('p', 'pf-n', it.options[1].title + '.')];
+    const why = it.options.find(o => o.title)?.title;             // solo lo que el nombre no dice ya
+    return why ? [row, el('p', 'pf-n', why + '.')] : [row];
   }), ...[el('div', 'fw-acts', null, diag, inst), own].filter(Boolean));
   draw();
   return box;
@@ -922,21 +923,21 @@ async function setLanguage(l) {
 const prefItems = () => [
   { label: T`Idioma`, options: [
     { label: 'Español', lang: 'es', on: getLang() === 'es', run: () => setLanguage('es') },
-    { label: 'English', lang: 'en', on: getLang() === 'en', run: () => setLanguage('en'), title: T`Por defecto, el idioma de tu navegador. Cambia al momento, sin recargar` },
+    { label: 'English', lang: 'en', on: getLang() === 'en', run: () => setLanguage('en') },
     { label: 'Português', lang: 'pt', on: getLang() === 'pt', run: () => setLanguage('pt') },
     { label: 'Français', lang: 'fr', on: getLang() === 'fr', run: () => setLanguage('fr') }] },
   { label: T`Ahorro de energía`, options: [
     { label: T`No`, on: !eco, run: () => setEco(false) },
-    { label: T`Sí`, on: eco, run: () => setEco(true), title: T`La escena a 30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '') }] },
+    { label: T`Sí`, on: eco, run: () => setEco(true), title: T`30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '') }] },
   { label: T`Hora`, options: [
     { label: T`Local`, on: !isUtc(), run: () => setZone(false) },
-    { label: 'UTC', on: isUtc(), run: () => setZone(true), title: T`Fechas y horas en UTC. Las imágenes para compartir van siempre en UTC` }] },
+    { label: 'UTC', on: isUtc(), run: () => setZone(true), title: T`Las imágenes para compartir van siempre en UTC` }] },
   { label: T`Contraste`, options: [
     { label: T`Normal`, on: !hc, run: () => setHc(false) },
-    { label: T`Alto`, on: hc, run: () => setHc(true), title: T`Textos y bordes más marcados y cada tx con su contorno` }] },
+    { label: T`Alto`, on: hc, run: () => setHc(true), title: T`Bordes más marcados y cada tx con su contorno` }] },
   { label: T`Cámara`, options: [
     { label: T`Quieta`, on: !cine, run: () => setCine(false) },
-    { label: T`Se acerca`, on: cine, run: () => setCine(true), title: T`Al sellarse un bloque nuevo, la escena se acerca a él un momento y vuelve. No actúa con «reducir movimiento» ni en modo pantalla` }] },
+    { label: T`Se acerca`, on: cine, run: () => setCine(true), title: T`Con cada bloque nuevo, la escena se acerca un momento. No con «reducir movimiento» ni en modo pantalla` }] },
 ];
 let comets = store.get('lb.comets') !== '0';
 const syncComets = () => { scene.comets = comets && !demo && !kLock && !eco; };
@@ -2444,7 +2445,7 @@ tools = createTools({
         { label: T`Sí`, on: learn.on, run: () => learn.set(true), title: T`Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica` }] },
       { label: T`Glosario`, note: T`${learn.count} términos`, keep: true, run: () => tools.show(T`Glosario`, learn.glossary()) }] },
     !kLock && { title: T`En vivo`, tab: 'acc', items: [
-      { label: paused ? T`Volver a lo vivo` : T`Pausar la escena`, note: paused ? T`en pausa` : T`para mirar con calma`, kbd: 'p', run: () => setPause(!paused) }] },
+      { label: paused ? T`Volver a lo vivo` : T`Pausar la escena`, note: paused ? T`en pausa` : '', kbd: 'p', run: () => setPause(!paused) }] },
     { title: T`Bloque`, tab: 'acc', items: [
       { label: T`Informe`, note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report' } },
       { label: T`Comparar con otro bloque`, off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: T`Comparar` } }] },

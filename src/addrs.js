@@ -76,15 +76,17 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     row.setAttribute('role', 'group'); row.setAttribute('aria-label', T`Carteras (xpub), en pruebas`);
     st.setAttribute('role', 'status');
     let sure = 0;
+    // a la vista: qué es, que la clave no sale y qué verá el servidor; el coste entero y el resto, a un toque
+    const more = el('details', 'av-pd xf-m', null, el('summary', '', T`Qué pide y quién lo ve`),
+      el('p', '', T`Lo que cuesta: cada cartera hace al empezar al menos ${XP.scan} consultas a tu servidor (una por dirección, de una en una: unos ${XP.min} min) y luego unas ${XP.idle} por minuto mientras la app está abierta. Entre todas, nunca más de ${XP.rate} por minuto.`),
+      el('p', '', T`Quien opera el servidor ve las direcciones que se consultan, y que van juntas: puede unirlas como de una misma persona. Con tu propio nodo no lo ve nadie más. Al respaldo y al servidor de avisos no se les pregunta nunca.`));
     v.append(el('p', 'xf-tag', T`En pruebas`),
-      el('p', 'xf-p', T`Pega en «Direcciones» una clave pública extendida (xpub, ypub o zpub) o un descriptor y sigue toda la cartera: su saldo y sus pagos, mientras la app esté abierta. Las direcciones se calculan aquí, en tu navegador: la clave nunca sale de él.`),
-      el('p', 'xf-p', T`Lo que cuesta: cada cartera hace al empezar al menos ${XP.scan} consultas a tu servidor (una por dirección, de una en una: unos ${XP.min} min) y luego unas ${XP.idle} por minuto mientras la app está abierta. Entre todas, nunca más de ${XP.rate} por minuto.`),
-      el('p', 'xf-p', T`Quien opera el servidor ve las direcciones que se consultan, y que van juntas: puede unirlas como de una misma persona. Con tu propio nodo no lo ve nadie más. Al respaldo y al servidor de avisos no se les pregunta nunca.`),
-      row, st, el('div', 'fw-acts', null, go));
+      el('p', 'xf-p', T`Sigue una cartera entera pegando su xpub o un descriptor en «Direcciones». La clave no sale de este navegador; tu servidor verá sus direcciones, juntas.`),
+      row, st, el('div', 'fw-acts', null, go), more);
     const paintF = (msg = '') => {
       const on = flagOn();
       no.setAttribute('aria-pressed', String(!on)); si.setAttribute('aria-pressed', String(on));
-      set(st, msg || (on ? T`Encendido. Nada se pide hasta que pegues una clave y confirmes la búsqueda.` : T`Apagado: la caja de «Direcciones» no acepta claves, no se carga nada de esto y no se pide nada.`));
+      set(st, msg || (on ? T`Encendido: nada se pide hasta que pegues una clave y lo confirmes.` : T`Apagado: no se carga ni se pide nada.`));
       go.hidden = !on;
     };
     si.onclick = () => { sure = 0; paintF(setFlag(true) ? '' : T`No se puede guardar el ajuste en este navegador.`); };
@@ -255,8 +257,8 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     u.stop = el('p', 'ad-stop'); u.stop.setAttribute('role', 'status');
     u.resume = el('div', 'ad-ask');
     u.empty = el('div', 'fw-empty', null, el('b', '', T`Aún no sigues ninguna dirección`),
-      el('p', '', T`Pega una dirección tuya, o una a la que esperas un pago, y ponle un nombre. Mientras la app esté abierta, te avisa cuando llegue o salga un pago y cuando se confirme.`),
-      u.emptyX = el('p', '', T`Con «Carteras (xpub)» encendido (en pruebas), también una xpub, ypub, zpub o un descriptor: se sigue la cartera entera.`));
+      el('p', '', T`Pega una dirección y te aviso de sus pagos mientras la app esté abierta.`),
+      u.emptyX = el('p', '', T`También una xpub o un descriptor: la cartera entera (en pruebas).`));
     u.list = el('div', 'fw-list ad-list'); u.list.setAttribute('role', 'list'); u.list.setAttribute('aria-label', T`Direcciones que sigues`);
     u.wal = el('div', 'fw-list wl-list'); u.wal.hidden = true;                // las carteras (wallets.js, si está encendido)
     if (wl) wl.mount(u.wal, () => u.addr.focus());
@@ -265,7 +267,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     Object.assign(u.addr, { type: 'text', autocomplete: 'off', spellcheck: false, placeholder: T`bc1q…, bc1p…, 1… o 3…`, enterKeyHint: 'next' });
     u.addr.setAttribute('autocapitalize', 'off'); u.addr.setAttribute('autocorrect', 'off'); u.addr.id = 'ad-in';
     u.name = el('input', 'fw-n');
-    Object.assign(u.name, { type: 'text', autocomplete: 'off', spellcheck: false, maxLength: NAME_MAX, placeholder: T`p. ej. Mi cartera`, enterKeyHint: 'done' });
+    Object.assign(u.name, { type: 'text', autocomplete: 'off', spellcheck: false, maxLength: NAME_MAX, placeholder: T`Nombre (opcional)`, enterKeyHint: 'done' });
     u.name.id = 'ad-nm';
     u.go = btn('fw-a fw-go', T`Añadir`);
     u.err = el('p', 'ad-err'); u.err.id = 'ad-err'; u.err.setAttribute('role', 'alert'); u.err.hidden = true;
@@ -276,14 +278,14 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     u.priv = el('p', 'ad-priv');
     // una clave o un descriptor con «Carteras (xpub)» apagado: se dice qué es y cómo encenderlo (nada más)
     u.offGo = btn('fw-a', T`Cómo activarlo`);
-    u.off = el('div', 'ad-off', null, el('p', '', T`Parece una clave pública extendida (xpub) o un descriptor. Seguir una cartera entera está en pruebas y apagado: no se ha leído ni enviado nada. Se enciende en Herramientas → Ajustes → «Carteras (xpub)».`), u.offGo);
+    u.off = el('div', 'ad-off', null, el('p', '', T`Parece una xpub o un descriptor. Seguir carteras está en pruebas y apagado: no se ha leído ni enviado nada.`), u.offGo);
     u.off.hidden = true;
     u.offGo.onclick = () => { open = false; ask = null; u.ask.replaceChildren(); u.wask.replaceChildren(); tools.show(T`Carteras (xpub)`, flagView()); };
-    const lab = (text, input) => { const s = el('span', '', text), l = el('label', 'ad-f', null, s, input); return [l, s]; };
+    const lab = (text, input) => { const s = el('span', 'sr', text), l = el('label', 'ad-f', null, s, input); return [l, s]; };
     const [la, ls] = lab(T`Dirección Bitcoin`, u.addr);
     u.ls = ls; u.ht = el('b', 'ad-ht', T`Añadir una dirección`);
-    u.add = el('div', 'ad-add', null, u.ht, la, lab(T`Nombre (opcional, solo en este navegador)`, u.name)[0],
-      el('div', 'fw-acts ad-row', null, u.go), u.err, u.hint, u.off, u.ask, u.wask, u.priv);
+    u.add = el('div', 'ad-add', null, u.ht, la,
+      el('div', 'ad-row', null, lab(T`Nombre (opcional, solo en este navegador)`, u.name)[0], u.go), u.err, u.hint, u.off, u.ask, u.wask, u.priv);
     u.add.setAttribute('role', 'group'); u.add.setAttribute('aria-label', T`Añadir una dirección`);
     u.go.onclick = () => tryAdd();
     u.addr.onkeydown = u.name.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); tryAdd(); } };
@@ -313,7 +315,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     u.no.onclick = () => { notify.set(false); paint(); };
     u.si.onclick = () => notify.set(true).then(okay => { if (!okay) say?.(notify.help, 9000); paint(); schedule(); });
     u.nfh = el('p', 'fw-nfh');
-    u.how = el('p', 'ad-how', T`Con la app a la vista se pregunta cada minuto; en segundo plano, cada 3 min si tienes los avisos del sistema y, si no, nada hasta que vuelvas. Con la app cerrada no se consulta nada ni llega ningún aviso: esto no pasa por el servidor de avisos.`);
+    u.how = el('p', 'ad-how', T`Con la app cerrada no se consulta ni se avisa nada: esto no pasa por el servidor de avisos.`);
     u.exp = btn('fw-a', T`Guardar la lista`); u.imp = btn('fw-a', T`Cargar una lista…`); u.wipe = btn('fw-a', T`Vaciar`);
     u.exp.title = T`Un archivo en tu equipo con tus direcciones y sus nombres`;
     u.acts = el('div', 'fw-acts', null, u.exp, u.imp, u.wipe);
@@ -322,7 +324,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       if (!arm) { u.wipe.textContent = T`¿Seguro? Vaciar`; u.wipe.classList.add('warn'); arm = setTimeout(() => { arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); }, 3000); return; }
       clearTimeout(arm); arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); clear(); u.addr.focus();
     };
-    u.bk = el('p', 'ad-how', T`Esta lista no va en la copia de seguridad general (que a veces se comparte): guárdala aparte con «Guardar la lista».`);
+    u.bk = el('p', 'ad-how', T`No va en la copia de seguridad: guárdala con «Guardar la lista».`);
     u.root.append(u.top, u.stop, u.resume, u.empty, u.list, u.wal, u.add, u.nf, u.nfh, u.how, u.acts, u.bk);
     return u;
   }
@@ -364,10 +366,11 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     const yes = btn('fw-a fw-go', goText), no = cancel ? btn('fw-a', T`Cancelar`) : null;
     yes.onclick = go;
     if (no) no.onclick = cancel;
-    const c = el('div', 'pc ad-pc', null, el('b', 'pc-t', T`Estás usando un servidor público`), el('p', 'pc-d', text),
-      el('p', 'pc-d', T`Seguir una dirección le repite la consulta, con tu IP y esa dirección, cada minuto mientras la app esté abierta: puede unir tu IP con sus pagos y su saldo. Con tu propio nodo (⚙ Servidores) no lo ve nadie más.`),
+    const title = T`${host()} es un servidor público`;
+    const c = el('div', 'pc ad-pc', null, el('b', 'pc-t', title), text ? el('p', 'pc-d', text) : null,
+      el('p', 'pc-d', T`Verá tu IP y cada dirección una vez por minuto, con la app abierta: puede unirlas a sus pagos y su saldo. Con tu nodo (⚙ Servidores) no lo ve nadie más.`),
       el('div', 'pc-a', null, yes, no));
-    c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-label', T`Estás usando un servidor público`);
+    c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-label', title);
     return c;
   }
   function exportList() {
@@ -466,7 +469,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     if (!open || !ui) return;
     const u = ui, n = list.length, s = sv(), why = halted(), fo = flagOn(), nW = fo ? wl?.count || 0 : 0;
     set(u.top, n ? T`${n} de ${ADDR_MAX} · solo en este navegador` : '');
-    u.top.hidden = !n; u.empty.hidden = !!n || !!nW; u.acts.hidden = !n; u.bk.hidden = !n;
+    u.top.hidden = !n; u.empty.hidden = !!n || !!nW; u.acts.hidden = !n; u.bk.hidden = !n; u.how.hidden = !n && !nW;
     // con «Carteras (xpub)» encendido, la misma caja también acepta claves y descriptores
     set(u.ht, fo ? T`Añadir una dirección o una cartera` : T`Añadir una dirección`);
     u.add.setAttribute('aria-label', u.ht.textContent);
@@ -489,18 +492,18 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     if (ask && !u.ask.firstChild) {
       const a = ask, cancel = () => { ask = null; u.ask.replaceChildren(); (a.kind === 'file' ? u.imp : u.addr).focus(); };
       u.ask.append(pubCard({ goText: T`Seguir de todos modos`, cancel,
-        text: a.kind === 'file' ? T`Las ${a.list.length} direcciones de la lista se consultarían en ${s.name}, un servidor público.` : T`Esta dirección se consultaría en ${s.name}, un servidor público.`,
+        text: a.kind === 'file' ? T`La lista trae ${a.list.length} direcciones.` : '',
         go: () => { ask = null; u.ask.replaceChildren(); if (a.kind === 'file') merge(a.list, true); else done(add(a.a, a.n, true)); } }));
     } else if (!ask && u.ask.firstChild) u.ask.replaceChildren();
     // lo que ve el servidor, dicho en corto y según cuál sea
-    set(u.priv, !s ? '' : (s.own ? T`Se pregunta por ella a ${s.name}, el servidor que elegiste, cada minuto mientras la app esté abierta. Si es tu propio nodo, nadie más lo ve; si no, quien lo opera ve tu IP junto a la dirección.`
-      : s.pub ? T`Se pregunta por ella a ${s.name}, un servidor público, cada minuto mientras la app esté abierta: ve tu IP junto a la dirección. Con tu propio nodo (⚙ Servidores) no lo ve nadie más.`
-        : T`Se pregunta por ella a ${s.name} cada minuto mientras la app esté abierta: quien lo opera ve tu IP junto a la dirección y sabe que alguien la mira. Con tu propio nodo (⚙ Servidores) no lo ve nadie más.`) + ' ' + T`El nombre nunca sale de este navegador.`);
+    set(u.priv, !s ? '' : (s.own ? T`Se consulta en ${s.name}, el servidor que elegiste, cada minuto con la app abierta.`
+      : s.pub ? T`${s.name}, un servidor público, verá tu IP y la dirección cada minuto con la app abierta.`
+        : T`Quien opera ${s.name} verá tu IP y la dirección, cada minuto con la app abierta.`) + ' ' + T`El nombre no sale de este navegador.`);
     u.add.hidden = n >= ADDR_MAX && (!fo || !!wl?.full);
     // avisos del sistema
     u.nf.hidden = (!n && !nW) || !notify?.supported;
     u.no.setAttribute('aria-pressed', String(!notify?.want)); u.si.setAttribute('aria-pressed', String(!!notify?.want));
-    set(u.nfh, notify?.on ? T`Llegan mientras la app esté abierta, también en segundo plano. Con la app cerrada no llega nada de esto.` : notify?.want ? notify.help : '');
+    set(u.nfh, notify?.on ? '' : notify?.want ? notify.help : '');
     u.nfh.hidden = u.nf.hidden || !u.nfh.textContent;
     // las filas, en el orden en que se añadieron
     const want = [];

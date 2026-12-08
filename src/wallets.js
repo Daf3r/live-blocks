@@ -148,7 +148,7 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
     if (spec.fixed && dupe()) return T`Ya sigues esa cartera.`;
     const go = btn('fw-a fw-go', s.pub ? T`Buscar en el servidor público` : T`Empezar a buscar`), no = btn('fw-a', T`Cancelar`);
     const msg = el('p', 'ad-err'); msg.hidden = true; msg.setAttribute('role', 'alert');
-    const head = el('b', 'pc-t', s.pub ? T`Estás usando un servidor público` : T`Antes de buscar`); head.id = id;
+    const head = el('b', 'pc-t', s.pub ? T`${s.name} es un servidor público` : T`Antes de buscar`); head.id = id;
     const c = el('div', 'pc ad-pc wl-pc', null, head, el('p', 'pc-d wl-what', whatText(spec)));
     c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-labelledby', id);
     // una xpub suelta no dice su tipo: se elige (por defecto, el del prefijo)
@@ -158,15 +158,15 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
       pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', T`Tipo de direcciones`);
       const bs = TYPES.map(t => { const b = btn('', walletType(t).replace(/ \(.*/, '')); b.title = walletType(t); b.setAttribute('aria-pressed', String(t === type)); b.onclick = () => { type = t; for (const [k, x] of bs.entries()) x.setAttribute('aria-pressed', String(TYPES[k] === t)); }; return b; });
       seg.append(...bs);
-      c.append(pick, el('p', 'pc-d wl-sm', T`Una xpub no dice de qué tipo son sus direcciones: elige el de tu monedero. Si no aparece ningún movimiento, prueba otro.`));
+      c.append(pick, el('p', 'pc-d wl-sm', T`Elige el de tu monedero; si no sale ningún movimiento, prueba otro.`));
     }
     c.append(
-      el('p', 'pc-d', T`Buscará al menos ${nf.format(e.scan)} direcciones, de una en una (unos ${e.minutes}-${e.upTo} min), hasta dar con ${W.GAP} seguidas sin usar en ${spec.chains.length === 2 ? T`recepción y en cambio` : T`la cadena`}. Luego, unas ${rate(e.perMin)} consultas por minuto mientras la app esté abierta. Nunca más de ${W.RATE} por minuto ni más de ${W.ADDRS} direcciones.`),
+      el('p', 'pc-d', T`Al menos ${nf.format(e.scan)} consultas, de una en una (${e.minutes}-${e.upTo} min); luego unas ${rate(e.perMin)} por minuto. Nunca más de ${W.RATE} por minuto ni de ${W.ADDRS} direcciones.`),
       el('p', 'pc-d', serverText(s)),
-      el('p', 'pc-d', T`La clave no sale de este navegador: las direcciones se calculan aquí. Esto no es un monedero: ni firma ni gasta.`));
+      el('p', 'pc-d', T`La clave no sale de este navegador. Ni firma ni gasta.`));
     const kb = el('input'); kb.type = 'checkbox';
     kb.onchange = () => { keep = kb.checked; };
-    c.append(el('label', 'fw-all', null, kb, el('span', '', T`Recordarla en este navegador (si no, se olvida al cerrar o recargar la página)`)));
+    c.append(el('label', 'fw-all', null, kb, el('span', '', T`Recordarla (si no, se olvida al cerrar)`)));
     if (s.pub) {
       const sb = el('input'); sb.type = 'checkbox';
       go.setAttribute('aria-disabled', 'true');
@@ -323,8 +323,8 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
     r.kb.checked = w.keep;
     // lo que cuesta de verdad: lo medido en los últimos 10 min
     const now = Date.now(), pm = perMin(w.starts, now);
-    set(r.cost, !w.asked ? T`Aún sin peticiones a ${host()}.`
-      : T`~${rate(pm)} peticiones/min a ${host()} (medido en los últimos 10 min; tope ${W.RATE} entre todas) · ${nf.format(w.asked)} en esta sesión`);
+    set(r.cost, !w.asked ? T`Aún sin peticiones a ${host()}.` : T`~${rate(pm)} peticiones/min · ${nf.format(w.asked)} en esta sesión`);
+    r.cost.title = T`A ${host()}, medido en los últimos 10 min. Tope: ${W.RATE} por minuto entre todas.`;
     // con otro servidor: la confirmación, para esta cartera
     if (s && !mine && !w.z && !r.ask.firstChild) r.ask.append(resumeCard(w, s));
     else if ((mine || w.z || !s) && r.ask.firstChild) r.ask.replaceChildren();
@@ -333,7 +333,7 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
   // público, marcando además la casilla).
   function resumeCard(w, s) {
     const go = btn('fw-a fw-go', s.pub ? T`Buscar en el servidor público` : T`Buscar en ${s.name}`), id = 'wl-' + ++uid;
-    const head = el('b', 'pc-t', s.pub ? T`Estás usando un servidor público` : T`Otro servidor`); head.id = id;
+    const head = el('b', 'pc-t', s.pub ? T`${s.name} es un servidor público` : T`Otro servidor`); head.id = id;
     const c = el('div', 'pc ad-pc wl-pc', null, head, el('p', 'pc-d', serverText(s)));
     c.setAttribute('role', 'group'); c.setAttribute('aria-labelledby', id);
     let sure = !s.pub;

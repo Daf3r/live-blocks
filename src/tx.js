@@ -295,7 +295,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const bs = on && !watchBtn.hidden && !st.confirmed && bell ? bell.state(c.txid) : null;
     if (!bellBtn.parentNode) watchBtn.after(bellBtn);
     bellBtn.hidden = !bs; bellBtn.setAttribute('aria-pressed', String(!!bs?.on));
-    bellBtn.title = bs?.on ? T`Aviso con la app cerrada: activado. Toca para verlo, probarlo o quitarlo` : T`Avisarme aunque cierre la app`;
+    bellBtn.title = bs?.on ? T`Aviso activado: ver, probar o quitar` : T`Avisarme aunque cierre la app`;
     bellBtn.setAttribute('aria-label', bellBtn.title);
     watchBtn.title = on ? T`Dejar de seguirla` : T`La marco con ★ en la escena y te aviso aquí cuando se confirme (se guarda solo en este navegador)`;
     c.pc?.update({ show: on && !st.confirmed && c.phase === 'ok' && !demo });
@@ -865,10 +865,11 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const sv = server?.(), name = sv?.name || 'mempool.space';
     const go = h('button', { type: 'button', class: 'btn', text: T`Seguir de todos modos`, onclick: () => { c.pubAsk = false; c.pubOk = true; render(false); follow(); } });
     const no = h('button', { type: 'button', class: 'btn alt', text: T`Cancelar`, onclick: () => { c.pubAsk = false; render(false); watchBtn.focus({ preventScroll: true }); } });
-    return h('div', { class: 'pc pw', role: 'alertdialog', 'aria-label': T`Estás usando un servidor público` },
-      h('b', { text: T`Estás usando un servidor público` }),
-      h('p', { text: sv?.backup ? T`Tu servidor no responde y ahora se consulta ${name}, un servidor público.` : T`Esta tx se consulta en ${name}, un servidor público.` }),
-      h('p', { text: T`Seguirla le repite la consulta, con tu IP y el txid de esta tx, cada ~30 s hasta que se confirme. Con tu propio nodo (⚙ Servidores) no lo ve nadie más.` }),
+    const title = T`${name} es un servidor público`;
+    return h('div', { class: 'pc pw', role: 'alertdialog', 'aria-label': title },
+      h('b', { text: title }),
+      sv?.backup ? h('p', { text: T`Tu servidor no responde: ahora contesta el respaldo.` }) : null,
+      h('p', { text: T`Seguirla le envía tu IP y este txid cada ~30 s hasta que se confirme. Con tu nodo (⚙ Servidores) no lo ve nadie más.` }),
       h('div', { class: 'pc-a' }, go, no));
   }
   // Seguir / dejar de seguir (lista local, máx. 20)

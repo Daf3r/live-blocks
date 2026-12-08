@@ -98,7 +98,7 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
     u.go1 = btn('fw-a fw-go', T`Abrir Siguiendo`); u.go1.onclick = () => openFollow?.();
     u.go2 = btn('fw-a', T`Abrir Direcciones`); u.go2.onclick = () => openAddrs?.(); u.go2.hidden = !openAddrs;
     u.empty = el('div', 'fw-empty', null, el('b', '', T`Aún no hay nada que resumir`),
-      el('p', '', T`Cuando una tx que sigues se confirme o salga del mempool, o llegue un pago a una de tus direcciones, se apuntará aquí: cuánto esperó, qué fee pagó y qué pasó cada día. Solo en este navegador.`),
+      el('p', '', T`Aquí se apunta lo que pasa con lo que sigues: confirmaciones, esperas, fees y pagos. Solo en este navegador.`),
       el('div', 'fw-acts', null, u.go1, u.go2));
     // las cifras
     u.txG = el('dl', 'rs-g'); u.txS = el('section', 'rs-s', null, el('h3', '', T`Txs que sigues`), u.txG);
@@ -119,7 +119,7 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
       clearTimeout(armWipe); armWipe = 0; set(u.wipe, T`Borrar el registro`); u.wipe.classList.remove('warn'); wipe(); u.root.focus();
     };
     u.acts = el('div', 'fw-acts', null, u.wipe);
-    u.how = el('p', 'pf-n rs-n', T`Con la app cerrada no se apunta nada ni llega ningún aviso de esto. Al volver a abrirla se apunta lo que ya se sabe: las confirmaciones, con la hora de su bloque, y los pagos que llegaron a tus direcciones.`);
+    u.how = el('p', 'pf-n rs-n', T`Con la app cerrada no se apunta nada; al abrirla se pone al día.`);
     u.cfg = el('section', 'rs-s rs-cfg', null, el('h3', '', T`El registro`), u.keep.row, u.what, u.acts, u.how);
     u.root.append(u.top, u.say, u.empty, u.txS, u.adS, u.barS, u.lS, u.cfg);
     return u;
@@ -169,7 +169,7 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
     set(u.zone, isUtc() ? T`días en UTC` : T`días en tu hora local`);
     u.top.hidden = none || off;
     u.empty.hidden = !none || off;
-    set(u.say, off ? T`El registro está apagado: no se apunta nada de lo que sigues. Enciéndelo abajo, en «Guardar el registro».` : none ? '' : summaryText(s, days));
+    set(u.say, off ? T`Registro apagado: no se apunta nada.` : none ? '' : summaryText(s, days));
     u.say.hidden = !u.say.textContent;
     // las cifras: las de txs si sigues alguna o hubo algo; las de direcciones, igual
     const showTx = !none && !off && (s.conf > 0 || s.gone > 0 || h.txs > 0), showAd = !none && !off && (s.recv > 0 || s.moved > 0 || h.addrs > 0);
@@ -195,8 +195,8 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
     }
     // el registro
     u.keep.bs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === (off ? 0 : 1))));
-    set(u.what, off ? T`Apagado: no se guarda nada.`
-      : T`Se guarda solo en este navegador: ${nf.format(state.list.length)} de como mucho ${LOG_MAX} novedades, de los últimos ${LOG_DAYS} días. No va en la copia de seguridad ni sale de aquí; «Borrar mis datos locales» (⚙) también lo borra.`);
+    set(u.what, off ? '' : T`Solo en este navegador: ${nf.format(state.list.length)} de ${LOG_MAX} novedades, ${LOG_DAYS} días como mucho. No va en la copia de seguridad.`);
+    u.what.hidden = off; u.how.hidden = off;
     u.acts.hidden = off || none;
   }
 

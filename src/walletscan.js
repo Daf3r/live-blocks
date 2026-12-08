@@ -378,7 +378,7 @@ export function keyWhy(why) {
 // Qué ve el servidor, según cuál sea (para decirlo antes de empezar y en el panel)
 export function serverText(sv) {
   if (!sv) return '';
-  if (sv.own) return T`Cada dirección que se deriva es una consulta a ${sv.name}, el servidor que elegiste. Si es tu propio nodo, nadie más lo ve; si no, quien lo opera ve tu IP junto a todas las direcciones de la cartera y puede unirlas.`;
-  if (sv.pub) return T`Cada dirección que se deriva es una consulta a ${sv.name}, un servidor público: ve tu IP junto a todas las direcciones de la cartera, y que se consultan juntas, así que puede unirlas como tuyas con su saldo e historial. Con tu propio nodo (⚙ Servidores) no lo ve nadie más.`;
-  return T`Cada dirección que se deriva es una consulta a ${sv.name}: quien lo opera ve tu IP junto a todas las direcciones de la cartera, y que se consultan juntas, así que puede unirlas. Con tu propio nodo (⚙ Servidores) no lo ve nadie más.`;
+  if (sv.own) return T`Se consultan en ${sv.name}, el servidor que elegiste. Si no es tu nodo, quien lo opera ve tu IP junto a todas las direcciones y puede unirlas.`;
+  if (sv.pub) return T`Se consultan en ${sv.name}, un servidor público: ve tu IP junto a todas las direcciones de la cartera y puede unirlas como tuyas, con saldo e historial. Con tu nodo (⚙ Servidores) no lo ve nadie más.`;
+  return T`Se consultan en ${sv.name}: quien lo opera ve tu IP junto a todas las direcciones de la cartera y puede unirlas. Con tu nodo (⚙ Servidores) no lo ve nadie más.`;
 }

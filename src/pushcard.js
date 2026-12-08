@@ -17,28 +17,28 @@ let seq = 0;                                                     // ids únicos 
 
 // Mientras se activa: en qué paso va, para que nunca sea un «Activando…» mudo.
 export function busyText(push, id) {
-  if (push.busy(id) === 'off') return T`Quitando del servidor de avisos…`;
-  return { perm: T`Esperando tu permiso para las notificaciones…`, prep: T`Preparando la suscripción de este navegador…`, send: T`Enviando, sellado, a ${push.host}…` }[push.stage(id)] || T`Activando…`;
+  if (push.busy(id) === 'off') return T`Quitando…`;
+  return { perm: T`Esperando tu permiso…`, prep: T`Preparando…`, send: T`Enviando, sellado, a ${push.host}…` }[push.stage(id)] || T`Activando…`;
 }
-// Ya activo: en qué dispositivo, quién avisa y hasta cuándo.
+// Ya activo: quién avisa y hasta cuándo.
 export function onText(push, id) {
   const x = push.expiry(id);
-  return x ? T`✓ Activado en ${push.device}: ${push.host} te avisará cuando se confirme, aunque cierres la app. Caduca el ${fmtShort(Math.floor(x / 1000))} si antes no se confirma.`
-    : T`✓ Activado en ${push.device}: ${push.host} te avisará cuando se confirme, aunque cierres la app. Caduca a las 72 h si antes no se confirma.`;
+  return x ? T`Te avisará ${push.host}, también con la app cerrada. Caduca el ${fmtShort(Math.floor(x / 1000))}.`
+    : T`Te avisará ${push.host}, también con la app cerrada. Caduca a las 72 h.`;
 }
-// El consentimiento: lo corto, siempre a la vista junto al botón (qué sale, a dónde, quién lo ve y
-// cuánto dura); lo completo, a un toque.
+// El consentimiento: siempre a la vista junto al botón, la frase de push.consent() (qué sale, a dónde, quién
+// lo ve y cuánto dura); a un toque, el detalle (push.privacy()).
 export function consentBits(push) {
   const list = el('ul', 'pc-l');
   for (const line of push.privacy()) list.append(el('li', '', line));
-  return [el('p', 'pc-c', push.consent()), el('details', 'pc-m', null, el('summary', '', T`Todo lo que sale y lo que no`), list)];
+  return [el('p', 'pc-c', push.consent()), el('details', 'pc-m', null, el('summary', '', T`Qué sale y quién lo ve`), list)];
 }
 // «Avisar siempre así» (opcional y apagada): con ella marcada, cada tx que sigas en este dispositivo se
 // activa sola. Solo se guarda si la activación sale bien.
 export function alwaysBox() {
   const box = el('input'); box.type = 'checkbox'; box.id = 'pc-all-' + (++seq);
-  const root = el('label', 'fw-all', null, box, el('span', '', T`En este dispositivo, avisar siempre así al seguir una tx (se quita en «Sonido y avisos»)`));
-  root.htmlFor = box.id;
+  const root = el('label', 'fw-all', null, box, el('span', '', T`Avisar siempre así en este dispositivo`));
+  root.htmlFor = box.id; root.title = T`Cada tx que sigas aquí activará su aviso. Se quita en «Sonido y avisos».`;
   return { root, box };
 }
 // Activar con tu clic: el permiso se pide dentro del mismo gesto (push.on no espera nada antes).
@@ -54,14 +54,14 @@ export function pingRunner(push, say) {
     stop,
     async run() {
       const n = ++my; stop();
-      say(T`Enviando un aviso de prueba por el mismo camino que el de tu tx…`, '');
+      say(T`Enviando la prueba…`, '');
       const since = Date.now(), r = await push.ping();
       if (n !== my) return r;
       if (!r.ok) { say(push.whyText(r), 'ko'); return r; }
-      const who = svcName(r.svc) || T`el servicio push`;
-      const arrived = at => say(T`✓ Ha llegado a ${push.device} (${fmtHM(new Date(at))}): servidor de avisos → ${who} → este dispositivo. El aviso de tu tx irá por el mismo camino, también con la app cerrada.`, 'ok');
+      const who = svcName(r.svc);
+      const arrived = at => say(T`✓ Ha llegado (${fmtHM(new Date(at))}). El aviso de tu tx irá por el mismo camino.`, 'ok');
       if (push.pingAt >= since) { arrived(push.pingAt); return r; }
-      const sent = T`Enviado: lo ha aceptado ${who}. En unos segundos debería salir la notificación «Prueba de aviso».`;
+      const sent = who ? T`Enviado a ${who}: saldrá en unos segundos.` : T`Enviado: saldrá en unos segundos.`;
       say(sent, 'ok');
       off = push.onPing(at => { if (n === my && at >= since) { stop(); arrived(at); } });
       t = setTimeout(() => { off?.(); off = null; if (n === my) say(sent + ' ' + T`¿No ha salido?` + ' ' + osHint(here()), ''); }, 15000);
@@ -101,7 +101,7 @@ export function createPushCard({ push, id, copy, onHide }) {
       if (push.busy(id)) return;
       note = null; pr.stop();
       push.off(id).then(r => {
-        if (r.ok) note = { text: T`Aviso quitado: el servidor de avisos ya no guarda nada de esta tx.`, kind: 'ok' };
+        if (r.ok) note = { text: T`Quitado: el servidor de avisos ya no guarda nada de esta tx.`, kind: 'ok' };
         paint();
         if (root.contains(document.activeElement)) root.focus({ preventScroll: true });   // sin dejar el foco en «Ahora no»
       });
@@ -116,22 +116,22 @@ export function createPushCard({ push, id, copy, onHide }) {
     if (root.hidden) return;
     const busy = push.busy(id), on = push.has(id), last = push.last(id), was = mode;
     mode = push.installFirst ? 'install' : push.iosOld ? 'old' : busy === 'on' ? 'busy' : on || busy === 'off' ? 'on' : 'off';
-    if (was === 'busy' && mode !== 'busy') note = mode === 'on' ? { text: T`Listo. Si quieres comprobarlo ya, envíate un aviso de prueba.`, kind: 'ok' } : null;
+    if (was === 'busy' && mode !== 'busy') note = mode === 'on' ? { text: T`✓ Listo`, kind: 'ok' } : null;
     if (was && was !== mode && mode === 'off') pr.stop();
     root.dataset.k = mode;
     root.setAttribute('aria-busy', String(!!busy));
-    set(title, mode === 'on' ? T`🔔 Aviso con la app cerrada: activado` : T`🔔 Avisarme aunque cierre la app`);
+    set(title, mode === 'on' ? T`🔔 Aviso activado` : T`🔔 Avisarme aunque cierre la app`);
     set(desc, mode === 'install' ? T`En iPhone y iPad solo llega con Live·Blocks en la pantalla de inicio (iOS 16.4 o posterior). Son tres pasos:`
       : mode === 'old' ? T`Este iPhone o iPad tiene un iOS anterior a 16.4, que no deja a las webs enviar avisos. Actualízalo (Ajustes → General → Actualización de software) y vuelve a abrir la app.`
-        : mode === 'on' ? onText(push, id)
-          : T`Una notificación del sistema cuando se confirme, aunque cierres la app o bloquees la pantalla.`);
+        : mode === 'on' ? onText(push, id) : '');
+    desc.hidden = !desc.textContent;
     steps.hidden = mode !== 'install';
     consent.hidden = mode !== 'off' && mode !== 'busy';
     all.root.hidden = consent.hidden || push.auto;
     all.box.disabled = mode === 'busy';
     b1.hidden = mode === 'old'; b2.hidden = mode === 'busy';
-    set(b1, { install: T`Copiar el txid`, busy: T`Activando…`, on: T`Enviarme un aviso de prueba`, off: last ? T`Volver a intentarlo` : T`Activar el aviso` }[mode] || '');
-    set(b2, mode === 'on' ? (busy === 'off' ? T`Quitando…` : T`Quitar el aviso`) : T`Ahora no`);
+    set(b1, { install: T`Copiar el txid`, busy: T`Activando…`, on: T`Aviso de prueba`, off: last ? T`Volver a intentarlo` : T`Activar el aviso` }[mode] || '');
+    set(b2, mode === 'on' ? (busy === 'off' ? T`Quitando…` : T`Quitar`) : T`Ahora no`);
     b1.setAttribute('aria-disabled', String(mode === 'busy' || !!busy));
     b2.setAttribute('aria-disabled', String(!!busy));
     // la línea de estado (se lee sola): el paso en curso, el fallo con qué hacer, o lo último que pasó

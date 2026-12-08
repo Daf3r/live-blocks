@@ -193,20 +193,20 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   compresor se rehacía al cambiar de mono a estéreo y tardaba 0,13 s en dar su ganancia: el clásico
   salía con el golpe flojo; ahora le entra siempre una señal estéreo que no se oye, y suena igual que
   en los otros dos).
-- **Sonido y avisos** (Herramientas → Ajustes, o «Probar sonido y avisos…» en *Siguiendo*): un panel
+- **Sonido y avisos** (Herramientas → Ajustes, o «Sonido y avisos» en *Siguiendo*): un panel
   para comprobarlo todo con un resultado explícito. **Estilo** Clásico / Marimba / Calma / Mínimo
   (`lb.snd`, ver arriba); **Volumen** Bajo / Normal / Alto (`lb.vol`; −10 dB,
   0 y +5 dB, para todos los avisos; en Normal un aviso suelto no llega al limitador, así que Alto suena
   de verdad 4–5 dB más, y sin pasar de −1 dBTP); **Escuchar**: Bloque, Tu tx, Hito
-  y Cometa suenan cada aviso tal cual, también con el sonido apagado (no lo enciende). «Probar sonido»
+  y Cometa suenan cada aviso tal cual, también con el sonido apagado (no lo enciende; apagado, estilo,
+  volumen y pruebas quedan plegados bajo «Estilo, volumen y prueba»). «Probar sonido»
   mide la señal que sale («✓ Ha sonado (−10 dB)» o por qué no); «Probar notificación» y «Probar en 10 s» (para salir de la pestaña o
   bloquear la pantalla y ver si llega, y cuánto se retrasó el temporizador); en iPhone, «Con el iPhone
   en silencio: Calla / Suena» (`lb.ring`, donde Safari lo permite); y **Pantalla encendida** (`lb.wake`,
   apagado por defecto): mientras esperas una tx y la página está a la vista, la pantalla no se apaga
   (gasta batería). Explica también qué puede llegar en cada plataforma y, en **Con la app cerrada**,
-  el estado del aviso por push (en cuántas txs y cuándo caduca la primera), «Enviarme un aviso de
-  prueba» (la prueba de verdad, por el servidor de avisos), «Ver lo que guarda de mí» y «Borrar todo
-  del servidor de avisos».
+  el estado del aviso por push (en cuántas txs y cuándo caduca la primera), «Aviso de prueba» (la
+  prueba de verdad, por el servidor de avisos), «Qué guarda de mí» y «Borrar todo».
 - **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
   en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
@@ -397,9 +397,9 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   «Ahora no» (la 🔔 junto a «★ Siguiendo» la vuelve a traer). Nada sale hasta ese clic, ninguna
   casilla viene marcada y el permiso de notificaciones se pide en ese mismo gesto (iPhone no lo
   enseña de otro modo). Mientras se activa dice en qué paso va (tu permiso, la suscripción, el envío
-  sellado) y ningún paso puede quedarse colgado. Ya activo, dice en qué dispositivo, quién avisa y
-  hasta cuándo («Caduca el 8 dic, 14:05 si antes no se confirma»), y ofrece **«Enviarme un aviso de
-  prueba»**: el servidor de avisos manda ahora una notificación «Prueba de aviso» por el mismo camino
+  sellado) y ningún paso puede quedarse colgado. Ya activo, dice quién avisa y hasta cuándo
+  («Caduca el 8 dic, 14:05»), y ofrece **«Aviso de prueba»**: el servidor de avisos manda ahora
+  una notificación «Prueba de aviso» por el mismo camino
   que la de tu tx (servidor → Apple/Google/Mozilla → este dispositivo), sin ningún txid; cuando el
   sistema la enseña, la tarjeta dice «✓ Ha llegado» y la hora. Si algo falla, una frase con qué
   hacer: permiso bloqueado (dónde se cambia en iPhone, Android, Safari o el resto), petición cerrada
@@ -411,8 +411,8 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   también un enlace `…?tx=<txid>` o de un explorador `…/tx/<txid>`); con un iOS anterior a 16.4, dice
   que hay que actualizarlo. En *Siguiendo* sigue el interruptor de cada tx (con el mismo
   consentimiento y la misma prueba), y en *Sonido y avisos* el estado (cuántas, hasta cuándo),
-  «Enviarme un aviso de prueba», «avisar siempre así» (opcional y apagado: cada tx que sigas se activa
-  sola en ese dispositivo), «Ver lo que guarda de mí» y «Borrar todo del servidor de avisos».
+  «Aviso de prueba», «avisar siempre así» (opcional y apagado: cada tx que sigas se activa
+  sola en ese dispositivo), «Qué guarda de mí» y «Borrar todo».
   Ver [qué ve cada parte](#avisos-con-la-app-cerrada-qué-ve-cada-parte).
   **Verla viajar**: cada tx que sigues lleva un banderín ★ sobre su cuadrado, en la cola y luego en su
   bloque, y un punto en el raíl de la banda (un tramo por bloque estimado; el próximo, a la derecha).
@@ -487,8 +487,8 @@ flechas para moverse (← → entre fichas y pestañas), `Esc` cierra y el foco 
   mucho 3 por ronda; tocarla abre esa tx). Lo que hubiera ya pendiente al buscar no se anuncia como
   nuevo. Cada cartera: un nombre que solo vive aquí (✎), la clave abreviada (nunca entera), el tipo, el
   saldo total (y lo que espera), cuántas direcciones se han usado, el último movimiento, «Ver las txs»
-  (las de las 3 últimas direcciones usadas, solo al pulsarlo), el ritmo medido («~2 peticiones/min a tu
-  servidor · N en esta sesión»), «Seguirla» para pausarla y «Recordarla en este navegador» (sin
+  (las de las 3 últimas direcciones usadas, solo al pulsarlo), el ritmo medido («~2 peticiones/min ·
+  N en esta sesión»), «Seguirla» para pausarla y «Recordarla en este navegador» (sin
   marcar, se olvida al cerrar o recargar la página). Apagado, la caja de «Direcciones» no acepta claves
   (lo dice y explica cómo encenderlo), no se descarga ni una línea de este código y no se pide nada; al
   apagarlo (dos pasos si tienes carteras) se dejan de seguir y se borran de este navegador.
@@ -929,13 +929,13 @@ servidor detrás de Cloudflare, que guarda lo que recibe) con lo que hace live-b
 | **Tu navegador** | la lista de txs con aviso y un secreto para borrarlas | lo mismo (`lb.push`; `lb.relay` si pones tu servidor). Nada sale sin tu clic, ni siquiera la petición de la clave | — (es tuyo; «Borrar mis datos locales» lo borra aquí y en el servidor) |
 | **Cloudflare** (delante del servidor; termina el TLS) | tu IP, hora, `User-Agent`, la operación (por la ruta) y, en claro, el txid, tu suscripción push y el secreto | tu IP, hora, `User-Agent`, que pides `/v1/key` o `/v1/op` y paquetes de tamaño fijo (1.638 y 540 bytes). Ni txid, ni suscripción, ni secreto, ni qué operación: van sellados para una clave que solo tiene el servidor. No puede hacerse pasar por él: la app lleva su clave fijada | que usas el servicio, desde qué IP y cuándo; y, por la secuencia, cuándo activas (una activación es `/v1/key` y luego `/v1/op`) |
 | **El servidor de avisos, en marcha** (y quien lo opere) | txid, suscripción e IP, y quizá registros de acceso | el txid al activarlo (para ver si ya está confirmada y calcular su etiqueta) y al confirmarse (para cifrarte el aviso), y tu suscripción. Tu IP la ve al llegar; para los límites de ritmo guarda solo un hash con una sal al azar, en memoria, que cambia cada hora. Ningún registro | para avisarte tiene que saber qué tx y a dónde enviar |
-| **El servidor de avisos, en disco** | los txids en claro, la suscripción y horas exactas | una etiqueta (HMAC-SHA256 del txid con una clave secreta), tu suscripción solo mientras quede algo por avisar y la hora de alta redondeada. Se borra al avisarte, a las 72 h o cuando lo quitas. «Ver lo que guarda de mí» lo enseña | con el disco entero (también la clave de etiquetas) se puede comprobar si un txid concreto estaba; la suscripción va en claro (sin ella no se puede enviar) |
+| **El servidor de avisos, en disco** | los txids en claro, la suscripción y horas exactas | una etiqueta (HMAC-SHA256 del txid con una clave secreta), tu suscripción solo mientras quede algo por avisar y la hora de alta redondeada. Se borra al avisarte, a las 72 h o cuando lo quitas. «Qué guarda de mí» lo enseña | con el disco entero (también la clave de etiquetas) se puede comprobar si un txid concreto estaba; la suscripción va en claro (sin ella no se puede enviar) |
 | **Apple, Google, Mozilla o Microsoft** (el servicio push de tu navegador) | que a tu aparato le llega un aviso, cuándo y de qué tamaño (el contenido ya va cifrado por norma) | lo mismo, con todos los avisos del mismo tamaño (262 bytes) y sin `Topic`. El texto lo escribe tu navegador al recibirlo | que tu aparato recibe avisos de este servidor y cuándo (≈ cuando se confirmó tu tx: se puede cruzar con los bloques) |
 | **El nodo** (`mempool.polarzero.dev`) | consultas tx a tx mientras esperan | una consulta por tx al activarla (¿ya confirmada?), desde la IP del servidor, no la tuya; después, bloques enteros, iguales para todos | ese txid, una vez |
 
 Lo que no sale nunca: tu nota, las demás txs que sigues, el servidor de mempool que usas, tu IP
 (fuera de Cloudflare y la memoria del servidor) ni nada de antes de pulsar «Activar el aviso». No hay
-cuentas ni cookies. **El aviso de prueba** («Enviarme un aviso de prueba», solo con un aviso ya
+cuentas ni cookies. **El aviso de prueba** («Aviso de prueba», solo con un aviso ya
 activo) es otro sobre sellado del mismo tamaño: el servidor manda a tu suscripción un push de 262
 bytes sin txid (`{ v: 1, ping: 1 }`, cifrado para ti, que dura 2 min si no llega) y te dice qué
 contestó el servicio push, sin identificadores. No guarda nada nuevo: ni en disco ni en el estado, solo

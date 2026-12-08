@@ -70,8 +70,8 @@ export function permHelp(p, pl, uaStr = ua) {
 // una línea para los paneles: por qué puede no llegar aunque esté permitido. closed: este navegador
 // puede activar «Avisarme aunque cierre la app» (push.js) en las txs que sigue.
 export const quietHint = (closed = false) => (closed
-  ? T`El aviso suena según el sistema: revisa «No molestar» y los avisos del navegador. Con la app cerrada solo llega en las txs con «Avisarme aunque cierre la app»; las demás te las enseña al volver.`
-  : T`El aviso suena según el sistema: revisa «No molestar» y los avisos del navegador. Solo llega mientras el sistema mantenga la app abierta (sin servidor de avisos, si se cierra, te lo enseña al volver).`);
+  ? T`Con la app cerrada solo llega en las txs con la 🔔 activada.`
+  : T`Solo llega mientras la app siga abierta.`);
 
 // iPhone y iPad: en Safari normal una página no tiene notificaciones; solo con la app añadida a la pantalla de inicio.
 const ua = nav ? nav.userAgent : '';

@@ -30,7 +30,7 @@ const TABS = [['acc', N`Acciones`], ['ver', N`Ver`], ['aj', N`Ajustes`]];
 // miss(texto) → un elemento que ofrecer cuando el filtro no encuentra nada (o null)
 export function createTools({ btn, groups, onOpen, tab, miss }) {
   const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back'), top = $('tools-top');
-  let opener = null, sub = null, cur = TABS.some(t => t[0] === tab?.get()) ? tab.get() : 'acc';
+  let opener = null, sub = null, from = null, cur = TABS.some(t => t[0] === tab?.get()) ? tab.get() : 'acc';   // from: lo que abrió la subvista (para devolverle el foco)
   const tiles = el('div', 'tl-tiles'), tabs = el('div', 'tl-tabs');
   tiles.setAttribute('role', 'group'); tiles.setAttribute('aria-label', T`Rápido`);
   tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', T`Secciones`);
@@ -42,9 +42,13 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     tabBtn.set(k, b); tabs.append(b);
   }
   top.append(tiles, tabs);
+  const enter = cls => { body.classList.remove('sw', 'fwd', 'bck'); void body.offsetWidth; body.classList.add(cls); };
+  body.addEventListener('animationend', ev => { if (ev.target === body) body.classList.remove('sw', 'fwd', 'bck'); });
   function setTab(k, focus) {
+    const was = cur;
     cur = k; tab?.set(k);
     render(); body.scrollTop = 0;
+    if (was !== k) enter('sw');
     if (focus) tabBtn.get(k).focus();
   }
   function tile(it) {
@@ -54,7 +58,8 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     b.title = it.label + (it.note ? ` · ${it.note}` : '');
     if (it.quick.on) b.classList.add('on');
     if (it.off) b.disabled = true;
-    b.onclick = () => { if (!it.keep) close(); it.run(); };
+    b.dataset.id = it.label;
+    b.onclick = () => { if (!it.keep) close(); else from = it.label; it.run(); };
     return b;
   }
 
@@ -82,7 +87,9 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     b.append(el('span', 'tl-l', it.label));
     if (it.note) b.append(el('small', '', it.note));
     if (it.kbd) { const k = el('kbd', '', it.kbd); k.setAttribute('aria-hidden', 'true'); b.append(k); }
-    b.onclick = () => { if (!it.keep) close(); it.run(); if (it.keep) { render(); if (!root.contains(document.activeElement)) (body.querySelector('button') || root).focus(); } done?.(); };
+    if (it.keep) b.classList.add('sub');                // abre un panel aquí dentro: lleva su «›»
+    b.dataset.id = it.label;
+    b.onclick = () => { if (!it.keep) close(); else from = it.label; it.run(); if (it.keep) { render(); if (!root.contains(document.activeElement)) (body.querySelector('button') || root).focus(); } done?.(); };
     if (!it.del) return b;
     const row = el('div', 'tl-row'), x = el('button', 'tl-del', '×'); x.type = 'button';
     x.title = it.delLabel || T`Quitar`; x.setAttribute('aria-label', x.title);
@@ -125,6 +132,7 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     if (!root.hidden) { if (palette) filter.focus(); return; }
     onOpen?.();
     opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : btn;
+    from = null;
     home(false);
     filter.value = '';
     render();
@@ -148,7 +156,8 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     root.classList.add('see');                           // en móvil, menos velo: la subvista señala cosas en la escena
     title.textContent = name; back.hidden = false; filter.hidden = true; top.hidden = true;
     body.removeAttribute('role'); body.removeAttribute('aria-labelledby');
-    body.replaceChildren(node);
+    body.replaceChildren(node); body.scrollTop = 0;
+    enter('fwd');
     ([...node.querySelectorAll('button,input,textarea')].find(n => n.offsetParent && !n.disabled) || root).focus();
   }
   function home(focus = true) {
@@ -156,7 +165,13 @@ export function createTools({ btn, groups, onOpen, tab, miss }) {
     root.classList.remove('see');
     title.textContent = T`Herramientas`; back.hidden = true; filter.hidden = false;
     render();
-    if (focus) filter.focus();
+    if (!focus) return;
+    if (s) enter('bck');
+    const origin = from != null && [...root.querySelectorAll('.tl-t,button.tl-i')].find(b => b.dataset.id === from && !b.disabled);
+    from = null;
+    if (origin) origin.focus();
+    else if (matchMedia('(hover:hover) and (pointer:fine)').matches) filter.focus();
+    else { body.scrollTop = 0; root.focus(); }
   }
 
   btn.onclick = () => (root.hidden ? open() : close());
