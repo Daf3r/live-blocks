@@ -1542,7 +1542,6 @@ export default {
   'El sonido está encendido, pero el navegador no deja sonar a una página hasta que la tocas': 'Le son est activé, mais le navigateur ne laisse pas une page jouer de son tant que tu ne l’as pas touchée',
   'Toca para activar el sonido': 'Touche pour activer le son',
   'Probar sonido': 'Tester le son',
-  'Suena una campanada corta, al volumen elegido, y se mide si llega señal a la salida de audio': 'Joue un court carillon au volume choisi et mesure si le signal atteint la sortie audio',
   'Volumen': 'Volume',
   'Bajo': 'Bas',
   'Escuchar': 'Écouter',
@@ -1552,10 +1551,6 @@ export default {
   'Escuchar: tu tx confirmada': 'Écouter : ta tx confirmée',
   'Escuchar: hito': 'Écouter : jalon',
   'Escuchar: cometa': 'Écouter : comète',
-  'Una campanada grave: se ha minado un bloque': 'Un carillon grave : un bloc a été miné',
-  'Un arpegio que sube y brilla: se ha confirmado una tx que sigues': 'Un arpège qui monte et scintille : une tx que tu suis a été confirmée',
-  'Dos notas de madera: un bloque con algo especial o una alerta de fee': 'Deux notes boisées : un bloc avec quelque chose de spécial ou une alerte de frais',
-  'Un destello muy suave: entra una tx enorme o que paga muchísimo': 'Un scintillement très doux : une tx énorme ou qui paie énormément entre',
   'Con el iPhone en silencio': 'Avec l’iPhone en silencieux',
   'Calla': 'Muet',
   'Suena': 'Sonne',
@@ -2200,6 +2195,20 @@ export default {
   'Una cartera o dos (Stonewall x2): por la forma no se distingue.': 'Un portefeuille ou deux (Stonewall x2) : la forme ne permet pas de les distinguer.',
   'Dos entradas y dos salidas; la salida {} es la entrada {} más {} sats justos.': 'Deux entrées et deux sorties ; la sortie {0} est l’entrée {1} plus exactement {2} sats.',
   'La diferencia es redonda y la salida no: así queda cuando quien cobra suma su entrada al pago. Un pago normal casi nunca (0 de 212 en la muestra).': 'La différence est ronde et la sortie non : c’est ce qui arrive quand le bénéficiaire ajoute son entrée au paiement. Un paiement normal presque jamais (0 sur 212 dans l’échantillon).',
+  // sonido: los estilos (lb.snd)
+  'Estilo': 'Style',
+  'Clásico': 'Classique',
+  'Calma': 'Calme',
+  'Mínimo': 'Minimal',
+  'El de siempre: campana para el bloque, cristal para tu tx y madera para los hitos': 'Celui de toujours : une cloche pour le bloc, du cristal pour ta tx et du bois pour les jalons',
+  'Notas de madera, cálidas: suben y se quedan en un acorde': 'Des notes de bois, chaleureuses : elles montent et se posent sur un accord',
+  'Acordes suaves que se abren despacio y se apagan solos, sin golpe': 'Des accords doux qui s’ouvrent lentement et s’éteignent tout seuls, sans attaque',
+  'Toques cortos y secos, para enterarte sin música': 'Des touches courtes et sèches, pour être au courant sans musique',
+  'El aviso principal: se ha minado un bloque': 'L’alerte principale : un bloc a été miné',
+  'Se ha confirmado una tx que sigues': 'Une tx que tu suis a été confirmée',
+  'Breve: un bloque con algo especial o una alerta de fee': 'Bref : un bloc avec quelque chose de spécial ou une alerte de frais',
+  'Muy suave: entra una tx enorme o que paga muchísimo': 'Très doux : une tx énorme ou qui paie énormément entre',
+  'Suena un aviso corto, con el estilo y el volumen elegidos, y se mide si llega señal a la salida de audio': 'Joue un son court, avec le style et le volume choisis, et mesure si le signal atteint la sortie audio',
 };
 export const SAME = [
   '1080×1080 · feed',
@@ -2260,4 +2269,6 @@ export const SAME = [
   'Contraste',
   // panel «Privacidad»: formas de colaboración y PQSB
   'Espresso Systems, PQSB (2026)',
+  // sonido: los estilos (lb.snd)
+  'Marimba',
 ];

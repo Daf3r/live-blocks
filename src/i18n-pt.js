@@ -1392,7 +1392,6 @@ export default {
   'El sonido está encendido, pero el navegador no deja sonar a una página hasta que la tocas': 'O som está ligado, mas o navegador não deixa uma página tocar até você tocá-la',
   'Toca para activar el sonido': 'Toque para ativar o som',
   'Probar sonido': 'Testar som',
-  'Suena una campanada corta, al volumen elegido, y se mide si llega señal a la salida de audio': 'Toca uma badalada curta, no volume escolhido, e mede se chega sinal à saída de áudio',
   'Volumen': 'Volume',
   'Bajo': 'Baixo',
   'Escuchar': 'Ouvir',
@@ -1402,10 +1401,6 @@ export default {
   'Escuchar: tu tx confirmada': 'Ouvir: sua tx confirmada',
   'Escuchar: hito': 'Ouvir: marco',
   'Escuchar: cometa': 'Ouvir: cometa',
-  'Una campanada grave: se ha minado un bloque': 'Uma badalada grave: um bloco foi minerado',
-  'Un arpegio que sube y brilla: se ha confirmado una tx que sigues': 'Um arpejo que sobe e brilha: uma tx que você segue foi confirmada',
-  'Dos notas de madera: un bloque con algo especial o una alerta de fee': 'Duas notas de madeira: um bloco com algo especial ou um alerta de taxa',
-  'Un destello muy suave: entra una tx enorme o que paga muchísimo': 'Um brilho muito suave: entra uma tx enorme ou que paga muitíssimo',
   'Con el iPhone en silencio': 'Com o iPhone no silencioso',
   'Calla': 'Cala',
   'Suena': 'Toca',
@@ -2015,6 +2010,17 @@ export default {
   'Una cartera o dos (Stonewall x2): por la forma no se distingue.': 'Uma carteira ou duas (Stonewall x2): pela forma não se distingue.',
   'Dos entradas y dos salidas; la salida {} es la entrada {} más {} sats justos.': 'Duas entradas e duas saídas; a saída {0} é a entrada {1} mais exatamente {2} sats.',
   'La diferencia es redonda y la salida no: así queda cuando quien cobra suma su entrada al pago. Un pago normal casi nunca (0 de 212 en la muestra).': 'A diferença é redonda e a saída não: é o que acontece quando quem recebe soma a própria entrada ao pagamento. Um pagamento normal quase nunca (0 de 212 na amostra).',
+  // sonido: los estilos (lb.snd)
+  'Clásico': 'Clássico',
+  'El de siempre: campana para el bloque, cristal para tu tx y madera para los hitos': 'O de sempre: sino para o bloco, cristal para a sua tx e madeira para os marcos',
+  'Notas de madera, cálidas: suben y se quedan en un acorde': 'Notas de madeira, quentes: sobem e ficam num acorde',
+  'Acordes suaves que se abren despacio y se apagan solos, sin golpe': 'Acordes suaves que se abrem devagar e se apagam sozinhos, sem batida',
+  'Toques cortos y secos, para enterarte sin música': 'Toques curtos e secos, para você ficar sabendo sem música',
+  'El aviso principal: se ha minado un bloque': 'O aviso principal: um bloco foi minerado',
+  'Se ha confirmado una tx que sigues': 'Uma tx que você segue foi confirmada',
+  'Breve: un bloque con algo especial o una alerta de fee': 'Breve: um bloco com algo especial ou um alerta de taxa',
+  'Muy suave: entra una tx enorme o que paga muchísimo': 'Muito suave: entra uma tx enorme ou que paga muitíssimo',
+  'Suena un aviso corto, con el estilo y el volumen elegidos, y se mide si llega señal a la salida de audio': 'Toca um aviso curto, com o estilo e o volume escolhidos, e mede se chega sinal à saída de áudio',
 };
 export const SAME = [
   'Antes de buscar',
@@ -2259,4 +2265,9 @@ export const SAME = [
   'Espresso Systems, PQSB (2026)',
   'A favor: ',
   'Posible PayJoin (tipo Stowaway)',
+  // sonido: los estilos (lb.snd)
+  'Estilo',
+  'Marimba',
+  'Calma',
+  'Mínimo',
 ];

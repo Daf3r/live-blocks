@@ -172,8 +172,30 @@ Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anter
   sale señal. Los navegadores no dejan sonar a una página hasta que la tocas: tras recargar, si el
   sonido está encendido pero bloqueado, una pastilla «🔇 Toca para activar el sonido» lo dice (y
   cualquier toque o tecla lo activa).
+- **Estilos de sonido** (Sonido y avisos → Estilo; `lb.snd`, guardado solo si no es el clásico): cuatro,
+  con los mismos cinco avisos y la misma escala, para que elijas el que mejor te suene. Lo de arriba es
+  el **Clásico**, que no cambia. **Marimba**: notas de madera, cálidas; el bloque son tres notas que
+  suben (re, la, re) y un acorde de re mayor que se abre y se queda sonando, y tu tx, el mismo acorde
+  arpegiado deprisa con un eco. **Calma**: acordes que se abren despacio, sin golpe, y se apagan solos;
+  en el bloque, un acorde en suspenso que resuelve en re mayor (con la tercera en afinación justa: el
+  acorde queda quieto) y un destello arriba. **Mínimo**: toques cortos y secos (toc, toc y una nota
+  breve), para enterarte sin música; suena más flojo a propósito. En los tres el bloque es el aviso
+  principal y tu tx es más corta y 1–3,5 dB más ligera; el hito es breve y el cometa, discreto, como en
+  el clásico. Son más graves y redondos (notas de 590 Hz a 1,8 kHz, casi nada por encima de 4 kHz) y
+  siguen hechos para el altavoz de un móvil (más del 90 % de la energía entre 500 Hz y 4 kHz; solo el
+  bloque de «Calma» lleva un re grave, flojo, que da cuerpo con auriculares). Al elegir un estilo suena
+  su bloque. Todo sigue sintetizado en el navegador, sin archivos ni red, y pasa por la misma salida
+  (sala, limitador, techo de −1 dBTP). Medido como el clásico, en Chromium, WebKit y Firefox, cada
+  estilo × aviso × volumen (84 renders en cada uno): pico por debajo de −1 dBTP, sin continua, empiezan
+  y acaban en cero y en Normal ninguno llega al limitador (en Firefox, el bloque de «Calma» lo roza:
+  0,2 dB); con el altavoz de móvil de modelo, el bloque queda en ≈ −10 LUFS momentáneos (clásico), −12
+  (marimba y calma) y −17 (mínimo). De paso, en Firefox los avisos ya no pierden el ataque (su
+  compresor se rehacía al cambiar de mono a estéreo y tardaba 0,13 s en dar su ganancia: el clásico
+  salía con el golpe flojo; ahora le entra siempre una señal estéreo que no se oye, y suena igual que
+  en los otros dos).
 - **Sonido y avisos** (Herramientas → Ajustes, o «Probar sonido y avisos…» en *Siguiendo*): un panel
-  para comprobarlo todo con un resultado explícito. **Volumen** Bajo / Normal / Alto (`lb.vol`; −10 dB,
+  para comprobarlo todo con un resultado explícito. **Estilo** Clásico / Marimba / Calma / Mínimo
+  (`lb.snd`, ver arriba); **Volumen** Bajo / Normal / Alto (`lb.vol`; −10 dB,
   0 y +5 dB, para todos los avisos; en Normal un aviso suelto no llega al limitador, así que Alto suena
   de verdad 4–5 dB más, y sin pasar de −1 dBTP); **Escuchar**: Bloque, Tu tx, Hito
   y Cometa suenan cada aviso tal cual, también con el sonido apagado (no lo enciende). «Probar sonido»
@@ -754,7 +776,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.snd` (estilo del sonido, solo si no es el clásico), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
   20, con tu nota, cuándo empezaste a seguirlos y, mientras esperan, si ya se vio en el mempool y si
   ya se avisó de que salió de él), `lb.log` (el registro de «Resumen»: ver abajo), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
   nombre, cuándo la añadiste, si confirmaste consultarla en el mempool.space público, cuántos movimientos tenía
@@ -1053,12 +1075,15 @@ Antes de desplegar tu propia copia:
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes) y «Verificar este bloque»
 - `src/replay.js` – el plan de «Ver cómo se llenó» (orden por hora de llegada o por fee); puro, con tests
 - `src/verify.js` – las cuentas de la verificación (encabezado, objetivo de `bits`, raíz de Merkle, SHA-256 de reserva); puro, con tests sobre bloques reales
-- `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos): las partituras de cada aviso,
+- `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos): las partituras de cada aviso
+  en cada estilo (Clásico, Marimba, Calma, Mínimo),
   la síntesis (parciales con su caída y su sostén, mazo de ruido, sala generada), volumen, limitador y
   techo de −1 dBTP, el reparto cuando coinciden, desbloqueo con el gesto, reanudación al volver, estado honesto
   («listo», «bloqueado») y prueba con la señal medida; con tests. Cómo se midió (OfflineAudioContext
   en Chromium: pico verdadero, sonoridad BS.1770 también con un altavoz de móvil de modelo, bandas,
-  clics y cola) está en la cabecera del archivo
+  clics y cola) está en la cabecera del archivo. `tests/sound.test.mjs` vigila el clásico y la salida;
+  `tests/sound-styles.test.mjs`, cada aviso de cada estilo, sintetizado muestra a muestra con
+  `tests/helpers/audio-render.mjs` (un Web Audio de bolsillo; comparado con Chromium, la diferencia queda 70 dB o más por debajo del pico, salvo un golpe de ruido en dos avisos)
 - `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
 - `src/pulse.js` – «Pulso de la red»: ¿está barato?, ritmo, ajuste de dificultad, halving y mínimo del mempool
 - `src/besthour-view.js` – «¿Cuándo me conviene enviar?»: la petición, el mapa de calor (con teclado), su tabla, el resumen, las próximas 24 h y la fee de ahora

@@ -40,10 +40,18 @@
 // - Si coinciden varios: manda el más importante (tu tx > bloque > hito > cometa). Un cometa no suena
 //   encima de un bloque, lo menos importante baja, tu tx espera a que la campana del bloque se oiga, y
 //   nunca hay más de 3 a la vez.
+//
+// Estilos (lb.snd): lo de arriba describe el «Clásico», el de siempre, que no se toca. Hay tres más, con
+// los mismos cinco avisos, la misma escala y la misma salida (más abajo, «los otros estilos»): «Marimba»
+// (madera cálida: tres notas que suben y un acorde que se queda sonando), «Calma» (acordes que se abren
+// despacio, sin golpe) y «Mínimo» (toques cortos y secos, más flojos a propósito). En los tres el bloque
+// es el aviso principal y tu tx es más corta y más ligera. Medidos igual que el clásico (Chromium, cada
+// estilo × aviso × volumen: nada pasa de −1 dBTP, todo empieza y acaba en cero, sin continua, y en Normal
+// ninguno llega al limitador); tests/sound-styles.test.mjs sintetiza cada aviso y vigila lo esencial.
 
 // ---- afinación: re mayor pentatónico
 const ST = n => 293.6648 * 2 ** (n / 12);                        // n semitonos sobre re4
-const D5 = ST(12), Fs5 = ST(16), A5 = ST(19), B5 = ST(21), D6 = ST(24), E6 = ST(26), Fs6 = ST(28), A6 = ST(31), B6 = ST(33), D7 = ST(36);
+const D5 = ST(12), E5 = ST(14), Fs5 = ST(16), A5 = ST(19), B5 = ST(21), D6 = ST(24), E6 = ST(26), Fs6 = ST(28), A6 = ST(31), B6 = ST(33), D7 = ST(36);
 
 // ---- timbres: parciales [razón de frecuencia, nivel, duración (× la de la nota), batido en Hz (doblete),
 // a los cuántos s coinciden las dos mitades del doblete si la nota lleva bloom (0,25)]
@@ -58,7 +66,25 @@ const TIMBRES = {
   wood: [[1, 1, 1], [2, 0.04, 0.4], [4, 0.09, 0.2]],
   // un seno con coro (doblete que bate rápido): el brillo de tu tx y los cometas
   pure: [[1, 1, 1, 2.4]],
+  // --- los de los otros estilos (lb.snd)
+  // marimba: la lámina da casi solo su nota (el tubo de debajo la refuerza) y, en el golpe, el cuarto
+  // armónico (su segundo parcial, afinado a dos octavas), que se apaga en nada
+  mar: [[1, 1, 1], [4, 0.2, 0.13]],
+  // vibráfono: lo mismo en metal, con la nota larga y la doble octava que dura algo más
+  vib: [[1, 1, 1, 0.5], [4, 0.1, 0.3]],
+  // colchón («pad»): cinco armónicos que caen suaves, cada uno más corto que el anterior (se va
+  // oscureciendo, como un filtro que se cierra) y los tres primeros en dobletes que baten muy despacio:
+  // el movimiento de un coro, sin vibrato
+  pad: [[1, 1, 1, 0.5], [2, 0.5, 0.85, 0.8], [3, 0.25, 0.7, 1.1], [4, 0.12, 0.55], [5, 0.06, 0.4]],
+  // una nota redonda (celesta apagada) para el destello del colchón
+  soft: [[1, 1, 1, 0.8], [2, 0.12, 0.5], [3, 0.04, 0.3]],
+  // un toque: seno limpio (el carácter se lo dan el «bend» de la nota y su clic de ruido)
+  tick: [[1, 1, 1]],
 };
+// Con qué fase arranca cada parcial (fracción de su periodo), en los timbres que no usan la de siempre
+// (0,34 × su número, ver schedule): los armónicos de un colchón, si coinciden en fase, hacen un pico por
+// nota que no suena más fuerte; estas, buscadas probando, son las que dejan menos pico a los avisos de «Calma»
+export const PHASES = { pad: [0, 0.33, 0.14, 0.42, 0.12] };
 // ningún parcial por encima de 5 kHz (lo que pase de ahí no se programa): sin aspereza en los agudos
 export const MAXF = 5000;
 // un doblete: cuánto lleva cada mitad (la de abajo, SPLIT): el batido baja hasta 2·SPLIT − 1
@@ -98,8 +124,99 @@ const VOICES = {
 };
 export const KINDS = Object.keys(VOICES);
 
+// ---- los otros estilos (lb.snd). Los mismos cinco avisos, en la misma escala (re mayor pentatónico:
+// un aviso de un estilo no desafina con la cola de otro) y pasando por la misma salida, pero otro
+// instrumento y otra música. Más graves y redondos que el clásico (notas de 590 Hz a 1,8 kHz y casi
+// nada por encima de 4 kHz) y aun así con el peso por encima de 500 Hz, donde un móvil suena.
+// Notas: además de lo de arriba, bend: [razón, s] (la nota empieza en f × razón y resbala hasta f).
+const mallet = (t, lvl = 0.16, f = 1300) => ({ t, f, q: 0.9, lvl, a: 0.002, d: 0.028 });   // el golpe de la baqueta
+const MARIMBA = {
+  // Bloque: tres notas que suben (re, la, re) y un acorde de re mayor que se abre y se queda sonando
+  block: () => ({ gain: 0.48, send: 0.3,
+    notes: [
+      { f: D5, t: 0, d: 0.95, lvl: 0.75, a: 0.004, tim: 'mar', pan: -0.25 },
+      { f: A5, t: 0.11, d: 0.9, lvl: 0.7, a: 0.004, tim: 'mar', pan: -0.08 },
+      { f: D6, t: 0.22, d: 0.9, lvl: 0.7, a: 0.004, tim: 'mar', pan: 0.1 },
+      { f: A5, t: 0.42, d: 1.8, lvl: 0.5, a: 0.004, tim: 'vib', pan: -0.2, bloom: 1 },
+      { f: D6, t: 0.45, d: 1.9, lvl: 0.5, a: 0.004, tim: 'vib', pan: 0, bloom: 1 },
+      { f: Fs6, t: 0.48, d: 2.0, lvl: 0.6, a: 0.004, tim: 'vib', pan: 0.2, bloom: 1 },
+    ],
+    noise: [0, 0.11, 0.22, 0.42].map((t, i) => mallet(t, i < 3 ? 0.16 : 0.2)) }),
+  // Tu tx: el mismo acorde, arpegiado deprisa y con un eco arriba: más corto y más ligero que el bloque
+  conf: () => ({ gain: 0.48, send: 0.32,
+    notes: [
+      { f: A5, t: 0, d: 0.6, lvl: 0.6, a: 0.004, tim: 'mar', pan: -0.2 },
+      { f: D6, t: 0.085, d: 0.65, lvl: 0.6, a: 0.004, tim: 'mar', pan: 0 },
+      { f: Fs6, t: 0.17, d: 1.0, lvl: 0.65, a: 0.004, tim: 'mar', pan: 0.2 },
+      { f: Fs6, t: 0.43, d: 0.7, lvl: 0.2, a: 0.004, tim: 'mar', pan: -0.3 },
+      { f: A6, t: 0.515, d: 0.8, lvl: 0.16, a: 0.004, tim: 'mar', pan: 0.3 },
+    ],
+    noise: [0, 0.085, 0.17].map(t => mallet(t, 0.12, 1700)) }),
+  // Hito: dos notas, una cuarta hacia arriba
+  hito: () => ({ gain: 0.64, send: 0.22,
+    notes: [{ f: B5, t: 0, d: 0.5, lvl: 0.6, a: 0.004, tim: 'mar', pan: -0.15 }, { f: E6, t: 0.12, d: 0.7, lvl: 0.6, a: 0.004, tim: 'mar', pan: 0.15 }],
+    noise: [0, 0.12].map(t => mallet(t, 0.12)) }),
+  comet: (v = 0) => { const [f1, f2, k] = [[D6, A6, 1], [B5, Fs6, 1.16], [A5, E6, 1.26]][v % 3]; return { gain: 0.39, send: 0.4,
+    notes: [f1, f2].map((f, i) => ({ f, t: i * 0.07, d: 0.3 + i * 0.15, lvl: 0.5 * k, a: 0.004, tim: 'mar', pan: i ? 0.35 : -0.35 })) }; },
+  test: () => ({ gain: 0.52, send: 0.25,
+    notes: [{ f: A5, t: 0, d: 0.7, lvl: 0.8, a: 0.004, tim: 'mar', pan: -0.15 }, { f: D6, t: 0.14, d: 1.0, lvl: 0.8, a: 0.004, tim: 'mar', pan: 0.15 }],
+    noise: [0, 0.14].map(t => mallet(t, 0.18)) }),
+};
+// Calma: acordes que se abren despacio (sin golpe) y se apagan solos. La tercera del acorde de re va
+// en afinación justa (5/4): no bate contra los armónicos de las otras notas y el acorde queda quieto.
+const Fs5j = D5 * 5 / 4;
+// (bloom: los dobletes de cada nota coinciden justo cuando acaba de abrirse, a los `a` s)
+const swell = (f, t, d, lvl, a, pan, sus = [0.5, 0.85]) => ({ f, t, d, lvl, a, tim: 'pad', pan, sus, bloom: a / 0.25 });
+const CALM = {
+  // Bloque: un acorde en suspenso (mi, la, si) que resuelve en re mayor (re, fa#, la) mientras el la
+  // sigue sonando de un acorde a otro, y un destello arriba cuando llega
+  block: () => ({ gain: 0.5, send: 0.4,
+    notes: [
+      swell(E5, 0, 1.7, 0.32, 0.26, -0.3), swell(A5, 0.03, 3.3, 0.28, 0.26, 0, [1.2, 0.8]), swell(B5, 0.06, 1.6, 0.2, 0.26, 0.3),
+      swell(D5 / 2, 0.75, 2.6, 0.2, 0.34, 0), swell(D5, 0.75, 2.6, 0.34, 0.34, 0.25), swell(Fs5j, 0.78, 2.6, 0.3, 0.34, -0.25),
+      { f: D6, t: 1.14, d: 1.6, lvl: 0.14, a: 0.02, tim: 'soft', pan: 0.15, bloom: 1 },
+    ] }),
+  // Tu tx: dos notas que suben una cuarta, cada una con su quinta: más corto y más claro
+  conf: () => ({ gain: 0.38, send: 0.4,
+    notes: [
+      swell(A5, 0, 1.1, 0.4, 0.12, -0.2), swell(E6, 0.02, 1.0, 0.16, 0.12, 0.1),
+      swell(D6, 0.3, 1.5, 0.4, 0.14, 0.2), swell(A6, 0.32, 1.3, 0.14, 0.14, -0.1),
+    ] }),
+  hito: () => ({ gain: 0.32, send: 0.35,
+    notes: [swell(B5, 0, 0.9, 0.5, 0.09, -0.1), swell(Fs6, 0.02, 0.8, 0.2, 0.09, 0.1)] }),
+  comet: (v = 0) => { const [f, k] = [[A6, 1], [Fs6, 1.16], [E6, 0.9]][v % 3]; return { gain: 0.36, send: 0.5,
+    notes: [{ f, t: 0, d: 0.55, lvl: 0.5 * k, a: 0.06, tim: 'soft', pan: [-0.2, 0.2, 0][v % 3], bloom: 1 }] }; },
+  test: () => ({ gain: 0.5, send: 0.35,
+    notes: [swell(D5, 0, 1.3, 0.36, 0.12, 0.2), swell(Fs5j, 0.02, 1.3, 0.3, 0.12, -0.2), swell(A5, 0.04, 1.2, 0.24, 0.12, 0)] }),
+};
+// Mínimo: toques cortos y secos, para quien quiere enterarse sin música. Cada toque es un seno que
+// resbala desde un poco más arriba (el «toc» de un bloque de madera) y un clic de ruido brevísimo.
+const tap = (f, t, d, lvl, pan = 0) => ({ f, t, d, lvl, a: 0.002, tim: 'tick', pan, bend: [1.22, 0.014] });
+const click = (t, lvl = 0.1, f = 2600) => ({ t, f, q: 1.6, lvl, a: 0.002, d: 0.012 });
+const MIN = {
+  // Bloque: toc, toc y una nota corta que se queda un momento (re, la, re)
+  block: () => ({ gain: 0.71, send: 0.22,
+    notes: [tap(D5, 0, 0.13, 0.8, -0.15), tap(A5, 0.11, 0.15, 0.75, 0.05), tap(D6, 0.25, 0.42, 0.6, 0.15)],
+    noise: [0, 0.11, 0.25].map(t => click(t)) }),
+  // Tu tx: dos toques agudos que suben
+  conf: () => ({ gain: 0.6, send: 0.22,
+    notes: [tap(E6, 0, 0.1, 0.6, -0.15), tap(A6, 0.09, 0.28, 0.55, 0.15)],
+    noise: [0, 0.09].map(t => click(t, 0.07, 3000)) }),
+  hito: () => ({ gain: 0.5, send: 0.18, notes: [tap(B5, 0, 0.16, 0.7)], noise: [click(0)] }),
+  comet: (v = 0) => { const [f, k] = [[A6, 1], [Fs6, 1.16], [E6, 0.9]][v % 3]; return { gain: 0.42, send: 0.3,
+    notes: [tap(f, 0, 0.07, 0.5 * k, [-0.2, 0.2, 0][v % 3])] }; },
+  test: () => ({ gain: 0.71, send: 0.22,
+    notes: [tap(D5, 0, 0.13, 0.8, -0.15), tap(A5, 0.11, 0.3, 0.75, 0.15)],
+    noise: [0, 0.11].map(t => click(t)) }),
+};
+// lb.snd: qué estilo suena. Se guarda solo si no es el de siempre.
+const SCORES = { classic: VOICES, marimba: MARIMBA, calm: CALM, min: MIN };
+export const STYLES = Object.keys(SCORES);
+export const DEF_STYLE = 'classic';
+export const readStyle = v => (STYLES.includes(v) ? v : DEF_STYLE);
+
 // La partitura de un aviso, sin Web Audio (para los tests).
-export const score = (kind, variant = 0) => VOICES[kind]?.(variant) || null;
+export const score = (kind, variant = 0, style = DEF_STYLE) => (KINDS.includes(kind) ? SCORES[readStyle(style)][kind](variant) : null);
 export { TIMBRES };
 
 // un temporizador que no retiene a Node al acabar los tests (en el navegador, un setTimeout normal)
@@ -182,20 +299,38 @@ export function createBus(ctx) {
   try { rev = ctx.createConvolver(); rev.normalize = false; rev.buffer = roomIR(ctx); wet.connect(rev); rev.connect(pre); } catch { rev = null; }   // sin sala, suena igual
   try { out = ctx.createWaveShaper(); out.curve = ceilingCurve(); trim.connect(out); } catch { out = trim; }
   pre.connect(comp); comp.connect(trim);
+  let bait = null;
   return {
     dry, wet: rev ? wet : null, out,
+    // El cebo. Firefox no pasa el silencio por el compresor y lo construye de nuevo cada vez que cambia el
+    // número de canales de lo que le llega (de nada a mono, de mono a estéreo cuando entra la sala): uno
+    // recién hecho tarda 0,13 s en dar su ganancia, como al crear el contexto (WARM), así que el aviso
+    // salía con el ataque comido (17 dB menos al empezar; un toque de «Mínimo», casi mudo). Con un seno que
+    // no se oye (40 Hz a −120 dBFS, en estéreo) entrando mientras la salida está enchufada, al compresor
+    // siempre le llega estéreo y no se rehace: Firefox suena como Chromium y WebKit, donde el cebo no
+    // cambia nada (medido en los tres). Al desenchufar, se para.
+    prime(on) {
+      if (!on) { try { bait?.stop(ctx.currentTime); } catch { /* ya parado */ } bait = null; return; }
+      if (bait) return;
+      try {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 40; g.gain.value = 1e-6; g.channelCount = 2; g.channelCountMode = 'explicit'; o.connect(g); g.connect(pre);
+        o.onended = () => { try { o.disconnect(); g.disconnect(); } catch { /* ya sueltos */ } };
+        o.start(ctx.currentTime); bait = o;
+      } catch { /* sin cebo: como antes */ }
+    },
     setVol(v, now = false) {
       const d = VOLS[readVol(v)], a = dbGain(Math.max(0, d)), b = TRIM * dbGain(Math.min(0, d));
       if (now) { pre.gain.value = a; trim.gain.value = b; } else { pre.gain.setTargetAtTime(a, ctx.currentTime, 0.03); trim.gain.setTargetAtTime(b, ctx.currentTime, 0.03); }
     },
-    close() { for (const n of [dry, wet, rev, pre, comp, trim, out]) try { n?.disconnect(); } catch { /* ya suelto */ } },
+    close() { this.prime(false); for (const n of [dry, wet, rev, pre, comp, trim, out]) try { n?.disconnect(); } catch { /* ya suelto */ } },
   };
 }
 
 // Programa un aviso en un contexto de audio (el real o un OfflineAudioContext, para medirlo).
 // dest: un bus de createBus() o un nodo cualquiera (sin sala). Devuelve { dur (s), duck(t), stop(t) } o null.
-export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, gain = 1 } = {}) {
-  const v = VOICES[kind]?.(variant); if (!v) return null;
+export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, gain = 1, style = DEF_STYLE } = {}) {
+  const v = score(kind, variant, style); if (!v) return null;
   const nodes = [], srcs = [], mk = n => { nodes.push(n); return n; };
   const base = v.gain * gain, bus = mk(ctx.createGain());
   bus.gain.value = base;
@@ -219,7 +354,7 @@ export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, g
       // cada parcial arranca una fracción de su periodo más tarde (< 2,3 ms, inaudible): así no empiezan
       // todos en fase y el golpe no hace un pico 8 dB por encima de lo que suena (factor de cresta).
       // 0,34 es, de 0 a 1, la que deja menos pico a la campana (2,3 dB menos que 0,618; la prueba, 0,8 dB)
-      const ts = t0 + ((j * 0.34) % 1) / f;
+      const ts = t0 + (PHASES[n.tim]?.[j] ?? (j * 0.34) % 1) / f;
       fs.forEach((fr, i) => {
         // un doblete que bate: con `bloom`, el de arriba sale desfasado para que los dos coincidan (lo más
         // fuerte del batido) a los `peak` × bloom s y no en el golpe: la nota «florece» en vez de caer de
@@ -230,6 +365,9 @@ export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, g
         // muestras, Chrome arranca el seno a 440 Hz hasta el bloque siguiente (medido): las fases de
         // arranque salían al azar y, con ellas, el pico. Así suena a su frecuencia desde la primera muestra
         o.type = 'sine'; o.frequency.value = fr;
+        // bend: empieza más arriba (o más abajo) y resbala hasta su nota. El valor inicial va también
+        // como valor fijo (lo de arriba) y la rampa sale del instante en que arranca el seno
+        if (n.bend) { o.frequency.value = fr * n.bend[0]; o.frequency.setValueAtTime(fr * n.bend[0], t1); o.frequency.exponentialRampToValueAtTime(fr, t1 + n.bend[1]); }
         env(g.gain, t1, Math.min(f > 3000 ? Math.max(n.a, 0.008) : n.a, d / 4), n.lvl * l * (fs.length > 1 ? (i ? 1 - SPLIT : SPLIT) : 1), d, n.sus);
         o.connect(g); g.connect(out);
         o.start(t1); o.stop(t1 + d + 0.03); srcs.push(o);
@@ -268,9 +406,9 @@ export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, g
 
 // Para medir: un aviso entero (con sala, volumen y compresor) en un OfflineAudioContext. Empieza en
 // `at` y no en 0: el compresor de Chrome tarda ~0,1 s en asentarse tras crear el contexto (ver WARM).
-export function offline(ctx, kind, { vol = 'normal', variant = 0, at = WARM * 2 } = {}) {
-  const bus = createBus(ctx); bus.out.connect(ctx.destination); bus.setVol(vol, true);
-  return schedule(ctx, bus, kind, at, { variant })?.dur || 0;
+export function offline(ctx, kind, { vol = 'normal', variant = 0, at = WARM * 2, style = DEF_STYLE } = {}) {
+  const bus = createBus(ctx); bus.out.connect(ctx.destination); bus.setVol(vol, true); bus.prime(true);
+  return schedule(ctx, bus, kind, at, { variant, style })?.dur || 0;
 }
 
 // ---- quién suena cuando coinciden varios
@@ -306,6 +444,8 @@ export function createMixer() {
   };
 }
 
+// Firefox (y lo que lleve su motor): ver prime() en createBus
+const GECKO = typeof navigator !== 'undefined' && /\bGecko\/\d/.test(navigator.userAgent || '') && /\bFirefox\/\d/.test(navigator.userAgent || '');
 const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'];   // los que cuentan como gesto (pointerdown con el dedo, no)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -313,7 +453,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export function createSound({ store, locked }) {
   const AC = window.AudioContext || window.webkitAudioContext;
   const session = navigator.audioSession && 'type' in navigator.audioSession ? navigator.audioSession : null;
-  let on = !!AC && store.get('lb.sound') === '1', ring = !!session && store.get('lb.ring') === '1', vol = readVol(store.get('lb.vol'));
+  let on = !!AC && store.get('lb.sound') === '1', ring = !!session && store.get('lb.ring') === '1', vol = readVol(store.get('lb.vol')), style = readStyle(store.get('lb.snd'));
   let ctx = null, bus = null, an = null, plugged = false, idleT = 0, stale = false, err = '', missed = 0, prev = '', comets = 0, closeT = 0;
   const mixer = createMixer();
   const subs = new Set();
@@ -330,7 +470,7 @@ export function createSound({ store, locked }) {
   function plug(v) {
     clearTimeout(idleT);
     if (!bus || v === plugged) return;
-    try { if (v) bus.out.connect(ctx.destination); else bus.out.disconnect(ctx.destination); plugged = v; } catch (e) { fail('bus', e); }
+    try { if (v) bus.out.connect(ctx.destination); else bus.out.disconnect(ctx.destination); plugged = v; bus.prime(v); } catch (e) { fail('bus', e); }
   }
   function unplugLater() {
     clearTimeout(idleT);
@@ -379,7 +519,9 @@ export function createSound({ store, locked }) {
 
   // que suene un aviso ya admitido (o forzado: la prueba y «Escuchar» cortan lo que suene)
   function start(kind, forced) {
-    const now = Math.max(ctx.currentTime + 0.03, WARM);
+    // en Firefox, si la salida estaba en reposo, el aviso espera 0,13 s: lo que tarda su compresor la
+    // primera vez que le llega el cebo (ver prime() en createBus)
+    const now = Math.max(ctx.currentTime + (GECKO && bus && !plugged ? 0.13 : 0.03), WARM);
     let plan;
     if (forced) { for (const v of mixer.live) v.h?.stop(now); mixer.live.length = 0; plan = { at: now, gain: 1, duck: [], kill: [] }; }
     else plan = mixer.admit(kind, now);
@@ -387,7 +529,7 @@ export function createSound({ store, locked }) {
     for (const v of plan.kill) v.h?.stop(now);
     for (const v of plan.duck) v.h?.duck(plan.at);
     plug(true);
-    const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant: kind === 'comet' ? comets++ : 0, gain: plan.gain });
+    const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant: kind === 'comet' ? comets++ : 0, gain: plan.gain, style });
     if (h) mixer.add(kind, plan.at, plan.at + h.dur, h);
     unplugLater();
     return h;
@@ -431,6 +573,9 @@ export function createSound({ store, locked }) {
     // Volumen: 'low' | 'normal' | 'high' (lb.vol, solo si no es 'normal'); vale para todos los avisos
     get vol() { return vol; },
     setVol(v) { vol = readVol(v); if (vol === 'normal') store.del('lb.vol'); else store.set('lb.vol', vol); bus?.setVol(vol); },
+    // Estilo: uno de STYLES (lb.snd, solo si no es el de siempre); vale para todos los avisos desde el siguiente
+    get style() { return style; },
+    setStyle(v) { style = readStyle(v); if (style === DEF_STYLE) store.del('lb.snd'); else store.set('lb.snd', style); },
     // Sonar también con el iPhone en silencio (solo donde existe navigator.audioSession)
     canRing: !!session,
     get ring() { return ring; },
@@ -454,6 +599,6 @@ export function createSound({ store, locked }) {
       return audition(kind, true);
     },
     // para «Copiar diagnóstico»
-    info() { return { status: status(), state: ctx?.state || 'none', rate: ctx?.sampleRate || null, missed, err, session: session?.type ?? null, vol, live: mixer.live.length }; },
+    info() { return { status: status(), state: ctx?.state || 'none', rate: ctx?.sampleRate || null, missed, err, session: session?.type ?? null, vol, style, live: mixer.live.length }; },
   };
 }
