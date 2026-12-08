@@ -81,12 +81,12 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       el('p', '', T`Lo que cuesta: cada cartera hace al empezar al menos ${XP.scan} consultas a tu servidor (una por dirección, de una en una: unos ${XP.min} min) y luego unas ${XP.idle} por minuto mientras la app está abierta. Entre todas, nunca más de ${XP.rate} por minuto.`),
       el('p', '', T`Quien opera el servidor ve las direcciones que se consultan, y que van juntas: puede unirlas como de una misma persona. Con tu propio nodo no lo ve nadie más. Al respaldo y al servidor de avisos no se les pregunta nunca.`));
     v.append(el('p', 'xf-tag', T`En pruebas`),
-      el('p', 'xf-p', T`Sigue una cartera entera pegando su xpub o un descriptor en «Direcciones». La clave no sale de este navegador; tu servidor verá sus direcciones, juntas.`),
+      el('p', 'xf-p', T`Reconoce lo que entra en una cartera: pega su xpub o un descriptor en «Direcciones». La clave no sale de este navegador.`),
       row, st, el('div', 'fw-acts', null, go), more);
     const paintF = (msg = '') => {
       const on = flagOn();
       no.setAttribute('aria-pressed', String(!on)); si.setAttribute('aria-pressed', String(on));
-      set(st, msg || (on ? T`Encendido: nada se pide hasta que pegues una clave y lo confirmes.` : T`Apagado: no se carga ni se pide nada.`));
+      set(st, msg || (on ? T`Encendido: no se pide nada hasta que pegues una clave.` : T`Apagado: no se pide nada.`));
       go.hidden = !on;
     };
     si.onclick = () => { sure = 0; paintF(setFlag(true) ? '' : T`No se puede guardar el ajuste en este navegador.`); };
@@ -315,7 +315,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     u.no.onclick = () => { notify.set(false); paint(); };
     u.si.onclick = () => notify.set(true).then(okay => { if (!okay) say?.(notify.help, 9000); paint(); schedule(); });
     u.nfh = el('p', 'fw-nfh');
-    u.how = el('p', 'ad-how', T`Con la app cerrada no se consulta ni se avisa nada: esto no pasa por el servidor de avisos.`);
+    u.how = el('p', 'ad-how', T`Con la app cerrada no se avisa nada.`);
     u.exp = btn('fw-a', T`Guardar la lista`); u.imp = btn('fw-a', T`Cargar una lista…`); u.wipe = btn('fw-a', T`Vaciar`);
     u.exp.title = T`Un archivo en tu equipo con tus direcciones y sus nombres`;
     u.acts = el('div', 'fw-acts', null, u.exp, u.imp, u.wipe);
@@ -324,7 +324,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       if (!arm) { u.wipe.textContent = T`¿Seguro? Vaciar`; u.wipe.classList.add('warn'); arm = setTimeout(() => { arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); }, 3000); return; }
       clearTimeout(arm); arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); clear(); u.addr.focus();
     };
-    u.bk = el('p', 'ad-how', T`No va en la copia de seguridad: guárdala con «Guardar la lista».`);
+    u.bk = el('p', 'ad-how', T`No va en la copia de seguridad.`);
     u.root.append(u.top, u.stop, u.resume, u.empty, u.list, u.wal, u.add, u.nf, u.nfh, u.how, u.acts, u.bk);
     return u;
   }

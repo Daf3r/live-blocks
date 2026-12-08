@@ -146,10 +146,10 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
     let type = spec.type, keep = false, sure = !s.pub;
     const dupe = () => ws.some(w => w.id === newWallet(spec, { type }).id);
     if (spec.fixed && dupe()) return T`Ya sigues esa cartera.`;
-    const go = btn('fw-a fw-go', s.pub ? T`Buscar en el servidor público` : T`Empezar a buscar`), no = btn('fw-a', T`Cancelar`);
+    const go = btn('fw-a fw-go', T`Seguirla`), no = btn('fw-a', T`Cancelar`);
     const msg = el('p', 'ad-err'); msg.hidden = true; msg.setAttribute('role', 'alert');
-    const head = el('b', 'pc-t', s.pub ? T`${s.name} es un servidor público` : T`Antes de buscar`); head.id = id;
-    const c = el('div', 'pc ad-pc wl-pc', null, head, el('p', 'pc-d wl-what', whatText(spec)));
+    const head = el('b', 'pc-t', s.pub ? T`${s.name} es un servidor público` : T`Seguir esta cartera`); head.id = id;
+    const c = el('div', 'pc ad-pc wl-pc', null, head, el('p', 'pc-d', T`Te avisa de lo que entra. ${s.name} verá sus direcciones juntas.`));
     c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-labelledby', id);
     // una xpub suelta no dice su tipo: se elige (por defecto, el del prefijo)
     if (!spec.fixed) {
@@ -158,12 +158,13 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
       pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', T`Tipo de direcciones`);
       const bs = TYPES.map(t => { const b = btn('', walletType(t).replace(/ \(.*/, '')); b.title = walletType(t); b.setAttribute('aria-pressed', String(t === type)); b.onclick = () => { type = t; for (const [k, x] of bs.entries()) x.setAttribute('aria-pressed', String(TYPES[k] === t)); }; return b; });
       seg.append(...bs);
-      c.append(pick, el('p', 'pc-d wl-sm', T`Elige el de tu monedero; si no sale ningún movimiento, prueba otro.`));
+      c.append(pick, el('p', 'pc-d wl-sm', T`Si no sale nada, prueba otro.`));
     }
-    c.append(
+    c.append(el('details', 'pc-m', null, el('summary', '', T`Detalles`),
+      el('p', 'pc-d wl-what', whatText(spec)),
       el('p', 'pc-d', T`Al menos ${nf.format(e.scan)} consultas, de una en una (${e.minutes}-${e.upTo} min); luego unas ${rate(e.perMin)} por minuto. Nunca más de ${W.RATE} por minuto ni de ${W.ADDRS} direcciones.`),
       el('p', 'pc-d', serverText(s)),
-      el('p', 'pc-d', T`La clave no sale de este navegador. Ni firma ni gasta.`));
+      el('p', 'pc-d', T`La clave no sale de este navegador. Ni firma ni gasta.`)));
     const kb = el('input'); kb.type = 'checkbox';
     kb.onchange = () => { keep = kb.checked; };
     c.append(el('label', 'fw-all', null, kb, el('span', '', T`Recordarla (si no, se olvida al cerrar)`)));
@@ -171,7 +172,7 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
       const sb = el('input'); sb.type = 'checkbox';
       go.setAttribute('aria-disabled', 'true');
       sb.onchange = () => { sure = sb.checked; go.setAttribute('aria-disabled', String(!sure)); if (sure) msg.hidden = true; };
-      c.append(el('label', 'fw-all wl-sure', null, sb, el('span', '', T`Entiendo que ${s.name} verá desde mi IP todas las direcciones de esta cartera, y puede unirlas`)));
+      c.append(el('label', 'fw-all wl-sure', null, sb, el('span', '', T`Entiendo que ${s.name} verá mis direcciones juntas`)));
     }
     c.append(msg, el('div', 'pc-a', null, go, no));
     no.onclick = () => { into.replaceChildren(); back?.(); };
@@ -332,15 +333,15 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
   // La cartera se añadió con otro servidor: nada se le pregunta a este hasta que lo confirmes (en el
   // público, marcando además la casilla).
   function resumeCard(w, s) {
-    const go = btn('fw-a fw-go', s.pub ? T`Buscar en el servidor público` : T`Buscar en ${s.name}`), id = 'wl-' + ++uid;
+    const go = btn('fw-a fw-go', T`Seguirla`), id = 'wl-' + ++uid;
     const head = el('b', 'pc-t', s.pub ? T`${s.name} es un servidor público` : T`Otro servidor`); head.id = id;
-    const c = el('div', 'pc ad-pc wl-pc', null, head, el('p', 'pc-d', serverText(s)));
+    const c = el('div', 'pc ad-pc wl-pc', null, head, el('p', 'pc-d', T`${s.name} verá sus direcciones juntas.`));
     c.setAttribute('role', 'group'); c.setAttribute('aria-labelledby', id);
     let sure = !s.pub;
     if (s.pub) {
       const sb = el('input'); sb.type = 'checkbox'; go.setAttribute('aria-disabled', 'true');
       sb.onchange = () => { sure = sb.checked; go.setAttribute('aria-disabled', String(!sure)); };
-      c.append(el('label', 'fw-all wl-sure', null, sb, el('span', '', T`Entiendo que ${s.name} verá desde mi IP todas las direcciones de esta cartera, y puede unirlas`)));
+      c.append(el('label', 'fw-all wl-sure', null, sb, el('span', '', T`Entiendo que ${s.name} verá mis direcciones juntas`)));
     }
     go.onclick = () => {
       if (!sure) { go.focus(); say?.(T`Marca antes la casilla: es tu forma de decir que sí.`, 5000); return; }

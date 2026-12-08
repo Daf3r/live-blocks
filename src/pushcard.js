@@ -26,12 +26,12 @@ export function onText(push, id) {
   return x ? T`Te avisará ${push.host}, también con la app cerrada. Caduca el ${fmtShort(Math.floor(x / 1000))}.`
     : T`Te avisará ${push.host}, también con la app cerrada. Caduca a las 72 h.`;
 }
-// El consentimiento: siempre a la vista junto al botón, la frase de push.consent() (qué sale, a dónde, quién
-// lo ve y cuánto dura); a un toque, el detalle (push.privacy()).
+// El consentimiento: siempre a la vista junto al botón, una frase corta (qué sale, a dónde y cuánto dura);
+// a un toque, el detalle completo (push.consent() y push.privacy()).
 export function consentBits(push) {
   const list = el('ul', 'pc-l');
-  for (const line of push.privacy()) list.append(el('li', '', line));
-  return [el('p', 'pc-c', push.consent()), el('details', 'pc-m', null, el('summary', '', T`Qué sale y quién lo ve`), list)];
+  for (const line of [push.consent(), ...push.privacy()]) list.append(el('li', '', line));
+  return [el('p', 'pc-c', T`Se envía este txid, sellado, a ${push.host}. Se borra al avisarte o a las 72 h.`), el('details', 'pc-m', null, el('summary', '', T`Qué sale y quién lo ve`), list)];
 }
 // «Avisar siempre así» (opcional y apagada): con ella marcada, cada tx que sigas en este dispositivo se
 // activa sola. Solo se guarda si la activación sale bien.
