@@ -15,7 +15,7 @@ const MB = n => (n / 1048576).toFixed(1);
 
 async function run(t, n, { confirm = 200, filler = 3800 } = {}) {
   const node = await fakeNode(), push = await fakePush();
-  const cfg = { mempool: node.url, maxSubs: 20000, maxTxids: 40000, perMin: 1e9, globalPerMin: 1e9, createsPerHour: 1e9, globalCreatesPerHour: 1e9 };
+  const cfg = { mempool: node.url, maxSubs: 20000, maxTxids: 40000, perMin: 1e9, globalPerMin: 1e9, createsPerHour: 1e9, globalCreatesPerHour: 1e9, lookupsPerMin: 1e9, lookupsPerHour: 1e9, lookupsPerKeyHour: 1e9 };
   // las mismas banderas y MALLOC_ARENA_MAX que la unidad systemd (relay/live-blocks-relay.service)
   const child = fork(CHILD, { execArgv: ['--max-old-space-size=48', '--max-semi-space-size=2', '--expose-gc'],
     env: { ...process.env, MALLOC_ARENA_MAX: '2', RELAY_TEST_CFG: JSON.stringify(cfg), RELAY_TEST_PUSH: push.url }, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });

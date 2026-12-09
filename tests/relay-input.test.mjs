@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkEndpoint, pushHost, isPublicIp, safeLookup, fromEnv, vapidFile, keyFiles, pinLine, DEFAULTS, TXID } from '../relay/server.mjs';
+import { checkEndpoint, pushHost, isPublicIp, safeLookup, netKey, fromEnv, vapidFile, keyFiles, pinLine, DEFAULTS, TXID } from '../relay/server.mjs';
 import { fingerprint } from '../relay/seal.mjs';
 
 test('endpoints reales de cada servicio push: aceptados', () => {
@@ -66,6 +66,21 @@ test('IP pública o no: redes privadas, bucle local, enlace local, CGNAT, docume
   for (const ip of ['142.250.184.10', '17.253.144.10', '2a00:1450:4003:80e::200a', '::ffff:8.8.8.8', '1.1.1.1']) assert.equal(isPublicIp(ip), true, ip);
 });
 
+test('para los límites, una IP cuenta por su red: /24 en IPv4, /64 en IPv6, y la IPv4 dentro de IPv6 como IPv4', () => {
+  assert.equal(netKey('203.0.113.7'), '203.0.113.0/24');
+  assert.equal(netKey('203.0.113.250'), netKey('203.0.113.7'));
+  assert.notEqual(netKey('203.0.114.7'), netKey('203.0.113.7'));
+  // Node da así la IPv4 de un socket de doble pila; Cloudflare puede dar cualquiera de las formas
+  for (const ip of ['::ffff:203.0.113.9', '::FFFF:203.0.113.9', '::ffff:cb00:7109', '0:0:0:0:0:ffff:cb00:7109', ' 203.0.113.9 ']) assert.equal(netKey(ip), '203.0.113.0/24', ip);
+  assert.equal(netKey('2001:db8:85a3:8d3:1319:8a2e:370:7348'), '2001:db8:85a3:8d3::/64');
+  for (const ip of ['2001:db8:85a3:8d3::1', '2001:0DB8:85A3:08D3:ffff:ffff:ffff:ffff', '2001:db8:85a3:8d3:0:0:0:2', '2001:db8:85a3:8d3::1%eth0']) assert.equal(netKey(ip), '2001:db8:85a3:8d3::/64', ip);
+  assert.notEqual(netKey('2001:db8:85a3:8d4::1'), netKey('2001:db8:85a3:8d3::1'), 'otro /64');
+  assert.equal(netKey('2001:db8::1'), '2001:db8:0:0::/64');
+  assert.equal(netKey('::1'), '0:0:0:0::/64');
+  assert.notEqual(netKey('::ffff:1.2.3.4'), netKey('::1.2.3.4'), 'solo ::ffff:0:0/96 es una IPv4');
+  for (const bad of ['', 'nope', '1.2.3', '1.2.3.4.5', '2001:db8', null, undefined, 42, {}, '203.0.113.7, 10.0.0.1']) assert.equal(netKey(bad), '', String(bad));
+});
+
 test('safeLookup no deja resolver a una dirección interna', async () => {
   const one = await new Promise(r => safeLookup('localhost', {}, (e, a) => r({ e, a })));
   assert.equal(one.e?.code, 'ENOTPUBLIC');
@@ -82,13 +97,19 @@ test('configuración: valores por defecto pensados para una VPS pequeña, y lo r
   assert.equal(c.devLocal, false);
   assert.equal(c.maxSubs, 2000); assert.equal(c.maxTxids, 6000); assert.equal(DEFAULTS.perSub, 20);
   assert.equal(c.ttl, 72 * 3600e3);
+  assert.equal(c.lookupsPerMin, 40, 'consultas tx a tx al nodo: 40 por minuto en total');
+  assert.equal(fromEnv({ NODE_LOOKUPS_PER_MIN: '10' }).lookupsPerMin, 10, 'y se puede bajar si el nodo va justo');
+  assert.equal(DEFAULTS.lookupsPerHour, 600); assert.equal(DEFAULTS.lookupsPerKeyHour, 60);
+  assert.equal(DEFAULTS.maxWalk, 20, 'tras estar parado, 20 bloques de golpe como mucho');
+  assert.equal(DEFAULTS.softTtl, 6 * 3600e3); assert.equal(DEFAULTS.maxUnchecked, 100);
+  assert.ok(DEFAULTS.globalCreatesPerHour <= 250, 'llenar el relé de suscripciones lleva horas, no una');
   assert.equal(c.ipHeader, 'cf-connecting-ip');
   assert.equal(fromEnv({ STATE_DIRECTORY: '/var/lib/live-blocks-relay' }).stateDir, '/var/lib/live-blocks-relay');
   assert.equal(fromEnv({ IP_HEADER: '' }).ipHeader, '', 'se puede no leer ninguna cabecera de IP');
   assert.equal(fromEnv({ MEMPOOL_URL: 'https://mempool.space/api/' }).mempool, 'https://mempool.space/api');
   assert.deepEqual(fromEnv({ ALLOW_ORIGIN: 'https://a.example, https://b.example:8443' }).origins, ['https://a.example', 'https://b.example:8443']);
   assert.equal(fromEnv({ DEV_LOCALHOST: '1' }).devLocal, true);
-  for (const env of [{ PORT: '0' }, { PORT: 'x' }, { MAX_SUBS: '-1' }, { MAX_TXIDS: '1.5' }, { TTL_HOURS: '100' }, { ALLOW_ORIGIN: 'http://evil.example' }, { ALLOW_ORIGIN: '*' },
+  for (const env of [{ PORT: '0' }, { PORT: 'x' }, { MAX_SUBS: '-1' }, { MAX_TXIDS: '1.5' }, { TTL_HOURS: '100' }, { NODE_LOOKUPS_PER_MIN: '0' }, { ALLOW_ORIGIN: 'http://evil.example' }, { ALLOW_ORIGIN: '*' },
     { VAPID_SUBJECT: 'yo' }, { MEMPOOL_URL: 'ftp://x' }, { MEMPOOL_URL: 'https://x/../y' }]) assert.throws(() => fromEnv(env), JSON.stringify(env));
   assert.ok(TXID.test('ab'.repeat(32)) && !TXID.test('AB'.repeat(32)));
 });

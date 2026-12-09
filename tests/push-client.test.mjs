@@ -112,7 +112,7 @@ test('las frases: qué sale, quién lo ve, lo que no se puede evitar, y cada fal
   assert.match(l[2], /huella con clave/);
   assert.match(l[3], /no se puede evitar/);
   assert.equal(P.privacyLines('mio.example', '').length, 4, 'sin nadie delante, esa línea no sale');
-  const whys = ['down', 'full', 'rate', 'key', 'denied', 'perm', 'gesture', 'unsupported', 'sw', 'subscribe', 'conf', 'lost', 'gone', 'expired', 'none', 'old', 'clock', 'too_many', 'url', 'fp', 'bad'];
+  const whys = ['down', 'full', 'rate', 'key', 'denied', 'perm', 'gesture', 'unsupported', 'sw', 'subscribe', 'conf', 'lost', 'gone', 'expired', 'none', 'old', 'clock', 'unknown', 'too_many', 'url', 'fp', 'bad'];
   const texts = whys.map(why => P.whyText({ why }));
   assert.equal(new Set(texts).size, whys.length, 'cada causa, su frase');
   assert.match(P.whyText({ why: 'down' }), /no responde/);
@@ -120,6 +120,7 @@ test('las frases: qué sale, quién lo ve, lo que no se puede evitar, y cada fal
   assert.match(P.whyText({ why: 'key' }), /clave que esta app tiene fijada/);
   assert.match(P.whyText({ why: 'conf', h: 900123 }), /900\.123/);
   assert.match(P.whyText({ why: 'clock' }), /Fecha y hora/);
+  assert.equal(P.whyText({ why: 'unknown' }), 'El servidor de avisos aún no ve esta tx. Reintenta en unos segundos.', 'corta y con qué hacer');
   assert.match(P.whyText({ why: 'subscribe' }, { brave: true }), /Brave.*mensajería push/);
   // el permiso: dónde se cambia en cada sistema
   assert.match(P.whyText({ why: 'denied' }, { plat: 'ios-app' }), /Ajustes del iPhone o iPad → Notificaciones → Live·Blocks/);
@@ -348,6 +349,30 @@ test('relé caído: se dice claro y no queda nada a medias', async t => {
   assert.match(push.whyText(r), /no responde/);
   assert.equal(push.active, false);
   assert.equal(reg.pushManager.sub, null, 'no se queda una suscripción colgando');
+});
+
+test('una tx que el nodo del servidor de avisos no conoce: se dice corto, con qué hacer, y no queda nada a medias', async t => {
+  const env = await setup(t, { unknownRetry: 0 }), { push } = env;
+  const ghost = rid();                                      // la app la ve en su servidor; al nodo del relé no le ha llegado
+  const r = await push.on(ghost);
+  assert.deepEqual(r, { ok: false, why: 'unknown' });
+  assert.equal(push.whyText(r), 'El servidor de avisos aún no ve esta tx. Reintenta en unos segundos.');
+  assert.equal(push.has(ghost), false); assert.equal(push.active, false);
+  assert.equal(env.store.get('lb.push'), null, 'nada guardado aquí');
+  assert.equal(reg.pushManager.sub, null, 'ni una suscripción del navegador colgando');
+  assert.equal(env.relay.stats().subs, 0, 'ni nada en el relé');
+  assert.deepEqual(push.last(ghost), r, 'queda dicho en esa tx («Volver a intentarlo»)');
+  // le llega al nodo: al reintentar, entra
+  env.node.mempool.add(ghost);
+  assert.equal((await push.on(ghost)).ok, true);
+  assert.equal(push.last(ghost), null);
+  // con otra ya activa, una que el nodo no conoce no toca lo que hay (no es «el relé ya no tiene nada tuyo»)
+  const r2 = await push.on(rid());
+  assert.equal(r2.why, 'unknown');
+  assert.equal(push.has(ghost), true); assert.equal(push.count, 1);
+  assert.ok(reg.pushManager.sub, 'la suscripción sigue: hay otra tx esperando');
+  assert.equal((await push.me()).n, 1);
+  assert.ok(env.store.get('lb.push').includes(ghost) && Object.keys(JSON.parse(env.store.get('lb.push'))).sort().join() === 'e,relay,secret,txs,x', 'lb.push, como siempre: ninguna clave nueva');
 });
 
 test('clave fijada: otra huella, un intermediario que cambia la clave VAPID o toca la respuesta → no se usa', async t => {

@@ -136,6 +136,7 @@ export function whyText(r = {}, ctx = {}) {
     none: T`No hay ningún aviso activo en este dispositivo: actívalo en una tx que sigas y luego prueba.`,
     old: T`El servidor de avisos aún no sabe enviar avisos de prueba (hay que actualizarlo). Tu aviso sigue activo igual.`,
     clock: T`La hora de este dispositivo está muy desajustada y el servidor de avisos rechaza los envíos así. Pon la fecha y la hora en automático (en el iPhone: Ajustes → General → Fecha y hora) y vuelve a probar.`,
+    unknown: T`El servidor de avisos aún no ve esta tx. Reintenta en unos segundos.`,
     too_many: T`Como mucho ${MAX} txs con aviso a la vez. Quita el aviso de alguna en «Siguiendo» y vuelve a probar.`,
     url: T`Pon la dirección https de tu servidor de avisos, sin ruta (p. ej. https://avisos.tudominio.es).`,
     fp: T`La huella son 32 caracteres hexadecimales: la imprime «node server.mjs keys» en tu servidor.`,
@@ -222,7 +223,8 @@ export function createPush({ store, demo, locked, onChange }) {
         let d;
         try { d = await env.open(r.buf); } catch { return { ok: false, why: 'key' }; }   // no viene de quien tiene la clave
         if (d.error === 'clock' && Number.isInteger(d.now) && round === 0) { skew = d.now - Math.floor(Date.now() / 1000); continue; }
-        const why = d.s === 200 ? '' : d.s === 404 ? 'gone' : d.s === 429 ? 'rate' : d.s === 503 ? 'full' : d.error === 'push' ? 'push' : d.error === 'clock' ? 'clock'
+        // unknown_tx: el nodo del relé no conoce esa tx (un relé nuevo no la guarda); va antes que el 404 de «ya no tengo nada tuyo»
+        const why = d.s === 200 ? '' : d.error === 'unknown_tx' ? 'unknown' : d.s === 404 ? 'gone' : d.s === 429 ? 'rate' : d.s === 503 ? 'full' : d.error === 'push' ? 'push' : d.error === 'clock' ? 'clock'
           : d.error === 'too_many' ? 'too_many' : d.error === 'vapid' ? 'key' : d.s >= 500 ? 'down' : 'bad';
         return { ok: d.s === 200, data: d, why };
       }

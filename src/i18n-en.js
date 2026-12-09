@@ -2211,6 +2211,8 @@ export default {
   'Sin red': 'No network',
   // El navegador no deja guardar (lleno o bloqueado): nota y línea en Ajustes → Datos
   'No se pudo guardar en este navegador': 'Could not save in this browser',
+  // Aviso con la app cerrada: el nodo del servidor de avisos no conoce la tx (unknown_tx)
+  'El servidor de avisos aún no ve esta tx. Reintenta en unos segundos.': 'The notification server doesn’t see this tx yet. Try again in a few seconds.',
 };
 export const SAME = [
   '1080×1080 · feed',

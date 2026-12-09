@@ -1,5 +1,7 @@
 # Bloque para el Caddyfile del VPS (relay/README.md): añádelo y `sudo systemctl reload caddy`.
 # El certificado, como en tus otros sitios detrás de Cloudflare (nube naranja, SSL «Full (strict)»).
+# Opcional: para que a este sitio solo llegue Cloudflare, usa en su lugar el bloque de
+# relay/README.md → «Opcional: solo Cloudflare en el 443» (el mismo, con `@cloudflare remote_ip …`).
 push.polarzero.dev {
 	# Sin registro de accesos: ni IP, ni ruta, ni hora. (Sin directiva `log` Caddy tampoco los
 	# escribe; esto lo deja explícito aunque alguien añada un registro global de accesos.)

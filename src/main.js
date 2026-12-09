@@ -25,6 +25,11 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const params = new URLSearchParams(location.search);
 const demo = params.has('demo');
+// Ganchos de depuración (window.__scene, __src, __alerts…): solo con ?debug=1 o en local (localhost, 127.0.0.1 y
+// live.test, el nombre con el que se prueba la página). En producción no se cuelga nada de window: ni la fuente
+// de datos ni su caché de txs quedan a mano de quien abra la consola o de una extensión.
+const DEBUG = params.get('debug') === '1' || /^(localhost|127\.0\.0\.1|\[::1\]|live\.test)$/.test(location.hostname);
+const debugHook = (name, v) => { if (DEBUG) window[name] = v; };
 // Modo pantalla (?screen=1, o el antiguo ?kiosk=1): inmersivo y con todo funcionando; la interfaz se
 // aparta sola. Con &lock=1 es pasivo (para dejarlo en una tele): no se toca nada, no se escribe nada
 // en este navegador y el nombre del servidor no sale. Se entra y se sale en caliente (setKiosk, abajo).
@@ -116,7 +121,7 @@ const fitZoom = () => {
 fitZoom(); addEventListener('resize', fitZoom);            // antes que la escena: su resize ya ve el zoom nuevo
 const cssBox = n => { const r = n.getBoundingClientRect(), z = pageZoom; return z === 1 ? r : { left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z, width: r.width / z, height: r.height / z }; };
 const scene = new Scene($('scene'));
-window.__scene = scene; window.__src = src;                // depuración
+debugHook('__scene', scene); debugHook('__src', src);
 const chain = [];                                         // metadatos de bloques, el más nuevo primero
 let viewing = null, token = 0, usd = null, inflow = null, lastFees = null, proj = [];
 let holding = false, held = [], holdToken = 0, holdTimer;
@@ -753,7 +758,7 @@ function spikeRow() {
   seg.append(no, si); row.append(el('span', 'tl-l', T`Pico de entrada`), seg); sync();
   return el('div', 'al-x', null, row, el('p', 'adv-n', T`Una nota aquí dentro si lo que entra (vB/s) dobla la media de los últimos 10 minutos. Como mucho, una cada 10 minutos.`));
 }
-window.__spike = spikeFeed;                              // depuración (como __scene)
+debugHook('__spike', spikeFeed);
 // Lento y sin respaldo automático: se dice (una vez cada tanto) y se deja a mano el remedio.
 src.on('slow', () => note(T`${subject()} va lento. Puedes activar el respaldo en ⚙`));
 // La vuelta al principal espera a un momento tranquilo: nunca a mitad de la animación de un bloque.
@@ -2649,7 +2654,7 @@ function backupLoad() {
 trend = createTrend({ tools, src, demo });
 // ---------- paneles que llegan al abrirlos ----------
 // Imagen para compartir (mempool, bloque o tx): se dibuja aquí, con el dominio público como único sello
-const needShot = once(async () => { const m = await import('./card.js'); shot = m.createCard({ scene, get: () => ({ mem, fees: lastFees, proj, tip: chain[0], chain, viewing, usd }), tx: () => txv.card() }); window.__card = shot; return shot; });
+const needShot = once(async () => { const m = await import('./card.js'); shot = m.createCard({ scene, get: () => ({ mem, fees: lastFees, proj, tip: chain[0], chain, viewing, usd }), tx: () => txv.card() }); debugHook('__card', shot); return shot; });
 const openShot = k => { needShot().then(s => s.open(k), loadFail); };
 $('blk-img').onclick = () => openShot('block');
 // Informe del bloque y comparador (report.js, compare.js)
@@ -2770,7 +2775,7 @@ function buildUi(mods) {
   // Aviso de comisión: local, con las fees que ya llegan (la misma cifra que «Próximo bloque» arriba)
   if (!demo) {                                             // en kiosco se callan: la pantalla es de todos
     alerts = M.alerts.createAlerts({ tools, store, note, extra: spikeRow, rate: () => (lastFees?.fastestFee > 0 ? lastFees.fastestFee : null), onChange: () => tools.refresh(), chime: away => sound.play('hito', { hidden: away }) });
-    window.__alerts = alerts;                              // depuración (como __scene)
+    debugHook('__alerts', alerts);
     if (!kLock) alerts.feed();
   }
   ui = true;
@@ -2881,7 +2886,7 @@ function setKiosk(on, lock = false) {
   B.classList.add('kswap');
   kSwapT = setTimeout(() => { applyKiosk(); requestAnimationFrame(() => requestAnimationFrame(() => B.classList.remove('kswap'))); }, 70);
 }
-window.__kiosk = setKiosk;                                // depuración (como __scene)
+debugHook('__kiosk', setKiosk);
 kOut.onclick = () => { if (performance.now() - kShownByTap > 500) setKiosk(false); };   // (bloqueada) el toque que lo enseña no lo pulsa
 kFull.onclick = toggleFull;
 // quien está usando el panel de la tx o el informe no llama al pie: saldría encima de lo que está leyendo o pulsando
@@ -3000,7 +3005,7 @@ bootUi();                                                // lo que guardaste lo 
 
 // Cambio de idioma sin recargar: i18n.js ya ha repintado lo que coincide tal cual con una frase;
 // aquí se rehace lo que se compone a trozos (cifras, rótulos, tarjetas) y lo que está abierto.
-window.__lang = setLanguage;                              // depuración (como __scene)
+debugHook('__lang', setLanguage);
 onLang(() => {
   const run = f => { try { f(); } catch (e) { console.error(e); } };
   projSig = null;                                         // lo que se pinta solo si cambia: ahora cambia

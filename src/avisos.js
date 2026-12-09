@@ -94,7 +94,8 @@ export function createAvisos({ sound, watch, awake, demo, push }) {
         if (!r.ok && r.why !== 'conf') msg = { text: push.whyText(r), kind: 'ko' };
         if (perm() === 'granted' && !['unsupported', 'sw', 'subscribe', 'gesture'].includes(r.why)) {
           push.setAuto(true);
-          for (const id of ids.slice(1)) { const q = await push.on(id); if (!q.ok && q.why !== 'conf') { msg = { text: push.whyText(q), kind: 'ko' }; break; } }
+          // «unknown» es cosa de esa tx (el servidor de avisos no la ve): se dice y se sigue con las demás
+          for (const id of ids.slice(1)) { const q = await push.on(id); if (!q.ok && q.why !== 'conf') { msg = { text: push.whyText(q), kind: 'ko' }; if (q.why !== 'unknown') break; } }
         }
       } else if (await watch.notify.set(true)) push.setAuto(true);  // sin txs esperando: el permiso, con este toque
     } else {

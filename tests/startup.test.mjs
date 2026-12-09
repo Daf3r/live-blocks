@@ -93,3 +93,21 @@ test('theme.js adelanta el diccionario con la cuenta de i18n.js: ?lang → lb.la
   assert.match(i18n, /export const LANGS = \['es', 'en', 'pt', 'fr'\];/);
   for (const l of ['en', 'pt', 'fr']) assert.ok(i18n.includes(`import('./i18n-${l}.js')`));
 });
+
+test('ganchos de depuración: nada se cuelga de window salvo con ?debug=1 o en local (localhost, 127.0.0.1, live.test)', () => {
+  const files = fs.readdirSync(new URL('../src/', import.meta.url)).filter(f => f.endsWith('.js'));
+  for (const f of files) assert.doesNotMatch(src(f).replace(/^\s*\/\/.*$/gm, ''), /\b(window|globalThis|self)\.__\w+\s*=[^=]/, `${f}: un gancho fuera de debugHook`);
+  const m = /const DEBUG = params\.get\('debug'\) === '1' \|\| (\/.+\/)\.test\(location\.hostname\);\n(const debugHook = .+;)\n/.exec(MAIN);
+  assert.ok(m, 'la condición vive en main.js');
+  const re = vm.runInNewContext(m[1]);
+  for (const h of ['localhost', '127.0.0.1', '[::1]', 'live.test']) assert.ok(re.test(h), h);
+  for (const h of ['live-blocks.polarzero.dev', 'polarzero.dev', 'xlive.test', 'live.test.evil.example', 'localhost.evil.example', '127.0.0.10', 'evil-localhost', '']) assert.ok(!re.test(h), h || '(vacío)');
+  // el gancho, de verdad: con DEBUG apagado no escribe nada; encendido, sí
+  for (const [on, want] of [[false, undefined], [true, 7]]) {
+    const window = {};
+    vm.runInNewContext(m[2] + " debugHook('__x', 7);", { DEBUG: on, window });
+    assert.equal(window.__x, want);
+  }
+  const hooks = [...MAIN.matchAll(/debugHook\('(__\w+)'/g)].map(x => x[1]);
+  assert.deepEqual(sorted(hooks), ['__alerts', '__card', '__kiosk', '__lang', '__scene', '__spike', '__src'], 'los de siempre: los leen las pruebas con navegador');
+});

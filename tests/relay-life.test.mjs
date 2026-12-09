@@ -1,8 +1,9 @@
 // node --test tests/relay-life.test.mjs — el relé de avisos de principio a fin, con un nodo mempool
 // FALSO y un servicio push FALSO, ambos locales, y la app hablando como la de verdad: con sobres
 // sellados por src/seal.js. Suscribirse, ver el bloque, enviar el aviso cifrado y firmado, borrarlo
-// todo después, caducar a las 72 h, borrar a mano, «lo que guarda de mí», límites, ritmo por IP,
-// repeticiones, nodo caído, reorganizaciones y reinicio. Nada sale de 127.0.0.1.
+// todo después, caducar a las 72 h, borrar a mano, «lo que guarda de mí», límites, ritmo por red
+// (/24 y /64), txids que el nodo no conoce, tope de consultas al nodo, repeticiones, nodo caído,
+// reorganizaciones, puesta al día despacio tras estar parado y reinicio. Nada sale de 127.0.0.1.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -479,19 +480,39 @@ test('límites: 20 txs por suscripción, tope de suscripciones y de txids, forma
   await assert.rejects(op(env2.base, env2.sealKey.pub, { op: 'sub', pad: 'x'.repeat(2000) }), /largo/, 'lo que no cabe en el sobre, ni se envía');
 });
 
-test('ritmo por IP en memoria (la de Cloudflare, solo si llega por el proxy local)', async t => {
+test('ritmo por red en memoria (la IP de Cloudflare, solo si llega por el proxy local): /24 en IPv4 y /64 en IPv6', async t => {
   const env = await setup(t, { perMin: 5 });
-  for (let i = 0; i < 5; i++) assert.equal((await call(env.base, 'GET', '/v1/key', { ip: '198.51.100.1' })).status, 200);
+  const get = ip => call(env.base, 'GET', '/v1/key', { ip }).then(r => r.status);
+  for (let i = 0; i < 5; i++) assert.equal(await get('198.51.100.1'), 200);
   const r = await call(env.base, 'GET', '/v1/key', { ip: '198.51.100.1' });
   assert.equal(r.status, 429); assert.equal(r.headers['retry-after'], '60');
-  assert.equal((await call(env.base, 'GET', '/v1/key', { ip: '198.51.100.2' })).status, 200, 'otra IP: su propia cuenta');
-  assert.equal((await call(env.base, 'GET', '/v1/key', { ip: 'no-es-una-ip' })).status, 200, 'cabecera rara: cuenta la del socket');
+  assert.equal(await get('198.51.100.2'), 429, 'otra IP del mismo /24: la misma cuenta');
+  assert.equal(await get('::ffff:198.51.100.77'), 429, 'la misma IPv4 escrita dentro de IPv6, también');
+  assert.equal(await get('::ffff:c633:6409'), 429, 'y en hexadecimal (c633:6409 = 198.51.100.9)');
+  assert.equal(await get('198.51.101.1'), 200, 'otro /24: su propia cuenta');
+  assert.equal(await get('no-es-una-ip'), 200, 'cabecera rara: cuenta la del socket');
+  // IPv6: cambiar los 64 bits de abajo (lo que cualquiera tiene en casa) no da una cuenta nueva
+  for (let i = 0; i < 5; i++) assert.equal(await get(`2001:db8:aa:1:${i}:${i + 7}::${i + 1}`), 200, `IPv6 ${i}`);
+  assert.equal(await get('2001:db8:aa:1:ffff:ffff:ffff:ffff'), 429, 'el mismo /64: la misma cuenta');
+  assert.equal(await get('2001:DB8:AA:1::1'), 429, 'en mayúsculas, igual');
+  assert.equal(await get('2001:db8:aa:2::1'), 200, 'otro /64: su propia cuenta');
+  assert.equal(await get('2001:db8:ab:1::1'), 200);
   const env2 = await setup(t, { perMin: 3, ipHeader: '' });
   for (let i = 0; i < 3; i++) await call(env2.base, 'GET', '/v1/key', { ip: `198.51.100.${i + 10}` });
   assert.equal((await call(env2.base, 'GET', '/v1/key', { ip: '198.51.100.99' })).status, 429, 'sin leer cabeceras de IP: todos cuentan como el proxy');
   const env3 = await setup(t, { createsPerHour: 2 });
   for (let i = 0; i < 2; i++) assert.equal((await env3.subscribe(env3.push.sub(), pending(env3)[0], { ip: '198.51.100.5' })).in.s, 200);
   assert.deepEqual((await env3.subscribe(env3.push.sub(), pending(env3)[0], { ip: '198.51.100.5' })).in, { s: 429, error: 'rate' }, 'altas nuevas por hora');
+  assert.deepEqual((await env3.subscribe(env3.push.sub(), pending(env3)[0], { ip: '198.51.100.200' })).in, { s: 429, error: 'rate' }, 'y cuentan por red: otra IP del mismo /24 no tiene cupo nuevo');
+  // un alta rechazada no gasta el cupo: quien reintenta cuando su tx ya ha llegado al nodo, entra
+  const env4 = await setup(t, { createsPerHour: 1, unknownRetry: 0 });
+  const late = rid(), blk = env4.node.mine(pending(env4));
+  for (let i = 0; i < 3; i++) assert.equal((await env4.subscribe(env4.push.sub(), late)).in.error, 'unknown_tx');
+  assert.equal((await env4.subscribe(env4.push.sub(), blk.txids[1])).in.confirmed, true, 'ni una ya confirmada');
+  env4.node.mempool.add(late);
+  assert.equal((await env4.subscribe(env4.push.sub(), late)).in.s, 200, 'la primera alta de verdad');
+  assert.deepEqual((await env4.subscribe(env4.push.sub(), pending(env4)[0])).in, { s: 429, error: 'rate' }, 'y con ella, el cupo de la hora (1) gastado');
+  assert.equal(env4.node.hits.status, 5, 'el alta sin cupo ni llega a preguntar al nodo');
 });
 
 test('nodo caído: se suscribe igual, no confirma nada sin datos, espera (backoff) y se pone al día al volver', async t => {
@@ -530,15 +551,181 @@ test('ya confirmada mientras el nodo estaba caído: la comprobación pendiente l
   assert.equal(env.relay.stats().unchecked, 0);
 });
 
-test('el relé estuvo parado muchos bloques: recorre hacia atrás y no se pierde ninguna confirmación', async t => {
+test('el relé estuvo parado unos bloques (menos de 20): los recorre de una vez y no se pierde ninguna confirmación', async t => {
   const env = await setup(t);
   const [tx] = pending(env);
   await env.subscribe(env.push.sub(), tx);
   await env.relay.poll();
-  for (let i = 0; i < 30; i++) env.node.mine(i === 7 ? [tx] : [], 5);
+  for (let i = 0; i < 15; i++) env.node.mine(i === 7 ? [tx] : [], 5);
   await env.block();
   assert.equal(env.push.got.length, 1);
   assert.equal(env.push.got[0].msg.h, env.node.where(tx).h);
+  assert.equal(env.relay.stats().back, 0, 'enlaza: nada que recorrer después');
+});
+
+test('parado muchos bloques: 20 de golpe como mucho y el resto despacio, uno cada 30 s, sin perder ninguna confirmación', async t => {
+  const env = await setup(t);
+  const [old, mid, late, never] = pending(env, 4), subs = [0, 1, 2, 3].map(() => env.push.sub());
+  for (const [i, tx] of [old, mid, late, never].entries()) await env.subscribe(subs[i], tx);
+  await env.relay.poll();                                  // la punta: altura H0
+  const h0 = env.node.tip().h;
+  // 60 bloques mientras estaba parado: `old` en el 3.º, `mid` en el 30.º y `late` en el penúltimo
+  for (let i = 1; i <= 60; i++) env.node.mine(i === 3 ? [old] : i === 30 ? [mid] : i === 59 ? [late] : [], 5);
+  const before = { ...env.node.hits };
+  await env.block();
+  assert.equal(env.node.hits.block - before.block, 20, 'cabeceras: solo las 20 últimas');
+  assert.equal(env.node.hits.txids - before.txids, 20, 'listas de txids de golpe: 20, no 60');
+  assert.equal(env.node.hits.status - before.status, 0, 'y ninguna consulta tx a tx (el relé no tiene txids que preguntar)');
+  assert.deepEqual(env.push.got.map(g => g.msg.tx), [late], 'lo confirmado en los 20 últimos sale ya');
+  assert.ok(env.relay.stats().back > 0, 'el resto queda apuntado');
+  const disk = await env.disk();
+  for (const tx of [old, mid, late, never]) assert.ok(!disk.includes(tx), 'la puesta al día se apunta sin txids');
+  assert.match(JSON.stringify(JSON.parse(disk).bf), /^\{"c":"[0-9a-f]{64}","f":\d+,"n":\d+\}$/, 'solo un hash de bloque, una altura y una cuenta');
+  // despacio: tick no baja más de un bloque cada 30 s
+  const t0 = { ...env.node.hits };
+  env.clock.add(5e3); await env.relay.tick();
+  assert.equal(env.node.hits.txids - t0.txids, 1, 'un bloque');
+  env.clock.add(5e3); await env.relay.tick(); env.clock.add(5e3); await env.relay.tick();
+  assert.equal(env.node.hits.txids - t0.txids, 1, 'antes de 30 s, ninguno más');
+  env.clock.add(31e3); await env.relay.tick();
+  assert.equal(env.node.hits.txids - t0.txids, 2, 'a los 30 s, otro');
+  // un reinicio a medias no pierde el sitio
+  await env.restart();
+  assert.ok(env.relay.stats().back > 0, 'tras reiniciar, sigue donde iba');
+  let n = 0;
+  while (env.relay.stats().back && n++ < 100) await env.relay.backfill();
+  await env.relay.flush();
+  assert.deepEqual(env.push.got.map(g => g.msg.tx).sort(), [late, mid, old].sort(), 'las confirmadas mientras estaba parado, todas');
+  assert.equal(env.push.got.find(g => g.msg.tx === old).msg.h, h0 + 3);
+  assert.equal(env.push.got.find(g => g.msg.tx === mid).msg.h, h0 + 30);
+  assert.equal(env.relay.stats().back, 0, 'al llegar a lo que ya había visto, se acaba');
+  assert.ok(env.node.hits.txids - before.txids <= 20 + 40 + 1, `nada se baja dos veces (${env.node.hits.txids - before.txids})`);
+  assert.equal(env.relay.stats().subs, 1, 'la que no se ha confirmado sigue vigilada');
+  assert.equal(await env.relay.backfill(), false, 'y ya no hay nada que recorrer');
+  // con todo avisado o sin nada que vigilar no se recorre nada
+  const env2 = await setup(t);
+  const [a] = pending(env2);
+  const { secret } = (await env2.subscribe(env2.push.sub(), a)).in;
+  await env2.relay.poll();
+  for (let i = 0; i < 40; i++) env2.node.mine([], 2);
+  await env2.block();
+  assert.ok(env2.relay.stats().back > 0);
+  await env2.op({ op: 'wipe', s: secret });
+  const q = env2.node.total();
+  await env2.relay.backfill(); env2.clock.add(60e3); await env2.relay.tick();
+  assert.equal(env2.node.total(), q, 'sin nada vigilado: ni una petición más');
+  assert.equal(env2.relay.stats().back, 0);
+});
+
+test('una tx que el nodo no conoce: 404 unknown_tx y no se guarda nada', async t => {
+  const env = await setup(t, { unknownRetry: 0 });
+  const s = env.push.sub(), ghost = rid();
+  const r = await env.subscribe(s, ghost);
+  assert.equal(r.status, 200, 'fuera, 200 como todo: va dentro del sobre');
+  assert.deepEqual(r.in, { s: 404, error: 'unknown_tx' });
+  assert.equal(env.node.hits.status, 1, 'una consulta');
+  const st = env.relay.stats();
+  assert.deepEqual([st.subs, st.txids, st.watched, st.unchecked, st.queue], [0, 0, 0, 0, 0], 'nada: ni suscripción, ni etiqueta, ni pendiente');
+  await env.relay.save();
+  const file = path.join(env.dir, 'state.json');
+  const raw = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  for (const leak of [ghost, env.relay.tagOf(ghost), s.endpoint, s.keys.p256dh]) assert.ok(!raw.includes(leak), 'ni rastro en disco');
+  for (let i = 0; i < 3; i++) { env.clock.add(30e3); await env.relay.tick(); }
+  assert.equal(env.node.total(), 1, 'y no deja al relé preguntando por bloques');
+  // con una suscripción que ya existe, igual: la inventada no entra y lo demás no se toca
+  const [real] = pending(env);
+  const { secret } = (await env.subscribe(s, real)).in;
+  assert.deepEqual((await env.subscribe(s, rid(), { secret })).in, { s: 404, error: 'unknown_tx' });
+  assert.equal((await env.me(secret)).in.n, 1);
+  const disk = await env.disk();
+  assert.ok(!disk.includes(real) && disk.includes(env.relay.tagOf(real)), 'en disco, solo etiquetas (HMAC), nunca txids');
+  assert.deepEqual(Object.keys(JSON.parse(disk).subs[0].t[0]).sort(), ['g', 'x'], 'por tx: etiqueta y caducidad, nada más');
+  // en el diagnóstico (LOG_PUSH) sale el estado, no la tx
+  const lines = [];
+  const env2 = await setup(t, { unknownRetry: 0, debug: true, log: m => lines.push(String(m)) });
+  const g2 = rid(), s2 = env2.push.sub();
+  await env2.subscribe(s2, g2);
+  assert.match(lines.join('\n'), /op sub → 404 unknown_tx/);
+  for (const leak of [g2, s2.endpoint, s2.id, '127.0.0.1']) assert.ok(!lines.join('\n').includes(leak));
+});
+
+test('recién enviada: si el nodo aún no la ve, UN reintento corto en el relé; si sigue sin verla, unknown_tx', async t => {
+  const env = await setup(t, { unknownRetry: 120 });
+  const tx = rid();
+  setTimeout(() => env.node.mempool.add(tx), 30);          // le llega al nodo un momento después
+  const r = await env.subscribe(env.push.sub(), tx);
+  assert.equal(r.in.s, 200, 'a la segunda la ve: alta normal');
+  assert.equal(r.in.x, env.clock.now() + 72 * H);
+  assert.equal(env.node.hits.status, 2, 'dos consultas: la primera y el reintento');
+  const t0 = Date.now();
+  assert.deepEqual((await env.subscribe(env.push.sub(), rid())).in, { s: 404, error: 'unknown_tx' });
+  assert.ok(Date.now() - t0 >= 100, 'esperó antes de reintentar');
+  assert.equal(env.node.hits.status, 4, 'y solo un reintento, no más');
+  assert.equal(env.relay.stats().txids, 1);
+});
+
+test('tope de consultas tx a tx al nodo: global (no depende de quién pregunte) y por red; lo ya vigilado no gasta', async t => {
+  const env = await setup(t, { lookupsPerMin: 3, unknownRetry: 0, createsPerHour: 100 });
+  const txs = pending(env, 5);
+  for (let i = 0; i < 3; i++) assert.equal((await env.subscribe(env.push.sub(), txs[i], { ip: `203.0.${i}.9` })).in.s, 200);
+  assert.deepEqual((await env.subscribe(env.push.sub(), txs[3], { ip: '203.0.50.9' })).in, { s: 429, error: 'rate' }, 'la cuarta consulta del minuto no sale, venga de donde venga');
+  assert.equal(env.node.hits.status, 3, 'al nodo le llegaron 3');
+  assert.equal((await env.subscribe(env.push.sub(), txs[0], { ip: '203.0.51.9' })).in.s, 200, 'una tx que ya se vigila no necesita consulta');
+  assert.equal(env.node.hits.status, 3);
+  assert.equal(env.relay.stats().txids, 3, 'y la rechazada no se guardó');
+  // las inventadas también gastan el tope (con su reintento): el nodo nunca ve más que eso
+  const env2 = await setup(t, { lookupsPerMin: 5, unknownRetry: 1, createsPerHour: 100 });
+  const rs = [];
+  for (let i = 0; i < 6; i++) rs.push((await env2.subscribe(env2.push.sub(), rid(), { ip: `203.0.${i}.9` })).in.error);
+  assert.deepEqual(rs, ['unknown_tx', 'unknown_tx', 'unknown_tx', 'rate', 'rate', 'rate']);
+  assert.equal(env2.node.hits.status, 5, 'ni una consulta más que el tope');
+  assert.equal(env2.relay.stats().subs, 0);
+  // por red y hora
+  const env3 = await setup(t, { lookupsPerKeyHour: 2, unknownRetry: 0, createsPerHour: 100 });
+  const more = pending(env3, 4);
+  for (let i = 0; i < 2; i++) assert.equal((await env3.subscribe(env3.push.sub(), more[i], { ip: `2001:db8:1:1::${i + 1}` })).in.s, 200);
+  assert.deepEqual((await env3.subscribe(env3.push.sub(), more[2], { ip: '2001:db8:1:1:9::9' })).in, { s: 429, error: 'rate' }, 'el mismo /64 ya gastó las suyas');
+  assert.equal((await env3.subscribe(env3.push.sub(), more[2], { ip: '2001:db8:1:2::1' })).in.s, 200, 'otra red, sí');
+});
+
+test('nodo caído al alta: provisional (caduca a las 6 h, caben pocas); al volver, 72 h si existe y fuera si el nodo no la conoce', async t => {
+  const env = await setup(t, { maxUnchecked: 3, unknownRetry: 0, createsPerHour: 100 });
+  const [real] = pending(env), ghost = rid();
+  await env.relay.poll();
+  const T0 = env.clock.now();
+  env.node.down = true;
+  const a = (await env.subscribe(env.push.sub(), real)).in, b = (await env.subscribe(env.push.sub(), ghost)).in;
+  assert.equal(a.s, 200); assert.equal(b.s, 200, 'sin nodo no se puede saber: se guardan las dos');
+  assert.equal(a.x, T0 + 6 * H, 'pero caducan a las 6 h, y así se le dice a la app');
+  assert.equal((await env.subscribe(env.push.sub(), ghost)).in.x, T0 + 6 * H, 'otra alta de la misma sin comprobar: igual de provisional');
+  assert.equal((await env.subscribe(env.push.sub(), rid())).in.s, 200);
+  assert.deepEqual((await env.subscribe(env.push.sub(), rid())).in, { s: 502, error: 'node' }, 'la sala de espera tiene tope: sin nodo no se llena el relé');
+  assert.equal(env.relay.stats().unchecked, 3);
+  const disk = await env.disk();
+  assert.ok(!disk.includes(real) && !disk.includes(ghost), 'los txids por comprobar, solo en memoria');
+  assert.deepEqual(Object.keys(JSON.parse(disk).subs[0].t[0]).sort(), ['g', 'x'], 'en disco, lo de siempre: etiqueta y caducidad');
+  // vuelve el nodo
+  env.node.down = false;
+  env.clock.add(15 * 60e3);
+  await env.relay.tick();
+  assert.equal((await env.me(a.secret)).in.x1, T0 + 72 * H, 'existe y espera: pasa a 72 h desde el alta');
+  assert.equal((await env.me(b.secret)).in.s, 200, 'la que no conoce tiene otra ronda (pudo no haberle llegado aún)');
+  env.clock.add(61e3); await env.relay.tick();
+  assert.equal((await env.me(b.secret)).in.s, 404, 'sigue sin conocerla: borrada, con su suscripción');
+  assert.deepEqual([env.relay.stats().subs, env.relay.stats().txids, env.relay.stats().unchecked], [1, 1, 0], 'queda solo la de verdad');
+  env.node.mine([real]);
+  env.clock.add(30e3); await env.relay.tick();
+  assert.deepEqual(env.push.got.map(g => g.msg.tx), [real], 'y avisa');
+  // si el nodo no vuelve, lo provisional caduca solo a las 6 h
+  const env2 = await setup(t);
+  await env2.relay.poll();
+  env2.node.down = true;
+  const c = (await env2.subscribe(env2.push.sub(), rid())).in;
+  env2.clock.add(6 * H - 1000); env2.relay.expire();
+  assert.equal(env2.relay.stats().subs, 1);
+  env2.clock.add(2000); env2.relay.expire();
+  assert.equal(env2.relay.stats().subs, 0);
+  assert.equal(c.x, 1_800_000_000_000 + 6 * H);
 });
 
 test('una lista de txids incompleta no confirma nada', async t => {

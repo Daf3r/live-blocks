@@ -30,7 +30,11 @@
 // lista de txids, calcula la etiqueta de cada uno (un HMAC: microsegundos) y la busca en ese
 // conjunto. Coste por bloque: 3 peticiones (punta, cabecera y lista), haya 1 o 2.000 suscripciones.
 // Si la cadena se reorganiza, los avisos de los bloques nuevos esperan a que otro bloque los entierre.
-// La única consulta por tx es al suscribirse (¿ya estaba confirmada?).
+// La única consulta por tx es al suscribirse (¿existe?, ¿ya estaba confirmada?), y tiene un tope que
+// no depende de quién pregunte (40 por minuto y 600 por hora en total): el nodo es pequeño. Una tx que
+// el nodo no conoce no se guarda (`unknown_tx`): así nadie llena el relé con txids inventados.
+// Si el relé estuvo parado, se pone al día con los 20 últimos bloques y baja los anteriores (hasta
+// 72 h) de uno en uno, cada 30 s: nunca de golpe.
 //
 // «Enviarme un aviso de prueba» (op `ping`): con tu secreto, un push de prueba del mismo tamaño que
 // los de verdad y sin txid ({ v: 1, ping: 1 }), al momento, por el mismo camino (relé → servicio push
@@ -104,6 +108,23 @@ export function safeLookup(host, opts, cb) {
   });
 }
 const isLoopback = a => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+// Para los límites de ritmo una dirección cuenta por su red, no sola: /24 en IPv4 y /64 en IPv6 (a
+// una casa o a un servidor le dan un /64 entero: 2^64 direcciones que serían 2^64 «clientes»). Una
+// IPv4 dentro de IPv6 (::ffff:1.2.3.4, ::ffff:102:304) cuenta como esa IPv4. '' si no es una IP.
+export function netKey(ip) {
+  let s = typeof ip === 'string' ? ip.trim().toLowerCase() : '';
+  if (s.includes('%')) s = s.slice(0, s.indexOf('%'));               // fe80::1%eth0
+  const v = net.isIP(s);
+  if (v === 4) return s.split('.').slice(0, 3).map(Number).join('.') + '.0/24';
+  if (v !== 6) return '';
+  const m = /^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s);             // con la IPv4 escrita al final
+  if (m) s = m[1] + ((+m[2] << 8) | +m[3]).toString(16) + ':' + ((+m[4] << 8) | +m[5]).toString(16);
+  const [a, b] = s.split('::'), head = a ? a.split(':') : [], tail = b ? b.split(':') : [];
+  const g = (b === undefined ? head : [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail]).map(x => parseInt(x, 16));
+  if (g.length !== 8 || g.some(x => !(x >= 0 && x <= 0xffff))) return '';
+  if (g.slice(0, 5).every(x => x === 0) && g[5] === 0xffff) return `${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.0/24`;
+  return g.slice(0, 4).map(x => x.toString(16)).join(':') + '::/64';
+}
 
 // ---------- ajustes ----------
 export const DEFAULTS = {
@@ -113,9 +134,16 @@ export const DEFAULTS = {
   subject: 'https://live-blocks.polarzero.dev',
   maxSubs: 2000, maxTxids: 6000, perSub: 20,
   ttl: 72 * 3600e3, skew: 120,
-  perMin: 30, globalPerMin: 1200, createsPerHour: 10, globalCreatesPerHour: 1000, maxNonces: 20000,
+  // un alta que el nodo aún no ha podido comprobar (estaba caído) caduca antes, y de esas caben pocas
+  softTtl: 6 * 3600e3, maxUnchecked: 100,
+  perMin: 30, globalPerMin: 1200, createsPerHour: 10, globalCreatesPerHour: 250, maxNonces: 20000,
+  // consultas tx a tx al nodo (solo las provoca un alta): tope global, por minuto y por hora, y por red y hora
+  lookupsPerMin: 40, lookupsPerHour: 600, lookupsPerKeyHour: 60,
+  unknownRetry: 1500,                  // el nodo no conoce la tx: UN reintento tras esta espera (ms; 0 = ninguno)
   tick: 5e3, tipEvery: 20e3, statusEvery: 60e3, statusBatch: 50,
-  maxWalk: 450, sendConc: 8, nodeConc: 2, maxTries: 6, pushTtl: 12 * 3600,
+  // tras estar parado: maxWalk bloques de golpe; los anteriores (hasta maxBackfill), uno cada backEvery
+  maxWalk: 20, maxBackfill: 450, backEvery: 30e3,
+  sendConc: 8, nodeConc: 2, maxTries: 6, pushTtl: 12 * 3600,
   pingGap: 60e3, pingsPerHour: 5, globalPingsPerHour: 600, pingTtl: 120,
   ipHeader: 'cf-connecting-ip', debug: false,
 };
@@ -174,22 +202,28 @@ export function createRelay(options = {}) {
   // Estado. subs: hid (hash del secreto) → { e: endpoint, p: p256dh, a: auth, c: creada (ms, a la
   // hora), t: Map etiqueta → { x: caduca (ms), h: altura si ya se confirmó, b: su bloque, m: el aviso
   // ya cifrado para el navegador, k: 1 = espera a que otro bloque lo entierre (reorg), r: intentos,
-  // n: próximo intento (ms) } }. En ningún sitio hay un txid, salvo `unchecked` (solo en memoria y
+  // n: próximo intento (ms), u: solo en memoria, la hora del alta mientras el nodo no la ha comprobado
+  // (caduca antes: softTtl) } }. En ningún sitio hay un txid, salvo `unchecked` (solo en memoria y
   // solo mientras el nodo no deja hacer la comprobación del alta).
   const subs = new Map(), byEnd = new Map();
   const idx = new Map();               // etiqueta → Set(hid): todas las suscripciones que la siguen
   const watched = new Set();           // etiquetas aún sin confirmar (lo que se cruza con cada bloque)
-  const unchecked = new Map();         // etiqueta → txid: altas que no se pudieron comprobar (nodo caído)
+  // etiqueta → { tx, soft, miss }: altas con la comprobación pendiente. soft: el nodo nunca la ha visto
+  // (estaba caído); miss: veces que, ya de vuelta, ha dicho que no la conoce (a la segunda, fuera).
+  const unchecked = new Map();
   const queue = new Set();             // «hid:etiqueta» con aviso pendiente de enviar
   const held = new Set();              // «hid:etiqueta» confirmadas en un bloque recién reorganizado
   let best = [];                       // últimos bloques procesados [{ h, hash }] (≤ 12)
   let reorgUntil = 0;                  // tras una reorg, lo confirmado hasta esta altura espera un bloque más
   let blockSeq = 0, scanning = false;
+  // Tras estar parado más de maxWalk bloques: por dónde va la puesta al día hacia atrás. c: hash del
+  // siguiente bloque a mirar · f: altura en la que acaba · n: cuántos quedan como mucho. Ni un txid.
+  let back = null;
   // Avisos de prueba: cuántos y cuándo, por suscripción (hid → { h0, n, last }) y en total. Solo en
   // memoria: se olvidan al reiniciar, al borrarse la suscripción y a la hora.
   const pings = new Map();
   let pingHour = { h0: 0, n: 0 };
-  const stats = { pushOk: 0, pushGone: 0, pushFail: 0, blocks: 0, node: 0, nodeErr: 0, pingOk: 0, pingFail: 0 };
+  const stats = { pushOk: 0, pushGone: 0, pushFail: 0, blocks: 0, node: 0, nodeErr: 0, pingOk: 0, pingFail: 0, lookups: 0, unknown: 0, backBlocks: 0 };
   const file = path.join(o.stateDir, 'state.json');
 
   // ---------- disco ----------
@@ -207,7 +241,7 @@ export function createRelay(options = {}) {
       for (const [g, v] of s.t) t.push({ g, x: v.x, ...(v.h && { h: v.h, b: v.b, m: v.m.toString('base64url') }), ...(v.k && { k: 1 }), ...(v.r && { r: v.r, n: v.n }) });
       out.push({ id, e: s.e, p: s.p, a: s.a, c: s.c, t });
     }
-    return { v: 2, kc: keyCheck, best, ru: reorgUntil, subs: out };
+    return { v: 2, kc: keyCheck, best, ru: reorgUntil, ...(back && { bf: back }), subs: out };
   }
   async function save() {
     if (writing) await writing.catch(() => {});
@@ -248,6 +282,8 @@ export function createRelay(options = {}) {
     }
     if (Array.isArray(j.best)) best = j.best.filter(b => b && Number.isInteger(b.h) && TXID.test(b.hash || '')).slice(-12).map(b => ({ h: b.h, hash: b.hash }));
     reorgUntil = Number.isInteger(j.ru) ? j.ru : 0;
+    const bf = j.bf;                                              // una puesta al día a medias sigue donde iba
+    if (bf && TXID.test(bf.c || '') && Number.isInteger(bf.f) && bf.f >= 0 && Number.isInteger(bf.n) && bf.n > 0 && subs.size) back = { c: bf.c, f: bf.f, n: Math.min(bf.n, o.maxBackfill) };
   }
 
   // ---------- índices ----------
@@ -398,8 +434,10 @@ export function createRelay(options = {}) {
     return found;
   }
 
-  // ¿Bloque nuevo? Se mira la punta; si cambió, se enlaza hacia atrás con lo ya procesado (si el relé
-  // estuvo parado, hasta maxWalk bloques: ~72 h) y se cruza cada bloque nuevo con lo vigilado.
+  // ¿Bloque nuevo? Se mira la punta; si cambió, se enlaza hacia atrás con lo ya procesado (hasta
+  // maxWalk bloques) y se cruza cada bloque nuevo con lo vigilado. Si el relé estuvo parado más que
+  // eso, lo que queda entre medias no se baja de golpe: se apunta (back) y backfill() lo recorre
+  // despacio. (Preguntar al nodo tx a tx no se puede: el relé no guarda txids, solo etiquetas.)
   async function poll() {
     let tip;
     try {
@@ -424,7 +462,9 @@ export function createRelay(options = {}) {
       if (best.length && anchor < 0) {
         // No enlaza (reorg más honda de lo recordado, o el relé estuvo parado más de maxWalk bloques):
         // lo confirmado en bloques que ya no se ven vuelve a vigilarse y se procesa lo recorrido.
-        const seen = new Set(walk.map(b => b.hash));
+        const seen = new Set(walk.map(b => b.hash)), low = walk[0];
+        // parado más de maxWalk bloques: del más viejo recorrido hacia atrás, hasta lo que ya se había visto
+        if (low.h > best[0].h && low.prev && o.maxBackfill > 0) back = { c: low.prev, f: Math.min(best[0].h, back ? back.f : best[0].h), n: o.maxBackfill };
         unconfirm(new Set(best.map(b => b.hash).filter(h => !seen.has(h))));
         best = [];
       } else if (anchor >= 0 && anchor < best.length - 1) {
@@ -450,15 +490,63 @@ export function createRelay(options = {}) {
     } catch (e) { nodeBad(e); return false; } finally { scanning = false; }
   }
 
-  // La comprobación del alta que no se pudo hacer (nodo caído): en cuanto vuelve, de 2 en 2.
+  // La puesta al día hacia atrás, un bloque cada vez (tick lo llama cada backEvery): su cabecera y su
+  // lista de txids, como con un bloque nuevo. Va de lo más nuevo a lo más viejo y acaba al llegar a
+  // lo que ya se había visto, al agotar maxBackfill o si no queda nada que vigilar.
+  async function backfill() {
+    const cur = back;
+    if (!cur) return false;
+    if (!watched.size || cur.n <= 0) { back = null; dirty(); return false; }
+    try {
+      const b = await blockInfo(cur.c), found = await blockMatches(b);
+      for (const [g, tx] of found) confirm(g, tx, b.h, b.hash, false);     // enterrado de sobra: sin esperar a otro bloque
+      if (found.length) dbg(`bloque ${b.h} (puesta al día): ${found.length} tx${found.length === 1 ? '' : 's'} vigilada${found.length === 1 ? '' : 's'} confirmada${found.length === 1 ? '' : 's'}`);
+      stats.backBlocks++;
+      if (back === cur) back = b.h <= cur.f || !b.prev ? null : { c: b.prev, f: cur.f, n: cur.n - 1 };
+      nodeGood(); dirty();
+      return true;
+    } catch (e) {
+      if (e?.status === 404 && back === cur) { back = null; dirty(); }     // ese bloque ya no está en el nodo: hasta aquí
+      nodeBad(e);
+      return false;
+    }
+  }
+
+  // Consultas tx a tx al nodo. Es lo único que un cliente puede provocarle, así que llevan un tope que
+  // no depende de quién pregunte (por minuto y por hora, en total) y otro por red y hora. key: la red
+  // que pregunta (who()), o null si es el propio relé (checkUnchecked). Las cuentas, en roll().
+  function lookupOk(key) {
+    roll();
+    if (lkMin >= o.lookupsPerMin || lkHour >= o.lookupsPerHour) return false;
+    if (key != null) {
+      const n = lkKeys.get(key) || 0;
+      if (n >= o.lookupsPerKeyHour) return false;
+      lkKeys.set(key, n + 1);
+    }
+    lkMin++; lkHour++; stats.lookups++;
+    return true;
+  }
+  // El nodo ya responde y dice que la tx existe y espera: el alta deja de ser provisional (72 h desde que se hizo).
+  function harden(g) {
+    for (const hid of idx.get(g) || []) { const v = subs.get(hid)?.t.get(g); if (v?.u) { v.x = v.u + o.ttl; delete v.u; } }
+    dirty();
+  }
+  // La comprobación del alta que no se pudo hacer (nodo caído): en cuanto vuelve, de 2 en 2. Si el
+  // nodo no conoce una tx que nunca llegó a ver, se le da otra ronda (pudo no haberle llegado aún) y,
+  // si sigue sin conocerla, se borra de todas las suscripciones: como si se hubiera rechazado al alta.
   async function checkUnchecked() {
     const list = [...unchecked].slice(0, o.statusBatch);
-    await pool(list, o.nodeConc, async ([g, tx]) => {
-      if (!nodeOk() || unchecked.get(g) !== tx) return;
+    await pool(list, o.nodeConc, async ([g, u]) => {
+      if (!nodeOk() || unchecked.get(g) !== u || !lookupOk(null)) return;
       let r;
-      try { r = await txStatus(tx); } catch { return; }    // nodo caído: se deja para luego
-      unchecked.delete(g);
-      if (r.st === 'conf') confirm(g, tx, r.h, r.b, false);
+      try { r = await txStatus(u.tx); } catch { return; }  // nodo caído: se deja para luego
+      if (unchecked.get(g) !== u) return;
+      if (r.st === 'conf') { unchecked.delete(g); confirm(g, u.tx, r.h, r.b, false); return; }
+      if (r.st === 'pend' || !u.soft) { unchecked.delete(g); if (u.soft) harden(g); return; }
+      if (++u.miss < 2) return;
+      unchecked.delete(g); stats.unknown++;
+      for (const hid of [...(idx.get(g) || [])]) drop(hid, g);
+      dbg('alta sin comprobar: el nodo no conoce esa tx · borrada');
     });
   }
 
@@ -529,16 +617,17 @@ export function createRelay(options = {}) {
   }
 
   // ---------- el bucle ----------
-  let nextTip = 0, lastStatus = 0, lastExpire = 0, ticking = false, timer = null;
+  let nextTip = 0, nextBack = 0, lastStatus = 0, lastExpire = 0, ticking = false, timer = null;
   async function tick() {
     if (ticking) return;
     ticking = true;
     try {
       const now = clock();
       if (now - lastExpire >= 60e3) { expire(); lastExpire = now; }
-      if (!idx.size) { if (best.length || reorgUntil) { best = []; reorgUntil = 0; dirty(); } }    // sin nada que vigilar: ni una petición
+      if (!idx.size) { if (best.length || reorgUntil || back) { best = []; reorgUntil = 0; back = null; dirty(); } }    // sin nada que vigilar: ni una petición
       else if (nodeOk()) {
         if (now >= nextTip) { const ok = await poll(); nextTip = clock() + (ok ? o.tipEvery * (0.9 + Math.random() * 0.2) : 0); }
+        if (back && nodeOk() && clock() >= nextBack) { await backfill(); nextBack = clock() + o.backEvery; }
         if (unchecked.size && nodeOk() && now - lastStatus >= o.statusEvery) { lastStatus = now; await checkUnchecked(); }
       }
       if (queue.size) await flush();
@@ -547,15 +636,16 @@ export function createRelay(options = {}) {
 
   // ---------- HTTP ----------
   // Ritmo por cliente, solo en memoria: la IP (la que pone Cloudflare en CF-Connecting-IP, y solo si
-  // la petición llega por Caddy desde 127.0.0.1) se convierte al momento en un HMAC con una sal
-  // aleatoria que cambia cada hora, y se olvida. Ni la IP ni su HMAC se escriben en ningún sitio.
-  let salt = crypto.randomBytes(32), minAt = Date.now(), hourAt = Date.now(), gMin = 0, gCreates = 0;
-  const perMin = new Map(), creates = new Map();
+  // la petición llega por Caddy desde 127.0.0.1) se reduce a su red (/24 o /64: netKey) y se
+  // convierte al momento en un HMAC con una sal aleatoria que cambia cada hora, y se olvida. Ni la
+  // IP, ni su red, ni su HMAC se escriben en ningún sitio.
+  let salt = crypto.randomBytes(32), minAt = Date.now(), hourAt = Date.now(), gMin = 0, gCreates = 0, lkMin = 0, lkHour = 0;
+  const perMin = new Map(), creates = new Map(), lkKeys = new Map();
   function roll() {
     const now = Date.now();
-    if (now - minAt >= 60e3) { perMin.clear(); gMin = 0; minAt = now; }
+    if (now - minAt >= 60e3) { perMin.clear(); gMin = 0; lkMin = 0; minAt = now; }
     if (now - hourAt >= 3600e3) {
-      creates.clear(); gCreates = 0; salt = crypto.randomBytes(32); hourAt = now;
+      creates.clear(); gCreates = 0; lkKeys.clear(); lkHour = 0; salt = crypto.randomBytes(32); hourAt = now;
       const t = clock();
       for (const [k, v] of pings) if (t - v.h0 >= 3600e3) pings.delete(k);    // las cuentas de pruebas de hace más de una hora
     }
@@ -567,7 +657,7 @@ export function createRelay(options = {}) {
       const h = req.headers[o.ipHeader];
       if (typeof h === 'string' && net.isIP(h.trim())) ip = h.trim();
     }
-    return crypto.createHmac('sha256', salt).update(ip).digest('base64url').slice(0, 16);
+    return crypto.createHmac('sha256', salt).update(netKey(ip) || ip).digest('base64url').slice(0, 16);
   }
   function allow(key) {
     roll();
@@ -577,10 +667,13 @@ export function createRelay(options = {}) {
     perMin.set(key, n + 1); gMin++;
     return true;
   }
-  function allowCreate(key) {
+  // Altas nuevas por hora (por red y en total). count = false: solo mirar si cabría (antes de preguntar
+  // al nodo); se cuenta al crear la suscripción de verdad: un alta rechazada (la tx no existe, o ya está
+  // confirmada) no gasta el cupo de quien luego reintenta.
+  function allowCreate(key, count = true) {
     const n = creates.get(key) || 0;
     if (n >= o.createsPerHour || gCreates >= o.globalCreatesPerHour) return false;
-    creates.set(key, n + 1); gCreates++;
+    if (count) { creates.set(key, n + 1); gCreates++; }
     return true;
   }
   // Contra repeticiones: cada sobre lleva una marca de tiempo (±skew s) y un nonce que no se acepta
@@ -639,40 +732,56 @@ export function createRelay(options = {}) {
     };
     let lim = limits();
     if (lim) return lim;
-    if (!s && !allowCreate(key)) return { s: 429, error: 'rate' };
-    // ¿Ya está confirmada? Si alguien más la vigila, ya se sabe que no (ni una petición). Si el nodo no
-    // responde, se guarda igual y se comprueba en cuanto vuelva: nunca se da por confirmada sin datos.
-    let known = watched.has(g);
+    if (!s && !allowCreate(key, false)) return { s: 429, error: 'rate' };
+    // ¿Existe? ¿Ya está confirmada? Si alguien más la vigila, ya se sabe (ni una petición). Si no, se
+    // pregunta al nodo, una vez y dentro del tope de consultas:
+    //  · confirmada: se dice y no se guarda nada;
+    //  · no la conoce: se espera un momento y se pregunta UNA vez más (una tx recién enviada puede no
+    //    haberle llegado); si sigue sin conocerla, `unknown_tx` y no se guarda nada;
+    //  · el nodo no responde: se guarda como provisional (caduca antes y caben pocas) y se comprueba
+    //    en cuanto vuelva. Nunca se da por confirmada sin datos.
+    const known = watched.has(g);
     if (!known && idx.has(g)) {                                    // confirmada, con avisos aún por salir
       for (const id of idx.get(g)) { const v = subs.get(id)?.t.get(g); if (v?.h) return { s: 200, confirmed: true, h: v.h }; }
     }
     const seq = blockSeq;
+    let checked = known && !unchecked.get(g)?.soft;                // el nodo ha dicho que existe y espera
     if (!known && nodeOk()) {
+      if (!lookupOk(key)) return { s: 429, error: 'rate' };
       try {
-        const r = await txStatus(tx);
+        let r = await txStatus(tx);
+        if (r.st === 'none' && o.unknownRetry > 0 && lookupOk(key)) {
+          await new Promise(res => setTimeout(res, o.unknownRetry));
+          r = await txStatus(tx);
+        }
         if (r.st === 'conf') return { s: 200, confirmed: true, h: r.h };
-        known = r.st === 'pend';
+        if (r.st === 'none') { stats.unknown++; return { s: 404, error: 'unknown_tx' }; }
+        checked = true;
       } catch { /* nodo caído o lento */ }
     }
     s = hid ? subs.get(hid) : null;                                // pudo cambiar mientras se esperaba
     if (s && s.t.has(g)) return { s: 200, n: s.t.size, x: s.t.get(g).x };
     lim = limits();
     if (lim) return lim;
+    if (!checked && !unchecked.has(g) && unchecked.size >= o.maxUnchecked) return { s: 502, error: 'node' };   // sin nodo y con la sala de espera llena
     let secret = null;
     const now = clock();
     if (!s) {
+      if (!allowCreate(key)) return { s: 429, error: 'rate' };      // ahora sí cuenta
       const old = byEnd.get(e);
       if (old) removeSub(old);                                     // el mismo navegador, que perdió su secreto: lo viejo se borra
       secret = b64u.enc(crypto.randomBytes(32)); hid = hashSecret(secret);
       s = { e, p, a, c: Math.floor(now / 3600e3) * 3600e3, t: new Map() };
       subs.set(hid, s); byEnd.set(e, hid);
     } else setKeys(hid, s, e, p, a);
-    s.t.set(g, { x: now + o.ttl, h: 0, b: '', m: null, k: 0, r: 0, n: 0 });
+    const x = now + (checked ? o.ttl : Math.min(o.ttl, o.softTtl));
+    s.t.set(g, { x, h: 0, b: '', m: null, k: 0, r: 0, n: 0, ...(!checked && { u: now }) });
     addIdx(g, hid); watched.add(g);
-    if (!known || seq !== blockSeq || scanning) unchecked.set(g, tx);
+    // se vuelve a mirar si el nodo no la ha visto nunca o si entró un bloque mientras se comprobaba
+    if (!unchecked.has(g) && (!checked || seq !== blockSeq || scanning)) unchecked.set(g, { tx, soft: !checked, miss: 0 });
     dirty();
-    dbg(`alta: ${svcOf(e)} · ${s.t.size} tx${s.t.size === 1 ? '' : 's'} en esa suscripción · ${subs.size} suscripciones, ${idx.size} txs vigiladas`);
-    return { s: 200, n: s.t.size, x: now + o.ttl, ...(secret && { secret }) };
+    dbg(`alta${checked ? '' : ' (sin comprobar: el nodo no responde)'}: ${svcOf(e)} · ${s.t.size} tx${s.t.size === 1 ? '' : 's'} en esa suscripción · ${subs.size} suscripciones, ${idx.size} txs vigiladas`);
+    return { s: 200, n: s.t.size, x, ...(secret && { secret }) };
   }
   // «Enviarme un aviso de prueba»: uno, ahora, por el camino de verdad, y lo que contesta el servicio
   // push. Sin txid (no hay ninguno: { v: 1, ping: 1 }), del mismo tamaño que un aviso, y nada nuevo
@@ -787,9 +896,9 @@ export function createRelay(options = {}) {
       nodeAgent.destroy(); pushAgents['https:'].destroy(); pushAgents['http:'].destroy();
       await save();
     },
-    tick, poll, flush, expire, checkUnchecked, save,
+    tick, poll, backfill, flush, expire, checkUnchecked, save,
     publicKey: vk.publicKey, sealKeys: sealPubs, tagOf,
-    stats: () => ({ ...stats, subs: subs.size, txids: idx.size, watched: watched.size, queue: queue.size, held: held.size, unchecked: unchecked.size, nonces: nonces.size, pings: pings.size, best: best.map(b => b.h) }),
+    stats: () => ({ ...stats, subs: subs.size, txids: idx.size, watched: watched.size, queue: queue.size, held: held.size, unchecked: unchecked.size, nonces: nonces.size, pings: pings.size, best: best.map(b => b.h), back: back ? back.n : 0 }),
   };
 }
 
@@ -880,6 +989,7 @@ export function fromEnv(env = process.env) {
     maxSubs: int('MAX_SUBS', DEFAULTS.maxSubs, 1, 100000),
     maxTxids: int('MAX_TXIDS', DEFAULTS.maxTxids, 1, 200000),
     ttl: int('TTL_HOURS', 72, 1, 72) * 3600e3,
+    lookupsPerMin: int('NODE_LOOKUPS_PER_MIN', DEFAULTS.lookupsPerMin, 1, 600),
     ipHeader: env.IP_HEADER === undefined ? DEFAULTS.ipHeader : env.IP_HEADER.toLowerCase(),
   };
 }

@@ -23,6 +23,10 @@ node --test --test-concurrency=1 tests/*.mjs   # tests puros (Node 22), de uno e
 python3 -m http.server 8000      # y abre http://localhost:8000/?demo=1 (modo demo, sin red)
 ```
 
+Para depurar, en `localhost`/`127.0.0.1` (o en cualquier sitio con `?debug=1`) la consola tiene `__scene`,
+`__src`, `__alerts`, `__kiosk`, `__lang`, `__spike` y `__card`. En producción, sin ese parámetro, no se cuelga
+nada de `window`.
+
 Para un cambio visual, capturas a seis tamaños (necesita Playwright, que no es dependencia del proyecto):
 
 ```sh
