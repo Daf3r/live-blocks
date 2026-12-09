@@ -193,6 +193,36 @@ test('vuelta al principal: dos sondeos buenos → «primary-ready»; restore() v
   assert.ok(n.calls.slice(c0).every(c => c.base === A), 'de vuelta: todo al principal');
 });
 
+test('con el WebSocket trayendo las txs nuevas, el sondeo REST se espacia a 15 s; si deja de traerlas o se cae, vuelve a 2 s', async t => {
+  const n = net(), { src, ev } = await live(t, n), got = [];
+  src.on('tx', l => got.push(...l));
+  let k = 0;
+  const say = o => n.socks.at(-1).onmessage?.({ data: JSON.stringify(o) });
+  const txs = () => say({ mempoolInfo: { size: 10, bytes: 1000 }, transactions: [{ txid: (++k).toString(16).padStart(64, '0'), fee: 300, vsize: 150, value: 1e5 }] });
+  const polls = () => n.to(A, /mempool\/recent/);
+  // 1) el servidor manda `transactions` cada segundo, como mempool.space
+  for (let i = 0; i < 60; i++) { txs(); await run(1000); }
+  assert.equal(got.length, 60, 'las txs del WebSocket llegan a la escena');
+  const calm = gaps(polls()).slice(1);
+  assert.ok(calm.length >= 3 && calm.length <= 4 && calm.every(g => g === 15), `un sondeo cada 15 s (${gaps(polls())})`);
+  assert.equal(ev.status.at(-1), 'ok');
+  // 2) el WebSocket sigue vivo pero ya no trae txs (otra API, un proxy): en menos de 25 s vuelve a los 2 s
+  let c0 = polls().length;
+  for (let i = 0; i < 45; i++) { say({ mempoolInfo: { size: 10, bytes: 1000 } }); await run(1000); }
+  const back = gaps(polls().slice(c0 - 1)), slow = back.filter(g => g !== 2);
+  assert.ok(slow.length <= 2 && slow.every((g, i) => g === 15 && back[i] === 15) && back.length - slow.length >= 8, `vuelve a 2 s (${back})`);
+  // 3) otra vez con txs, y se cae el WebSocket: sondeo al momento y cada 2 s (el socket nuevo aún no ha traído ninguna)
+  for (let i = 0; i < 20; i++) { txs(); await run(1000); }
+  c0 = polls().length; const t0 = Date.now();
+  n.socks.at(-1).close(); await flush();
+  assert.equal(polls().length, c0 + 1, 'sin esperar al turno de 15 s');
+  assert.equal(polls().at(-1).t, t0);
+  await run(10000);
+  assert.ok(gaps(polls().slice(c0)).every(g => g === 2) && polls().length >= c0 + 5, `y cada 2 s (${gaps(polls().slice(c0))})`);
+  assert.equal(n.socks.length, 2, 'un WebSocket nuevo, al mismo servidor');
+  assert.equal(n.to(B).length, 0); assert.equal(src.onBackup, false);
+});
+
 test('cableado: una franja para «sin conexión», con «Reintentar»; bloqueada reintenta sola cada minuto; sw.js sigue sin caché', () => {
   const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
   const main = read('src/main.js'), html = read('index.html');

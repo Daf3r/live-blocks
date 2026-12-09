@@ -17,7 +17,9 @@ export const numStr = v => String(v).replace('.', dec());                  // un
 export const fmtRate = r => (r == null || !isFinite(r) ? '—' : r < 1 ? fix(r, 2) : r < 10 ? fix(r, 1) : nf.format(Math.round(r)));
 export const fmtBTC = sats => (sats >= 1e8 ? fix(sats / 1e8, 3) : sats >= 1e6 ? fix(sats / 1e8, 4) : fix(sats / 1e8, 6)) + ' ₿';
 export const fmtSize = v => (v >= 1000 ? fix(v / 1000, 1) + ' kvB' : nf.format(Math.round(v || 0)) + ' vB');
-export const fmtVsize = v => (v >= 1e6 ? fix(v / 1e6, 1) + ' MvB' : nf.format(Math.round(v / 1e3)) + ' kvB');
+// El tamaño de una cola o de un bloque, en redondo. Por debajo de 1 kvB (un mempool casi vacío: testnet,
+// regtest) se dice en vB, como fmtSize: «320 vB», nunca «0 kvB»; y lo que redondea a 1.000 kvB ya es «1,0 MvB».
+export const fmtVsize = v => (v >= 999500 ? fix(v / 1e6, 1) + ' MvB' : v < 999.5 ? fmtSize(Math.max(0, v)) : nf.format(Math.round(v / 1e3)) + ' kvB');
 export const fmtUSD = v => '$' + (v >= 100 ? nf.format(Math.round(v)) : fix(v, 2));
 export function ago(ts) {
   const s = Math.max(0, Date.now() / 1000 - ts);

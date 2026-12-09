@@ -8,7 +8,7 @@ import { createPip } from './pip.js';
 import { createWatch } from './watch.js';
 import { pickBackup } from './follow-calc.js';
 import { replayPlan } from './replay.js';
-import { milestones, oddBlock, oddText } from './hitos.js';
+import { milestones, pickHito, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { perm as notifyPerm, installWay, standalone, ios } from './notify.js';
 import { icon } from './icons.js';
@@ -1189,8 +1189,12 @@ const blockLite = b => ({ id: b.id, height: b.height, timestamp: b.timestamp, tx
   extras: b.extras ? { medianFee: b.extras.medianFee, totalFees: b.extras.totalFees, reward: b.extras.reward, feeRange: Array.isArray(b.extras.feeRange) ? b.extras.feeRange.slice(0, 16) : undefined, pool: b.extras.pool?.name != null ? { name: b.extras.pool.name } : undefined } : undefined });
 const fin = (v, max = 1e12) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
 let stale = 0;                                             // ms de la captura que se está enseñando (0 = datos reales)
-function saveLast() {
+let savedTip = null;                                       // el último bloque de la captura guardada
+function saveLast(ev) {
   if (demo || srv().hold || stale || !chain.length || connState !== 'ok' || !mem) return;
+  // con la pestaña oculta, el turno de cada 20 s solo escribe si ha llegado un bloque (al ocultarla y al cerrarla, siempre)
+  if (!ev && document.hidden && savedTip === chain[0].id) return;
+  savedTip = chain[0].id;
   store.set(LAST_KEY, JSON.stringify({ v: 1, t: Date.now(), api: base, chain: chain.slice(0, 8).map(blockLite),
     fees: lastFees, mem: { count: mem.count, vsize: mem.vsize }, proj: proj.slice(0, 8) }));
 }
@@ -1223,8 +1227,9 @@ function fresh() {
   document.body.classList.remove('stale');
   for (let i = chain.length - 1; i >= 0; i--) if (chain[i].stale) chain.splice(i, 1);
 }
-setInterval(saveLast, 20000);
+setInterval(() => saveLast(), 20000);
 addEventListener('pagehide', saveLast);
+document.addEventListener('visibilitychange', ev => { if (document.hidden) saveLast(ev); });
 
 let askedBlock = /^(\d{1,8}|[0-9a-f]{64})$/.test(params.get('block') || '') ? params.get('block') : null;
 let askedVs = /^\d{1,8}$/.test(params.get('vs') || '') ? +params.get('vs') : null;
@@ -1282,8 +1287,9 @@ src.on('block', b => {
   renderHistory();
   // Con la pestaña oculta solo se prepara el primer bloque que llega (su animación espera a que
   // vuelvas); los siguientes no se descargan (~1 MB cada uno): al volver se muestra el último.
-  if (paused) { lateBlock = b; pauseCut = held.length; pauseN++; updateHeight(false); pauseUI(); return; }   // en pausa: espera a que vuelvas a lo vivo
+  if (paused) { lateBlock = b; missHito(b); pauseCut = held.length; pauseN++; updateHeight(false); pauseUI(); return; }   // en pausa: espera a que vuelvas a lo vivo
   if (document.hidden) {
+    missHito(b);
     if (awayBlock) { lateBlock = b; unseen = true; updateHeight(false); return; }
     awayBlock = true;
   }
@@ -1294,14 +1300,27 @@ let awayBlock = false, lateBlock = null;
 // apagan en Herramientas; con la pantalla bloqueada no salen.
 let hitos = store.get('lb.hitos') !== '0', hitoT = 0;
 const hitosOf = m => (hitos && !kLock && m ? milestones(m, chain) : []);
-function setHitos(on) { hitos = !!on; if (hitos) store.del('lb.hitos'); else store.set('lb.hitos', '0'); clearTimeout(hitoT); renderHistory(); if (report?.isOpen && viewing) report.render(viewing, hlPool); }
-function arrive(b) {
+function setHitos(on) { hitos = !!on; if (hitos) store.del('lb.hitos'); else store.set('lb.hitos', '0'); clearTimeout(hitoT); away = []; renderHistory(); if (report?.isOpen && viewing) report.render(viewing, hlPool); }
+// Los bloques que llegaron sin que miraras (escena en pausa, pestaña oculta) y se quedaron sin su nota de
+// hito: al volver solo se anima el último, pero el hito de cualquiera de ellos se dice entonces (pickHito).
+let away = [];
+const missHito = b => { if (hitos && !kLock && !away.includes(b)) { away.push(b); if (away.length > 40) away.shift(); } };
+// La nota del bloque `b` (su hito, uno que se perdió o, si no, `odd`) espera a que se vaya su rótulo.
+function hitoSoon(b, live = false) {
   clearTimeout(hitoT);
-  const hs = hitosOf(b);                                   // la nota espera a que se vaya el rótulo del bloque
+  const h = hitos && !kLock ? pickHito(b, away, chain) : null;
   // sin hito, y solo en vivo: una nota si el bloque llega casi vacío, muy tarde o muy pronto (hitos.js)
-  const odd = hs.length || !hitos || kLock ? null : oddBlock(b, chain.find(h => h.height === b.height - 1 && !h.stale), { demo });
-  if (hs.length) hitoT = setTimeout(() => { if (!document.hidden && !kLock && hitos && chain[0]?.id === b.id) { note('◆ ' + hs[0]); sound?.play('hito'); } }, 7600);
-  else if (odd) hitoT = setTimeout(() => { if (!document.hidden && !kLock && hitos && chain[0]?.id === b.id) note(oddText(odd), 7000); }, 7600);
+  const odd = h || !live || !hitos || kLock ? null : oddBlock(b, chain.find(m => m.height === b.height - 1 && !m.stale), { demo });
+  if (!h && !odd) { if (!document.hidden) away = []; return; }
+  hitoT = setTimeout(() => {
+    if (kLock || !hitos) return;
+    if (document.hidden || chain[0]?.id !== b.id) { if (h) missHito(b); return; }      // no lo has visto: se dirá al volver
+    away = [];
+    if (h) { note('◆ ' + h.text); sound?.play('hito'); } else note(oddText(odd), 7000);
+  }, 7600);
+}
+function arrive(b) {
+  hitoSoon(b, true);
   holding = true; holdToken = token + 1;           // la plantilla espera a que el bloque esté dibujado
   clearTimeout(holdTimer); holdTimer = setTimeout(release, 25000);
   celebrate(b);
@@ -1652,7 +1671,7 @@ document.addEventListener('visibilitychange', () => {
   const late = lateBlock && (chain.find(h => h.id === lateBlock.id) || chain[0]);
   lateBlock = null;
   if (late) arrive(late);                          // llegaron más bloques mientras no mirabas: el último, ahora
-  else if (pendingCelebrate) celebrate(pendingCelebrate);
+  else if (pendingCelebrate) { const b = pendingCelebrate; celebrate(b); hitoSoon(b); }   // …o el único, con su hito si lo tiene
 });
 
 // la altura de la cabecera sube con estilo
@@ -1854,22 +1873,29 @@ function renderQueue() {
 }
 
 // relojes: "hace X" en etiquetas y tarjetas, y el tic-tac desde el último bloque
-setInterval(() => {
-  document.querySelectorAll('.ago[data-ts]').forEach(el => { el.textContent = ago(+el.dataset.ts); });
-  const top = chain[0];
-  if (top?.timestamp) $('s-ago').textContent = clock(top.timestamp);
+// Con la pestaña oculta nadie lo ve: solo sigue lo que no es pintar la página (la ventana flotante, la tx
+// fijada, lo que sigues); lo demás (medir y reescribir rótulos) espera, y al volver se pone al día al momento.
+function everySecond() {
+  const away = document.hidden, top = chain[0];
+  if (!away) {
+    document.querySelectorAll('.ago[data-ts]').forEach(el => { el.textContent = ago(+el.dataset.ts); });
+    if (top?.timestamp) $('s-ago').textContent = clock(top.timestamp);
+  }
   pip.sync();
   // media hora sin bloque: el ticker lo comenta (una vez por bloque)
-  if (top?.timestamp && gotData && connState === 'ok' && slowFor !== top.id && Date.now() / 1000 - top.timestamp >= 1800 && Date.now() / 1000 - top.timestamp < 7200
+  if (!away && top?.timestamp && gotData && connState === 'ok' && slowFor !== top.id && Date.now() / 1000 - top.timestamp >= 1800 && Date.now() / 1000 - top.timestamp < 7200
     && ticker(T`30 min sin bloque · paciencia`)) slowFor = top.id;
   if (pinned && !scene.isLive(pinned)) unpin();    // la tx fijada ya no está (minada, sustituida…)
   txv.tick(); watch?.update(); follow?.update();
+  if (away) return;
   $('blk-img').hidden = !viewing?.thumb || !!scene.flight;   // «Imagen» del bloque: cuando ya está montado
   poolLabel();
   markLabel();
   if (band || pickK) renderBand();
   colorTick();
-}, 1000);
+}
+setInterval(everySecond, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) everySecond(); });
 
 // los textos que se recalculan cada segundo solo tocan el DOM si cambian
 const lastKids = new WeakMap();

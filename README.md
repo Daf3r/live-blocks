@@ -363,7 +363,9 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
 - **Pausar la escena** (Acciones, o `P`): lo que llega (txs, cambios de la plantilla, bloques) espera y la
   escena se queda quieta para mirarla; las cifras de arriba y la tira de bloques siguen al día. Un
   aviso «En pausa · +N bloques» con **Volver a lo vivo** la pone al día (el último bloque, con su
-  animación). Como mucho 10 minutos. No se graba vídeo en pausa.
+  animación; si alguno de los que llegaron entretanto era un hito, su nota sale entonces, con su altura:
+  «◆ #979.776 · Ajuste de dificultad…». Igual al volver a una pestaña que estaba oculta). Como mucho
+  10 minutos. No se graba vídeo en pausa.
 - **Al señalar una tx** (ratón parado casi medio segundo, o flechas del teclado) las demás de su
   panel pierden algo de color, sin oscurecerse; el otro panel no cambia.
   Cuando se mina una tx que sigues, un hilo curvo une unos segundos su sitio en la cola con el del bloque.
@@ -763,27 +765,35 @@ con la pestaña oculta. Tras **2 respuestas buenas seguidas** (y al día), se vu
 momento tranquilo, nunca a mitad de la animación de un bloque.
 
 Además, si el principal no tiene a mano el contenido de un bloque antiguo (su nodo tendría que
-reconstruirlo), a los 12 s se pide al respaldo, si está activado.
+reconstruirlo), a los 12 s se pide al respaldo, si está activado. Durante los 5 minutos siguientes los
+demás bloques antiguos (más de 20 por debajo del último) van directos al respaldo, que ve su hash;
+después se le vuelve a preguntar al principal.
 
 **Vista de transacción con cobertura.** Lo que alguien está esperando a ver no depende de un solo
 servidor: si el principal tarda más de 3 s en dar una tx (o falla por red, 5xx o 429), la misma
 petición sale también al respaldo, gana la primera respuesta válida y la otra se cancela. Si gana
 el respaldo, durante un minuto las dos salen casi a la vez. Un 404 del principal es una respuesta:
 no se pregunta a nadie más. Solo con el respaldo activado; sin él, nunca se consulta a un tercero.
-El sondeo de las txs que sigues no usa la cobertura: va solo al principal.
+El sondeo de las txs que sigues no usa la cobertura: va solo al principal. Una tx entera puede pesar
+varios megas: los 9 s de plazo cuentan hasta que el servidor empieza a contestar y el cuerpo baja a su
+ritmo (se corta si pasan 9 s sin llegar nada, si la media no llega a ~25 kB/s o si pasa de 24 MB).
 
 Pruebas, con servidores de mentira y el reloj en la mano (ni una petición real):
 `node --test tests/source.test.mjs` (paso al respaldo, que un tropiezo suelto no conmuta, sin red o con
 la pestaña oculta no se culpa al servidor, reintentos espaciados y `Retry-After`, «Reintentar», vuelta
-al principal) y `node --test tests/watch-poll.test.mjs` (las txs seguidas: solo al principal, cada
-30 s, en pausa cuando toca, y con la pantalla bloqueada sin escribir nada).
+al principal, y el sondeo que se espacia cuando las txs llegan por el WebSocket), `node --test tests/source-slow.test.mjs` (una tx de 6–10 MB por 3G lento termina de
+cargar, un cuerpo parado o que gotea se corta, lo de los bloques antiguos caduca, y la cobertura: cuándo
+sale al respaldo, un 404 que no sale, y lo que no sale nunca) y
+`node --test tests/watch-poll.test.mjs` (las txs seguidas: solo al principal, cada 30 s, en pausa
+cuando toca, y con la pantalla bloqueada sin escribir nada).
 
 ### Nota para quien aloja el principal
 
-Cada visitante abre un WebSocket y sondea `/api/mempool/recent` cada ~2 s (en pausa con la pestaña
-oculta, y con espera creciente si falla). Con muchos visitantes eso son muchas peticiones idénticas
-contra tu nodo: si llega a notarse, cachea esa ruta 1–2 s delante de tu instancia (una regla de caché
-o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta página.
+Cada visitante abre un WebSocket y sondea `/api/mempool/recent`: cada ~15 s mientras el WebSocket ya
+trae las txs nuevas (`transactions`, lo normal en mempool) y cada ~2 s si no las trae o se cae (en
+pausa con la pestaña oculta, y con espera creciente si falla). Con muchos visitantes eso son muchas
+peticiones idénticas contra tu nodo: si llega a notarse, cachea esa ruta 1–2 s delante de tu instancia
+(una regla de caché o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta página.
 
 ### Qué se pide
 
@@ -795,7 +805,7 @@ o un Worker de Cloudflare, o `proxy_cache` en nginx). No hace falta tocar esta p
 | Contenido de un bloque | `GET /api/v1/block/:hash/summary` (último recurso: `/api/block/:hash/txids`) |
 | Un bloque por altura o hash | `GET /api/block-height/:altura`, `/api/v1/block/:hash` |
 | Verificar este bloque | `GET /api/block/:hash/header` y `/api/block/:hash/txids`, solo al pulsar el botón, al servidor activo |
-| Txs nuevas (muestra) | `GET /api/mempool/recent` |
+| Txs nuevas (muestra) | WebSocket (`transactions`, con `stats`) y `GET /api/mempool/recent` (cada ~15 s si llegan por el WebSocket; si no, cada ~2 s) |
 | Sin WebSocket | `/api/blocks/tip/height`, `/api/v1/fees/recommended`, `/api/v1/fees/mempool-blocks`, `/api/mempool` |
 | Vista de transacción | `GET /api/tx/:txid`, `/status`, `/outspends` y `/api/v1/cpfp/:txid`; `GET /api/address/:dirección` solo si pulsas «Mirar más allá» y confirmas |
 | Mempool en el tiempo | `GET /api/v1/statistics/2h` o `/24h`, solo al abrir la gráfica (opcional: sin él se dibuja lo visto en la sesión) |

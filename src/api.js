@@ -33,6 +33,10 @@ const FAIL_WINDOW = 120000, FAIL_POINTS = 3;
 // cuenta como tropiezo del principal ('lento'); varias seguidas llevan al respaldo como cualquier fallo.
 const SLOW_MS = 3500, LIGHT = /^\/api\/(mempool$|blocks\/tip\/|v1\/fees\/|v1\/blocks$)/;
 const PROBE_MS = 60000, PROBE_MAX = 600000, PROBE_GOOD = 2;
+// El WebSocket de mempool ya trae las txs recién llegadas (`transactions`, con `want: stats`). Mientras
+// llegan por ahí, el sondeo REST de /api/mempool/recent solo acompaña: uno cada POLL_CALM en vez de cada 2 s
+// (lo que más pesa sobre un nodo propio). Si el servidor no las manda, o deja de mandarlas, todo sigue como antes.
+const POLL_CALM = 15000, WS_TX_FRESH = 10000;
 
 // Nada de lo que manda el servidor se da por bueno: los números se convierten (o se
 // descartan) aquí, así la interfaz nunca pinta «NaN» ni recibe texto donde espera cifras.
@@ -46,7 +50,13 @@ const MAX_WS = 16e6;                // caracteres de un mensaje del WebSocket
 const MAX_TXS = 30000;              // txs de un bloque / de la plantilla (un bloque real no pasa de ~16 000)
 const HEDGE_MS = 3000;              // si el principal tarda más en dar una tx, la misma petición sale también al respaldo
 const HEDGE_HOT = 60000;            // …y tras ganar el respaldo, durante este rato sale casi a la vez (el principal va lento)
-const TX_MS = 9000;                 // plazo total de una consulta de la vista de tx (la vista reintenta una vez)
+const TX_MS = 9000;                 // plazo de una consulta de la vista de tx (la vista reintenta una vez); con `slow`, hasta las cabeceras
+// Una tx entera puede pesar megas: con `slow`, el plazo de json() cuenta hasta que el servidor empieza a
+// contestar, y el cuerpo tiene el tiempo que pide su tamaño. Se corta si pasa el plazo sin llegar nada o si,
+// descontado ese plazo, baja a menos de MIN_BPS de media (3G lento son ~50 kB/s): con el tope de MAX_BIG,
+// un servidor que gotea no retiene la descarga más de ~16 min.
+const MIN_BPS = 25e3;
+const SLOW_OLD_MS = 300000;         // cuánto se recuerda que al principal le cuestan los bloques antiguos (ver fetchBlockSummary)
 const TX_TTL = 20000, TX_TTL_OK = 600000;   // caché en memoria de txs: breve si esperan, larga si ya están en un bloque
 const TX_KEEP = 48;                 // …y acotada
 const MAX_IO = 20000;               // entradas o salidas de una tx
@@ -153,16 +163,23 @@ const numbers = (o, keys) => Object.fromEntries(keys.map(k => [k, opt(o[k])]).fi
 
 // Cuerpo de una respuesta como texto, leyendo como mucho `max` bytes (null si se pasa): un
 // servidor que mande gigas no llega a llenar la memoria de la pestaña.
-async function limited(r, max, ctl) {
-  if (!r.body?.getReader) { const t = await r.text(); return t.length > max ? null : t; }
-  const reader = r.body.getReader(), dec = new TextDecoder();
-  let n = 0, text = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return text + dec.decode();
-    if ((n += value.byteLength) > max) { ctl.abort(); return null; }
-    text += dec.decode(value, { stream: true });
-  }
+// `grace` (ms, opcional): el cuerpo se lee a su ritmo (ver MIN_BPS) en vez de contra el plazo de quien llama.
+async function limited(r, max, ctl, grace = 0) {
+  const t0 = Date.now();
+  let n = 0, text = '', timer = 0;
+  // lo que queda: `grace` sin que llegue nada, o la media por debajo de MIN_BPS (lo que antes ocurra)
+  const pace = () => { clearTimeout(timer); if (grace) timer = setTimeout(() => ctl.abort(), Math.max(0, Math.min(grace, t0 + grace + n / MIN_BPS * 1000 - Date.now()))); };
+  try {
+    if (!r.body?.getReader) { n = Math.min(max, +r.headers.get('content-length') || max); pace(); const t = await r.text(); return t.length > max ? null : t; }
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    for (;;) {
+      pace();
+      const { done, value } = await reader.read();
+      if (done) return text + dec.decode();
+      if ((n += value.byteLength) > max) { ctl.abort(); return null; }
+      text += dec.decode(value, { stream: true });
+    }
+  } finally { clearTimeout(timer); }
 }
 
 // Retry-After en segundos (0 si no viene o no se puede leer por CORS), con tope de 15 min
@@ -193,6 +210,8 @@ export class MempoolSource extends Emitter {
     this.alive = 0;                 // último mensaje recibido por el WebSocket
     this.memo = new Map();          // caché en memoria de las txs consultadas (ver #memo)
     this.slowAt = 0;                // última vez que el respaldo contestó una tx antes que el principal
+    this.wsTxAt = 0;                // última vez que el WebSocket trajo txs nuevas (ver POLL_CALM)
+    this.slowOldAt = 0;             // última vez que el principal agotó el plazo con un bloque antiguo (caduca: SLOW_OLD_MS)
   }
   #point(http) {
     this.http = http;
@@ -202,8 +221,9 @@ export class MempoolSource extends Emitter {
 
   // fetch (JSON, o texto con as = 'text') con timeout, tamaño máximo y errores legibles
   // `stop` (AbortSignal, opcional) la cancela desde fuera: el error lleva `stopped`. `tag` ('wallet') la
-  // apunta aparte en «Qué ve tu servidor» (las de «Carteras (xpub)»).
-  async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http, stop = null, who = null, tag = '') {
+  // apunta aparte en «Qué ve tu servidor» (las de «Carteras (xpub)»). `slow`: `ms` cuenta solo hasta que el
+  // servidor empieza a contestar; el cuerpo (una tx de varios megas por 3G) va a su ritmo (ver MIN_BPS).
+  async json(path, ms = 15000, as = 'json', max = MAX_BODY, base = this.http, stop = null, who = null, tag = '', slow = false) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
     const late = () => Object.assign(new Error(T`sin respuesta en ${ms / 1000} s (${path})`), stop?.aborted ? { kind: 'network', stopped: true } : { kind: 'network', late: true });
@@ -227,7 +247,8 @@ export class MempoolSource extends Emitter {
       const big = () => Object.assign(new Error(T`respuesta demasiado grande en ${path}`), { kind: 'format', big: true });
       if (+r.headers.get('content-length') > max) { ctl.abort(); throw big(); }
       try {
-        const text = await limited(r, max, ctl);
+        if (slow) clearTimeout(timer);                // ha empezado a contestar a tiempo: desde aquí manda el ritmo del cuerpo
+        const text = await limited(r, max, ctl, slow ? ms : 0);
         if (text == null) throw big();
         return as === 'text' ? text : JSON.parse(text);
       } catch (e) { throw e.kind ? e : ctl.signal.aborted ? late() : badFormat(path); }
@@ -240,10 +261,10 @@ export class MempoolSource extends Emitter {
   // cancela. Solo con el respaldo automático activado: sin él, nunca se consulta a un tercero.
   // Una respuesta 4xx del principal (p. ej. 404) es una respuesta: no se le pregunta a nadie más.
   // `via: 'backup'` la pide solo al respaldo (lo decide quien mira, con un botón).
-  hedged(path, { ms = TX_MS, as = 'json', max = MAX_BODY, via = null } = {}) {
-    if (via === 'backup' && this.backup && !this.onBackup) return this.json(path, ms, as, max, this.backup);
+  hedged(path, { ms = TX_MS, as = 'json', max = MAX_BODY, via = null, slow = false } = {}) {
+    if (via === 'backup' && this.backup && !this.onBackup) return this.json(path, ms, as, max, this.backup, null, null, '', slow);
     const alt = this.auto && !this.onBackup ? this.backup : null;
-    if (!alt) return this.json(path, ms, as, max);
+    if (!alt) return this.json(path, ms, as, max, this.http, null, null, '', slow);
     return new Promise((resolve, reject) => {
       const t0 = performance.now(), ctl = [new AbortController(), new AbortController()];
       let done = false, second = false, e0 = null, e1 = null, timer = 0;
@@ -255,7 +276,7 @@ export class MempoolSource extends Emitter {
         if (e.status >= 400 && e.status < 500 && e.status !== 429) return end(reject, e);    // respuesta definitiva del principal
         if (!second) hedge(); else if (e1) end(reject, Object.assign(e0, { both: true }));   // los dos han fallado: cuenta el error del principal
       };
-      const run = (i, base, left) => this.json(path, left, as, max, base, ctl[i].signal).then(v => {
+      const run = (i, base, left) => this.json(path, left, as, max, base, ctl[i].signal, null, '', slow).then(v => {
         if (done) return;
         this.slowAt = i ? Date.now() : 0;          // ha ganado el respaldo: durante un rato la cobertura sale casi a la vez
         if (i) this.#strike(1, 'lento');
@@ -454,7 +475,7 @@ export class MempoolSource extends Emitter {
       this.#ws(false);
       const g = this.gen;
       this.#strike(1, 'WebSocket');
-      if (g === this.gen) this.#reconnect();
+      if (g === this.gen) { this.#reconnect(); this.#hurry(); }
     };
     ws.onerror = () => { try { ws.close(); } catch { /* nada */ } };
   }
@@ -469,7 +490,7 @@ export class MempoolSource extends Emitter {
     if (this.stopped) return;
     const g = this.gen;
     this.#strike(1, 'WebSocket');
-    if (g === this.gen) this.#reconnect();
+    if (g === this.gen) { this.#reconnect(); this.#hurry(); }
   }
 
   // ---------- respaldo automático ----------
@@ -501,7 +522,7 @@ export class MempoolSource extends Emitter {
     clearTimeout(this.pollTimer); clearTimeout(this.bootTimer); clearTimeout(this.wsTimer); clearTimeout(this.probeTimer);
     const old = this.sock; this.sock = null;
     try { old?.close(); } catch { /* nada */ }
-    this.wsOk = false; this.restOk = undefined; this.lastErr = null; this.polling = false;
+    this.wsOk = false; this.restOk = undefined; this.lastErr = null; this.polling = false; this.wsTxAt = 0;
     this.retry = 0; this.seq = 0; this.pollFails = 0; this.boots = 0; this.strikes = [];
     this.probeOk = 0; this.probeFails = 0; this.returnReady = false;
     this.why = why; this.restMs = null; this.wsMs = null; this.slowRun = 0; this.pingAt = 0;
@@ -564,7 +585,7 @@ export class MempoolSource extends Emitter {
     if (m.vBytesPerSecond != null && Number.isFinite(+m.vBytesPerSecond)) this.emit('inflow', +m.vBytesPerSecond);
     if (m.fees) this.#fees(m.fees);
     if (m['mempool-blocks']) this.#projected(m['mempool-blocks']);
-    if (Array.isArray(m.transactions)) this.#fresh(m.transactions);
+    if (Array.isArray(m.transactions)) { this.wsTxAt = Date.now(); this.#fresh(m.transactions); }
     if (m.conversions && typeof m.conversions === 'object') this.emit('price', numbers(m.conversions, ['USD']));
   }
 
@@ -672,6 +693,7 @@ export class MempoolSource extends Emitter {
         this.#fresh(list);
         this.pollFails = 0;
         this.#rest(true);
+        if (this.#calm()) wait = Math.max(wait, POLL_CALM);    // las txs ya llegan por el WebSocket
       } catch (e) {
         if (g !== this.gen) return;
         // si el servidor falla (o limita peticiones) no se le insiste cada 2 s: 4, 8, 16, 32 s
@@ -686,6 +708,9 @@ export class MempoolSource extends Emitter {
     if (!this.stopped) this.pollTimer = setTimeout(() => this.#poll(), wait);
   }
 
+  #calm() { return this.wsOk && Date.now() - this.wsTxAt < WS_TX_FRESH; }
+  // El WebSocket se ha caído con el sondeo espaciado: se sondea ya, y de nuevo cada 2 s.
+  #hurry() { if (this.wsTxAt && !this.stopped) { this.wsTxAt = 0; this.#poll(); } }
   #fresh(list) {
     const fresh = normTxs(list, 2000).filter(t => !this.seen.has(t.txid));
     for (const t of fresh) this.seen.add(t.txid);
@@ -705,7 +730,7 @@ export class MempoolSource extends Emitter {
   // también estando en el respaldo: la lista de lo que sigues no sale nunca hacia el respaldo.
   async fetchTx(txid, { via = null, fresh = false, main = false } = {}) {
     return this.#memo('tx:' + txid, fresh || !!via, async () => {
-      const t = normFullTx(await (main ? this.json(`/api/tx/${txid}`, TX_MS, 'json', MAX_BIG, this.primary) : this.hedged(`/api/tx/${txid}`, { max: MAX_BIG, via })));
+      const t = normFullTx(await (main ? this.json(`/api/tx/${txid}`, TX_MS, 'json', MAX_BIG, this.primary, null, null, '', true) : this.hedged(`/api/tx/${txid}`, { max: MAX_BIG, via, slow: true })));
       if (!t) throw badFormat('/api/tx/…');
       return t;
     }, t => (t.status.confirmed ? TX_TTL_OK : TX_TTL), t => t.nIn + t.nOut <= 4000);
@@ -764,7 +789,7 @@ export class MempoolSource extends Emitter {
   async fetchPrevTx(txid) {
     if (this.onBackup || !TXID.test(txid)) return null;
     try {
-      const t = (await this.json(`/api/tx/${txid}/hex`, TX_MS, 'text', MAX_BIG, this.http, null, 'review')).trim().toLowerCase();
+      const t = (await this.json(`/api/tx/${txid}/hex`, TX_MS, 'text', MAX_BIG, this.http, null, 'review', '', true)).trim().toLowerCase();
       return /^([0-9a-f]{2})+$/.test(t) ? t : null;
     } catch { return null; }
   }
@@ -796,6 +821,7 @@ export class MempoolSource extends Emitter {
     M.set(key, { p });
     return p;
   }
+  get slowOld() { return this.slowOldAt > 0 && Date.now() - this.slowOldAt < SLOW_OLD_MS; }
   #forget(txid) { for (const k of ['tx:', 'cpfp:', 'spends:']) this.memo.delete(k + txid); }
   // Hash del bloque de una altura (buscador y ?block=); null si no existe o el servidor no lo da.
   async fetchBlockHash(height) {
@@ -835,13 +861,14 @@ export class MempoolSource extends Emitter {
       return txs;
     };
     let err;
-    // si ya se vio que al principal le cuestan los bloques antiguos, esos van directos al respaldo
+    // si se acaba de ver que al principal le cuestan los bloques antiguos, esos van directos al respaldo;
+    // pasados SLOW_OLD_MS se le vuelve a dar la oportunidad (no se queda así toda la sesión)
     const old = alt && this.slowOld && meta && this.tip && meta.height < this.tip.height - 20;
     if (old) { try { return await get(alt, 30000); } catch { /* se intenta con el principal */ } }
     for (let i = 0; i < 3; i++) {
       if (i) await sleep(1500 * i * i);
       try { return await get(this.http, alt ? 12000 : 30000); }
-      catch (e) { err = e; if (e.late) this.slowOld = true; if (e.kind === 'format' || e.late || (e.status >= 400 && e.status < 500)) break; }
+      catch (e) { err = e; if (e.late) this.slowOldAt = Date.now(); if (e.kind === 'format' || e.late || (e.status >= 400 && e.status < 500)) break; }
     }
     // El principal no lo tiene a mano (típico de un bloque antiguo que su nodo tendría que
     // reconstruir): el contenido de un bloque es el mismo en cualquier servidor, así que, con

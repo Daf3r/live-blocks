@@ -111,3 +111,50 @@ test('ganchos de depuración: nada se cuelga de window salvo con ?debug=1 o en l
   const hooks = [...MAIN.matchAll(/debugHook\('(__\w+)'/g)].map(x => x[1]);
   assert.deepEqual(sorted(hooks), ['__alerts', '__card', '__kiosk', '__lang', '__scene', '__spike', '__src'], 'los de siempre: los leen las pruebas con navegador');
 });
+
+// ---------- con la pestaña oculta ----------
+// Los dos trozos de main.js, sacados tal cual y ejecutados con dobles que apuntan lo que se llama.
+test('pestaña oculta: el tic de cada segundo no mide ni repinta la página; visible, lo hace todo', () => {
+  const m = /\nfunction everySecond\(\) \{\n[\s\S]*?\n\}\n/.exec(MAIN);
+  assert.ok(m, 'everySecond vive en main.js');
+  assert.match(MAIN, /\nsetInterval\(everySecond, 1000\);\ndocument\.addEventListener\('visibilitychange', \(\) => \{ if \(!document\.hidden\) everySecond\(\); \}\);/, 'al volver, al momento');
+  const calls = [], spy = n => () => { calls.push(n); return false; };
+  const ctx = { document: { hidden: true, querySelectorAll: () => { calls.push('ago'); return []; } }, chain: [{ id: 'a', timestamp: Date.now() / 1000 - 2000 }], $: id => { calls.push('$' + id); return {}; },
+    ago: spy('ago'), clock: spy('clock'), pip: { sync: spy('pip') }, gotData: true, connState: 'ok', slowFor: null, Date, ticker: spy('ticker'), T: s => s[0], pinned: {}, unpin: spy('unpin'),
+    scene: { isLive: () => false, flight: null }, txv: { tick: spy('txv') }, watch: { update: spy('watch') }, follow: { update: spy('follow') }, viewing: null,
+    poolLabel: spy('poolLabel'), markLabel: spy('markLabel'), band: true, pickK: null, renderBand: spy('renderBand'), colorTick: spy('colorTick') };
+  vm.runInNewContext(m[0] + 'everySecond();', ctx);
+  assert.deepEqual(calls, ['pip', 'unpin', 'txv', 'watch', 'follow'], 'oculta: solo lo que no es pintar (la ventana flotante, la tx fijada, lo que sigues)');
+  calls.length = 0; ctx.document.hidden = false;
+  vm.runInNewContext(m[0] + 'everySecond();', ctx);
+  assert.deepEqual(calls, ['ago', '$s-ago', 'clock', 'pip', 'ticker', 'unpin', 'txv', 'watch', 'follow', '$blk-img', 'poolLabel', 'markLabel', 'renderBand', 'colorTick'], 'visible: todo, como siempre');
+});
+
+test('pestaña oculta: lb.last se guarda al ocultarla y al cerrarla, y después solo cuando llega un bloque', () => {
+  const m = /\nlet savedTip = null;[^\n]*\nfunction saveLast\(ev\) \{\n[\s\S]*?\n\}\n/.exec(MAIN);
+  assert.ok(m, 'saveLast vive en main.js');
+  assert.match(MAIN, /\nsetInterval\(\(\) => saveLast\(\), 20000\);\naddEventListener\('pagehide', saveLast\);\ndocument\.addEventListener\('visibilitychange', ev => \{ if \(document\.hidden\) saveLast\(ev\); \}\);/);
+  const saved = [];
+  const ctx = { document: { hidden: false }, demo: false, srv: () => ({ hold: false }), stale: 0, chain: [{ id: 'a', height: 1 }], connState: 'ok', mem: { count: 1, vsize: 2 }, base: 'https://x.example',
+    store: { set: (k, v) => saved.push(JSON.parse(v).chain[0].id) }, LAST_KEY: 'lb.last', blockLite: b => b, lastFees: null, proj: [], Date, JSON };
+  const run = code => vm.runInContext(code, ctx);
+  vm.createContext(ctx); run(m[0]);
+  run('saveLast(); saveLast();');
+  assert.deepEqual(saved, ['a', 'a'], 'visible: cada turno, como siempre');
+  run('document.hidden = true; saveLast({ type: "visibilitychange" }); saveLast(); saveLast(); saveLast();');
+  assert.deepEqual(saved, ['a', 'a', 'a'], 'oculta: una vez al ocultarla, y los turnos siguientes no escriben');
+  run('chain.unshift({ id: "b", height: 2 }); saveLast(); saveLast();');
+  assert.deepEqual(saved, ['a', 'a', 'a', 'b'], 'llega un bloque: se guarda una vez');
+  run('saveLast({ type: "pagehide" });');
+  assert.deepEqual(saved, ['a', 'a', 'a', 'b', 'b'], 'al cerrar, siempre');
+  run('document.hidden = false; saveLast();');
+  assert.equal(saved.length, 6);
+});
+
+test('hitos: main.js apunta los bloques que llegan en pausa o con la pestaña oculta y los pasa a pickHito al anunciar', () => {
+  assert.match(MAIN, /if \(paused\) \{ lateBlock = b; missHito\(b\);/, 'en pausa');
+  assert.match(MAIN, /if \(document\.hidden\) \{\n\s+missHito\(b\);/, 'con la pestaña oculta');
+  assert.match(MAIN, /const h = hitos && !kLock \? pickHito\(b, away, chain\) : null;/);
+  assert.match(MAIN, /if \(document\.hidden \|\| chain\[0\]\?\.id !== b\.id\) \{ if \(h\) missHito\(b\); return; \}/, 'una nota que nadie vio no se da por dicha');
+  assert.match(MAIN, /else if \(pendingCelebrate\) \{ const b = pendingCelebrate; celebrate\(b\); hitoSoon\(b\); \}/, 'al volver con un solo bloque, también su hito');
+});

@@ -93,7 +93,7 @@ test('P1: el servidor de un enlace no recibe tus txs seguidas, direcciones ni ca
   assert.match(watch, /async function check\(w\) \{\n\s+if \(hold\?\.\(\)\) return;/);
   assert.match(watch, /if \(busy \|\| demo \|\| hold\?\.\(\) \|\|/);
   // ni lb.last con ese servidor, ni ⚙ lo ofrece para guardar sin confirmarlo
-  assert.match(main, /function saveLast\(\) \{\n\s+if \(demo \|\| srv\(\)\.hold \|\|/);
+  assert.match(main, /function saveLast\(ev\) \{\n\s+if \(demo \|\| srv\(\)\.hold \|\|/);
   assert.match(main, /const shown = srv\(\)\.hold \? saved : base;/);
   // sin excepción para mempool.space: la regla no lo nombra
   assert.ok(!/PUBLIC_API/.test(read('src/servers.js').match(/export const fromLink = .*/)[0]));
