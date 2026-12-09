@@ -382,6 +382,29 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
   e «Instalar app»: en Chrome, Edge y similares, un botón cuando el navegador lo ofrece; en iPhone y
   iPad (Safari), una línea que dice dónde está («Compartir → Añadir a pantalla de inicio»); con la app
   ya instalada no sale. En el menú se encuentra escribiendo «instalar», «añadir a inicio» o «app».
+- **Tirar hacia abajo para recargar** (pantallas táctiles): la app instalada en un iPhone no tiene botón
+  ni gesto de recarga, así que lleva el suyo. Pon el dedo en la franja de arriba (la cabecera; en el
+  móvil, también el rótulo de la leyenda) y baja: sale una pastilla que sigue al dedo, se pone naranja
+  con «Suelta para recargar» al pasar el umbral (unos 90 px) y gira al soltar. Si sueltas antes, vuelve
+  sola. Qué hace al soltar:
+  - **Recarga la página**, pero solo si el sitio contesta: antes le pregunta con una petición `HEAD` a
+    esta misma página (mismo origen, sin caché, 4 s de plazo). Sin red o con el sitio caído, recargar
+    dejaría la app en blanco y sin forma de volver; entonces no recarga, lo dice («Sin conexión: no se
+    pudo recargar») y, si los datos no llegan, hace lo mismo que el botón «Reintentar». Al volver, lo
+    que guardaste (`lb.*`) y el último estado siguen ahí.
+  - Si la página lleva menos de 8 s abierta no vuelve a recargar (tirar tres veces seguidas no son
+    tres arranques contra el servidor): reintenta la conexión si hace falta y nada más.
+  - No compara versiones: la recarga ya trae los archivos nuevos.
+
+  No empieza desde la escena (el lienzo conserva la lupa, el toque en una tx y el deslizar entre
+  bloques), ni desde la regla de fee, ni con algo abierto (una tx, Herramientas, un diálogo, el Informe,
+  la repetición), ni escribiendo, ni grabando vídeo, ni con un aviso a medio activar o quitar, ni en
+  modo pantalla, ni con la página ampliada con dos dedos. Fuera de esa franja el navegador conserva sus
+  propios gestos; dentro, mientras tiras, se le quita el suyo para que no haya dos recargas. Con
+  «reducir movimiento» la pastilla no baja ni gira: sale quieta y dice «Recargando…». No se anuncia a
+  los lectores de pantalla y no es la única forma: ⚙ Ajustes → App → «Recargar la app» sigue ahí.
+  Llega con el primer toque (`src/pull.js`, 4 kB): al abrir no pesa, y por eso, si la red se va antes
+  de haber tocado nada, el gesto no está (queda «Reintentar» en la franja de «Sin conexión»).
 - **Compartir → La escena → Captura PNG**: la escena entera tal como la ves, con sus rótulos y la
   franja del dominio. Se guarda en tu equipo; no se sube.
 - **¿Cuánto pago?**: eliges la urgencia (ya, ~30 min, ~1 h, sin prisa) y el tamaño (140, 225, 400 vB
@@ -816,6 +839,7 @@ peticiones idénticas contra tu nodo: si llega a notarse, cachea esa ruta 1–2 
 | Direcciones | Solo las que añades a «Direcciones», solo al principal y solo con la app abierta: `GET /api/address/:dirección` cada ~60 s por dirección (~3 min en segundo plano con los avisos del sistema; si no, en pausa) y, si algo cambió o hay algo esperando, `/api/address/:dirección/txs`. Con el respaldo activo, en pausa |
 | Tu actividad | Nada: lee el registro local (`lb.log`). El aviso de tx fuera del mempool sale de la misma consulta de «Txs seguidas» |
 | Carteras (xpub) · en pruebas | Apagado por defecto. Solo con una clave que pegas y confirmas, solo al principal y solo con la app abierta: `GET /api/address/:dirección` por cada dirección derivada (al menos 40 por cartera al empezar, también cada vez que abres la app con una recordada; luego ~2 por minuto con una cartera sin saldo, algo más por cada dirección con saldo o pendiente) y `/api/address/:dirección/txs` solo si algo cambió, si al buscar hay algo pendiente o al pulsar «Ver las txs» (de 3 direcciones como mucho). De una en una entre todas las carteras: 5 s como poco entre una y otra (y no menos de lo que tardó la anterior), nunca más de 12 por minuto, nunca la misma dirección dos veces en 2 min. Si el servidor falla (429, 5xx, red o 20 s sin contestar) espera 15 s y luego 30 s (o lo que pida `Retry-After`, hasta 15 min; entre rondas, el doble cada vez) y al tercer fallo seguido se para hasta que pulses «Reintentar». Con el respaldo activo, sin red, con la pantalla bloqueada, en pausa o en segundo plano sin los avisos del sistema: nada |
+| Tirar hacia abajo para recargar | Nada al servidor mempool: una petición `HEAD` a **esta misma página** (mismo origen, sin caché) por gesto, para saber si el sitio contesta antes de recargar. Sin red ni se envía |
 | Avisos con la app cerrada | Solo si los activas, tx a tx, y al **servidor de avisos** (no al de mempool): `GET /v1/key` y `POST /v1/op` (un sobre sellado de tamaño fijo) al activar, quitar, consultar, borrar o pedir un aviso de prueba |
 
 Si tu instancia no soporta `track-mempool-block`, el mempool se dibuja con la muestra de `/recent` y
@@ -1087,6 +1111,7 @@ Al abrir solo se descarga lo que pinta la pantalla principal: 23 módulos, unos 
 - **Al primer toque o tecla** (o ya al arrancar, si usabas algo de eso —una tx seguida, sonido, avisos,
   direcciones, alerta, modo aprender— o si el enlace trae `?tx=`): la vista de tx con su panel
   «Privacidad», «Siguiendo», «Direcciones», «Tu actividad», sonido, avisos, vídeo y modo aprender.
+- **Al primer toque en una pantalla táctil**: el gesto de tirar hacia abajo para recargar (`src/pull.js`).
 - **Al abrirlo**: la imagen para compartir, el informe y el comparador de bloques, «Pulso de la red»,
   «¿Cuánto pago?», la mejor hora, «Verificar», «Revisar mi tx», «Qué ve tu servidor» y la demo.
 
@@ -1191,6 +1216,7 @@ en/pt/fr se pide a la vez que el resto (lo adelanta `src/theme.js`); en español
 - `src/besthour.js` – sus cuentas: leer `fee-rates`, día y hora en cualquier zona (cambios de hora incluidos), mediana de datos agrupados, patrón, mejor ventana y color; puro, con tests (y datos reales de un mes en `tests/fixtures/`)
 - `src/calc.js` – cálculos puros de esas piezas (percentil, ritmo, épocas, hija CPFP, color por pool), con tests
 - `src/pip.js` – ventana flotante (Document Picture-in-Picture) con altura, fee y reloj
+- `src/pull.js` – tirar hacia abajo para recargar en pantallas táctiles: la cuenta del gesto (pura), la pastilla que sigue al dedo y qué hace «recargar» (solo si el sitio contesta; si no, reintenta); con tests (`tests/pull.test.mjs`)
 - `src/hitos.js` – hitos de un bloque (altura redonda, ajuste, halving, récord entre los recientes)
 - `src/compare.js` – comparador de dos bloques (cifras, mosaicos y diferencias en palabras)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas

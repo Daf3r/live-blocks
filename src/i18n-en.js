@@ -2213,6 +2213,10 @@ export default {
   'No se pudo guardar en este navegador': 'Could not save in this browser',
   // Aviso con la app cerrada: el nodo del servidor de avisos no conoce la tx (unknown_tx)
   'El servidor de avisos aún no ve esta tx. Reintenta en unos segundos.': 'The notification server doesn’t see this tx yet. Try again in a few seconds.',
+  // tirar hacia abajo para recargar (pull.js)
+  'Suelta para recargar': 'Release to reload',
+  'Recargando…': 'Reloading…',
+  'Sin conexión: no se pudo recargar': 'Offline: couldn\'t reload',
 };
 export const SAME = [
   '1080×1080 · feed',

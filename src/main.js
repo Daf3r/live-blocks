@@ -3029,6 +3029,31 @@ bootUi();                                                // lo que guardaste lo 
   for (const t of EVS) addEventListener(t, warm, { capture: true, passive: true });
 }
 
+// ---------- tirar hacia abajo para recargar (pull.js) ----------
+// La app instalada en un iPhone no tiene gesto ni botón de recarga. En una pantalla táctil, tirar hacia abajo
+// desde la franja de arriba (cabecera, franjas de aviso y, en móvil, la leyenda; nunca el lienzo, que tiene sus
+// gestos) saca una pastilla que sigue al dedo; soltarla pasado el umbral recarga (cómo, en pull.js). No en modo
+// pantalla, ni con algo abierto (una tx, Herramientas, un diálogo, el informe, la repetición), ni escribiendo,
+// ni grabando, ni con un aviso a medio activar, ni con la página ampliada con dos dedos. pull.js llega con el
+// primer toque.
+{
+  const zones = [document.querySelector('body>header'), $('off'), $('lnk'), $('watch'), document.querySelector('.legend')], mainEl = document.querySelector('main');
+  const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
+  const pullBusy = () => kiosk || !!rp || !!video?.isOn || pip.open || typing() || (window.visualViewport?.scale || 1) > 1.01 || !!watch?.list.some(w => push?.busy(w.id))      // (un aviso activándose o quitándose)
+    || !!document.querySelector('dialog[open],[role="dialog"]:not([hidden]),#rep:not([hidden]),#guide:not([hidden])');
+  let was = false;                                       // ¿había algo abierto al poner el dedo? Ese mismo toque cierra el menú: no es un tirón
+  addEventListener('pointerdown', ev => { if (ev.pointerType === 'touch') was = pullBusy(); }, { capture: true, passive: true });
+  const can = t => { if (was || pullBusy()) return false; const z = zones.find(z => z.contains(t)); return !!z && z.getBoundingClientRect().top < mainEl.getBoundingClientRect().top; };
+  const opt = { capture: true, passive: true };
+  const arm = ev => {
+    if (kLock) return;
+    removeEventListener('touchstart', arm, opt);
+    import('./pull.js').then(m => m.createPull({ zones, can, busy: pullBusy, live: () => gotData && lastStatus?.state === 'ok', retry: () => src.retryNow(), say: note, still: () => reduce.matches, first: ev }),
+      () => addEventListener('touchstart', arm, opt));
+  };
+  addEventListener('touchstart', arm, opt);
+}
+
 // Cambio de idioma sin recargar: i18n.js ya ha repintado lo que coincide tal cual con una frase;
 // aquí se rehace lo que se compone a trozos (cifras, rótulos, tarjetas) y lo que está abierto.
 debugHook('__lang', setLanguage);

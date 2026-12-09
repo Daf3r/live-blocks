@@ -2031,6 +2031,10 @@ export default {
   'No se pudo guardar en este navegador': 'Não foi possível salvar neste navegador',
   // Aviso con la app cerrada: el nodo del servidor de avisos no conoce la tx (unknown_tx)
   'El servidor de avisos aún no ve esta tx. Reintenta en unos segundos.': 'O servidor de avisos ainda não vê esta tx. Tente de novo em alguns segundos.',
+  // tirar hacia abajo para recargar (pull.js)
+  'Suelta para recargar': 'Solte para recarregar',
+  'Recargando…': 'Recarregando…',
+  'Sin conexión: no se pudo recargar': 'Sem conexão: não deu para recarregar',
 };
 export const SAME = [
   'Buscando… {}/{}',

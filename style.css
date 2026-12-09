@@ -517,6 +517,19 @@ body.stale :is(.stats dd,#projected,#history){opacity:.5}
 #note{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:8;background:var(--s6);border:1px solid var(--line2);border-left:3px solid var(--or);
   border-radius:8px;padding:8px 14px;font:12.5px var(--sans);color:var(--fg);box-shadow:0 10px 30px rgba(0,0,0,.6);max-width:calc(100% - 24px)}
 #note.go{animation:noteIn .3s ease-out}
+/* tirar hacia abajo para recargar (pull.js, solo táctil): una pastilla que baja con el dedo desde el borde de arriba, se
+   recoge sola si se suelta pronto y gira mientras recarga. Con «reducir movimiento» no baja ni gira: sale quieta. */
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) - 44px);z-index:40;display:flex;align-items:center;height:40px;min-width:40px;padding:0 9px;
+  border:1px solid var(--line2);border-radius:99px;background:var(--s6);color:var(--dim);box-shadow:0 10px 30px rgba(0,0,0,.6);font:700 12.5px var(--sans);white-space:nowrap;
+  pointer-events:none;opacity:0;transform:translate3d(-50%,0,0);will-change:transform,opacity}
+.ptr i{display:grid;place-items:center;flex:0 0 auto;width:20px;height:20px}.ptr svg{display:block}
+.ptr span{max-width:0;overflow:hidden;opacity:0;color:var(--fg);transition:max-width .18s ease-out,margin .18s ease-out,opacity .18s}
+.ptr.go,.ptr.spin{border-color:var(--or);color:var(--or)}
+.ptr.go span,.ptr.spin span:not(:empty){max-width:240px;margin:0 5px 0 8px;opacity:1}
+.ptr.back{transition:transform .3s cubic-bezier(.4,0,.2,1),opacity .24s ease-in}
+.ptr.spin{transition:transform .3s cubic-bezier(.2,1.6,.4,1)}
+.ptr.spin i{animation:ptrSpin .75s linear infinite}
+@keyframes ptrSpin{to{transform:rotate(360deg)}}
 /* grabación de vídeo: un aviso pequeño arriba de la escena (no sale en el vídeo: solo se graba el lienzo) */
 .rec{position:absolute;right:calc(100% - var(--bx,50%) + 14px);top:10px;z-index:9;display:flex;align-items:center;gap:10px;max-width:calc(100% - 20px);padding:6px 8px 6px 12px;
   background:var(--s6);border:1px solid var(--line2);border-radius:99px;box-shadow:0 10px 30px rgba(0,0,0,.6);font:600 12px var(--sans);color:var(--fg);white-space:nowrap}

@@ -2222,6 +2222,10 @@ export default {
   'No se pudo guardar en este navegador': 'Impossible d’enregistrer dans ce navigateur',
   // Aviso con la app cerrada: el nodo del servidor de avisos no conoce la tx (unknown_tx)
   'El servidor de avisos aún no ve esta tx. Reintenta en unos segundos.': 'Le serveur d’alertes ne voit pas encore cette tx. Réessaie dans quelques secondes.',
+  // tirar hacia abajo para recargar (pull.js)
+  'Suelta para recargar': 'Relâche pour recharger',
+  'Recargando…': 'Rechargement…',
+  'Sin conexión: no se pudo recargar': 'Hors ligne : rechargement impossible',
 };
 export const SAME = [
   '1080×1080 · feed',
