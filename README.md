@@ -50,7 +50,7 @@ elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, 
 | | |
 |---|---|
 | <img src="docs/lupa.webp" alt="Lupa sobre el mempool con minimapa"> | <img src="docs/verificar.webp" alt="Informe del bloque con la verificación hecha en el navegador"> |
-| **Lupa.** Rueda, pellizco o `+` `−` `0`, y arrastra. Los cuadrados se repintan nítidos y el minimapa muestra dónde estás. | **Informe y «No confíes, verifica».** Pool, recompensa, cuánto se llenó, OP_RETURN… y cuatro comprobaciones hechas por tu navegador. |
+| **Lupa.** Rueda o `+` `−` `0`; con el dedo, arrastra o pellizca. Los cuadrados se repintan nítidos y el minimapa muestra dónde estás. | **Informe y «No confíes, verifica».** Pool, recompensa, cuánto se llenó, OP_RETURN… y cuatro comprobaciones hechas por tu navegador. |
 | <img src="docs/repeticion.webp" alt="Repetición de cómo se llenó el bloque"> | <img src="docs/pulso.webp" alt="Pulso de la red con quién mina, ritmo y ajuste de dificultad"> |
 | **Ver cómo se llenó.** Repite en el cubo la llegada de las txs del bloque, unas 30 veces más deprisa. | **Pulso de la red.** ¿Está barato?, ritmo de bloques, quién mina (24 h), dificultad, halving y el mínimo del nodo. |
 | <img src="docs/tx.webp" alt="Vista de una transacción sin confirmar"> | <img src="docs/siguiendo.webp" alt="Panel Siguiendo con una tx y su aviso al confirmarse"> |
@@ -80,7 +80,8 @@ Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican c
 | `…/?tx=<txid>` · `…/?block=<altura>` | abre una tx o un bloque |
 
 Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anterior/siguiente · `+` `−` `0` lupa ·
-`Ctrl+K` herramientas · `?` ayuda. En local: `python3 -m http.server 8000` y abre `http://localhost:8000`.
+`Ctrl+K` herramientas · `?` ayuda. Con el dedo: arrastra el mosaico para moverte por él, pellizca
+para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de bloque. En local: `python3 -m http.server 8000` y abre `http://localhost:8000`.
 
 ## Qué hay en este README
 
@@ -373,7 +374,16 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
   estudiar una zona; se arrastra para moverse y «1×», `0` o `Esc` la quitan. Los cuadrados se repintan
   a ese aumento (nítidos, no una imagen estirada) y en la esquina un minimapa marca qué parte ves.
   Señalar, abrir, seguir y las flechas funcionan igual. Al llegar un bloque o cambiar de tamaño vuelve a 1×. Un panel
-  muy pequeño (menos de ~96 px, como en un móvil de 320 px) no se amplía.
+  muy pequeño (menos de ~96 px, como el cubo en un móvil bajo) no se amplía.
+- **Con el dedo** el mosaico se maneja como un mapa (la tabla de gestos, en [Buscar y enlazar](#buscar-y-enlazar), tras los atajos de teclado):
+  arrastrar un panel entra en la lupa a 2× justo donde está el dedo y ya lo sigue; al soltar en marcha
+  sigue un poco por inercia y, si llega al borde, cede unos píxeles y vuelve. Con dos dedos se pellizca
+  (el punto entre los dedos se queda quieto) y, soltando casi sin aumento, vuelve a 1×. Un toque sigue
+  abriendo la tx al momento: no hay doble toque, para que ese toque no tenga que esperar a nada.
+  Mientras hay lupa el «1×» mide 44 px, y la primera vez late dos veces para que se vea por dónde se sale. Con «reducir movimiento» no
+  hay inercia ni animaciones: todo cambia de golpe. El lienzo no deja que el navegador desplace o
+  amplíe la página desde él (`touch-action:none`); en el resto de la página el zoom de dos dedos del
+  navegador sigue ahí.
 - **Preferencias** (⚙ Ajustes): **Idioma** (ver abajo), **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
   se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
   **Contraste** alto (texto y bordes más marcados, txs con contorno) y **Cámara** (apagada por defecto:
@@ -396,8 +406,8 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
     tres arranques contra el servidor): reintenta la conexión si hace falta y nada más.
   - No compara versiones: la recarga ya trae los archivos nuevos.
 
-  No empieza desde la escena (el lienzo conserva la lupa, el toque en una tx y el deslizar entre
-  bloques), ni desde la regla de fee, ni con algo abierto (una tx, Herramientas, un diálogo, el Informe,
+  No empieza desde la escena (el lienzo es de sus gestos: arrastrar, pellizcar, tocar una tx, deslizar
+  entre bloques), ni desde la regla de fee, ni con algo abierto (una tx, Herramientas, un diálogo, el Informe,
   la repetición), ni escribiendo, ni grabando vídeo, ni con un aviso a medio activar o quitar, ni en
   modo pantalla, ni con la página ampliada con dos dedos. Fuera de esa franja el navegador conserva sus
   propios gestos; dentro, mientras tiras, se le quita el suyo para que no haya dos recargas. Con
@@ -651,7 +661,25 @@ y alturas, máx. 8, `lb.recent`): se quedan en este navegador, no van en la copi
 Teclado: `/` buscar · `Ctrl+K` herramientas · `?` ayuda · `←` `→` bloques · `i` informe · `p` pausa ·
 con el foco en el lienzo (Tab), flechas para recorrer txs y `Enter` para abrirla · `Esc` cerrar. La
 lista entera: Herramientas → Ver → **Atajos de teclado** (o «Todos los atajos» en la guía).
-En táctil, deslizar en horizontal sobre el bloque pasa al anterior o al siguiente.
+
+Con el dedo, sobre la escena (`src/touch.js`):
+
+| Gesto | Dónde | Qué hace |
+|---|---|---|
+| Tocar | una tx | abre su vista al momento (no hay doble toque: nada que esperar) |
+| Arrastrar con un dedo | mempool o cubo | sin lupa, entra a 2× donde está el dedo; con ella, mueve lo que se ve. Al soltar sigue por inercia y el borde cede y vuelve |
+| Deslizar deprisa y en horizontal | empezando en el cubo, sin lupa en él | bloque anterior (hacia la izquierda) o siguiente (hacia la derecha), como `←` `→` |
+| Pellizcar con dos dedos | mempool o cubo | acerca o aleja (1×–12×) alrededor del punto entre los dedos, y lo arrastra con ellos; soltar por debajo de 1,05× vuelve a 1× |
+| Tocar «1×» | la esquina del panel ampliado | quita la lupa |
+| Tirar hacia abajo | la cabecera | recarga (ver arriba) |
+
+Deslizar o arrastrar sobre el cubo: es **deslizar** (cambia de bloque) si el dedo va casi en horizontal
+(más del doble de ancho que de alto), recorre al menos 56 px y se levanta antes de 0,26 s desde que
+echó a andar; mientras eso siga siendo posible el cubo no se amplía. Si el dedo se tuerce, va despacio
+o sigue puesto pasado ese plazo, es **arrastrar** (entra en la lupa del cubo). En el mempool, y en el
+cubo ya ampliado, un dedo siempre arrastra. Donde el cubo es demasiado pequeño para la lupa (menos de
+~96 px, móviles bajos) solo existe deslizar, con la regla de siempre (hasta 0,7 s). En modo pantalla no
+hay lupa con el dedo.
 
 ### Idioma
 
@@ -1111,7 +1139,9 @@ Al abrir solo se descarga lo que pinta la pantalla principal: 23 módulos, unos 
 - **Al primer toque o tecla** (o ya al arrancar, si usabas algo de eso —una tx seguida, sonido, avisos,
   direcciones, alerta, modo aprender— o si el enlace trae `?tx=`): la vista de tx con su panel
   «Privacidad», «Siguiendo», «Direcciones», «Tu actividad», sonido, avisos, vídeo y modo aprender.
-- **Al primer toque en una pantalla táctil**: el gesto de tirar hacia abajo para recargar (`src/pull.js`).
+- **Al primer toque en una pantalla táctil**: el gesto de tirar hacia abajo para recargar (`src/pull.js`)
+  y los gestos del lienzo (`src/touch.js`, 5 kB; si el aparato dice tener pantalla táctil, este llega solo
+  a los 2,5 s de abrir, para que el primer arrastre ya responda). Con ratón y teclado no se descargan.
 - **Al abrirlo**: la imagen para compartir, el informe y el comparador de bloques, «Pulso de la red»,
   «¿Cuánto pago?», la mejor hora, «Verificar», «Revisar mi tx», «Qué ve tu servidor» y la demo.
 
@@ -1217,6 +1247,7 @@ en/pt/fr se pide a la vez que el resto (lo adelanta `src/theme.js`); en español
 - `src/calc.js` – cálculos puros de esas piezas (percentil, ritmo, épocas, hija CPFP, color por pool), con tests
 - `src/pip.js` – ventana flotante (Document Picture-in-Picture) con altura, fee y reloj
 - `src/pull.js` – tirar hacia abajo para recargar en pantallas táctiles: la cuenta del gesto (pura), la pastilla que sigue al dedo y qué hace «recargar» (solo si el sitio contesta; si no, reintenta); con tests (`tests/pull.test.mjs`)
+- `src/touch.js` – gestos táctiles del lienzo: arrastrar para explorar (con inercia y borde que cede), pellizcar y deslizar entre bloques (el toque no se toca: es el `click` de siempre); la cuenta del gesto es pura (sin DOM ni reloj) y sus reglas van escritas arriba del archivo; con tests (`tests/touch.test.mjs`)
 - `src/hitos.js` – hitos de un bloque (altura redonda, ajuste, halving, récord entre los recientes)
 - `src/compare.js` – comparador de dos bloques (cifras, mosaicos y diferencias en palabras)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas

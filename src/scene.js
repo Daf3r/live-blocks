@@ -1342,7 +1342,7 @@ export class Scene {
   setZoom(which, z = 1, ax = null, ay = null, quiet = false) {      // quiet: sin minimapa (la cámara que se acerca sola al bloque)
     const R = which ? this.zoomRect(which) : null, old = this.zoom;
     // (un panel diminuto, como el mempool de un móvil muy bajo, no se amplía: no habría dónde mirar)
-    if (!R || !(z > 1.02) || R.w < 96 || R.h < 96) { if (old) { this.zoom = null; this.dirty = true; this.onZoom?.(null); } return; }
+    if (!R || !(z > 1.02) || !this.canZoom(which)) { if (old) { this.zoom = null; this.dirty = true; this.onZoom?.(null); } return; }
     z = Math.min(12, z);
     const cur = old && old.which === which ? old : { z: 1, cx: R.x + R.w / 2, cy: R.y + R.h / 2, R };
     if (ax == null) { ax = R.x + R.w / 2; ay = R.y + R.h / 2; }
@@ -1351,12 +1351,20 @@ export class Scene {
     this.zoom = { which, z, cx: lx - (ax - R.x - R.w / 2) / z, cy: ly - (ay - R.y - R.h / 2) / z, R: cur.R, quiet };
     this.clampZoom(); this.dirty = true; this.onZoom?.(this.zoom);
   }
-  clampZoom() {
+  canZoom(which) { const R = this.zoomRect(which); return !!R && R.w >= 96 && R.h >= 96; }
+  // soft: px de pantalla que el borde cede (con el dedo, el mosaico se deja llevar un poco más allá y vuelve: touch.js)
+  clampZoom(soft = 0) {
     const Z = this.zoom, R = this.zoomRect(); if (!Z || !R) return;
-    const hw = R.w / (2 * Z.z), hh = R.h / (2 * Z.z);
-    Z.cx = Math.max(R.x + hw, Math.min(R.x + R.w - hw, Z.cx)); Z.cy = Math.max(R.y + hh, Math.min(R.y + R.h - hh, Z.cy));
+    const hw = R.w / (2 * Z.z), hh = R.h / (2 * Z.z), s = soft / Z.z;
+    Z.cx = Math.max(R.x + hw - s, Math.min(R.x + R.w - hw + s, Z.cx)); Z.cy = Math.max(R.y + hh - s, Math.min(R.y + R.h - hh + s, Z.cy));
   }
-  panZoom(dx, dy) { const Z = this.zoom; if (!Z) return; Z.cx -= dx / Z.z; Z.cy -= dy / Z.z; this.clampZoom(); this.dirty = true; this.onZoom?.(Z); }
+  panZoom(dx, dy, soft = 0) { const Z = this.zoom; if (!Z) return; Z.cx -= dx / Z.z; Z.cy -= dy / Z.z; this.clampZoom(soft); this.dirty = true; this.onZoom?.(Z); }
+  // cuánto se ha pasado del borde, en px de pantalla y con el signo del arrastre que lo llevó hasta ahí
+  zoomOver() {
+    const Z = this.zoom, R = this.zoomRect(); if (!Z || !R) return { x: 0, y: 0 };
+    const hw = R.w / (2 * Z.z), hh = R.h / (2 * Z.z);
+    return { x: (Math.max(R.x + hw, Math.min(R.x + R.w - hw, Z.cx)) - Z.cx) * Z.z, y: (Math.max(R.y + hh, Math.min(R.y + R.h - hh, Z.cy)) - Z.cy) * Z.z };
+  }
   // que una tx (señalada con el teclado, p. ej.) quede dentro de lo visible
   zoomReveal(e) {
     const Z = this.zoom; if (!Z || !e || (e.where === 'block' ? 'block' : 'pool') !== Z.which) return;

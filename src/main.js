@@ -2179,11 +2179,12 @@ function openTx(e) { if (kLock) return; kbEnt = kbd ? e : null; unpin(); if (!e.
 
 // ---------- lupa: rueda, pellizco o + − 0; arrastrar para moverse; «1×» para volver ----------
 // Amplía un panel (mempool o bloque) repintando sus cuadrados, con un minimapa en la esquina (scene.js).
+// Con el dedo (arrastrar, pellizcar, inercia) lo lleva touch.js, que llega aparte: sus reglas, allí.
 const zm = $('zm'), cvXY = p => { const r = cv.getBoundingClientRect(), z = pageZoom; return [(p.clientX - r.left) / z, (p.clientY - r.top) / z]; };
-let zPanel = 'pool', zDrag = null, zMoved = false, zTouch = null;      // último panel bajo el puntero · arrastre con ratón · ¿hubo arrastre? (ese clic no abre nada) · gesto táctil
+let zPanel = 'pool', zDrag = null, zMoved = false, finger = false;      // último panel bajo el puntero · arrastre con ratón · ¿hubo arrastre? (ese clic no abre nada) · ¿lo último fue un dedo?
 scene.onZoom = Z => {
   zm.hidden = !Z || !!Z.quiet; cv.classList.toggle('zoomed', !!Z && !Z.quiet);
-  if (!Z) { cv.style.cursor = ''; return; }
+  if (!Z) { cv.style.cursor = ''; zm.classList.remove('tch', 'pulse'); return; }
   if (Z.quiet) return;                              // la cámara: sin controles
   const R = scene.zoomRect();
   $('zm-z').textContent = fix(Z.z, Z.z < 10 ? 1 : 0) + '×';
@@ -2191,15 +2192,20 @@ scene.onZoom = Z => {
   zm.style.left = R.x + (R.w < 220 ? 4 : 8) + 'px'; zm.style.top = R.y + (R.w < 220 ? 4 : 8) + 'px';
   if (!pinned) hideTip();
 };
+function zoomSet(which, z, ax, ay) {                 // la lupa de `which` a z× (≤ 1 la quita), con (ax, ay) quieto
+  if (kLock || kiosk) return;
+  cineStop();
+  if (scene.zoom && scene.zoom.which !== which) scene.setZoom(null);
+  scene.setZoom(which, z, ax, ay);
+  if (pinned && scene.zoom) scene.zoomReveal(pinned);
+}
 function zoomBy(f, which, ax, ay) {
   if (kLock || kiosk) return;
   cineStop();
-  const Z = scene.zoom; which ||= Z?.which || zPanel;
-  if (Z && Z.which !== which) scene.setZoom(null);
-  scene.setZoom(which, (scene.zoom?.z || 1) * f, ax, ay);
-  if (pinned && scene.zoom) scene.zoomReveal(pinned);
+  which ||= scene.zoom?.which || zPanel;
+  zoomSet(which, (scene.zoom?.which === which ? scene.zoom.z : 1) * f, ax, ay);
 }
-$('zm-1').onclick = () => { scene.setZoom(null); cv.focus({ preventScroll: true }); };
+$('zm-1').onclick = () => { scene.setZoom(null); if (kbd || !finger) cv.focus({ preventScroll: true }); };      // (con el dedo no hay foco que devolver, y en iOS el lienzo enfocado por script se queda con su marco)
 cv.addEventListener('wheel', ev => {
   if (kLock || kiosk) return;
   const [x, y] = cvXY(ev), w = scene.panelAt(x, y);
@@ -2214,36 +2220,6 @@ cv.addEventListener('pointerdown', ev => {
   zDrag = { x: ev.clientX, y: ev.clientY, on: false }; cv.setPointerCapture(ev.pointerId);
 });
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { if (zDrag?.on) { zMoved = true; cv.style.cursor = ''; } zDrag = null; });
-cv.addEventListener('touchstart', ev => {
-  zTouch = null;
-  if (kLock || kiosk) return;
-  const T = ev.touches;
-  if (T.length === 2) {
-    const [ax, ay] = cvXY(T[0]), [bx, by] = cvXY(T[1]), w = scene.panelAt((ax + bx) / 2, (ay + by) / 2);
-    if (w) zTouch = { pinch: true, which: w, d: Math.hypot(ax - bx, ay - by) || 1, x: (ax + bx) / 2, y: (ay + by) / 2, on: true };
-  } else if (T.length === 1 && scene.zoom) {
-    const [x, y] = cvXY(T[0]);
-    if (scene.panelAt(x, y) === scene.zoom.which) zTouch = { x, y, on: false };
-  }
-}, { passive: true });
-cv.addEventListener('touchmove', ev => {
-  const g = zTouch, T = ev.touches;
-  if (!g) return;
-  if (g.pinch) {
-    if (T.length !== 2) return;
-    ev.preventDefault();
-    const [ax, ay] = cvXY(T[0]), [bx, by] = cvXY(T[1]), d = Math.hypot(ax - bx, ay - by) || 1, x = (ax + bx) / 2, y = (ay + by) / 2;
-    zoomBy(d / g.d, g.which, x, y); scene.panZoom(x - g.x, y - g.y);
-    g.d = d; g.x = x; g.y = y;
-  } else if (T.length === 1 && scene.zoom) {
-    const [x, y] = cvXY(T[0]);
-    if (!g.on && Math.hypot(x - g.x, y - g.y) < 6) return;
-    ev.preventDefault(); g.on = true;
-    scene.panZoom(x - g.x, y - g.y); g.x = x; g.y = y;
-  }
-}, { passive: false });
-for (const t of ['touchend', 'touchcancel']) cv.addEventListener(t, ev => { if (zTouch?.on) { zMoved = true; if (ev.cancelable && t === 'touchend') ev.preventDefault(); } zTouch = null; }, { passive: false });
-
 cv.addEventListener('pointermove', ev => {
   if (ev.pointerType !== 'mouse') return;
   zPanel = scene.panelAt(...cvXY(ev)) || zPanel;
@@ -2268,25 +2244,31 @@ cv.addEventListener('click', ev => {
   if (e) openTx(e); else unpin();
 });
 document.addEventListener('pointerdown', ev => { if (pinned && ev.target !== cv) unpin(); });
-// Táctil: deslizar en horizontal sobre el bloque pasa al anterior o al siguiente (como ← →). Tiene que
-// ser un gesto claro (largo, rápido y casi horizontal) para no confundirse con el scroll de la página
-// ni con un toque; nada se bloquea (escuchas pasivas).
-let sw = null;
-cv.addEventListener('touchstart', ev => {
-  sw = null;
-  if (ev.touches.length !== 1 || kLock) return;
-  const t = ev.touches[0], r = cv.getBoundingClientRect(), z = pageZoom, B = scene.blockRect;
-  const x = (t.clientX - r.left) / z, y = (t.clientY - r.top) / z;
-  if (B && scene.zoom?.which !== 'block' && x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8) sw = { x: t.clientX, y: t.clientY, t: ev.timeStamp };
-}, { passive: true });
-cv.addEventListener('touchend', ev => {
-  const s = sw; sw = null;
-  if (!s || ev.touches.length) return;
-  const t = ev.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
-  if (Math.abs(dx) >= 56 && Math.abs(dx) > 2.2 * Math.abs(dy) && ev.timeStamp - s.t < 700) stepBlock(dx < 0 ? -1 : 1);
-}, { passive: true });
-cv.addEventListener('touchcancel', () => { sw = null; }, { passive: true });
-
+// Táctil (touch.js): arrastrar mueve el mosaico (entra en la lupa si no estaba), pellizcar la pone y la quita, y
+// deslizar deprisa y en horizontal sobre el cubo pasa al bloque anterior o al siguiente (como ← →). Un toque
+// sigue siendo el `click` de siempre: abre la tx al momento. El archivo llega con el primer toque en cualquier sitio (ese gesto sigue desde donde empezó) o, si
+// el aparato tiene pantalla táctil, un momento después de abrir: con ratón o teclado no se descarga nunca.
+{
+  const near = (R, x, y, m) => !!R && x >= R.x - m && x <= R.x + R.w + m && y >= R.y - m && y <= R.y + R.h + m;
+  const env = {
+    cv, xy: cvXY, step: stepBlock, set: zoomSet, still: () => reduce.matches,
+    // el panel ampliable bajo el dedo (con 16 px de margen: un dedo no apunta como un ratón)
+    panel: (x, y) => { if (kLock || kiosk) return null; const w = scene.panelAt(x, y) || ['block', 'pool'].find(w => near(scene.zoomRect(w), x, y, 16)); return w && scene.canZoom(w) ? w : null; },
+    onBlock: (x, y) => !kLock && scene.zoom?.which !== 'block' && near(scene.blockRect, x, y, 8),
+    zoom: () => (scene.zoom && !scene.zoom.quiet ? scene.zoom : null),
+    pan: (dx, dy, soft) => { if (scene.zoom && !scene.zoom.quiet) scene.panZoom(dx, dy, soft); return scene.zoomOver(); },
+    moved: () => { zMoved = true; },
+    entered: () => { zm.classList.add('tch'); if (!pulsed) { pulsed = true; zm.classList.add('pulse'); } },      // el «1×», a tamaño de dedo; la primera vez, late
+  };
+  let pulsed = false;
+  const opt = { capture: true, passive: true };
+  let first = null;                                      // el toque que lo pidió, si llega a haberlo antes que el archivo
+  const load = once(() => import('./touch.js').then(m => { m.createTouch({ ...env, first }); }));
+  const arm = ev => { if (kLock) return; first = ev; removeEventListener('touchstart', arm, opt); load().catch(() => addEventListener('touchstart', arm, opt)); };
+  addEventListener('touchstart', arm, opt);
+  if (navigator.maxTouchPoints > 0) setTimeout(() => { if (!kLock) load().catch(() => {}); }, 2500);
+  addEventListener('pointerdown', ev => { finger = ev.pointerType === 'touch'; }, opt);
+}
 // teclado sobre el canvas: flechas para recorrer txs, Enter para abrir su vista.
 // Solo si el foco llega con el teclado (un clic o un toque ya abren la tx que tocan). No se
 // pregunta a :focus-visible: en iOS un focus() por script lo da por bueno aunque vengas de un
