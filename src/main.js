@@ -606,6 +606,21 @@ function fitLabels(w = lblW) {
 function fitPoolLbl() {                            // las fichas +N/−N son lo primero que cede
   const P = $('lbl-pool'), h = P.querySelector('h2');
   P.classList.remove('nT'); if (h.scrollWidth > h.clientWidth + 1) P.classList.add('nT');
+  placeFeed();
+}
+// Teléfono de pie: «● ENTRANDO 13,4 tx/s ▪+8» va en la fila del título, justo después de «MEMPOOL [estado]» (así el
+// mosaico gana la fila entera). Si no cabe entero cede, por este orden, la última llegada (nl) y la palabra (nw); sin
+// sitio ni para la cifra, no se ve (nf). Se mide de nuevo cuando cambia el título (el estado) o el reparto.
+const feedOver = fd => fd.scrollWidth > fd.clientWidth + 1;
+function placeFeed() {
+  const fd = $('feed'), FL = scene.labels?.feed;
+  if (!FL?.inline || fd.hidden) return;
+  const h = $('lbl-pool').querySelector('h2'), r = document.createRange();
+  r.selectNodeContents(h);
+  const x = Math.ceil(r.getBoundingClientRect().right - $('scene').getBoundingClientRect().left) + 14;
+  Object.assign(fd.style, { left: x + 'px', width: Math.max(0, FL.x + FL.w - x) + 'px' });
+  fd.classList.remove('nl', 'nw', 'nf');
+  for (const c of ['nl', 'nw', 'nf']) { if (!feedOver(fd)) break; fd.classList.add(c); }
 }
 scene.onLayout = L => {
   const place = (el, r) => { el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; };
@@ -628,9 +643,11 @@ scene.onLayout = L => {
   t.style.top = L.pool.y + (L.vertical ? 6 : 10) + 'px';      // sobre el mosaico: no tapa el rótulo ni las cifras del mempool
   t.classList.toggle('mini', L.vertical && L.pool.h < 160);   // mosaico muy bajo (móvil pequeño): solo la altura
   const fd = $('feed'), FL = L.labels.feed;
-  fd.hidden = !FL;                                            // vertical bajo: la fila de llegadas cede su sitio al mosaico
+  fd.hidden = !FL;                                            // vertical bajo (tableta): la fila de llegadas cede su sitio al mosaico
   fd.classList.toggle('v', L.vertical || L.rail);              // (móvil apaisado: una fila, bajo el cubo)
+  fd.classList.toggle('in', !!FL?.inline);
   if (FL) Object.assign(fd.style, { left: FL.x + 'px', top: FL.y + 'px', width: FL.w + 'px' });
+  placeFeed();
   const f = $('flow');
   f.classList.toggle('v', L.vertical);
   if (L.vertical) Object.assign(f.style, { left: L.block.x + L.block.w / 2 + 'px', top: L.pool.y + L.pool.h + 11 + 'px' });
@@ -1131,6 +1148,7 @@ function flushFeed() {
   const anchor = grp && grp.li.isConnected && now - grp.t < 2500 && list.firstElementChild === grp.li ? grp.li : null;
   for (const { e, k } of solo.sort((a, b) => a.e.rate - b.e.rate)) { const li = feedRow(e, k); if (anchor) anchor.after(li); else list.prepend(li); }
   while (list.children.length > 5) list.lastChild.remove();
+  { const fd = $('feed'); if (fd.classList.contains('in') && !fd.classList.contains('nl') && feedOver(fd)) placeFeed(); }      // la última llegada ya no cabe en la fila del título
   const top = q.reduce((a, b) => (b.e.rate > a.e.rate ? b : a));
   const dot = $('feed-dot');
   dot.style.setProperty('--c', top.e.col);
@@ -1146,6 +1164,7 @@ function feedRate() {
     setKids(box, [el('em', '', '+' + nf.format(scene.arrivalsPerMin())), '/min']);
     box.title = T`Txs que has visto llegar en el último minuto (una muestra).`;
   }
+  placeFeed();
 }
 
 // Resumen de los cambios de la plantilla del próximo bloque. mempool.space la recalcula cada
@@ -1982,17 +2001,22 @@ function poolLabel() {
   // escritorio con el hueco estrecho: versión mínima (dos líneas cortas, sin barra) antes que nada
   const slim = !scene.vertical && !!F && F.w <= 170;
   const show = mem && F && st.total && (scene.vertical ? F.h - fh >= 32 && F.w > 200 : F.w > 84 && F.h - fh > (slim ? 60 : 110));
+  const rest = mem ? Math.max(0, mem.count - st.total) : 0, restVs = mem ? Math.max(0, mem.vsize - st.bandVsize) : 0;
+  // Teléfono de pie con el mosaico a la medida (scene.fitBand): sobre el corte apenas queda el hueco de sus rótulos.
+  // Entonces la cifra va dentro del rótulo «▴ EN ESPERA» (scene.waitNote), que se mueve con la línea.
+  const note = show || !mem || !st.total || !scene.vertical ? '' : !scene.projMode ? nf.format(mem.count) + T` txs`
+    : rest < 50 || restVs < 50_000 ? '' : '+' + nf.format(rest) + T` txs`;
+  if (note !== scene.waitNote) { scene.waitNote = note; scene.dirty = true; }
   deep.hidden = !show;
   if (show) {
     Object.assign(deep.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h - fh + 'px' });
     deep.classList.toggle('vert', scene.vertical); deep.classList.toggle('slim', slim);
-    const H = F.h - fh, clean = scene.projMode && (Math.max(0, mem.count - st.total) < 50 || Math.max(0, mem.vsize - st.bandVsize) < 50_000);
+    const H = F.h - fh, clean = scene.projMode && (rest < 50 || restVs < 50_000);
     const qh = !clean && !slim && (!scene.vertical || H >= 78) && renderQh(F.w, scene.projMode ? st.bandVsize : 0);
     if (!qh) $('qh').hidden = true;
     // con sitio de sobra (escritorio ancho): debajo, la cola en las últimas 2 h
     $('trm').hidden = !(!scene.vertical && !slim && !clean && F.w >= 250 && H >= 320 && trend?.mini($('trm'), Math.min(300, Math.floor(F.w - 48))));
     deep.classList.toggle('one', scene.vertical && H < (qh ? 126 : 96));       // poco alto: una sola línea
-    const rest = Math.max(0, mem.count - st.total), restVs = Math.max(0, mem.vsize - st.bandVsize);
     const arrow = scene.vertical ? '↑' : '←';
     setKids(deep.querySelector('div'), !scene.projMode
       ? [el('b', '', arrow + ' ', num(mem.count), T` txs`), el('span', '', T`el mempool entero · ${fmtVsize(mem.vsize)}`)]
@@ -2671,11 +2695,18 @@ function diagTouch() {
     `Page: start=${PG.start} last=${PG.at || '-'}>${PG.dec || '-'} ta=${getComputedStyle(document.documentElement).touchAction} pz=${b(pageZoomed())}/${PG.pz} gs=${PG.gs} mods=${Object.entries(PG.mods).map(([k, v]) => k + ':' + v).join(',') || '-'} sheet=${cnt(PG.sheet)} pull=${cnt(PG.pull)}`,
     diagView(),
     `Scene: frame=${s(performance.now() - scene.last)} fps=${Math.round(1000 / Math.max(1, scene.lag))} vis=${document.visibilityState} paused=${b(paused)} pool=${scene.pool.size} lastTx=${lastTxAt ? s(Date.now() - lastTxAt) : '-'} conn=${connState} data=${b(gotData)}${stale ? ' stale=1' : ''}`,
+    diagWs(),
   ];
 }
 // La pantalla tal y como la ve la página (para la app instalada en un iPhone con isla, sin inspector): los márgenes
 // seguros (env(safe-area-inset-*), leídos de una sonda invisible que se quita al momento), la ventana, la pantalla,
 // el visualViewport, si es la app instalada y lo que mide la cabecera (su relleno de arriba y su alto), el lienzo y el pie.
+// El WebSocket sin nombres ni direcciones: intentos, aperturas, cierres y pérdidas, con el código del último cierre y hace
+// cuánto pasó cada cosa (para saber si es la red, iOS que suspende la app o el servidor).
+function diagWs() {
+  const d = src.health().wsd || {}, a = t => (t ? Math.round((d.now - t) / 1000) : '-');
+  return `WS: tries=${d.tries | 0} open=${d.opens | 0}/${a(d.openAt)}s close=${d.closes | 0}/${a(d.closeAt)}s code=${d.code ?? '-'} lost=${d.lost | 0}/${a(d.lostAt)}s msg=${a(d.alive)}s hid=${+document.hidden}`;
+}
 function diagView() {
   const n = v => Math.round(+v || 0), r = v => +(+v || 0).toFixed(2), vv = window.visualViewport;
   const p = document.createElement('div'); p.className = 'sa-probe'; document.body.append(p);

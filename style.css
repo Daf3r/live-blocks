@@ -59,6 +59,9 @@ kbd{font:600 10px var(--mono);border:1px solid var(--line2);border-bottom-width:
 .feed.v ol{flex:1;min-width:0;overflow:hidden}
 .feed.v li:nth-child(n+2),.feed.v li .v{display:none}
 .feed.v ol{max-width:none}.feed.v li{grid-template-columns:9px auto}
+/* teléfono de pie: en la fila del título, tras «MEMPOOL [estado]» (main.js, placeFeed); lo que no cabe cede entero */
+.feed.v.in{gap:8px;white-space:nowrap}.feed.v.in ol{flex:0 0 auto}
+.feed.in.nl ol,.feed.in.nw .fh b{display:none}.feed.in.nf{visibility:hidden}
 
 /* ---------- cabecera ---------- */
 body>header{display:flex;align-items:center;gap:26px;padding:10px 18px;border-bottom:1px solid var(--line);
@@ -574,6 +577,7 @@ body.klock .rec{display:none}
 @media (max-width:760px){.snd{padding:5px 10px!important}main:has(.snd:not([hidden])) :is(.tpl,#pool-sub){visibility:hidden}}
 @media (min-width:761px) and (max-width:1000px){.rec{right:auto;left:var(--bx,50%);top:auto;bottom:12px}}      /* arriba no cabe entre los dos rótulos: bajo el bloque */
 @media (max-width:760px){.rec{right:8px;top:6px;gap:6px;padding:4px 5px 4px 10px;font-size:11.5px}.rec button{padding:5px 10px}.rec-w,.rec:not(.on) .rec-d{display:none}
+  main:has(.rec:not([hidden])) .feed.in{visibility:hidden}      /* «ENTRANDO» va en esa misma fila: espera, como los contadores */
   main:has(.rep:not([hidden])) #lbl-block{visibility:hidden}}
 @media (max-width:360px){.rec:not(.on):not(.pz) .rec-t,.pz:has(.pz-n:not([hidden])) .rec-t{display:none}.pz{padding-left:10px!important}.rec:not(.on){padding-left:4px;gap:4px}.rec button{padding:5px 8px}.rec button.x{width:26px}
   main:has(.rec:not([hidden])) .press b{display:none}main:has(.rec:not([hidden])) .tpl{visibility:hidden}}      /* el estado del mempool se queda en sus barras y los contadores esperan: el aviso no roza ni tapa nada */      /* 320 px: solo «Descargar ×», sin tapar el estado */      /* bajo el informe asomaba medio rótulo del bloque */
@@ -1654,7 +1658,11 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
    prisa»). La cadena, sin título y con tarjetas de dos líneas. En una pantalla baja la escena hace además su parte
    (scene.js, low). */
 @media (max-width:520px) and (orientation:portrait){
-  body:not(.kiosk)>header{flex-wrap:nowrap;gap:9px;padding-top:4px;padding-bottom:4px}
+  body:not(.kiosk)>header{flex-wrap:nowrap;gap:9px;padding-top:7px;padding-bottom:5px}      /* (7 px: los botones no pegados a la franja de la isla) */
+  /* la escala de color, más ceñida: el rótulo y las cifras con su alto justo (las zonas de toque siguen como estaban) */
+  body:not(.kiosk)>footer .legend{padding-top:2px;padding-bottom:2px}
+  body:not(.kiosk) .legend .lt{line-height:13px;margin-bottom:4px}
+  body:not(.kiosk) .legend .ticks{height:13px;margin-top:1px}body:not(.kiosk) .legend .ticks i span{top:3px;line-height:12px}
   body:not(.kiosk) :is(.name,#settings){display:none}
   body:not(.kiosk) .stats{order:0;flex:1 1 0;display:flex;gap:12px;border:0;padding:0;overflow-x:clip;overflow-y:visible}      /* (visible en vertical: la tilde de «PRÓXIMO») */
   body:not(.kiosk) .stats .st:not(#st-height):not(:has(#s-fast)){display:none}

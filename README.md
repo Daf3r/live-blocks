@@ -152,13 +152,14 @@ para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de 
   pantalla bloqueada no se graba.
 - **Copiar diagnóstico** (Herramientas → Ajustes): copia al portapapeles un texto para pedir ayuda
   —versión, tipo de servidor (por defecto, público o «propio», sin su dirección), estado y latencias,
-  pantalla, opciones y navegador—, y cinco líneas para depurar sin cable (`Touch`, `Touch ev`, `Page`,
-  `Viewport`, `Scene`: si `touch.js` llegó, cuántos toques y cuáles se quedó la escena, qué hizo el último gesto, qué
+  pantalla, opciones y navegador—, y seis líneas para depurar sin cable (`Touch`, `Touch ev`, `Page`,
+  `Viewport`, `Scene`, `WS`: si `touch.js` llegó, cuántos toques y cuáles se quedó la escena, qué hizo el último gesto, qué
   había bajo el primer dedo; fuera del lienzo, dónde fue el último toque y quién se lo quedó —una hoja, el
   tirón de recarga o el navegador—, si la página intentó ampliarse y cuántas veces se cerró o volvió una
   hoja; los márgenes seguros que da el sistema (`sa=` arriba, derecha, abajo, izquierda), la ventana, la
   pantalla, el `visualViewport`, si es la app instalada y lo que miden la cabecera, la leyenda, el lienzo y la
-  cadena; y si la escena pinta y le llegan txs). Sin datos personales: ni tu servidor,
+  cadena; si la escena pinta y le llegan txs; y del WebSocket solo cifras: intentos, aperturas, cierres y pérdidas, el código del
+  último cierre y hace cuánto pasó cada cosa). Sin datos personales: ni tu servidor,
   ni las txs que sigues, ni lo que has buscado, ni tus direcciones o carteras. No pide nada.
 - **Modo aprender** (Herramientas → Ver → Aprender; apagado por defecto): un «?» pequeño junto a
   cada rótulo clave (altura, mempool, vB, próximo bloque, halving, cola, bloque, sat/vB, corte,

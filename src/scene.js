@@ -6,6 +6,7 @@ import { T } from './i18n.js';
 
 // Disposición (px CSS). Las etiquetas de cada panel son HTML (main.js) y van en LABEL.
 const PAD = 18, LABEL = 50, GAP = 50, GAP_V = 20, TICK_V = 24;   // TICK_V: franja del feed de llegadas (móvil)
+const LABEL_IN = 46;            // teléfono de pie: título con «ENTRANDO» al lado y línea de estado (ver computeRects)
 const POOL_MAX = 9000;          // txs sin confirmar que guardamos como máximo
 const MAX_PIXELS = 16e6;        // tope del lienzo (px físicos): pantallas enormes en HiDPI bajan de densidad antes que de fps
 const COINBASE = '#ffffff';
@@ -26,10 +27,17 @@ const easeOut = t => 1 - (1 - t) ** 3;
 
 function makeLayer() { const c = document.createElement('canvas'); return { c, ctx: c.getContext('2d'), valid: false, ox: 0, oy: 0 }; }
 
-// Alto que pide el próximo bloque entero a escala s en un mempool de w px de ancho: sus 40.000 celdas (un 6 % más:
-// el redondeo de cada tx a celdas enteras y la holgura del empaquetado, ver tight()), el corte y el pasillo
-// (ver cut() y M) y, encima, 34 px para las etiquetas del corte y para que asome la cola.
-const bandNeed = (w, s) => (Math.ceil(BLOCK_COLS * BLOCK_COLS * 1.06 / Math.floor(w / s)) + 2 + Math.max(4, Math.round(6 / s)) + Math.max(1, Math.min(8, Math.round(7 / s)))) * s + 34;
+// Alto que pide el próximo bloque entero a escala s en un mempool de w px de ancho: sus n celdas, el corte y el
+// pasillo (ver cut() y M) y, encima, 34 px para las etiquetas del corte y para que asome la cola.
+const bandNeed = (w, s, n = BAND_MAX) => (Math.ceil(n / Math.floor(w / s)) + 2 + Math.max(4, Math.round(6 / s)) + Math.max(1, Math.min(8, Math.round(7 / s)))) * s + 34;
+// Cuántas celdas ocupa de verdad un próximo bloque lleno (móvil de pie, ver fitBand). En teoría 40.000 (1 MvB a 25 vB
+// la celda), pero cada tx se redondea a un cuadrado de celdas enteras, casi siempre hacia abajo (una de 141 vB, la
+// más común, ocupa 4 celdas = 100 vB): con mempools reales salen ~32.500 (+3 % de holgura del empaquetado). Antes se
+// reservaba el peor caso (42.400) y en un teléfono de pie ~30 % del alto del mosaico quedaba como una franja vacía
+// sobre el corte. Ahora se parte de lo típico (BAND_EST), se mide con cada plantilla y la escala sigue a lo medido:
+// sube en cuanto la franja pide más (antes de que se salga) y baja solo al reordenarlo todo (al arrancar y tras cada
+// bloque), nunca por debajo de BAND_MIN (un mempool casi vacío no agranda las txs para luego encogerlas).
+const BAND_MAX = BLOCK_COLS * BLOCK_COLS * 1.06, BAND_EST = 35000, BAND_MIN = 34000, BAND_STEP = 1000;
 
 // Dónde van los «+ −» del mosaico (px CSS del lienzo): el primer sitio de la lista que cabe dentro de R (lo que
 // ocupan los cuadrados, poolBox) sin pisar la línea del corte ni sus etiquetas (cut: cutRects) ni nada de avoid
@@ -102,7 +110,9 @@ export class Scene {
     this.t0 = performance.now(); this.last = this.t0;
     this.replay = null; this.onReplay = null;  // repetición del bloque: { sorted, at, p, n, shown } (ver startReplay)
     this.zoom = null; this.onZoom = null;      // lupa: { which: 'pool'|'block', z, cx, cy } (centro de lo visible, en px de la escena) o null
+    this.waitNote = '';                        // móvil sin sitio sobre el corte: «+N txs» va dentro de «▴ EN ESPERA» (main.js)
     this.onLayout = null; this.onSettle = null; this.historyTarget = null; this.onArrive = null; this.onTemplate = null;
+    this.bandEst = BAND_EST; this.fitWanted = false;   // móvil de pie: celdas de la franja del próximo bloque (fitBand)
     this.lowH = 0; this.low = false;           // vertical bajo: por debajo de lowH px de alto manda el mosaico; 0 = sin ajustes de móvil (ver computeRects y setLow)
     new ResizeObserver(() => this.resize()).observe(canvas);
     addEventListener('resize', () => this.resize());          // cambios de zoom / devicePixelRatio
@@ -146,9 +156,31 @@ export class Scene {
 
   // La mayor escala del mosaico (a medios píxeles físicos, hasta 3 px) con la que el próximo bloque entero cabe en h px; 0 = ninguna
   fitCell(w, h) {
-    const d2 = 2 * this.dpr;
-    for (let k = Math.floor(3 * d2); k >= d2 / 2; k--) if (bandNeed(w, k / d2) <= h + 1e-6) return k / d2;      // (con tolerancia: el panel se calcula a la medida justa)
+    const d2 = 2 * this.dpr, n = this.inline ? this.bandEst || BAND_EST : BAND_MAX;
+    for (let k = Math.floor(3 * d2); k >= d2 / 2; k--) if (bandNeed(w, k / d2, n) <= h + 1e-6) return k / d2;      // (con tolerancia: el panel se calcula a la medida justa)
     return 0;
+  }
+
+  // Móvil de pie: ¿pide la franja del próximo bloque (cells celdas) otra escala? Sube en cuanto hace falta (con un 3 %
+  // de margen, más el redondeo a BAND_STEP: antes de que se salga por arriba); baja solo si shrink (al reordenarlo todo). true = hay que remaquetar.
+  fitBand(cells, shrink) {
+    if (!this.inline || !this.projMode) return false;
+    const want = Math.min(BAND_MAX, Math.max(BAND_MIN, Math.ceil(cells * 1.03 * 1.03 / BAND_STEP) * BAND_STEP)), est = this.bandEst || BAND_EST;
+    if (want > est || (shrink && want < est - 1.5 * BAND_STEP)) { this.bandEst = want; return true; }
+    return false;
+  }
+  // La escala cambia ahí mismo solo sin nada a medias (un bloque volando, la lupa, la repetición); si no, al acabar (frame)
+  canFit() { return !this.flight && !this.zoom && !this.replay; }
+  // inline: desde compact(), que ya está reordenando el mempool con la escala nueva
+  applyFit(inline = false) {
+    this.fitWanted = false;
+    const key = () => `${this.cell}|${this.lanes}|${this.depthMax}|${this.slot?.h}|${this.bcell}`, k = key();
+    this.computeRects();
+    if (key() === k) return false;
+    this.applyBlockTargets('instant');
+    if (!inline) { this.needCompact = true; this.poolDirty = true; this.urgent = true; }
+    this.dirty = true;
+    return true;
   }
 
   computeRects() {
@@ -157,6 +189,7 @@ export class Scene {
     // estrecho o más alto que ancho (tableta de pie, ventana a media pantalla) = en vertical (el mempool arriba)…
     // salvo un móvil apaisado, que es todo ancho y nada de alto
     const flat = H < 320 && W > H * 1.8;
+    this.inline = false;
     // Móvil apaisado (style.css, último bloque; main.js, railFn): columna a la derecha con la cabecera, el bloque y el
     // pie; la escena va en horizontal aunque el lienzo mida menos de 700 de ancho (un iPhone SE). Ver «rail», abajo.
     const rail = this.rail = (this.railFn && this.railFn()) || null;
@@ -166,7 +199,7 @@ export class Scene {
     // Vertical y bajo (un móvil pequeño, o con las barras del navegador): manda el mosaico. La fila de
     // llegadas no sale, el cubo cede y los márgenes se aprietan: el mempool pasa del 40 % del alto visible.
     // narrow: vertical por estrecho (un móvil); ahí el reparto entre mosaico y cubo se ajusta a la escala (abajo).
-    const low = this.low = v && !!this.lowH && H < this.lowH, narrow = v && !!this.lowH && W < 700;
+    const low = this.low = v && !!this.lowH && H < this.lowH, narrow = this.narrow = v && !!this.lowH && W < 700;
     let cell;
     if (rail) {
       // ---- móvil apaisado: el mosaico, a la izquierda y a todo lo alto (con su propia escala, abajo: la mayor con
@@ -201,18 +234,21 @@ export class Scene {
       // En vertical manda el mempool, que es donde se ve llegar cada tx: el bloque va abajo,
       // más pequeño y con su etiqueta al lado si cabe; el mempool lleva su propia escala
       // (más grande), la mayor con la que le cabe el próximo bloque entero y algo de cola.
-      const gap = low ? 16 : GAP_V, pad = low ? 12 : PAD;
-      const w = W - 2 * PAD, top = LABEL + (low ? 0 : TICK_V), avail = H - top - gap - D - pad;
+      // Teléfono de pie (inline): «ENTRANDO» va en la fila del título del mempool (main.js, placeFeed) y no en una
+      // propia, y el mosaico empieza justo bajo su línea de estado; abajo, el cubo a 12 px de la cadena
+      const inline = this.inline = narrow && W <= 520;
+      const gap = low ? 16 : GAP_V, pad = low || inline ? 12 : PAD;
+      const w = W - 2 * PAD, top = inline ? LABEL_IN : LABEL + (low ? 0 : TICK_V), avail = H - top - gap - D - pad;
       let area = Math.min(w - D, 300, Math.max(Math.min(low ? 84 : 96, avail * 0.4), avail * (low ? 0.27 : 0.36)));      // el cubo, algo más de un tercio del alto (bajo: algo más de un cuarto)
       // Móvil: la escala del mosaico va a saltos (medios píxeles físicos), así que el reparto se ajusta al
-      // salto: el cubo cede lo justo (nunca por debajo de un quinto del alto) para que el próximo bloque
+      // salto: el cubo cede lo justo (nunca por debajo de un quinto del alto; en un teléfono de pie, del 18 %) para que el próximo bloque
       // entero quepa un salto más grande, y el mosaico llena su hueco en vez de dejar media franja vacía.
       if (narrow) {
         // (y sin pasar del ancho con el que su rótulo va al lado: si no, el rótulo sube encima del cubo y le quita al
         // mempool sus 50 px, con lo que el salto contado aquí ya no cabe; pasaba en 390×844 al ganar alto la cabecera)
         area = Math.min(area, Math.max(80, w - D - 12 - 150));
-        const min = Math.min(area, Math.max(80, avail * 0.2)), s = this.fitCell(w, avail - min);
-        if (s) area = Math.max(min, Math.min(area, avail - bandNeed(w, s)));
+        const min = Math.min(area, Math.max(80, avail * (inline ? 0.18 : 0.2))), s = this.fitCell(w, avail - min);
+        if (s) area = Math.max(min, Math.min(area, avail - bandNeed(w, s, inline ? this.bandEst || BAND_EST : BAND_MAX)));
         // el bloque va a medios píxeles físicos (bcell, abajo): con un cubo que no cae en un salto, lo que sobra
         // quedaba como una franja vacía bajo el cubo (hasta 33 px a 3×, 50 a 2×). Se ajusta aquí, y lo que sobra es del mempool
         const d2 = 2 * this.dpr, q = Math.floor(area / BLOCK_COLS * d2 + 1e-6) / d2 * BLOCK_COLS;
@@ -222,7 +258,7 @@ export class Scene {
       cell = area / BLOCK_COLS;
       this.slot = { x: side ? W - PAD - D - area : (W - area - D) / 2, y: H - pad - area, w: area, h: area };
       this.poolRect = { x: PAD, y: top, w, h: Math.max(20, this.slot.y - D - gap - (side ? 0 : LABEL) - top) };
-      this.labels = { pool: { x: PAD, y: 4, w }, feed: low ? null : { x: PAD, y: LABEL - 2, w },
+      this.labels = { pool: { x: PAD, y: 4, w }, feed: inline ? { x: PAD, y: 4, w, inline } : low ? null : { x: PAD, y: LABEL - 2, w },
         block: side ? { x: PAD, y: this.slot.y - D, w: this.slot.x - PAD - 12, side } : { x: PAD, y: this.slot.y - D - LABEL + 2, w } };
     }
     // bloques con más filas que columnas se encogen para caber; en horizontal el mempool usa
@@ -707,6 +743,7 @@ export class Scene {
     if (this.newbies.length > 1200) this.needCompact = true;       // avalancha (p. ej. al reconectar): todo de una vez, sin fanfarria
     if (!this.gridOk() || mode === 'flow') { this.needCompact = false; this.compact(mode, now); }
     else this.tidy(mode, now);
+    if (this.gB && this.fitBand(this.gB.cells, false)) this.fitWanted = true;      // la franja pide más sitio: otra escala (frame)
     this.indexBand();
     if (mode === 'instant' || reduceMotion.matches) { this.fEdge = this.frontier?.edge ?? null; this.fV = 0; }
     this.layers.pool.valid = false;
@@ -716,9 +753,21 @@ export class Scene {
   // Orden completo por fee: lo más caro pegado al bloque; a un lado del corte lo que entraría
   // en el próximo bloque (brillante) y al otro lo que sigue esperando (atenuado).
   compact(mode, now) {
-    const L = this.lanes, hint = this.feeHint, split = this.split();
+    let L = this.lanes;
+    const hint = this.feeHint, split = this.split();
     const arr = [...this.pool.values()];
     if (!this.projMode) for (const e of arr) e.band = hint == null || e.rate >= hint;
+    // móvil de pie: la escala, a la medida de esta plantilla (fitBand); al arrancar, antes de colocar nada
+    if (this.inline && this.projMode) {
+      let n = 0;
+      for (const e of arr) if (e.band && !e.ghost) n += Math.min(e.cells, L) ** 2;
+      const was = this.bandEst;
+      if (this.fitBand(n, true)) {
+        if (this.canFit()) { if (this.applyFit(true)) L = this.lanes; }
+        else if (this.bandEst > was) this.fitWanted = true;      // crecer no espera (la franja se saldría)…
+        else this.bandEst = was;                                  // …encoger sí: en el próximo reordenado, no al soltar la lupa
+      }
+    }
     const many = this.newbies.length > 60;
     const B = [], Q = [];
     for (const e of arr) {
@@ -1134,6 +1183,7 @@ export class Scene {
     if (raw > 0 && raw < 250) this.lag += (raw - this.lag) * 0.12;
     if (this.queue.length) this.flushQueue(now);
     if (this.due.length) this.flushDue(now);
+    if (this.fitWanted && this.canFit()) this.applyFit();
     // Los cambios del mempool van por lotes: como mucho uno cada BEAT (lo urgente —un bloque, el
     // asesor— no espera tanto). Y si la plantilla va cambiando a su ritmo, lo demás (las txs
     // sueltas que llegan a la cola) espera a su siguiente cambio: un solo movimiento por ciclo.
@@ -1692,15 +1742,20 @@ export class Scene {
       if (edge - P.x > 90 && this.stats.out) { c.textAlign = 'right'; c.fillStyle = '#6b7491'; c.fillText(T`◂ EN ESPERA`, edge - 6, y); }
     } else {
       // las dos por encima de la línea, sobre la cola atenuada: ninguna pisa el mosaico del próximo bloque
-      const pill = (txt, y, fg, left) => {
-        const w = c.measureText(txt).width + 10, x = left ? P.x - 1 : P.x + P.w + 1 - w;
+      // more: tras el rótulo, en naranja y a 11 px (la cifra de la cola, waitNote), si cabe hasta room px de ancho
+      const pill = (txt, y, fg, left, more = '', room = Infinity) => {
+        const tw = c.measureText(txt).width, F11 = '700 11px ui-sans-serif, system-ui, sans-serif', F10 = c.font;
+        let mw = 0;
+        if (more) { c.font = F11; mw = c.measureText(more).width + 7; c.font = F10; if (tw + 10 + mw > room) { more = ''; mw = 0; } }
+        const w = tw + 10 + mw, x = left ? P.x - 1 : P.x + P.w + 1 - w;
         c.fillStyle = 'rgba(8,10,16,0.85)'; c.fillRect(x, y - 7, w, 14);
         c.textAlign = 'left'; c.fillStyle = fg; c.fillText(txt, x + 5, y);
+        if (more) { c.font = F11; c.fillStyle = '#ffb347'; c.fillText(more, x + 5 + tw + 7, y + 0.5); c.font = F10; }
         fr.push({ x, y: y - 7, w, h: 14 });
       };
-      const up = edge - 11 > P.y;
+      const up = edge - 11 > P.y, note = up ? this.waitNote : '';
       if (up || edge + 10 < P.y + P.h) pill(T`PRÓXIMO BLOQUE ▾`, up ? edge - 11 : edge + 10, '#f5a84a', false);
-      if (up && this.stats.out) pill(T`▴ EN ESPERA`, edge - 11, '#8a93ad', true);
+      if (up && (this.stats.out || note)) pill(T`▴ EN ESPERA`, edge - 11, '#8a93ad', true, note, P.w - (fr.length > 1 ? fr[1].w : 0) - 10);
     }
     c.textAlign = 'start';
   }

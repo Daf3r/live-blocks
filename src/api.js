@@ -208,6 +208,7 @@ export class MempoolSource extends Emitter {
     this.seq = 0;                   // secuencia de deltas del bloque proyectado
     this.lastResync = 0;
     this.alive = 0;                 // último mensaje recibido por el WebSocket
+    this.wsd = { tries: 0, opens: 0, closes: 0, lost: 0 };   // solo cifras para «Copiar diagnóstico» (línea WS:)
     this.memo = new Map();          // caché en memoria de las txs consultadas (ver #memo)
     this.slowAt = 0;                // última vez que el respaldo contestó una tx antes que el principal
     this.wsTxAt = 0;                // última vez que el WebSocket trajo txs nuevas (ver POLL_CALM)
@@ -331,6 +332,7 @@ export class MempoolSource extends Emitter {
   // Para el panel de estado de ⚙. Sin nombres de servidor: solo cifras.
   health() {
     return { state: this.lastState || 'connecting', onBackup: this.onBackup, auto: this.auto, why: this.onBackup ? this.why : null,
+      wsd: { ...this.wsd, now: Date.now(), alive: this.alive || 0 },
       ws: !!this.wsOk, wsMs: this.wsOk ? this.wsMs ?? null : null, restMs: this.restMs == null ? null : Math.round(this.restMs), restAge: this.restAt ? Date.now() - this.restAt : null,
       slow: this.restMs != null && this.restMs >= SLOW_MS, height: this.tip?.height ?? null };
   }
@@ -432,12 +434,14 @@ export class MempoolSource extends Emitter {
     noted(this.http === this.primary ? 'main' : 'backup', 'ws /api/v1/ws');
     try { ws = new WebSocket(this.wsUrl); } catch (e) { return this.#reconnect(e); }
     this.sock = ws;
+    this.wsd.tries++;
     // un servidor que ni acepta ni rechaza dejaría el socket «conectando» minutos
     const opening = setTimeout(() => { if (ws.readyState === 0) this.#lost(ws); }, 8000);
     ws.onopen = () => {
       clearTimeout(opening);
       if (this.sock !== ws) return;
       const t0 = this.alive = Date.now();
+      this.wsd.opens++; this.wsd.openAt = t0;
       // un mempool contesta al init al momento: si abre y calla, no sirve (proxy que no retransmite…)
       mute = setTimeout(() => { if (this.sock === ws && !got) this.#lost(ws); }, 10000);
       let beat = t0;
@@ -468,7 +472,8 @@ export class MempoolSource extends Emitter {
       }
       catch (e) { if (!this.warned) { this.warned = true; console.warn('live-blocks: mensaje del WebSocket ignorado:', e.message); } }
     };
-    ws.onclose = () => {
+    ws.onclose = ev => {
+      this.wsd.closes++; this.wsd.closeAt = Date.now(); this.wsd.code = ev?.code;
       clearInterval(ping); clearTimeout(opening); clearTimeout(mute);
       if (this.sock !== ws) return;
       this.sock = null;
@@ -484,6 +489,7 @@ export class MempoolSource extends Emitter {
   // puede tardar minutos) y programa la reconexión.
   #lost(ws) {
     if (!ws || this.sock !== ws) return;
+    this.wsd.lost++; this.wsd.lostAt = Date.now();
     this.sock = null;
     try { ws.close(); } catch { /* nada */ }          // su onclose apaga el latido
     this.#ws(false);
