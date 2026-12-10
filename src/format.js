@@ -62,5 +62,5 @@ export const VERSION = '0.4.1';
 // Marca de publicación (fecha y letra): cambia en CADA despliegue, aunque la versión no. Es lo que permite saber,
 // desde Ajustes → App o el diagnóstico, si la app instalada (que en un iPhone sigue viva días sin recargar) ya
 // corre lo último. Sin paso de compilación no puede ponerse sola: se sube a mano al publicar (tests/format.test.mjs).
-export const BUILD = '2026-12-10a';
+export const BUILD = '2026-12-10b';
 export const VER = `v${VERSION} · ${BUILD}`;

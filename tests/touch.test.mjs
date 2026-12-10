@@ -386,7 +386,7 @@ test('oyentes: el toque que trajo el archivo sigue desde donde empezó (si fue e
 // ---------- el enganche ----------
 test('main.js: los oyentes del lienzo, desde el arranque; touch.js al abrir en un aparato táctil (o con el primer toque); nunca bloqueada', () => {
   assert.equal((MAIN.match(/import\('\.\/touch\.js'\)/g) || []).length, 1);
-  assert.match(MAIN, /try \{ const m = await import\('\.\/touch\.js'\); tmod = m\.createTouch\(\{ \.\.\.env, first: tFirst \}\); TD\.mod = 'ok'; \}/);
+  assert.match(MAIN, /try \{ const m = await import\('\.\/touch\.js'\); tmod = m\.createTouch\(\{ \.\.\.env, first: tFirst \}\); TD\.mod = 'ok'; syncTouch\(\); \}/);
   assert.match(MAIN, /catch \(e\) \{ TD\.mod = 'error'; tErr\(e\); throw e; \}/, 'si no llega, queda dicho (y el siguiente toque lo vuelve a pedir)');
   // Safari en iPhone decide al posarse el dedo según los oyentes que haya entonces: se ponen al arrancar, no al llegar el archivo
   assert.match(MAIN, /for \(const k of \['touchstart', 'touchmove', 'touchend'\]\) cv\.addEventListener\(k, onTouch, \{ passive: false \}\);/);
@@ -398,7 +398,8 @@ test('main.js: los oyentes del lienzo, desde el arranque; touch.js al abrir en u
   assert.match(MAIN, /try \{ take = tmod\.handle\(ev\); \} catch \(e\) \{ tBroken = true; tProven = false; tErr\(e\); syncTouch\(\); return; \}/);
   assert.match(MAIN, /if \(take && ev\.cancelable\) \{ ev\.preventDefault\(\); TD\.prevented\+\+; \}/);
   // el lienzo solo se queda con los gestos cuando uno suyo ha funcionado, y no con la página ampliada ni en modo pantalla
-  assert.match(MAIN, /const own = tProven && !!tmod && !tBroken && !kLock && !kiosk && !pageZoomed\(\) && \(scene\.canZoom\('pool'\) \|\| scene\.canZoom\('block'\)\);/);
+  assert.match(MAIN, /const own = !!tmod && !tBroken && !kLock && !kiosk && !pageZoomed\(\);/);
+  assert.match(MAIN, /TD\.mod = 'ok'; syncTouch\(\);/, 'en cuanto touch.js está listo, el lienzo pasa a sus gestos (en iOS el navegador se lleva el primer arrastre)');
   assert.match(MAIN, /set: \(w, z, ax, ay\) => \{ zoomSet\(w, z, ax, ay\); if \(scene\.zoom && !scene\.zoom\.quiet\) \{ tProven = true; TD\.ok\+\+; \} \},/);
   assert.match(MAIN, /if \(pageZoomed\(\)\) \{ TD\.why = 'page-zoom'; return null; \}/);
   assert.match(MAIN, /\$\('zm-1'\)\.onclick = \(\) => \{ scene\.setZoom\(null\); if \(kbd \|\| !finger\) cv\.focus\(\{ preventScroll: true \}\); \};/, 'con ratón o teclado el foco vuelve al lienzo, como siempre');
@@ -416,7 +417,7 @@ test('main.js: los oyentes del lienzo, desde el arranque; touch.js al abrir en u
   const css = read('style.css');
   assert.match(css, /#scene\{[^}]*touch-action:manipulation;[^}]*-webkit-touch-callout:none/, 'de entrada, los gestos del navegador (ampliar la página y moverse por ella)');
   assert.doesNotMatch(css, /#scene\{[^}]*touch-action:none/);
-  assert.match(css, /#scene\.tk\{touch-action:none\}/, '…y los suyos, cuando se ha visto que funcionan');
+  assert.match(css, /#scene\.tk\{touch-action:none\}/, '…y los suyos, en cuanto touch.js está cargado y sin fallos');
   assert.match(css, /\.zm\.tch button,\.zm\.tch\.sm button\{min-width:44px;min-height:44px/, 'con el dedo, «1×» mide 44 px');
   // «+ −» a la vista en táctil, de 44 px, sin texto (solo para el lector de pantalla)
   assert.match(read('index.html'), /<div id="zc" class="zc" hidden role="group" aria-label="Lupa"><button id="zc-out" type="button" aria-label="Alejar" hidden>−<\/button><button id="zc-in" type="button" aria-label="Acercar">\+<\/button><\/div>/);

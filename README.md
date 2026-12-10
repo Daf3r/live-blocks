@@ -384,9 +384,10 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
   abriendo la tx al momento: no hay doble toque, para que ese toque no tenga que esperar a nada.
   Mientras hay lupa el «1×» mide 44 px, y la primera vez late dos veces para que se vea por dónde se sale. Con «reducir movimiento» no
   hay inercia ni animaciones: todo cambia de golpe. El lienzo empieza con los gestos del navegador
-  (`touch-action:manipulation`: ampliar la página con dos dedos y moverse por ella) y pasa a los suyos
-  (`touch-action:none`) en cuanto uno de ellos ha funcionado de verdad; si `touch.js` no llega o falla,
-  o la página está ampliada por el navegador, se queda con los del navegador. En pantallas táctiles,
+  (`touch-action:manipulation`) y pasa a los suyos (`touch-action:none`) en cuanto `touch.js` está cargado
+  (no espera a un gesto «probado»: en iOS el navegador se llevaba el primer arrastre y nunca llegaba a
+  probarse); si `touch.js` no llega o falla, o la página está ampliada por el navegador, se queda con los
+  del navegador. En pantallas táctiles,
   «+» y «−» (44 px, arriba a la derecha del mosaico; se apagan un poco sin usarlos) acercan y alejan
   sin ningún gesto.
 - **Preferencias** (⚙ Ajustes): **Idioma** (ver abajo), **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;

@@ -2316,7 +2316,7 @@ let tmod = null, tFirst = null, tBroken = false, tProven = false, pulsed = false
   };
   const tErr = e => { TD.errs++; TD.err = String(e?.message || e).split(location.origin).join('').replace(/[\u0000-\u001f"]/g, ' ').slice(0, 120); };
   const load = once(async () => {
-    try { const m = await import('./touch.js'); tmod = m.createTouch({ ...env, first: tFirst }); TD.mod = 'ok'; }
+    try { const m = await import('./touch.js'); tmod = m.createTouch({ ...env, first: tFirst }); TD.mod = 'ok'; syncTouch(); }
     catch (e) { TD.mod = 'error'; tErr(e); throw e; }      // (once: el siguiente toque lo vuelve a pedir)
   });
   // un gesto que acaba: lo que fue, y si el lienzo ya puede quedarse con los gestos
@@ -2356,7 +2356,7 @@ let tmod = null, tFirst = null, tBroken = false, tProven = false, pulsed = false
 }
 // ¿El lienzo se queda con los gestos (touch-action:none) o los deja al navegador (manipulation)? Ver arriba.
 function syncTouch() {
-  const own = tProven && !!tmod && !tBroken && !kLock && !kiosk && !pageZoomed() && (scene.canZoom('pool') || scene.canZoom('block'));
+  const own = !!tmod && !tBroken && !kLock && !kiosk && !pageZoomed();
   if (own !== cv.classList.contains('tk')) cv.classList.toggle('tk', own);
 }
 // Qué ha pasado con el dedo en esta visita (diagnóstico y ?debug=1)

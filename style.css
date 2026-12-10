@@ -224,9 +224,9 @@ main{position:relative;min-height:0;overflow:hidden;
   background-image:radial-gradient(rgba(var(--hi),.035) 1px,transparent 1.2px);background-size:22px 22px}
 main.shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes shake{10%,90%{transform:translate(-1px,1px)}20%,80%{transform:translate(2px,-1px)}30%,50%,70%{transform:translate(-3px,1px)}40%,60%{transform:translate(3px,-1px)}}
-/* Gestos del lienzo (touch.js, y su enganche en main.js). Mientras no se ha visto funcionar uno de los suyos, el
-   navegador conserva los de siempre (`manipulation`: ampliar la página con dos dedos y moverse por ella, sin doble
-   toque); desde entonces (`.tk`) se queda con todos y el navegador no desplaza ni amplía la página desde ahí */
+/* Gestos del lienzo (touch.js, y su enganche en main.js). Hasta que touch.js ha cargado, o si falla o la página está
+   ampliada por el navegador, valen los del navegador (`manipulation`). En cuanto touch.js está listo (`.tk`) el lienzo
+   se queda con todos: en iOS el navegador se llevaría el primer arrastre y los de touch.js no llegarían a probarse */
 #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #scene.tk{touch-action:none}
