@@ -557,9 +557,13 @@ const guide = $('guide');
 let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null, avisos = null, awake = null, push = null;                   // se enlazan al crear la vista de tx y el menú
 // En un teléfono, en vez de la guía, tres líneas al pie (#first): no tapan el mosaico y se van al tocarlo.
 const first = $('first'), guideOpen = () => !guide.hidden || !first.hidden;
+// Móvil apaisado (style.css, último bloque, con la misma consulta): el mosaico a la izquierda y a la derecha una columna
+// con la cabecera, el bloque y el pie (scene.railFn, más abajo). Como en el móvil de pie: la tarjeta de bienvenida y las
+// hojas que se bajan con el dedo. No en modo pantalla.
+const LAND = matchMedia('(orientation:landscape) and (max-height:520px) and (max-width:1000px)');
 function showGuide(open, remember = !open) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
-  const card = open && innerWidth < 760;
+  const card = open && (innerWidth < 760 || LAND.matches);
   guide.hidden = !open || card; first.hidden = !card;
   if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
 }
@@ -625,7 +629,7 @@ scene.onLayout = L => {
   t.classList.toggle('mini', L.vertical && L.pool.h < 160);   // mosaico muy bajo (móvil pequeño): solo la altura
   const fd = $('feed'), FL = L.labels.feed;
   fd.hidden = !FL;                                            // vertical bajo: la fila de llegadas cede su sitio al mosaico
-  fd.classList.toggle('v', L.vertical);
+  fd.classList.toggle('v', L.vertical || L.rail);              // (móvil apaisado: una fila, bajo el cubo)
   if (FL) Object.assign(fd.style, { left: FL.x + 'px', top: FL.y + 'px', width: FL.w + 'px' });
   const f = $('flow');
   f.classList.toggle('v', L.vertical);
@@ -636,6 +640,21 @@ scene.onLayout = L => {
 // disposición vertical se aprieta para que mande el mosaico. En modo pantalla y fondo transparente, no.
 const LOW_H = 540;
 scene.lowH = kiosk ? 0 : LOW_H;
+// Móvil apaisado (LAND): dónde queda la columna de la derecha, en px CSS del lienzo (scene.js, computeRects: rail).
+// Se mide la cabecera y el pie, que la hoja de estilos pone en esa columna; los márgenes seguros, con la sonda de siempre
+// (aquí fija y vigilada: al girar, los márgenes pueden llegar después que el tamaño nuevo, sin que cambie otra cosa).
+const saProbe = el('div', 'sa-probe'); document.body.append(saProbe);
+scene.railFn = () => {
+  if (kiosk || !LAND.matches) return null;
+  const hd = document.querySelector('body>header'), M = cssBox($('scene')), a = cssBox(hd), f = cssBox(document.querySelector('body>footer'));
+  if (!M.width || a.left < M.left + M.width / 2) return null;            // (aún sin la columna: la hoja de estilos no ha llegado)
+  const cs = getComputedStyle(hd), ps = getComputedStyle(saProbe), r = Math.round;
+  return { x0: r(a.left - M.left + parseFloat(cs.paddingLeft)), x1: r(a.right - M.left - parseFloat(cs.paddingRight)), top: r(a.bottom - M.top), bot: r(M.bottom - f.top),
+    l: r(parseFloat(ps.paddingLeft) || 0), b: r(parseFloat(ps.paddingBottom) || 0), lh: r($('lbl-block').offsetHeight) };
+};
+{ const ro = new ResizeObserver(() => scene.railCheck());
+  for (const n of [document.querySelector('body>header'), document.querySelector('body>footer'), $('lbl-block')]) ro.observe(n);
+  ro.observe(saProbe, { box: 'border-box' }); }
 scene.computeRects();
 document.querySelector('main').classList.add('ready');
 // el bloque saliente se encoge hacia la primera tarjeta del historial (la cadena)
@@ -3180,7 +3199,7 @@ bootUi();                                                // lo que guardaste lo 
     || !!document.querySelector('dialog[open],[role="dialog"]:not([hidden]),#rep:not([hidden]),#guide:not([hidden])');
   let was = false;                                       // ¿había algo abierto al poner el dedo? Ese mismo toque cierra el menú: no es un tirón
   addEventListener('pointerdown', ev => { if (ev.pointerType === 'touch') was = pullBusy(); }, { capture: true, passive: true });
-  const can = t => { if (was || pullBusy()) return false; const z = zones.find(z => z.contains(t)); return !!z && z.getBoundingClientRect().top < mainEl.getBoundingClientRect().top; };
+  const can = t => { if (was || pullBusy()) return false; const z = zones.find(z => z.contains(t)); return !!z && (z.getBoundingClientRect().top < mainEl.getBoundingClientRect().top || (z === zones[0] && !!scene.rail)); };      // (móvil apaisado: la cabecera va en la columna, a la altura de la escena; tirar de ella también vale)
   const opt = { capture: true, passive: true };
   const arm = ev => {
     if (kLock) return;
@@ -3198,7 +3217,7 @@ bootUi();                                                // lo que guardaste lo 
 // ancha no hace nada. La × y tocar fuera siguen igual. En una pantalla táctil también llega solo, poco después de
 // abrir (una tx de un enlace ya está abierta: el primer gesto puede ser bajarla).
 {
-  const on = () => narrow.matches && !kLock && !kiosk, opt = { capture: true, passive: true };
+  const on = () => (narrow.matches || (LAND.matches && coarse.matches)) && !kLock && !kiosk, opt = { capture: true, passive: true };      // (móvil apaisado, 844–932 de ancho: también)
   let asked = false;
   const arm = () => {
     if (asked || kLock) return;                           // (con la pantalla bloqueada sigue esperando un toque)

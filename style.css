@@ -2217,3 +2217,117 @@ html.hc .bh-r>[role=gridcell].bh-win::after{width:7px;height:7px;margin:-3.5px 0
   #toast .k{font-size:11px;letter-spacing:.1em}
   .rep .vf-h,.rep .vf-s,.rep dd small,.rv-lead,.rv-safe,.bh-t,.bh-n,.bh-km,.bh-read,.pu-t,.pu-n,.gl dd,.gl dd small,.pk-tip,.adv-w,.tr-read,#note{font-size:13px}
 }
+
+/* ================= Móvil apaisado (un teléfono girado: ancho > alto y como mucho 520 de alto) =================
+   Antes valía la disposición de escritorio: con 180–250 px de escena, el mosaico era una columnita de ~120 px en
+   medio de un hueco vacío (≈ 4–7 % de la pantalla). Ahora manda el mosaico: a la izquierda, a todo lo alto y con su
+   propia escala (scene.js, computeRects: rail); a la derecha, una columna con la cabecera arriba (logo, lupa, menú,
+   altura y fee del próximo bloque), el rótulo y el cubo del bloque con «Informe» e «Imagen» a su lado, la fila de
+   llegadas y, al pie, la escala de fees y la cadena. Las hojas (tx, Herramientas, Informe) son paneles a todo lo
+   alto a un lado, que se bajan con el dedo como en el móvil de pie (sheet.js). Todo dentro de los márgenes seguros:
+   la isla y la esquina a los lados (59 px en un iPhone con isla) y la barra de inicio abajo (21 px).
+   main.js (LAND, railFn) usa esta misma consulta: si cambia aquí, cambia allí. Modo pantalla: como estaba. */
+@media (orientation:landscape) and (max-height:520px) and (max-width:1000px){
+  body:not(.kiosk){--lp-rw:clamp(200px,25vw,232px);--lp-r:env(safe-area-inset-right,0px);--lp-l:env(safe-area-inset-left,0px);--lp-b:env(safe-area-inset-bottom,0px);
+    grid-template-columns:minmax(0,1fr) calc(var(--lp-rw) + var(--lp-r));grid-template-rows:auto auto auto minmax(0,1fr)}
+  /* franjas (sin conexión, enlace, seguidas): arriba del mosaico, sin quitarle alto a la columna */
+  body:not(.kiosk) .off{grid-row:1;grid-column:1}body:not(.kiosk) .lnk{grid-row:2;grid-column:1}body:not(.kiosk) .watch{grid-row:3;grid-column:1}
+  body:not(.kiosk) :is(.off,.lnk,.watch){padding-left:max(14px,var(--lp-l));padding-right:14px}
+  body:not(.kiosk)>main{grid-row:4;grid-column:1/-1}
+  /* la columna: una raya la separa del mosaico de arriba abajo; la cabecera y el pie van encima del lienzo */
+  body:not(.kiosk)>main::before{content:"";position:absolute;top:0;bottom:0;right:calc(var(--lp-rw) + var(--lp-r));width:1px;background:var(--line);pointer-events:none}
+  body:not(.kiosk)>:is(header,footer){grid-row:1/-1;grid-column:2;min-width:0;border-left:1px solid var(--line)}
+
+  /* ---- cabecera: dos filas. Logo y punto | lupa y menú; debajo, la altura y la fee del próximo bloque ---- */
+  body:not(.kiosk)>header{align-self:start;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 6px;
+    padding:0 calc(var(--lp-r) + 8px) 6px 10px;border-bottom:1px solid var(--line)}
+  body:not(.kiosk)>header .brand{grid-column:1;grid-row:1;gap:8px;min-width:0}
+  body:not(.kiosk)>header :is(.name,#settings){display:none}
+  body:not(.kiosk)>header .badge{font-size:11px;padding:2px 6px}
+  body:not(.kiosk)>header .tools{grid-column:2;grid-row:1;gap:4px;margin:0;flex:none}
+  body:not(.kiosk)>header .stats{grid-column:1/-1;grid-row:2;display:flex!important;justify-content:space-between;gap:10px!important;margin:0!important;padding:0;border:0;overflow:visible;min-width:0}
+  body:not(.kiosk)>header .stats .st{padding:0;border:0;min-width:0}
+  body:not(.kiosk)>header .st dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}      /* (solo las cifras: el naranja grande es la altura; «sat/vB», la fee; sus nombres, en el tooltip y para el lector) */
+  body:not(.kiosk)>header .st dd{font-size:15px;line-height:1.2;min-height:0;margin:1px 0 0;flex-wrap:nowrap}
+  body:not(.kiosk)>header .st.hero dd{font-size:17px;min-height:0}
+  body:not(.kiosk)>header .st dd u{font-size:11px}
+  /* lupa y menú: dos botones de 44 px; al tocar la lupa, el campo se abre hacia la izquierda, ancho, sobre el mosaico */
+  body:not(.kiosk)>header #search{flex:0 0 auto}
+  body:not(.kiosk)>header #search input{width:44px;min-width:44px;height:44px;padding:0;color:transparent;caret-color:transparent;cursor:pointer;font-size:16px}
+  body:not(.kiosk)>header #search input::placeholder{color:transparent}
+  body:not(.kiosk)>header #search kbd{display:none}
+  body:not(.kiosk)>header .q-i{display:block;position:absolute;pointer-events:none;color:var(--dim);margin:auto;inset:0}
+  body:not(.kiosk)>header #search:focus-within{position:absolute;z-index:3;top:4px;left:auto;right:calc(var(--lp-r) + 8px);width:min(560px,calc(100vw - var(--lp-l) - var(--lp-r) - 24px));animation:qIn .18s ease-out}
+  body:not(.kiosk)>header #search:focus-within input{width:100%;padding:7px 11px 7px 34px;color:var(--fg);caret-color:auto;cursor:text}
+  body:not(.kiosk)>header #search:focus-within input::placeholder{color:var(--mute)}
+  body:not(.kiosk)>header #search:focus-within .q-i{inset:0 auto 0 11px;color:var(--or)}
+  body:not(.kiosk)>header .q-rec{max-height:calc(100dvh - 64px);overflow-y:auto}
+  body:not(.kiosk)>header #tools-btn{width:44px;min-width:44px;height:44px;padding:0;justify-content:center}
+  body:not(.kiosk)>header #tools-btn .lbl{display:none}
+
+  /* ---- el bloque, en la columna (scene.js coloca el rótulo encima del cubo): la altura con ‹ › (y «⟲» si es uno
+     antiguo) y debajo el pool · txs · hace cuánto. «BLOQUE» y el sello no caben (el cubo ya dice qué es).
+     «Informe» e «Imagen», uno sobre otro a la derecha del cubo, 36 px de alto con su zona de 44 ---- */
+  body:not(.kiosk) .blockl.side h2{height:28px;flex-wrap:nowrap;gap:0 6px}
+  body:not(.kiosk) .blockl.side h2 .w,body:not(.kiosk) .blockl.side .seal{display:none}
+  body:not(.kiosk) .blockl.side #blk-h{font-size:17px}
+  body:not(.kiosk) .blockl.side .acts{display:contents}
+  body:not(.kiosk) .blockl.side .acts .r:first-child{display:flex;align-items:center;gap:6px;margin-left:auto}
+  body:not(.kiosk) .blockl.side .nav{margin:0;gap:4px}
+  body:not(.kiosk) .blockl.side .nav button{width:30px;height:28px;font-size:17px}
+  body:not(.kiosk) .blockl.side #back{min-height:28px;padding:0 9px}
+  body:not(.kiosk) .blockl.side :is(#blk-prev,#blk-next,#back)::after{top:50%;bottom:auto;transform:translate(-50%,-50%);left:50%;right:auto;width:44px;height:44px}
+  body:not(.kiosk) .blockl.side .acts .r+.r{position:absolute;right:0;top:calc(100% + 10px);display:flex;flex-direction:column;align-items:stretch;gap:8px;width:72px}
+  body:not(.kiosk) .blockl.side :is(#blk-rep,#blk-img){min-height:36px;margin:0;padding:0 6px;font-size:11px;letter-spacing:0}
+  body:not(.kiosk) .blockl.side :is(#blk-rep,#blk-img)::after{top:50%;height:44px;transform:translate(-50%,-50%)}
+  body:not(.kiosk) .blockl.side p{margin-top:2px;line-height:1.4}
+  body:not(.kiosk) .blockl.side .pool{margin-top:0}
+  body:not(.kiosk) .blockl.side .pool::after{top:50%;transform:translate(-50%,-50%);height:36px}      /* (no más: debajo empieza el cubo) */
+  body:not(.kiosk) .blockl.side .bit,body:not(.kiosk) .blockl.side .sep{display:inline}
+  body:not(.kiosk) #blk-img{display:inline-block}
+  /* la fila de llegadas, bajo el cubo (una línea: «ENTRANDO 3,4 tx/s» y la última) */
+  body:not(.kiosk) .feed,body:not(.kiosk) .feed .fh b{font-size:11px}
+
+  /* ---- el mempool: su rótulo en una línea (nombre, presión y lo que dice la cola), arriba a la izquierda ---- */
+  body:not(.kiosk) #lbl-pool{display:flex;align-items:center;gap:10px}
+  body:not(.kiosk) #lbl-pool h2{flex:none;height:24px}
+  body:not(.kiosk) #lbl-pool p{flex:1 1 auto;min-width:0;margin:0}
+  body:not(.kiosk) .press{font-size:11px}
+  body:not(.kiosk) .tpl,body:not(.kiosk) .thermo{display:none}
+  /* avisos pasajeros, al pie del mosaico (no sobre la columna) */
+  body:not(.kiosk) #note:not(.low){left:calc(50% - (var(--lp-rw) + var(--lp-r)) / 2 + var(--lp-l) / 2);bottom:max(14px,calc(var(--lp-b) + 20px));max-width:calc(100% - var(--lp-rw) - var(--lp-r) - var(--lp-l) - 24px)}
+  body:not(.kiosk) .rec{right:calc(var(--lp-rw) + var(--lp-r) + 12px);left:auto;top:6px;bottom:auto}
+  body:not(.kiosk) .rp:not(.wide){left:calc(var(--lp-l) + 8px)!important;width:calc(100% - var(--lp-l) - var(--lp-rw) - var(--lp-r) - 24px)!important}      /* la repetición: arriba del mosaico, no a lo ancho de todo */
+
+  /* ---- pie: la escala de fees y, debajo, la cadena (solo confirmados, tarjetas de dos líneas) ---- */
+  body:not(.kiosk)>footer{align-self:end;display:flex;flex-direction:column;gap:4px;padding:6px calc(var(--lp-r) + 8px) max(6px,var(--lp-b)) 10px;border-top:1px solid var(--line)}
+  body:not(.kiosk)>footer .legend{display:block;width:auto;min-width:0;align-self:stretch;padding:0;background:none;border:0;font-size:11px}
+  body:not(.kiosk)>footer .legend .lt{letter-spacing:.04em;margin-bottom:3px;gap:8px;white-space:nowrap}
+  body:not(.kiosk)>footer .legend #lg-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  body:not(.kiosk)>footer .legend .cut-l{flex:none}
+  body:not(.kiosk)>footer .chain{padding:0;border:0;background:none}
+  body:not(.kiosk) .chain :is(.future,.now){display:none}
+  body:not(.kiosk) .chain .seg h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body:not(.kiosk) .chain .row{min-height:0;gap:8px;padding:2px 2px 0 0}
+  body:not(.kiosk) .chain .blk{padding:4px 9px 4px 4px;gap:7px;min-height:44px}
+  body:not(.kiosk) .chain .blk canvas{width:32px;height:32px}
+  body:not(.kiosk) .chain .blk .fl{display:none}      /* dos líneas: la altura y hace cuánto (lo lleno, en el Informe) */
+  body:not(.kiosk) .chain .blk .txt span{font-size:11px;line-height:1.28}
+  body:not(.kiosk) #history:empty::before{flex-basis:300px;height:44px}
+
+  /* ---- hojas: paneles a todo lo alto, a la derecha (o a la izquierda si la tx está bajo la columna) ---- */
+  body:not(.kiosk) :is(.txv,.tlp){position:absolute;top:8px;bottom:max(8px,var(--lp-b));left:auto;right:calc(var(--lp-r) + 8px);width:min(400px,calc(100% - var(--lp-l) - var(--lp-r) - 16px));
+    height:auto;max-height:none;border-radius:14px;border:1px solid var(--line2);padding-bottom:0;
+    box-shadow:0 0 0 1px rgba(247,147,26,.14),0 30px 80px rgba(0,0,0,.8)}
+  body:not(.kiosk) .tlp:not(.see){height:auto}
+  body:not(.kiosk) .txv.left{right:auto;left:calc(var(--lp-l) + 8px)}
+  body:not(.kiosk) .rep{right:calc(var(--lp-r) + 8px);bottom:max(8px,var(--lp-b));top:8px;left:auto;width:min(320px,calc(100% - var(--lp-l) - var(--lp-r) - 16px));max-height:none}
+  /* el tirador: por dónde se ve que se bajan (sheet.js) */
+  body:not(.kiosk) .txv-grab{display:block;position:relative;z-index:1;flex:0 0 auto;align-self:center;width:120px;height:44px;margin-bottom:-34px;padding:0;border:0;background:none}
+  body:not(.kiosk) .txv-grab::before{content:"";position:absolute;left:50%;top:9px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line2)}
+  body:not(.kiosk) .tlp::after{content:"";position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line2);pointer-events:none}
+  /* la tarjeta de bienvenida, al pie del mosaico */
+  body:not(.kiosk) #first{left:calc(var(--lp-l) + 10px);right:calc(var(--lp-rw) + var(--lp-r) + 10px);bottom:max(10px,var(--lp-b))}
+  body:not(.kiosk) #guide{right:calc(var(--lp-r) + 8px);bottom:max(8px,var(--lp-b));max-height:calc(100% - 16px);overflow-y:auto}
+  body:not(.kiosk)>dialog{max-width:calc(100vw - var(--lp-l,0px) - var(--lp-r,0px) - 16px);margin-top:8px;margin-bottom:max(8px,var(--lp-b,0px));max-height:calc(100dvh - 8px - max(8px,var(--lp-b,0px)))}
+}

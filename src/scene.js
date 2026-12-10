@@ -157,15 +157,31 @@ export class Scene {
     // estrecho o más alto que ancho (tableta de pie, ventana a media pantalla) = en vertical (el mempool arriba)…
     // salvo un móvil apaisado, que es todo ancho y nada de alto
     const flat = H < 320 && W > H * 1.8;
-    const v = this.vertical = (W < 700 && !flat) || W < H * 0.97;
+    // Móvil apaisado (style.css, último bloque; main.js, railFn): columna a la derecha con la cabecera, el bloque y el
+    // pie; la escena va en horizontal aunque el lienzo mida menos de 700 de ancho (un iPhone SE). Ver «rail», abajo.
+    const rail = this.rail = (this.railFn && this.railFn()) || null;
+    const v = this.vertical = !rail && ((W < 700 && !flat) || W < H * 0.97);
     const rows = Math.max(BLOCK_COLS, this.block.rows || 0);
-    const D = this.depth = v ? 7 : 11;            // profundidad del "cubo" del bloque
+    const D = this.depth = v || rail ? 7 : 11;    // profundidad del "cubo" del bloque
     // Vertical y bajo (un móvil pequeño, o con las barras del navegador): manda el mosaico. La fila de
     // llegadas no sale, el cubo cede y los márgenes se aprietan: el mempool pasa del 40 % del alto visible.
     // narrow: vertical por estrecho (un móvil); ahí el reparto entre mosaico y cubo se ajusta a la escala (abajo).
     const low = this.low = v && !!this.lowH && H < this.lowH, narrow = v && !!this.lowH && W < 700;
     let cell;
-    if (!v) {
+    if (rail) {
+      // ---- móvil apaisado: el mosaico, a la izquierda y a todo lo alto (con su propia escala, abajo: la mayor con
+      // la que el próximo bloque entero llena su ancho); en la columna, entre la cabecera y el pie, el rótulo del
+      // bloque, el cubo (pegado a la izquierda: a su derecha van «Informe» e «Imagen», style.css) y la fila de llegadas.
+      // rail (px CSS del lienzo): x0–x1, lo útil de la columna; top, donde acaba la cabecera; bot, lo que ocupa el pie;
+      // l y b, los márgenes seguros de la izquierda y de abajo (la isla y la barra de inicio); lh, alto del rótulo.
+      const x = Math.max(PAD, rail.l), top = 26, bottom = H - Math.max(PAD + 4, rail.b + 14);      // (abajo, las etiquetas del corte)
+      const rw = rail.x1 - rail.x0, ly = rail.top + 4, cy = ly + rail.lh + D + 3, FEED = 24, BTN = 78;
+      const area = Math.max(36, Math.min(rw - D - BTN, H - rail.bot - 4 - FEED - cy));
+      cell = area / BLOCK_COLS;
+      this.slot = { x: rail.x0, y: cy, w: area, h: area };
+      this.poolRect = { x, y: top, w: Math.max(40, rail.x0 - 26 - x), h: Math.max(40, bottom - top) };
+      this.labels = { pool: { x, y: 1, w: this.poolRect.w }, block: { x: rail.x0, y: ly, w: rw, side: true }, feed: { x: rail.x0, y: cy + area + 5, w: rw } };
+    } else if (!v) {
       const top = LABEL + D, availH = H - top - PAD - 4;
       const maxW = Math.min(W * 0.46, W - 2 * PAD - GAP - D - 160);
       // El bloque cede algo de ancho (como mucho un 12 %) para que, con el próximo bloque lleno, a la
@@ -221,7 +237,8 @@ export class Scene {
     // si el ajuste a medio píxel le quitara mucho (pantallas de densidad 1), se ajusta a cuartos
     const pr = Math.min(3, Math.sqrt(P.w * P.h / (1.3 * BLOCK_COLS * BLOCK_COLS)));
     const pq = Math.floor(pr * d2) / d2;
-    const pc = this.cell = !v ? this.bcell : Math.max(this.bcell, (narrow && this.fitCell(P.w, P.h)) || (pq >= pr * 0.85 ? pq : Math.floor(pr * 2 * d2) / (2 * d2)));
+    // (móvil apaisado: como en vertical, pero el próximo bloque llena el ancho del panel y sus carriles van a lo alto)
+    const pc = this.cell = rail ? Math.max(this.bcell, this.fitCell(P.h, P.w)) : !v ? this.bcell : Math.max(this.bcell, (narrow && this.fitCell(P.w, P.h)) || (pq >= pr * 0.85 ? pq : Math.floor(pr * 2 * d2) / (2 * d2)));
     this.M = Math.max(1, Math.min(8, Math.round(7 / pc)));               // pasillo entre la franja y la cola (~7 px)
     this.lanes = Math.max(4, Math.floor((v ? P.w : P.h) / pc));        // carriles a lo largo del borde que da al bloque
     this.laneOff = v ? (P.w - this.lanes * pc) / 2 : 0;
@@ -238,7 +255,12 @@ export class Scene {
     this.freeBand = fill && boxH - bh >= 24 ? { y: this.slot.y + bh, h: boxH - bh, pct: Math.round((1 - fill) * 100) } : null;
     this.sizeLayer(this.layers.pool, this.poolRect, 2);
     this.sizeLayer(this.layers.block, this.slot, 2);
-    this.onLayout?.({ pool: this.poolRect, block: this.slot, labels: this.labels, vertical: v, depth: D });
+    this.onLayout?.({ pool: this.poolRect, block: this.slot, labels: this.labels, vertical: v, depth: D, rail: !!rail });
+  }
+  // Móvil apaisado: la columna (railFn) cambió sin que cambie el lienzo (otra cabecera, otro rótulo): otro reparto
+  railCheck() {
+    if (!this.W || !this.railFn) return;
+    if (JSON.stringify(this.railFn() || null) !== JSON.stringify(this.rail || null)) { this.W = -1; this.resize(); }
   }
 
   sizeLayer(L, R, m) {

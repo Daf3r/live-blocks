@@ -246,7 +246,8 @@ test('hoja con «reducir movimiento»: sigue al dedo, pero se cierra o vuelve en
 // ---------- el enganche y la página ----------
 test('main.js: sheet.js llega con el primer toque (o poco después de abrir en un aparato táctil), solo en el teléfono, para las cinco hojas', () => {
   assert.equal((MAIN.match(/import\('\.\/sheet\.js'\)/g) || []).length, 1);
-  assert.match(MAIN, /const on = \(\) => narrow\.matches && !kLock && !kiosk,/, 'solo donde son hojas (y nunca en modo pantalla ni bloqueada)');
+  // (y en el móvil apaisado táctil: LAND, la misma consulta que el último bloque de style.css, donde también son paneles)
+  assert.match(MAIN, /const on = \(\) => \(narrow\.matches \|\| \(LAND\.matches && coarse\.matches\)\) && !kLock && !kiosk,/, 'solo donde son hojas (y nunca en modo pantalla ni bloqueada)');
   assert.match(MAIN, /if \(asked \|\| kLock\) return;[^\n]*\n\s*asked = true;\n\s*removeEventListener\('touchstart', arm, opt\);/, 'bloqueada, sigue esperando');
   assert.match(MAIN, /m\.createSheets\(\{ still: \(\) => reduce\.matches, log: pgLog\('sheet'\), sheets: \[/);
   for (const [n, c] of [['tx', 'closeTx\\?\\.\\(\\)'], ['tools', 'tools\\?\\.close\\(false\\)'], ['rep', 'report\\?\\.close\\(\\)'], ['cfg', "cfg\\.close\\('cancel'\\)"], ['card', "\\$\\('card'\\)\\.close\\(\\)"]])
