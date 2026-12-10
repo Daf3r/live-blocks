@@ -56,7 +56,8 @@ export function createGesture({ slop = SLOP, trigger = TRIGGER } = {}) {
 // ¿Tiene `n` (o algo que lo contiene, hasta `root`) su propio arrastre? Una caja con scroll, un campo, una regla.
 export function ownDrag(n, root, css = e => getComputedStyle(e)) {
   for (let e = n; e && e.nodeType === 1; e = e.parentElement) {
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable) return true;
+    // (un buscador sin el foco no es aún un campo: en el teléfono es una lupa en la cabecera, y tirar desde ella vale)
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable) { if (!(e.tagName === 'INPUT' && /^(search|text)$/.test(e.type) && e !== e.ownerDocument?.activeElement)) return true; }
     const s = css(e);
     if (s.touchAction === 'none') return true;
     if ((/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1) || (/auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1)) return true;
@@ -100,7 +101,9 @@ function arrow() {             // una flecha en círculo, con el mismo trazo que
 // zones: los elementos donde puede empezar · can(target): ¿ahora se puede? (nada abierto, nadie escribiendo…)
 // busy, live, retry, say: para reload() · still(): «reducir movimiento» · first: el touchstart que trajo este archivo
 // act(): lo que hace al soltar; su promesa se cumple si al final no se recargó (y la pastilla se recoge)
-export function createPull({ zones, can, busy, live, retry, say, still = () => false, first = null, act = () => reload({ busy, live, retry, say }) }) {
+// log(qué): para el diagnóstico, lo que decidió con cada gesto que empieza en la franja: 'fire' | 'back' (soltó antes
+// del umbral) | 'off' (subía o iba de lado) | 'cancel' | 'busy' (había algo abierto) | 'own' (un campo, una regla…)
+export function createPull({ zones, can, busy, live, retry, say, still = () => false, first = null, log = () => {}, act = () => reload({ busy, live, retry, say }) }) {
   const g = createGesture();
   const box = document.createElement('div'), ico = document.createElement('i'), txt = document.createElement('span');
   box.className = 'ptr'; box.hidden = true; box.setAttribute('aria-hidden', 'true');
@@ -132,24 +135,28 @@ export function createPull({ zones, can, busy, live, retry, say, still = () => f
   const pt = t => ({ id: t.identifier, x: t.clientX, y: t.clientY });
   const mine = (t, z) => !!z && can(t) && !ownDrag(t, z);
   function onStart(ev) {
-    if (g.cancel()) away();                       // llega otro dedo (o el anterior se quedó sin su final)
-    if (ev.touches.length === 1 && mine(ev.target, ev.currentTarget)) g.start(pt(ev.touches[0]), 1);
+    if (g.cancel()) { away(); log('cancel'); }    // llega otro dedo (o el anterior se quedó sin su final)
+    if (ev.touches.length !== 1) return;
+    if (mine(ev.target, ev.currentTarget)) g.start(pt(ev.touches[0]), 1);
+    else log(can(ev.target) ? 'own' : 'busy');
   }
   function onMove(ev) {
     if (g.state !== 'track' && g.state !== 'pull') return;
     const was = g.state, take = g.move(pt(ev.touches[0] || ev.changedTouches[0]), ev.touches.length);
     if (take && ev.cancelable) ev.preventDefault();
     if (g.state === 'pull') { if (was !== 'pull') { calm = !!still(); show(); } paint(); }
-    else if (was === 'pull') away();
+    else if (was === 'pull') { away(); log('cancel'); }
+    else if (g.state === 'idle') log('off');
   }
   function onEnd(ev) {
     if (ev.touches.length) return;
     const r = g.end();
     if (!r) return;
+    log(r);
     if (ev.cancelable) ev.preventDefault();      // el dedo acabó sobre un botón: que no cuente como toque
     if (r === 'fire' && !can(ev.target)) { g.done(); away(); } else if (r === 'fire') fire(); else away();
   }
-  const onCancel = () => { if (g.cancel()) away(); };
+  const onCancel = () => { if (g.cancel()) { away(); log('cancel'); } };
   for (const z of zones) {
     z.addEventListener('touchstart', onStart, { passive: true });
     z.addEventListener('touchmove', onMove, { passive: false });

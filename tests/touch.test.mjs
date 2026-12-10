@@ -383,14 +383,37 @@ test('oyentes: el toque que trajo el archivo sigue desde donde empezó (si fue e
   assert.equal(b.g.state, 'idle');
 });
 
+test('pellizcar en cualquier parte de la escena: un dedo sobre un rótulo (el nombre de la mempool, «Informe») cuenta como del lienzo', () => {
+  const label = { id: 'plabel' }, xy = t => [t.clientX, t.clientY];
+  // fingers acepta, en vez del lienzo, un «¿es de la escena?»
+  const on = e => e === 'cv' || e === label;
+  assert.deepEqual(TOUCH.fingers(touchList([{ target: 'cv', clientX: 1, clientY: 2 }, { target: label, clientX: 3, clientY: 4 }, { target: {}, clientX: 5, clientY: 6 }]), on, xy), [{ x: 1, y: 2 }, { x: 3, y: 4 }]);
+  // con `over` (lo que main.js le da: ¿está dentro de .plabel o #note?), dos dedos, uno en el rótulo → pellizco y lupa
+  const b = bound({ env: { over: e => e === label } });
+  assert.equal(b.ev('touchstart', [[150, 380], [250, 380, label]], { target: label }).prevented, true);
+  b.ev('touchmove', [[100, 380], [300, 380, label]], { target: label }); assert.equal(b.z, 2, 'los dedos se separan el doble: ×2');
+  assert.equal(b.scene.zoom.which, 'pool');
+  assert.equal(b.ev('touchend', [], { target: label }).prevented, true); assert.equal(b.T.last, 'pinch');
+  // y un toque en el rótulo sigue siendo un toque (su botón se pulsa)
+  b.scene.setZoom(null);
+  assert.equal(b.ev('touchstart', [[200, 380, label]], { target: label }).prevented, false);
+  assert.equal(b.ev('touchend', [], { target: label }).prevented, false); assert.equal(b.T.last, 'tap');
+  // sin `over` (antes): el dedo del rótulo no contaba → no había pellizco
+  const c = bound();
+  c.ev('touchstart', [[150, 380], [250, 380, label]], { target: label }); c.ev('touchmove', [[100, 380], [300, 380, label]], { target: label });
+  assert.notEqual(c.T.last, 'pinch'); c.ev('touchend', [], { target: label }); assert.notEqual(c.T.last, 'pinch');
+});
+
 // ---------- el enganche ----------
 test('main.js: los oyentes del lienzo, desde el arranque; touch.js al abrir en un aparato táctil (o con el primer toque); nunca bloqueada', () => {
   assert.equal((MAIN.match(/import\('\.\/touch\.js'\)/g) || []).length, 1);
   assert.match(MAIN, /try \{ const m = await import\('\.\/touch\.js'\); tmod = m\.createTouch\(\{ \.\.\.env, first: tFirst \}\); TD\.mod = 'ok'; syncTouch\(\); \}/);
-  assert.match(MAIN, /catch \(e\) \{ TD\.mod = 'error'; tErr\(e\); throw e; \}/, 'si no llega, queda dicho (y el siguiente toque lo vuelve a pedir)');
+  assert.match(MAIN, /catch \(e\) \{ TD\.mod = 'error'; tErr\(e\); syncTouch\(\); throw e; \}/, 'si no llega, queda dicho (y el siguiente toque lo vuelve a pedir)');
   // Safari en iPhone decide al posarse el dedo según los oyentes que haya entonces: se ponen al arrancar, no al llegar el archivo
-  assert.match(MAIN, /for \(const k of \['touchstart', 'touchmove', 'touchend'\]\) cv\.addEventListener\(k, onTouch, \{ passive: false \}\);/);
-  assert.match(MAIN, /cv\.addEventListener\('touchcancel', onTouch, \{ passive: true \}\);/);
+  // (también en los rótulos de encima del lienzo: un dedo posado en uno de sus botones sigue siendo de la escena)
+  assert.match(MAIN, /for \(const n of \[cv, \.\.\.document\.querySelectorAll\(SCENE_TOP\)\]\) \{\n\s*for \(const k of \['touchstart', 'touchmove', 'touchend'\]\) n\.addEventListener\(k, onTouch, \{ passive: false \}\);\n\s*n\.addEventListener\('touchcancel', onTouch, \{ passive: true \}\);/);
+  assert.match(MAIN, /const SCENE_TOP = '\.plabel, #note';/);
+  assert.match(MAIN, /over: e => !!e\?\.closest\?\.\(SCENE_TOP\),/);
   assert.doesNotMatch(read('src/touch.js'), /addEventListener/, 'touch.js no pone oyentes');
   assert.match(MAIN, /if \(!kLock && \(navigator\.maxTouchPoints > 0 \|\| 'ontouchstart' in window\)\) setTimeout\(\(\) => \{ if \(!kLock\) load\(\)\.catch\(\(\) => \{\}\); \}, 0\);/, 'con pantalla táctil, al abrir');
   assert.match(MAIN, /if \(k === 'touchstart' && !kLock\) \{ tFirst = ev; load\(\)\.catch\(\(\) => \{\}\); \}/, 'si aún no ha llegado: el toque que lo pide sigue desde donde empezó');

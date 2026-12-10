@@ -2277,16 +2277,23 @@ document.addEventListener('pointerdown', ev => { if (pinned && ev.target !== cv)
 // el dedo si ese gesto se le cuenta a la página y si se le puede quitar al navegador, según los oyentes que el
 // lienzo tenga EN ESE MOMENTO (uno puesto a medio gesto no cuenta). touch.js (lo que hace cada evento) se pide al
 // arrancar en un aparato táctil y, si no, con el primer toque en cualquier sitio; con ratón o teclado, nunca.
-// El lienzo empieza con los gestos del navegador (`touch-action:manipulation`: ampliar la página con dos dedos y
-// moverse por ella, como siempre) y pasa a los suyos (`.tk` → `touch-action:none`) cuando uno de sus gestos ha
-// funcionado de verdad (ha puesto o movido la lupa, o ha pasado de bloque). Si el archivo no llega o falla, si la
-// página está ampliada por el navegador o si no hay panel que ampliar, vuelve a los del navegador. Lo que pasa
-// queda en el diagnóstico (Ajustes → App → «Copiar diagnóstico», líneas Touch y Scene) y, con ?debug=1, en window.__touch().
+// El lienzo empieza con `touch-action:manipulation` y pasa a los suyos (`.tk` → `touch-action:none`) en cuanto
+// touch.js está cargado sin fallos (en iOS, esperar a un gesto «probado» dejaba que el navegador se llevara el
+// primero). Si el archivo no llega o falla, o si la página está ampliada por el navegador, vuelve a los del
+// navegador. La página en sí no se amplía con el dedo (style.css, «una app, no una página»): el pellizco es de la
+// lupa en cualquier punto de la escena (fuera de los paneles, el más cercano). Lo que pasa queda en el diagnóstico
+// (Ajustes → App → «Copiar diagnóstico», líneas Touch, Page y Scene) y, con ?debug=1, en window.__touch().
 // TD: la cuenta de esta visita, sin identificadores (solo números, estados y el tipo de elemento tocado).
 const TD = { mod: 'no', err: '', errs: 0, start: 0, move: 0, end: 0, cancel: 0, pcancel: 0, prevented: 0, sync: null, last: '', why: '', lastWhy: '', at: '', cover: 0, coverAt: '', ok: 0 };
-const pageZoomed = () => (window.visualViewport?.scale || 1) > 1.01;      // ampliada con dos dedos por el navegador: sus gestos mandan
+// PG: lo mismo fuera del lienzo (línea Page): toques, el último elemento tocado y qué se hizo con él (native: lo
+// llevó el navegador; pull: el tirón de la cabecera; sheet: bajar una hoja), cuántas veces se pidió ampliar la página
+// (gs) o se encontró ampliada (pz), y la cuenta de cada decisión de pull.js y sheet.js.
+const PG = { start: 0, at: '', dec: '', gs: 0, pz: 0, mods: {}, sheet: {}, pull: {} };
+const pgLog = k => (d, name) => { PG.dec = `${k}:${name ? name + '.' : ''}${d}`; PG[k][d] = (PG[k][d] || 0) + 1; };
+const pageZoomed = () => (window.visualViewport?.scale || 1) > 1.01;      // ampliada por el navegador (al entrar en un campo, o si no hizo caso): sus gestos mandan
 const tDesc = n => (n instanceof Element ? n.tagName.toLowerCase() + (n.id ? '#' + n.id : typeof n.className === 'string' && n.className.trim() ? '.' + n.className.trim().split(/\s+/)[0] : '') : n === document ? 'document' : n === window ? 'window' : '?');
 let tmod = null, tFirst = null, tBroken = false, tProven = false, pulsed = false;
+const SCENE_TOP = '.plabel, #note';                   // lo que hay encima del lienzo y también es «la escena» para el dedo
 {
   const near = (R, x, y, m) => !!R && x >= R.x - m && x <= R.x + R.w + m && y >= R.y - m && y <= R.y + R.h + m;
   const env = {
@@ -2312,12 +2319,14 @@ let tmod = null, tFirst = null, tBroken = false, tProven = false, pulsed = false
     zoom: () => (scene.zoom && !scene.zoom.quiet ? scene.zoom : null),
     pan: (dx, dy, soft) => { if (scene.zoom && !scene.zoom.quiet) scene.panZoom(dx, dy, soft); return scene.zoomOver(); },
     moved: () => { zMoved = true; },
+    // los rótulos sobre el lienzo (sus botones, la nota pasajera) no lo cortan: un dedo posado en ellos cuenta
+    over: e => !!e?.closest?.(SCENE_TOP),
     entered: () => { zm.classList.add('tch'); if (!pulsed) { pulsed = true; zm.classList.add('pulse'); } },      // el «1×», a tamaño de dedo; la primera vez, late
   };
   const tErr = e => { TD.errs++; TD.err = String(e?.message || e).split(location.origin).join('').replace(/[\u0000-\u001f"]/g, ' ').slice(0, 120); };
   const load = once(async () => {
     try { const m = await import('./touch.js'); tmod = m.createTouch({ ...env, first: tFirst }); TD.mod = 'ok'; syncTouch(); }
-    catch (e) { TD.mod = 'error'; tErr(e); throw e; }      // (once: el siguiente toque lo vuelve a pedir)
+    catch (e) { TD.mod = 'error'; tErr(e); syncTouch(); throw e; }      // (once: el siguiente toque lo vuelve a pedir)
   });
   // un gesto que acaba: lo que fue, y si el lienzo ya puede quedarse con los gestos
   const done = () => { const r = tmod?.last; if (r) { TD.last = r; if (r === 'dead') TD.lastWhy = TD.why || 'outside'; } syncTouch(); };
@@ -2336,8 +2345,10 @@ let tmod = null, tFirst = null, tBroken = false, tProven = false, pulsed = false
     if (take && ev.cancelable) { ev.preventDefault(); TD.prevented++; }
     if ((k === 'touchend' || k === 'touchcancel') && !ev.touches?.length) done();
   }
-  for (const k of ['touchstart', 'touchmove', 'touchend']) cv.addEventListener(k, onTouch, { passive: false });
-  cv.addEventListener('touchcancel', onTouch, { passive: true });
+  for (const n of [cv, ...document.querySelectorAll(SCENE_TOP)]) {
+    for (const k of ['touchstart', 'touchmove', 'touchend']) n.addEventListener(k, onTouch, { passive: false });
+    n.addEventListener('touchcancel', onTouch, { passive: true });
+  }
   // Safari: si el pellizco es de la lupa, la página no se amplía con él
   for (const k of ['gesturestart', 'gesturechange']) cv.addEventListener(k, ev => { try { if (tmod && !tBroken && tmod.handle(ev) && ev.cancelable) ev.preventDefault(); } catch (e) { tErr(e); } }, { passive: false });
   cv.addEventListener('pointercancel', () => { TD.pcancel++; }, { passive: true });
@@ -2347,6 +2358,7 @@ let tmod = null, tFirst = null, tBroken = false, tProven = false, pulsed = false
   addEventListener('touchstart', ev => {
     const t = ev.touches?.[0];
     if (!TD.at) TD.at = tDesc(ev.target);
+    if (ev.target !== cv) { PG.start++; PG.at = tDesc(ev.target); PG.dec = env.over(ev.target) ? 'scene' : 'native'; }
     if (t && ev.target !== cv) { const r = cv.getBoundingClientRect(); if (t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom) { TD.cover++; TD.coverAt = tDesc(ev.target); } }
     if (!tmod && !kLock) load().catch(() => {});
   }, opt);
@@ -2358,6 +2370,17 @@ let tmod = null, tFirst = null, tBroken = false, tProven = false, pulsed = false
 function syncTouch() {
   const own = !!tmod && !tBroken && !kLock && !kiosk && !pageZoomed();
   if (own !== cv.classList.contains('tk')) cv.classList.toggle('tk', own);
+  // sin touch.js (no llegó o falló) no hay lupa con el dedo: la página vuelve a ampliarse con dos dedos, como antes
+  document.documentElement.classList.toggle('tkx', TD.mod === 'error' || tBroken);
+}
+// La página no se amplía con el dedo (style.css: html{touch-action:pan-x pan-y}) y, por si a Safari en iPhone no le
+// bastara, tampoco con su gesturestart. Si aun así quedara ampliada (html.pz), el pellizco vuelve para poder salir.
+// (Chromium, con esa regla en html, manda los toques del lienzo sin cancelable: allí sync=0 y prevented≈0 son
+// normales y no cambian nada, el lienzo ya es touch-action:none.)
+if (navigator.maxTouchPoints > 0 && coarse.matches) {
+  const root = document.documentElement, pz = () => { const z = pageZoomed(); if (z && !root.classList.contains('pz')) PG.pz++; root.classList.toggle('pz', z); };
+  addEventListener('gesturestart', ev => { if (ev.cancelable && !pageZoomed()) { ev.preventDefault(); if (ev.target !== cv) PG.gs++; } }, { passive: false });
+  window.visualViewport?.addEventListener('resize', pz); pz();
 }
 // Qué ha pasado con el dedo en esta visita (diagnóstico y ?debug=1)
 function touchInfo() {
@@ -2369,6 +2392,7 @@ function touchInfo() {
     canPool: scene.canZoom('pool'), canBlock: scene.canZoom('block'), zoom: scene.zoom ? `${scene.zoom.which} ${n(scene.zoom.z)}×${scene.zoom.quiet ? ' cine' : ''}` : '' };
 }
 debugHook('__touch', touchInfo);
+debugHook('__page', () => structuredClone(PG));
 // teclado sobre el canvas: flechas para recorrer txs, Enter para abrir su vista.
 // Solo si el foco llega con el teclado (un clic o un toque ya abren la tx que tocan). No se
 // pregunta a :focus-visible: en iOS un focus() por script lo da por bueno aunque vengas de un
@@ -2619,9 +2643,11 @@ function diagText() {
 // ni txids ni direcciones, solo cuentas, estados y el tipo de elemento tocado.
 function diagTouch() {
   const i = touchInfo(), b = v => (v ? 1 : 0), s = ms => (ms == null ? '-' : ms < 1000 ? Math.round(ms) + 'ms' : Math.round(ms / 1000) + 's');
+  const cnt = o => Object.entries(o).map(([k, v]) => k + v).join(',') || '-';
   return [
     `Touch: mod=${i.mod}${i.err ? ` err="${i.err}"` : ''} pts=${i.pts} iter=${i.iter == null ? '-' : b(i.iter)} standalone=${b(i.standalone)} vv=${i.vv} inner=${i.inner}@${i.dpr} ta=${i.ta} own=${b(i.own)} proven=${b(i.proven)} ok=${i.ok}`,
     `Touch ev: start=${i.start} move=${i.move} end=${i.end} cancel=${i.cancel} pcancel=${i.pcancel} prevented=${i.prevented} sync=${i.sync == null ? '-' : b(i.sync)} errs=${i.errs} last=${i.last || '-'}${i.last === 'dead' ? `(${i.lastWhy})` : ''} zoom=${i.zoom || '-'} can=${b(i.canPool)}${b(i.canBlock)} first=${i.at || '-'} cover=${i.cover}${i.cover ? `(${i.coverAt})` : ''}`,
+    `Page: start=${PG.start} last=${PG.at || '-'}>${PG.dec || '-'} ta=${getComputedStyle(document.documentElement).touchAction} pz=${b(pageZoomed())}/${PG.pz} gs=${PG.gs} mods=${Object.entries(PG.mods).map(([k, v]) => k + ':' + v).join(',') || '-'} sheet=${cnt(PG.sheet)} pull=${cnt(PG.pull)}`,
     `Scene: frame=${s(performance.now() - scene.last)} fps=${Math.round(1000 / Math.max(1, scene.lag))} vis=${document.visibilityState} paused=${b(paused)} pool=${scene.pool.size} lastTx=${lastTxAt ? s(Date.now() - lastTxAt) : '-'} conn=${connState} data=${b(gotData)}${stale ? ' stale=1' : ''}`,
   ];
 }
@@ -3142,10 +3168,37 @@ bootUi();                                                // lo que guardaste lo 
   const arm = ev => {
     if (kLock) return;
     removeEventListener('touchstart', arm, opt);
-    import('./pull.js').then(m => m.createPull({ zones, can, busy: pullBusy, live: () => gotData && lastStatus?.state === 'ok', retry: () => src.retryNow(), say: note, still: () => reduce.matches, first: ev }),
-      () => addEventListener('touchstart', arm, opt));
+    import('./pull.js').then(m => { m.createPull({ zones, can, busy: pullBusy, live: () => gotData && lastStatus?.state === 'ok', retry: () => src.retryNow(), say: note, still: () => reduce.matches, first: ev, log: pgLog('pull') }); PG.mods.pull = 'ok'; },
+      () => { PG.mods.pull = 'error'; addEventListener('touchstart', arm, opt); });
   };
   addEventListener('touchstart', arm, opt);
+}
+
+// ---------- hojas: bajarlas con el dedo las cierra (sheet.js) ----------
+// En el teléfono la tx y Herramientas (con Ajustes y todos sus paneles) son hojas que suben desde abajo; el Informe
+// y los diálogos, tarjetas. Bajarlas con el dedo desde arriba del todo (o desde su cabecera) las cierra, como en iOS;
+// leer (desplazar su lista) nunca: las reglas, en sheet.js. Llega con el primer toque; con ratón o en una pantalla
+// ancha no hace nada. La × y tocar fuera siguen igual. En una pantalla táctil también llega solo, poco después de
+// abrir (una tx de un enlace ya está abierta: el primer gesto puede ser bajarla).
+{
+  const on = () => narrow.matches && !kLock && !kiosk, opt = { capture: true, passive: true };
+  let asked = false;
+  const arm = () => {
+    if (asked || kLock) return;                           // (con la pantalla bloqueada sigue esperando un toque)
+    asked = true;
+    removeEventListener('touchstart', arm, opt);
+    import('./sheet.js').then(m => {
+      m.createSheets({ still: () => reduce.matches, log: pgLog('sheet'), sheets: [
+        { el: $('txv'), name: 'tx', on, close: () => closeTx?.() },
+        { el: $('tools'), name: 'tools', on, close: () => tools?.close(false) },
+        { el: $('rep'), name: 'rep', on, close: () => report?.close(), fade: true },
+        { el: cfg, name: 'cfg', on, close: () => cfg.close('cancel'), fade: true },
+        { el: $('card'), name: 'card', on, close: () => $('card').close(), fade: true }] });
+      PG.mods.sheet = 'ok';
+    }, () => { PG.mods.sheet = 'error'; asked = false; addEventListener('touchstart', arm, opt); });
+  };
+  addEventListener('touchstart', arm, opt);
+  if (navigator.maxTouchPoints > 0 && coarse.matches) setTimeout(arm, 1500);
 }
 
 // Cambio de idioma sin recargar: i18n.js ya ha repintado lo que coincide tal cual con una frase;

@@ -148,9 +148,11 @@ para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de 
   pantalla bloqueada no se graba.
 - **Copiar diagnóstico** (Herramientas → Ajustes): copia al portapapeles un texto para pedir ayuda
   —versión, tipo de servidor (por defecto, público o «propio», sin su dirección), estado y latencias,
-  pantalla, opciones y navegador—, y tres líneas para depurar sin cable (`Touch`, `Touch ev`, `Scene`:
-  si `touch.js` llegó, cuántos toques y cuáles se quedó la escena, qué hizo el último gesto, qué había
-  bajo el primer dedo, y si la escena pinta y le llegan txs). Sin datos personales: ni tu servidor,
+  pantalla, opciones y navegador—, y cuatro líneas para depurar sin cable (`Touch`, `Touch ev`, `Page`,
+  `Scene`: si `touch.js` llegó, cuántos toques y cuáles se quedó la escena, qué hizo el último gesto, qué
+  había bajo el primer dedo; fuera del lienzo, dónde fue el último toque y quién se lo quedó —una hoja, el
+  tirón de recarga o el navegador—, si la página intentó ampliarse y cuántas veces se cerró o volvió una
+  hoja; y si la escena pinta y le llegan txs). Sin datos personales: ni tu servidor,
   ni las txs que sigues, ni lo que has buscado, ni tus direcciones o carteras. No pide nada.
 - **Modo aprender** (Herramientas → Ver → Aprender; apagado por defecto): un «?» pequeño junto a
   cada rótulo clave (altura, mempool, vB, próximo bloque, halving, cola, bloque, sat/vB, corte,
@@ -675,10 +677,27 @@ Con el dedo, sobre la escena (`src/touch.js`):
 | Tocar | una tx | abre su vista al momento (no hay doble toque: nada que esperar) |
 | Arrastrar con un dedo | mempool o cubo (fuera de ellos, el más cercano) | sin lupa, entra a 2× donde está el dedo; con ella, mueve lo que se ve. Al soltar sigue por inercia y el borde cede y vuelve |
 | Deslizar deprisa y en horizontal | empezando en el cubo, sin lupa en él | bloque anterior (hacia la izquierda) o siguiente (hacia la derecha), como `←` `→` |
-| Pellizcar con dos dedos | mempool o cubo | acerca o aleja (1×–12×) alrededor del punto entre los dedos, y lo arrastra con ellos; soltar por debajo de 1,05× vuelve a 1× |
+| Pellizcar con dos dedos | en cualquier punto de la escena, también sobre sus rótulos (el panel más cercano) | acerca o aleja (1×–12×) alrededor del punto entre los dedos, y lo arrastra con ellos; soltar por debajo de 1,05× vuelve a 1× |
 | Tocar «1×» | la esquina del panel ampliado | quita la lupa |
 | Tocar «+» / «−» | arriba a la derecha del mempool | acerca o aleja (×1,5); «−» solo con lupa |
-| Tirar hacia abajo | la cabecera | recarga (ver arriba) |
+| Tirar hacia abajo | la cabecera (también desde la lupa del buscador) | recarga (ver arriba) |
+| Bajar con el dedo | una hoja del teléfono (la tx, Herramientas y sus paneles, el Informe, un diálogo), desde su cabecera o con su lista arriba del todo | la cierra, como en iOS (`src/sheet.js`) |
+
+En una pantalla táctil la app se porta como una app, no como una página: no se amplía con dos dedos ni
+con dos toques, no rebota y lo que no es texto (botones, cabeceras, rótulos) no se selecciona ni saca el
+menú de mantener pulsado. Lo que se amplía es el mosaico (la lupa); para leer más grande quedan el «aA»
+de Safari, el Zoom de iOS (Ajustes → Accesibilidad) y, con ratón, el zoom del navegador, que esto no toca.
+Si la página quedara ampliada igualmente (al entrar en un campo, por ejemplo), el pellizco vuelve para
+poder salir, y sin `touch.js` (no llegó o falló) la página se amplía con dos dedos como antes. Los campos
+miden 16 px para que iOS no amplíe al escribir.
+
+Las hojas del teléfono (`src/sheet.js`, 4 kB, llega con el primer toque): bajarlas desde la cabecera, el
+tirador o con su lista arriba del todo las lleva con el dedo; se cierran si bajan más de un 30 % de su
+alto (como mucho 160 px) o se lanzan hacia abajo, y si no vuelven con un muelle. Leer nunca cierra: con
+la lista desplazada, hacia arriba o de lado, el gesto es de la lista; en un campo, una regla o un
+selector, de ellos. Soltar tras arrastrar no pulsa el botón que haya debajo. Con «reducir movimiento»
+siguen al dedo pero se cierran o vuelven sin animación. La × y tocar fuera siguen igual; en tableta y
+escritorio son paneles y no se arrastran.
 
 Deslizar o arrastrar sobre el cubo: es **deslizar** (cambia de bloque) si el dedo va casi en horizontal
 (más del doble de ancho que de alto), recorre al menos 56 px y se levanta antes de 0,26 s desde que
@@ -1146,9 +1165,10 @@ Al abrir solo se descarga lo que pinta la pantalla principal: 23 módulos, unos 
 - **Al primer toque o tecla** (o ya al arrancar, si usabas algo de eso —una tx seguida, sonido, avisos,
   direcciones, alerta, modo aprender— o si el enlace trae `?tx=`): la vista de tx con su panel
   «Privacidad», «Siguiendo», «Direcciones», «Tu actividad», sonido, avisos, vídeo y modo aprender.
-- **Al primer toque en una pantalla táctil**: el gesto de tirar hacia abajo para recargar (`src/pull.js`)
-  y los gestos del lienzo (`src/touch.js`, 5 kB; si el aparato dice tener pantalla táctil, este llega solo
-  a los 2,5 s de abrir, para que el primer arrastre ya responda). Con ratón y teclado no se descargan.
+- **Al primer toque en una pantalla táctil**: el gesto de tirar hacia abajo para recargar (`src/pull.js`),
+  bajar las hojas para cerrarlas (`src/sheet.js`) y los gestos del lienzo (`src/touch.js`, 5 kB; si el
+  aparato dice tener pantalla táctil, este llega solo a los 2,5 s de abrir, para que el primer arrastre ya
+  responda, y `sheet.js` a los 1,5 s). Con ratón y teclado no se descargan.
 - **Al abrirlo**: la imagen para compartir, el informe y el comparador de bloques, «Pulso de la red»,
   «¿Cuánto pago?», la mejor hora, «Verificar», «Revisar mi tx», «Qué ve tu servidor» y la demo.
 
@@ -1255,6 +1275,7 @@ en/pt/fr se pide a la vez que el resto (lo adelanta `src/theme.js`); en español
 - `src/pip.js` – ventana flotante (Document Picture-in-Picture) con altura, fee y reloj
 - `src/pull.js` – tirar hacia abajo para recargar en pantallas táctiles: la cuenta del gesto (pura), la pastilla que sigue al dedo y qué hace «recargar» (solo si el sitio contesta; si no, reintenta); con tests (`tests/pull.test.mjs`)
 - `src/touch.js` – gestos táctiles del lienzo: arrastrar para explorar (con inercia y borde que cede), pellizcar y deslizar entre bloques (el toque no se toca: es el `click` de siempre); la cuenta del gesto es pura (sin DOM ni reloj) y sus reglas van escritas arriba del archivo; con tests (`tests/touch.test.mjs`)
+- `src/sheet.js` – bajar con el dedo las hojas del teléfono para cerrarlas (como en iOS): qué es de la hoja y qué de su lista, cuándo se cierra y el muelle al volver; la cuenta es pura y sus reglas van escritas arriba del archivo; con tests (`tests/sheet.test.mjs`)
 - `src/hitos.js` – hitos de un bloque (altura redonda, ajuste, halving, récord entre los recientes)
 - `src/compare.js` – comparador de dos bloques (cifras, mosaicos y diferencias en palabras)
 - `src/card.js` – imagen para compartir (PNG en canvas): mempool, bloque o tx en cuatro medidas

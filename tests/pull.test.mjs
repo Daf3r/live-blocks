@@ -190,12 +190,39 @@ test('ownDrag: sube hasta la franja mirando campos, touch-action:none y cajas qu
   assert.equal(ownDrag(b, root, css), false, 'no mira más arriba de la franja');
   for (const t of ['input', 'textarea', 'select']) assert.equal(ownDrag(node(t, root), root, css), true, t);
   const ce = node('div', root); ce.isContentEditable = true; assert.equal(ownDrag(ce, root, css), true);
+  // el buscador sin el foco (en el teléfono, la lupa de la cabecera) no es aún un campo: tirar desde él vale; con el foco, es suyo
+  const doc = { activeElement: null }, q = node('input', root); q.type = 'search'; q.ownerDocument = doc;
+  assert.equal(ownDrag(q, root, css), false, 'la lupa sin el foco');
+  doc.activeElement = q; assert.equal(ownDrag(q, root, css), true, 'escribiendo');
+  const num = node('input', root); num.type = 'number'; num.ownerDocument = { activeElement: null };
+  assert.equal(ownDrag(num, root, css), true, 'otros campos siguen siendo suyos');
+});
+
+test('la pastilla deja dicho qué decidió cada gesto (para «Copiar diagnóstico»)', async () => {
+  const log = [];
+  let ok = true;
+  const body = node('body'), header = node('header', body), btn = node('button', header), bar = node('div', header);
+  bar.css.touchAction = 'none';
+  globalThis.document = { body, createElement: t => node(t), createElementNS: (ns, t) => node(t) };
+  globalThis.getComputedStyle = e => ({ touchAction: 'auto', overflowY: 'visible', overflowX: 'visible', ...e.css });
+  createPull({ zones: [header], can: () => ok, act: () => new Promise(() => {}), still: () => true, log: d => log.push(d) });
+  const ev = (type, target, pts) => {
+    const touches = pts.map(([x, y], i) => ({ identifier: i + 1, clientX: x, clientY: y }));
+    header.on[type].f({ type, target, currentTarget: header, touches: type === 'touchend' ? [] : touches, changedTouches: touches, cancelable: true, preventDefault() {} });
+  };
+  const pull = (t, to) => { ev('touchstart', t, [[100, 40]]); ev('touchmove', t, [[100, to]]); ev('touchend', t, [[100, to]]); };
+  pull(btn, 40 + SLOP + 20); assert.deepEqual(log, ['back'], 'soltó antes del umbral');
+  pull(bar, 300); assert.deepEqual(log.slice(1), ['own'], 'sobre una regla');
+  ev('touchstart', btn, [[100, 40]]); ev('touchmove', btn, [[100, 5]]); ev('touchend', btn, [[100, 5]]);
+  assert.deepEqual(log.slice(2), ['off'], 'hacia arriba no es un tirón');
+  ok = false; pull(btn, 300); assert.deepEqual(log.slice(3), ['busy'], 'main.js dijo que no (algo abierto)');
+  ok = true; pull(btn, 40 + SLOP + TRIGGER + 20); assert.deepEqual(log.slice(4), ['fire']);
 });
 
 // ---------- el enganche en main.js ----------
 test('main.js: pull.js llega con el primer toque (nunca al abrir ni con la pantalla bloqueada) y solo escucha en la franja de arriba', () => {
   assert.equal((MAIN.match(/import\('\.\/pull\.js'\)/g) || []).length, 1);
-  assert.match(MAIN, /const arm = ev => \{\n\s*if \(kLock\) return;\n\s*removeEventListener\('touchstart', arm, opt\);\n\s*import\('\.\/pull\.js'\)\.then\(m => m\.createPull\(\{ zones, can, busy: pullBusy, live: \(\) => gotData && lastStatus\?\.state === 'ok', retry: \(\) => src\.retryNow\(\), say: note, still: \(\) => reduce\.matches, first: ev \}\),\n\s*\(\) => addEventListener\('touchstart', arm, opt\)\);/);
+  assert.match(MAIN, /const arm = ev => \{\n\s*if \(kLock\) return;\n\s*removeEventListener\('touchstart', arm, opt\);\n\s*import\('\.\/pull\.js'\)\.then\(m => \{ m\.createPull\(\{ zones, can, busy: pullBusy, live: \(\) => gotData && lastStatus\?\.state === 'ok', retry: \(\) => src\.retryNow\(\), say: note, still: \(\) => reduce\.matches, first: ev, log: pgLog\('pull'\) \}\); PG\.mods\.pull = 'ok'; \},\n\s*\(\) => \{ PG\.mods\.pull = 'error'; addEventListener\('touchstart', arm, opt\); \}\);/);
   assert.match(MAIN, /\n  addEventListener\('touchstart', arm, opt\);\n\}/);
   assert.equal((MAIN.match(/location\.reload\(\)/g) || []).length, 4, 'main.js no recarga por el gesto: eso es de reload(), que antes pregunta');
   assert.match(MAIN, /const zones = \[document\.querySelector\('body>header'\), \$\('off'\), \$\('lnk'\), \$\('watch'\), document\.querySelector\('\.legend'\)\]/, 'ni el lienzo ni la cadena de bloques');

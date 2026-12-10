@@ -33,7 +33,7 @@ test('index.html precarga justo lo que main.js importa al abrir: ni falta ni sob
 test('lo que no pinta la pantalla principal no se descarga al abrir', () => {
   const lazy = ['tx.js', 'privacy.js', 'privacy-more.js', 'txtype.js', 'boltzmann.js', 'psbt.js', 'review.js', 'card.js', 'video.js', 'report.js', 'compare.js', 'verify.js', 'pulse.js',
     'besthour.js', 'besthour-view.js', 'journal.js', 'recap.js', 'follow.js', 'addrs.js', 'addr.js', 'addrwatch.js', 'wallets.js', 'walletscan.js', 'xpub.js', 'learn.js', 'learn-text.js',
-    'sound.js', 'avisos.js', 'push.js', 'pushcard.js', 'seal.js', 'alerts.js', 'advisor.js', 'node.js', 'demo.js', 'pull.js', 'touch.js', 'i18n-en.js', 'i18n-pt.js', 'i18n-fr.js'];
+    'sound.js', 'avisos.js', 'push.js', 'pushcard.js', 'seal.js', 'alerts.js', 'advisor.js', 'node.js', 'demo.js', 'pull.js', 'touch.js', 'sheet.js', 'i18n-en.js', 'i18n-pt.js', 'i18n-fr.js'];
   for (const f of lazy) { assert.ok(fs.existsSync(new URL('../src/' + f, import.meta.url)), f + ' existe'); assert.ok(!BOOT.has(f), `${f} no va en el arranque`); }
   // …y sigue pesando poco: 178 kB comprimidos al escribir esto (eran 364 con todo junto)
   const gz = sorted(BOOT).reduce((n, f) => n + zlib.gzipSync(src(f), { level: 9 }).length, 0);
@@ -109,7 +109,7 @@ test('ganchos de depuración: nada se cuelga de window salvo con ?debug=1 o en l
     assert.equal(window.__x, want);
   }
   const hooks = [...MAIN.matchAll(/debugHook\('(__\w+)'/g)].map(x => x[1]);
-  assert.deepEqual(sorted(hooks), ['__alerts', '__card', '__kiosk', '__lang', '__scene', '__spike', '__src', '__touch'], 'los de siempre: los leen las pruebas con navegador (__touch: la cuenta del dedo)');
+  assert.deepEqual(sorted(hooks), ['__alerts', '__card', '__kiosk', '__lang', '__page', '__scene', '__spike', '__src', '__touch'], 'los de siempre: los leen las pruebas con navegador (__touch: la cuenta del dedo; __page: los toques fuera del lienzo)');
 });
 
 // ---------- con la pestaña oculta ----------

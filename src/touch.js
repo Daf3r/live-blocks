@@ -200,14 +200,14 @@ export function createGesture(env) {
   };
 }
 
-// Los dedos de una TouchList que empezaron en `cv`, en px del lienzo. Por índice y no con for…of: la lista de
-// Safari en iPhone no tiene por qué ser iterable (en Chromium y en el WebKit de escritorio sí lo es, así que ahí
-// no se nota). Un punto que no da cifras se descarta.
+// Los dedos de una TouchList que empezaron en `cv` (o en lo que diga `cv` si es una función: el lienzo y los rótulos
+// de encima), en px del lienzo. Por índice y no con for…of: la lista de Safari en iPhone no tiene por qué ser
+// iterable (en Chromium y en el WebKit de escritorio sí lo es, así que ahí no se nota). Un punto sin cifras se descarta.
 export function fingers(list, cv, xy) {
-  const out = [], n = list ? list.length >>> 0 : 0;
+  const out = [], n = list ? list.length >>> 0 : 0, on = typeof cv === 'function' ? cv : e => e === cv;
   for (let i = 0; i < n; i++) {
     const t = list[i] ?? list.item?.(i);
-    if (!t || t.target !== cv) continue;
+    if (!t || !on(t.target)) continue;
     const [x, y] = xy(t);
     if (Number.isFinite(x) && Number.isFinite(y)) out.push({ x, y });
   }
@@ -215,14 +215,17 @@ export function fingers(list, cv, xy) {
 }
 
 // cv: el lienzo · xy(touch) → [x, y] en px del lienzo · moved(): hubo arrastre (el `click` que pudiera llegar no abre nada)
+// over(elemento): ¿un dedo posado ahí cuenta para un pellizco? (los rótulos sobre el lienzo: el pellizco vale en
+// cualquier punto de la escena; sin él, solo el lienzo)
 // first: el touchstart que trajo este archivo (el gesto sigue desde donde empezó) · lo demás, el env de createGesture
 // → { g, handle(ev) → ¿se le quita al navegador? (quien llama hace preventDefault), last: el final del último gesto }
 // Los oyentes no se ponen aquí: los pone main.js al arrancar y llaman a handle.
-export function createTouch({ cv, xy, moved, first = null, now = () => performance.now(), ...env }) {
+export function createTouch({ cv, xy, moved, over = null, first = null, now = () => performance.now(), ...env }) {
   const g = createGesture({ frame: fn => requestAnimationFrame(fn), ...env });
   // la hora del evento (la del toque, no la de cuando se atiende); si el navegador la da en otra escala, la de ahora
   const at = ev => (ev.timeStamp > 0 && ev.timeStamp < 1e11 ? ev.timeStamp : now());
-  const pts = ev => fingers(ev.touches, cv, xy);
+  const on = e => e === cv || !!over?.(e);
+  const pts = ev => fingers(ev.touches, on, xy);
   let last = null;
   function handle(ev) {
     switch (ev.type) {
@@ -240,6 +243,6 @@ export function createTouch({ cv, xy, moved, first = null, now = () => performan
     }
     return false;
   }
-  if (first && first.target === cv) g.start(pts(first), at(first));
+  if (first && on(first.target)) g.start(pts(first), at(first));
   return { g, handle, get last() { return last; } };
 }

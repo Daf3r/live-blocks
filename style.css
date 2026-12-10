@@ -1750,6 +1750,43 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .sgc button{min-height:44px}
   .txv .x{z-index:2}      /* por encima del tirador, que le comía el borde de arriba */
 }
+/* ---------- táctil: una app, no una página ----------
+   La pantalla es fija (nada que desplazar fuera de las hojas), así que con el dedo se porta como una app: la página
+   no rebota (overscroll), no se amplía con dos dedos ni con dos toques (touch-action; Safari también, main.js con
+   gesturestart) y lo que no es texto que leer no se selecciona ni saca el menú de mantener pulsado. Lo que se amplía
+   es lo que tiene detalle, el mosaico (la lupa: pellizco en cualquier punto de la escena, «+ −»). Para leer más
+   grande quedan el «aA» de Safari, el Zoom de iOS (Accesibilidad) y, con ratón, el zoom del navegador, que nada
+   de esto toca. Si la página quedara ampliada igualmente (html.pz: un campo, un navegador que no hace caso), el
+   pellizco vuelve para salir; sin touch.js (html.tkx), también. Solo con el dedo (pointer:coarse): con ratón y teclado todo sigue igual, también el gesto de volver del trackpad. */
+@media (pointer:coarse){
+  html,body{overscroll-behavior:none}
+  html{touch-action:pan-x pan-y;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  html.pz,html.tkx{touch-action:auto}      /* (tkx: sin touch.js, la lupa no va con el dedo: vuelve el pellizco de la página) */
+  /* lo que se toca y no se lee: sin selección, sin lupa de texto ni menú al mantener pulsado */
+  body>header,body>footer,.plabel,.zm,.zc,.rp,.rec,.off,.lnk,.watch,.ptr,.tl-h,.tl-top,.txv-h,.txv-f,.card-h,button,summary,[role=tab],label.sw{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  a:active{opacity:.7}
+  /* iOS amplía la página al entrar en un campo de menos de 16 px (y ya no habría pellizco para salir) */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea,select{font-size:16px}
+  /* rótulos con explicación al pasar el ratón (que el dedo no tiene): no tapan el lienzo, que arrastra y pellizca
+     también por debajo de ellos. El nombre del pool, que sí se pulsa, sigue siendo un botón. */
+  #blk-sub,.press,.thermo{pointer-events:none}#blk-sub .pool{pointer-events:auto}
+  /* las listas de las hojas: su rebote no pasa a la página */
+  dialog,.q-rec{overscroll-behavior:contain}
+  /* la cadena de bloques: de lado con inercia, se asienta en una tarjeta y su rebote no es «atrás» */
+  .chain .row{overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:4px}.chain .blk{scroll-snap-align:start}
+}
+/* el teléfono */
+@media (pointer:coarse) and (max-width:760px){
+  #search input{font-size:16px}      /* (cerrado es una lupa sin texto: así ya mide 16 px cuando se abre al tocarla) */
+  /* Herramientas es una hoja de abajo: su tirador, por donde se ve que se baja (sheet.js); la tx ya lo tiene */
+  .tlp::after{content:"";position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line2);pointer-events:none}
+}
+/* tras un toque, el :hover se queda puesto en iOS hasta tocar otra cosa: lo que se levanta o cambia de forma, solo con ratón */
+@media (hover:none){
+  button.blk:hover{transform:none}button.blk:not(.active):not(.hl):hover{border-color:var(--line2);color:var(--dim)}
+  .txv .btn:hover{transform:none}.tx-sq:hover,button.fam-q:hover{transform:none}
+  #settings:not(.bk):hover,#tools-btn:hover:not([aria-expanded="true"]){color:var(--dim);border-color:var(--line2)}
+}
 @supports (padding:max(0px)){
   body>header{padding-left:max(var(--pad),env(safe-area-inset-left));padding-right:max(var(--pad),env(safe-area-inset-right))}
   body>footer{padding-left:max(var(--pad),env(safe-area-inset-left));padding-right:max(var(--pad),env(safe-area-inset-right));padding-bottom:max(8px,env(safe-area-inset-bottom))}
