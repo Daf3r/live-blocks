@@ -25,6 +25,8 @@ button:not(:disabled):active,summary:active{filter:brightness(.8)}
 kbd{font:600 10px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim);background:var(--panel)}
 :focus-visible{outline:2px solid var(--or);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* solo para lectores de pantalla */
+/* sonda del diagnóstico: sus rellenos son los márgenes seguros (main.js, diagView); vive un instante y no se ve */
+.sa-probe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 .nojs{position:fixed;inset:auto 16px 16px;z-index:20;padding:14px 18px;border:1px solid var(--or);border-radius:10px;background:var(--panel);color:var(--fg);text-align:center}
 #scene:focus-visible{outline-offset:-3px}
 
@@ -257,8 +259,11 @@ main.shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97)}
 /* «− +» de la lupa en pantallas táctiles (main.js, placeZc): arriba a la derecha del mosaico, solo símbolos; quietos un rato, se apagan un poco */
 .zc{position:absolute;z-index:3;display:flex;gap:6px;transition:opacity .4s}
 .zc[hidden],.zc button[hidden]{display:none}
-.zc.idle{opacity:.45}
-.zc button{width:44px;height:44px;padding:0;border:1px solid var(--or);border-radius:10px;background:rgba(5,5,5,.78);color:var(--or3);font:700 22px/1 var(--mono);touch-action:manipulation}
+.zc button{width:44px;height:44px;padding:0;border:1px solid var(--or);border-radius:10px;background:rgba(5,5,5,.78);color:var(--or3);font:700 22px/1 var(--mono);touch-action:manipulation;transition:background-color .4s,border-color .4s}
+/* en reposo (4 s sin usarlos): sin caja ni borde, solo el signo, tenue y con un halo oscuro para leerse sobre cualquier color
+   (una caja medio transparente sobre el mosaico parecía un recuadro suelto); la diana sigue siendo de 44 px */
+.zc.idle{opacity:.55}
+.zc.idle button{background:transparent;border-color:transparent;text-shadow:0 0 2px #000,0 0 5px #000,0 0 9px rgba(0,0,0,.8)}
 .zc button:active{background:var(--or);color:var(--onor)}
 
 
@@ -1643,10 +1648,12 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
 }
 @media (max-width:520px){body:not(.kiosk) .stats #st-mem{display:none}}
 @media (max-width:475px){#st-moscow{display:none}}
-/* Teléfono bajo de pie (iPhone en Safari, SE, 320×568): manda el mosaico. La cabecera, en una sola fila: logo,
-   altura y fee del próximo bloque, lupa y menú (Servidores sigue en el menú, en Ajustes); la cadena, sin título
-   y con tarjetas pequeñas. La escena hace su parte (scene.js, low). */
-@media (max-width:520px) and (max-height:700px) and (orientation:portrait){
+/* Teléfono de pie (cualquier alto: también un iPhone grande con la app instalada, 430×873): manda el mosaico. La
+   cabecera, en una sola fila: logo, altura con su reloj y fee del próximo bloque, lupa y menú. Fuera: el nombre
+   (el logo lo dice), el ⚙ («⚙ Ajustes» está en el menú) y «En ~1 h» (en «¿Cuánto pago?», con «~30 min» y «Sin
+   prisa»). La cadena, sin título y con tarjetas de dos líneas. En una pantalla baja la escena hace además su parte
+   (scene.js, low). */
+@media (max-width:520px) and (orientation:portrait){
   body:not(.kiosk)>header{flex-wrap:nowrap;gap:9px;padding-top:4px;padding-bottom:4px}
   body:not(.kiosk) :is(.name,#settings){display:none}
   body:not(.kiosk) .stats{order:0;flex:1 1 0;display:flex;gap:12px;border:0;padding:0;overflow-x:clip;overflow-y:visible}      /* (visible en vertical: la tilde de «PRÓXIMO») */
@@ -1655,17 +1662,19 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   body:not(.kiosk) .tools{flex:0 0 auto}
   body:not(.kiosk) #search:focus-within{top:4px}
   body:not(.kiosk) .brand:has(#demo-badge:not([hidden])) :is(.logo,.dot){display:none}
-  body:not(.kiosk)>footer .chain{padding-top:2px;padding-bottom:max(5px,env(safe-area-inset-bottom))}
+  /* (la barra de inicio del iPhone se queda con su franja, pero no entera: las tarjetas acaban a 22 px del borde,
+     por encima de la barra, y la franja vacía de 34 px bajo la cadena pasa a ser de 22) */
+  body:not(.kiosk)>footer .chain{padding-top:2px;padding-bottom:max(5px,calc(env(safe-area-inset-bottom,0px) - 12px))}
   body:not(.kiosk) .chain .seg h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   body:not(.kiosk) .chain .row{min-height:0;padding-top:3px;padding-bottom:3px}
   body:not(.kiosk) .chain .blk{padding:4px 9px 4px 4px;gap:8px}
   body:not(.kiosk) .chain .blk canvas{width:32px;height:32px}
   body:not(.kiosk) .chain .blk:not(.tip) .fl{display:none}      /* dos líneas por tarjeta: la altura y hace cuánto (la última, cuánto se llenó) */
 }
-@media (max-width:374px) and (max-height:700px) and (orientation:portrait){      /* 360 px: los rótulos, más apretados */
+@media (max-width:374px) and (orientation:portrait){      /* 360 px: los rótulos, más apretados */
   body:not(.kiosk)>header{gap:7px}body:not(.kiosk) .stats{gap:8px}body:not(.kiosk) .stats dt{letter-spacing:.02em}
 }
-@media (max-width:340px) and (max-height:700px) and (orientation:portrait){      /* 320 px: sin rótulos ni unidad, las dos cifras */
+@media (max-width:340px) and (orientation:portrait){      /* 320 px: sin rótulos ni unidad, las dos cifras */
   body:not(.kiosk) .stats{gap:9px}
   body:not(.kiosk) .stats dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   body:not(.kiosk) .stats #s-fast u{display:none}

@@ -2195,11 +2195,13 @@ function placeZc() {
   if (zc.hidden !== !show) { zc.hidden = !show; if (show) zcWake(); }
   if (!show) return;
   $('zc-out').hidden = !Z;
-  // en la esquina de arriba a la derecha del mosaico: lejos del «1×» (arriba a la izquierda), del minimapa (abajo a la
-  // derecha), de la nota pasajera (abajo, al centro) y de donde suelen posarse los dedos de un pellizco (un dedo que
-  // cae en un botón ya no es del lienzo; en un móvil bajo el mosaico mide ~150 px). Anclados por la derecha, «+» no
-  // se mueve cuando aparece «−» a su izquierda: tocarlo dos veces seguidas acerca dos veces.
-  const x = Math.round(cv.clientWidth - R.x - R.w + 6) + 'px', y = Math.round(R.y + 6) + 'px';
+  // dónde, con la geometría real de la escena (ctlSpot en scene.js): en vertical, justo por debajo de la línea del
+  // corte y de sus etiquetas, a la derecha; nunca sobre «PRÓXIMO BLOQUE ▾», «▴ EN ESPERA», la línea, el «1×» (arriba
+  // a la izquierda, con su sitio guardado aunque aún no esté) ni el minimapa. Un dedo que cae en un botón ya no es del
+  // lienzo: lejos del centro, donde suelen posarse los de un pellizco. Anclados por la derecha, «+» no se mueve cuando
+  // aparece «−» a su izquierda: tocarlo dos veces seguidas acerca dos veces.
+  const p = scene.ctlPlace(R);
+  const x = Math.round(cv.clientWidth - p.x - 94) + 'px', y = p.y + 'px';
   if (zc.style.right !== x) zc.style.right = x;
   if (zc.style.top !== y) zc.style.top = y;
 }
@@ -2648,8 +2650,23 @@ function diagTouch() {
     `Touch: mod=${i.mod}${i.err ? ` err="${i.err}"` : ''} pts=${i.pts} iter=${i.iter == null ? '-' : b(i.iter)} standalone=${b(i.standalone)} vv=${i.vv} inner=${i.inner}@${i.dpr} ta=${i.ta} own=${b(i.own)} proven=${b(i.proven)} ok=${i.ok}`,
     `Touch ev: start=${i.start} move=${i.move} end=${i.end} cancel=${i.cancel} pcancel=${i.pcancel} prevented=${i.prevented} sync=${i.sync == null ? '-' : b(i.sync)} errs=${i.errs} last=${i.last || '-'}${i.last === 'dead' ? `(${i.lastWhy})` : ''} zoom=${i.zoom || '-'} can=${b(i.canPool)}${b(i.canBlock)} first=${i.at || '-'} cover=${i.cover}${i.cover ? `(${i.coverAt})` : ''}`,
     `Page: start=${PG.start} last=${PG.at || '-'}>${PG.dec || '-'} ta=${getComputedStyle(document.documentElement).touchAction} pz=${b(pageZoomed())}/${PG.pz} gs=${PG.gs} mods=${Object.entries(PG.mods).map(([k, v]) => k + ':' + v).join(',') || '-'} sheet=${cnt(PG.sheet)} pull=${cnt(PG.pull)}`,
+    diagView(),
     `Scene: frame=${s(performance.now() - scene.last)} fps=${Math.round(1000 / Math.max(1, scene.lag))} vis=${document.visibilityState} paused=${b(paused)} pool=${scene.pool.size} lastTx=${lastTxAt ? s(Date.now() - lastTxAt) : '-'} conn=${connState} data=${b(gotData)}${stale ? ' stale=1' : ''}`,
   ];
+}
+// La pantalla tal y como la ve la página (para la app instalada en un iPhone con isla, sin inspector): los márgenes
+// seguros (env(safe-area-inset-*), leídos de una sonda invisible que se quita al momento), la ventana, la pantalla,
+// el visualViewport, si es la app instalada y lo que mide la cabecera (su relleno de arriba y su alto), el lienzo y el pie.
+function diagView() {
+  const n = v => Math.round(+v || 0), r = v => +(+v || 0).toFixed(2), vv = window.visualViewport;
+  const p = document.createElement('div'); p.className = 'sa-probe'; document.body.append(p);
+  const cs = getComputedStyle(p), sa = ['Top', 'Right', 'Bottom', 'Left'].map(k => n(parseFloat(cs['padding' + k]))).join(',');
+  p.remove();
+  const hd = document.querySelector('body>header'), ft = document.querySelector('body>footer .chain'), h = e => (e ? n(e.getBoundingClientRect().height) : '-');
+  const nav = 'standalone' in navigator ? (navigator.standalone ? 1 : 0) : '-';
+  return `Viewport: sa=${sa} inner=${innerWidth}×${innerHeight} screen=${screen.width}×${screen.height} vv=${vv ? `${r(vv.width)}×${r(vv.height)}+${r(vv.offsetTop)}@${r(vv.scale)}` : '-'} dpr=${r(devicePixelRatio || 1)}`
+    + ` dm=${matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser'} nav=${nav} hdr=${hd ? n(parseFloat(getComputedStyle(hd).paddingTop)) : '-'}/${h(hd)} legend=${h(document.querySelector('.legend'))}`
+    + ` scene=${n(cv.clientWidth)}×${n(cv.clientHeight)} chain=${h(ft)}/${ft ? n(parseFloat(getComputedStyle(ft).paddingBottom)) : '-'} doc=${n(document.documentElement.getBoundingClientRect().height)}`;
 }
 async function copyDiag() {
   try { await navigator.clipboard.writeText(diagText()); note(T`Diagnóstico copiado ✓`); } catch { note(T`No se pudo copiar el diagnóstico.`); }

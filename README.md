@@ -110,13 +110,17 @@ para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de 
   en el tooltip). El tiempo desde el último bloque corre en la cabecera, junto a la altura, y no se
   repite; un bloque anterior sí dice hace cuánto. Al llegar uno nuevo: destello, vuelo de las txs que estabas viendo
   y sello «✓ SELLADO».
-- **En el móvil** (de pie) manda el mosaico. La cabecera lleva la altura con su reloj y el fee del
-  próximo bloque (y «En ~1 h» si cabe); Entrada, Halving, Sats por $ y el nº de txs del mempool
-  siguen en «Pulso de la red» y «Mempool en el tiempo». El cubo del bloque cede lo justo para que el
-  mosaico suba un salto de escala (va a medios píxeles físicos) y el próximo bloque entero siga
-  cabiendo. Con menos de 700 px de alto (un iPhone en Safari, un SE) la cabecera va en una sola fila
-  (el ⚙ queda en el menú: «⚙ Ajustes»), la cadena pierde el título y la fila «ENTRANDO» no sale:
-  el mempool pasa del 40 % del alto visible. El modo pantalla y `?overlay=1` no cambian.
+- **En el móvil** (de pie) manda el mosaico. La cabecera va en una sola fila, con cualquier alto (también
+  un iPhone grande con la app instalada): logo, la altura con su reloj, el fee del próximo bloque, la lupa
+  y el menú. El ⚙ queda en el menú («⚙ Ajustes») y «En ~1 h», en «¿Cuánto pago?» (con «~30 min» y «Sin
+  prisa»); Entrada, Halving, Sats por $ y el nº de txs del mempool siguen en «Pulso de la red» y «Mempool
+  en el tiempo». La cadena va sin título y con tarjetas de dos líneas, y bajo ella la barra de inicio del
+  iPhone se queda con 22 px en vez de 34. El cubo del bloque cede lo justo para que el mosaico suba un
+  salto de escala (va a medios píxeles físicos) y el próximo bloque entero siga cabiendo, y mide un
+  salto justo del bloque (sin franja vacía debajo). En la app instalada en un iPhone 15 Pro Max (430×873)
+  el mosaico pasa del 28 % al 34 % del alto. Con menos de 700 px de alto (un iPhone en Safari, un SE),
+  además, la fila «ENTRANDO» no sale: el mempool pasa del 40 % del alto visible. El modo pantalla y
+  `?overlay=1` no cambian.
 - **Cadena** (pie): próximos bloques estimados (+3 +2 +1) → ahora → bloques confirmados. Clic en uno
   confirmado para verlo; «⟲» para regresar al último. Con `←` `→` (o ‹ › junto a la altura) pasas de
   bloque en bloque, también más atrás de los que hay en la tira.
@@ -148,11 +152,13 @@ para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de 
   pantalla bloqueada no se graba.
 - **Copiar diagnóstico** (Herramientas → Ajustes): copia al portapapeles un texto para pedir ayuda
   —versión, tipo de servidor (por defecto, público o «propio», sin su dirección), estado y latencias,
-  pantalla, opciones y navegador—, y cuatro líneas para depurar sin cable (`Touch`, `Touch ev`, `Page`,
-  `Scene`: si `touch.js` llegó, cuántos toques y cuáles se quedó la escena, qué hizo el último gesto, qué
+  pantalla, opciones y navegador—, y cinco líneas para depurar sin cable (`Touch`, `Touch ev`, `Page`,
+  `Viewport`, `Scene`: si `touch.js` llegó, cuántos toques y cuáles se quedó la escena, qué hizo el último gesto, qué
   había bajo el primer dedo; fuera del lienzo, dónde fue el último toque y quién se lo quedó —una hoja, el
   tirón de recarga o el navegador—, si la página intentó ampliarse y cuántas veces se cerró o volvió una
-  hoja; y si la escena pinta y le llegan txs). Sin datos personales: ni tu servidor,
+  hoja; los márgenes seguros que da el sistema (`sa=` arriba, derecha, abajo, izquierda), la ventana, la
+  pantalla, el `visualViewport`, si es la app instalada y lo que miden la cabecera, la leyenda, el lienzo y la
+  cadena; y si la escena pinta y le llegan txs). Sin datos personales: ni tu servidor,
   ni las txs que sigues, ni lo que has buscado, ni tus direcciones o carteras. No pide nada.
 - **Modo aprender** (Herramientas → Ver → Aprender; apagado por defecto): un «?» pequeño junto a
   cada rótulo clave (altura, mempool, vB, próximo bloque, halving, cola, bloque, sat/vB, corte,
@@ -390,8 +396,10 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
   (no espera a un gesto «probado»: en iOS el navegador se llevaba el primer arrastre y nunca llegaba a
   probarse); si `touch.js` no llega o falla, o la página está ampliada por el navegador, se queda con los
   del navegador. En pantallas táctiles,
-  «+» y «−» (44 px, arriba a la derecha del mosaico; se apagan un poco sin usarlos) acercan y alejan
-  sin ningún gesto.
+  «+» y «−» (44 px) acercan y alejan sin ningún gesto. Van dentro del mosaico, justo por debajo de la
+  línea del corte, a la derecha: su sitio sale de la geometría real de la escena (`ctlSpot` en `scene.js`),
+  así que nunca pisan «PRÓXIMO BLOQUE ▾», «▴ EN ESPERA», la línea, el «1×» ni el minimapa, ni quedan en el
+  centro, donde caen los dedos de un pellizco. A los 4 s sin usarlos se quedan en un signo tenue, sin caja.
 - **Preferencias** (⚙ Ajustes): **Idioma** (ver abajo), **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
   se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
   **Contraste** alto (texto y bordes más marcados, txs con contorno) y **Cámara** (apagada por defecto:
@@ -679,7 +687,7 @@ Con el dedo, sobre la escena (`src/touch.js`):
 | Deslizar deprisa y en horizontal | empezando en el cubo, sin lupa en él | bloque anterior (hacia la izquierda) o siguiente (hacia la derecha), como `←` `→` |
 | Pellizcar con dos dedos | en cualquier punto de la escena, también sobre sus rótulos (el panel más cercano) | acerca o aleja (1×–12×) alrededor del punto entre los dedos, y lo arrastra con ellos; soltar por debajo de 1,05× vuelve a 1× |
 | Tocar «1×» | la esquina del panel ampliado | quita la lupa |
-| Tocar «+» / «−» | arriba a la derecha del mempool | acerca o aleja (×1,5); «−» solo con lupa |
+| Tocar «+» / «−» | en el mempool, bajo la línea del corte, a la derecha | acerca o aleja (×1,5); «−» solo con lupa |
 | Tirar hacia abajo | la cabecera (también desde la lupa del buscador) | recarga (ver arriba) |
 | Bajar con el dedo | una hoja del teléfono (la tx, Herramientas y sus paneles, el Informe, un diálogo), desde su cabecera o con su lista arriba del todo | la cierra, como en iOS (`src/sheet.js`) |
 

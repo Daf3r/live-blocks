@@ -31,6 +31,26 @@ function makeLayer() { const c = document.createElement('canvas'); return { c, c
 // (ver cut() y M) y, encima, 34 px para las etiquetas del corte y para que asome la cola.
 const bandNeed = (w, s) => (Math.ceil(BLOCK_COLS * BLOCK_COLS * 1.06 / Math.floor(w / s)) + 2 + Math.max(4, Math.round(6 / s)) + Math.max(1, Math.min(8, Math.round(7 / s)))) * s + 34;
 
+// Dónde van los «+ −» del mosaico (px CSS del lienzo): el primer sitio de la lista que cabe dentro de R (lo que
+// ocupan los cuadrados, poolBox) sin pisar la línea del corte ni sus etiquetas (cut: cutRects) ni nada de avoid
+// (el «1×» y el minimapa de la lupa). En vertical, justo por debajo del corte, a la derecha: dentro del próximo
+// bloque, lejos del «1×» (arriba a la izquierda), del minimapa (abajo a la derecha), de la nota pasajera (abajo, al
+// centro) y de donde suelen caer los dedos de un pellizco (el centro). Antes iban arriba del todo de R, y con una
+// cola fina (la del nodo del dueño) eso era encima de «PRÓXIMO BLOQUE ▾». En horizontal, arriba a la derecha.
+// w×h: el par entero (el «−» sale a la izquierda del «+», que no se mueve) → { x, y } de su esquina de arriba a la izquierda
+export function ctlSpot({ R, cut = [], avoid = [], vertical = true, w = 94, h = 44, m = 6 }) {
+  const hit = (a, b, g) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
+  const inR = p => p.x >= R.x - 0.5 && p.y >= R.y - 0.5 && p.x + w <= R.x + R.w + 0.5 && p.y + h <= R.y + R.h + 0.5;
+  const right = R.x + R.w - m - w, left = R.x + m, top = R.y + m, bottom = R.y + R.h - m - h;
+  const below = Math.max(R.y, ...cut.filter(r => r.x < R.x + R.w && r.x + r.w > R.x).map(r => r.y + r.h)) + 8;
+  const list = vertical ? [[right, below], [left, below], [right, bottom], [left, bottom], [right, top]] : [[right, top], [right, bottom], [left, bottom], [left, top]];
+  for (const [x, y] of list) {
+    const p = { x: Math.round(x), y: Math.round(y), w, h };
+    if (inR(p) && !cut.some(r => hit(p, r, 4)) && !avoid.some(r => hit(p, r, 4))) return { x: p.x, y: p.y };
+  }
+  return { x: Math.round(right), y: Math.round(top) };      // (un panel diminuto: donde siempre)
+}
+
 export class Scene {
   constructor(canvas) {
     this.cv = canvas;
@@ -127,7 +147,7 @@ export class Scene {
   // La mayor escala del mosaico (a medios píxeles físicos, hasta 3 px) con la que el próximo bloque entero cabe en h px; 0 = ninguna
   fitCell(w, h) {
     const d2 = 2 * this.dpr;
-    for (let k = Math.floor(3 * d2); k >= d2 / 2; k--) if (bandNeed(w, k / d2) <= h) return k / d2;
+    for (let k = Math.floor(3 * d2); k >= d2 / 2; k--) if (bandNeed(w, k / d2) <= h + 1e-6) return k / d2;      // (con tolerancia: el panel se calcula a la medida justa)
     return 0;
   }
 
@@ -172,8 +192,15 @@ export class Scene {
       // salto: el cubo cede lo justo (nunca por debajo de un quinto del alto) para que el próximo bloque
       // entero quepa un salto más grande, y el mosaico llena su hueco en vez de dejar media franja vacía.
       if (narrow) {
+        // (y sin pasar del ancho con el que su rótulo va al lado: si no, el rótulo sube encima del cubo y le quita al
+        // mempool sus 50 px, con lo que el salto contado aquí ya no cabe; pasaba en 390×844 al ganar alto la cabecera)
+        area = Math.min(area, Math.max(80, w - D - 12 - 150));
         const min = Math.min(area, Math.max(80, avail * 0.2)), s = this.fitCell(w, avail - min);
         if (s) area = Math.max(min, Math.min(area, avail - bandNeed(w, s)));
+        // el bloque va a medios píxeles físicos (bcell, abajo): con un cubo que no cae en un salto, lo que sobra
+        // quedaba como una franja vacía bajo el cubo (hasta 33 px a 3×, 50 a 2×). Se ajusta aquí, y lo que sobra es del mempool
+        const d2 = 2 * this.dpr, q = Math.floor(area / BLOCK_COLS * d2 + 1e-6) / d2 * BLOCK_COLS;
+        if (q * this.dpr >= 2 * BLOCK_COLS - 1e-6) area = q;
       }
       const side = w - area - D - 12 >= 150;
       cell = area / BLOCK_COLS;
@@ -1437,9 +1464,7 @@ export class Scene {
     c.globalAlpha = 1;
     if (Z.quiet) { c.restore(); return; }
     // minimapa: el panel entero en pequeño (su capa en caché) y, enmarcado, lo que se está viendo
-    const Ly = this.layers[Z.which], mw = Math.round(Math.min(92, Math.max(34, R.w * 0.2)) * d), mh = Math.max(Math.round(12 * d), Math.round(mw * R.h / R.w)), pad = Math.round(8 * d);
-    const mwc = mh > R.h * d * 0.45 ? Math.round(mw * (R.h * d * 0.45) / mh) : mw, mhc = Math.min(mh, Math.round(R.h * d * 0.45));
-    const mx = Rt - mwc - pad, my = Bt - mhc - pad;
+    const Ly = this.layers[Z.which], { mx, my, mwc, mhc } = this.miniBox(R, d);
     c.fillStyle = 'rgba(5,5,5,0.86)'; c.fillRect(mx - 2, my - 2, mwc + 4, mhc + 4);
     if (Ly.valid) { c.imageSmoothingEnabled = true; c.drawImage(Ly.c, Math.round(R.x * d) - Ly.ox, Math.round(R.y * d) - Ly.oy, Math.round(R.w * d), Math.round(R.h * d), mx, my, mwc, mhc); }
     c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 1; c.strokeRect(mx - 1.5, my - 1.5, mwc + 3, mhc + 3);
@@ -1453,6 +1478,22 @@ export class Scene {
     c.strokeStyle = '#fff'; c.lineWidth = lw; c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
     c.restore();
   }
+  // El minimapa de la lupa sobre R, abajo a la derecha: en px físicos (lo que pinta drawZoom) y, con su marco, en px CSS
+  miniBox(R, d = this.dpr) {
+    const Rt = Math.ceil((R.x + R.w) * d), Bt = Math.ceil((R.y + R.h) * d);
+    const mw = Math.round(Math.min(92, Math.max(34, R.w * 0.2)) * d), mh = Math.max(Math.round(12 * d), Math.round(mw * R.h / R.w)), pad = Math.round(8 * d);
+    const mwc = mh > R.h * d * 0.45 ? Math.round(mw * (R.h * d * 0.45) / mh) : mw, mhc = Math.min(mh, Math.round(R.h * d * 0.45));
+    return { mx: Rt - mwc - pad, my: Bt - mhc - pad, mwc, mhc };
+  }
+  miniRect(R = this.zoomRect('pool'), d = this.dpr) { const m = this.miniBox(R, d); return { x: (m.mx - 2) / d, y: (m.my - 2) / d, w: (m.mwc + 4) / d, h: (m.mhc + 4) / d }; }
+  // La línea del corte y sus etiquetas tal y como se pintaron la última vez (px CSS del lienzo; [] si no hay corte)
+  cutRects() { return this.fRects || []; }
+  // Los «+ −» del mosaico sobre R (ctlSpot): ni el corte ni sus etiquetas, ni el «1×» (arriba a la izquierda de R:
+  // ~90×50 a R.x+8, R.y+8; su sitio se guarda aunque aún no esté, para que el par no salte al ampliar) ni el minimapa
+  ctlPlace(R = this.zoomRect('pool')) {
+    return ctlSpot({ R, cut: this.cutRects(), avoid: [{ x: R.x, y: R.y, w: 128, h: 62 }, this.miniRect(R)], vertical: this.vertical });
+  }
+
   // Las marcas (señalada, seguida ★, abierta…) se pintan con el código de siempre: a las txs del
   // panel ampliado se les prestan, mientras dura el trazo, sus coordenadas de pantalla.
   marksZoomed(c, now) {
@@ -1594,6 +1635,7 @@ export class Scene {
 
   drawFrontier(c, now) {
     const F = this.frontier;
+    if (!F) this.fRects = null;                    // (en pleno vuelo de un bloque se quedan las de antes: los «+ −» no saltan)
     if (!F || this.flight || this.fEdge == null) return;
     // la frontera se desliza hacia su nueva posición y brilla un momento cuando cambia la plantilla
     const P = this.poolRect, edge = this.fEdge, e = Math.round(edge) + 0.5, gl = this.fGlow;
@@ -1619,9 +1661,12 @@ export class Scene {
     }
     c.font = '600 10px ui-sans-serif, system-ui, sans-serif';
     c.textBaseline = 'middle';
+    // lo que ocupan la línea y sus etiquetas (px CSS del lienzo): main.js aparta de ahí los «+ −» (cutRects)
+    const fr = this.fRects = [F.v ? { x: P.x, y: e - 4, w: P.w, h: 8 } : { x: e - 4, y: P.y - 4, w: 8, h: P.h + 8 }];
     if (!F.v) {           // etiquetas en el margen inferior, a ambos lados de la frontera
       const y = P.y + P.h + 9;
       c.textAlign = 'left'; c.fillStyle = '#f5a84a'; c.fillText(T`PRÓXIMO BLOQUE ▸`, edge + 6, y);
+      fr.push({ x: edge + 6, y: y - 7, w: c.measureText(T`PRÓXIMO BLOQUE ▸`).width, h: 14 });
       if (edge - P.x > 90 && this.stats.out) { c.textAlign = 'right'; c.fillStyle = '#6b7491'; c.fillText(T`◂ EN ESPERA`, edge - 6, y); }
     } else {
       // las dos por encima de la línea, sobre la cola atenuada: ninguna pisa el mosaico del próximo bloque
@@ -1629,6 +1674,7 @@ export class Scene {
         const w = c.measureText(txt).width + 10, x = left ? P.x - 1 : P.x + P.w + 1 - w;
         c.fillStyle = 'rgba(8,10,16,0.85)'; c.fillRect(x, y - 7, w, 14);
         c.textAlign = 'left'; c.fillStyle = fg; c.fillText(txt, x + 5, y);
+        fr.push({ x, y: y - 7, w, h: 14 });
       };
       const up = edge - 11 > P.y;
       if (up || edge + 10 < P.y + P.h) pill(T`PRÓXIMO BLOQUE ▾`, up ? edge - 11 : edge + 10, '#f5a84a', false);
