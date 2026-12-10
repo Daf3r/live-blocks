@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { fmtVsize, fmtSize } from '../src/format.js';
+import { fmtVsize, fmtSize, VERSION, BUILD, VER } from '../src/format.js';
 import { setLang, LANGS } from '../src/i18n.js';
 
 const NB = ' ';                                  // el separador de miles del francés (espacio fino sin salto)
@@ -50,4 +50,12 @@ test('quién llama a fmtVsize: siempre con un tamaño en vB', () => {
   const known = /^(S\.mem\.vsize|w \/ 4|f\.vb|s\.vs|m\.vsize|vsize|mem\.vsize|Math\.min\(p\.blockVSize, 1e6\))$/;
   assert.deepEqual(uses.filter(u => !known.test(u.slice(u.indexOf(': ') + 2))), []);
   assert.ok(uses.length >= 12, `usos encontrados: ${uses.length}`);
+});
+
+test('versión y marca de publicación: lo que enseñan Ajustes → App y el diagnóstico (la marca cambia en cada despliegue)', () => {
+  assert.match(VERSION, /^\d+\.\d+\.\d+$/);
+  assert.match(BUILD, /^20\d\d-[01]\d-[0-3]\d[a-z]?$/, 'fecha de la publicación y, si hay más de una ese día, una letra');
+  assert.equal(VER, `v${VERSION} · ${BUILD}`);
+  const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /\$\('cfg-ver'\)\.textContent = VER;/); assert.match(main, /`live-blocks \$\{VER\}`/);
 });

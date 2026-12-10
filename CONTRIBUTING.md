@@ -24,8 +24,8 @@ python3 -m http.server 8000      # y abre http://localhost:8000/?demo=1 (modo de
 ```
 
 Para depurar, en `localhost`/`127.0.0.1` (o en cualquier sitio con `?debug=1`) la consola tiene `__scene`,
-`__src`, `__alerts`, `__kiosk`, `__lang`, `__spike` y `__card`. En producción, sin ese parámetro, no se cuelga
-nada de `window`.
+`__src`, `__alerts`, `__kiosk`, `__lang`, `__spike`, `__card` y `__touch()` (qué ha pasado con el dedo). En
+producción, sin ese parámetro, no se cuelga nada de `window`.
 
 Para un cambio visual, capturas a seis tamaños (necesita Playwright, que no es dependencia del proyecto):
 
@@ -38,6 +38,8 @@ Míralas una a una: 1920, 1440, 1024, 820, 390 y 320 px. Nada cortado, nada mont
 
 ## Antes de subir
 
+- **Sube `BUILD`** (`src/format.js`, la fecha y una letra) en cada despliegue: es lo que se ve en Ajustes → App y
+  en «Copiar diagnóstico», y así se sabe si un iPhone con la app instalada ya tiene la versión nueva.
 - **Un commit por tema**, con un mensaje en español que diga qué cambia para quien usa la app.
 - Tests en verde y la escena fluida (60 fps) en escritorio y móvil.
 - Probado con teclado y con «reducir movimiento».

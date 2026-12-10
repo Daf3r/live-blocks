@@ -1,7 +1,11 @@
-// Gestos táctiles del lienzo: el mosaico se maneja con el dedo como un mapa. Llega con el primer toque (import()
-// en main.js) o, en un aparato táctil, un momento después de abrir; con ratón o teclado este archivo no se descarga.
-// El lienzo lleva `touch-action:none`: el navegador no empieza ningún gesto suyo ahí (ni desplazar ni ampliar la
-// página) y todo llega aquí, por eventos touch (cada uno trae TODOS los dedos: no hay cuenta que se pueda descuadrar).
+// Gestos táctiles del lienzo: el mosaico se maneja con el dedo como un mapa. En un aparato táctil llega al abrir
+// (import() en main.js; si no, con el primer toque); con ratón o teclado este archivo no se descarga.
+// Los oyentes del lienzo los pone main.js desde el arranque y le pasan aquí cada evento (handle): Safari en iPhone
+// decide al posarse el dedo si ese gesto se le cuenta a la página, según los oyentes que tenga el lienzo en ese
+// momento. Todo llega por eventos touch (cada uno trae TODOS los dedos: no hay cuenta que se pueda descuadrar).
+// El lienzo conserva los gestos del navegador (ampliar la página con dos dedos y moverse por ella) hasta que uno
+// de estos ha funcionado de verdad; desde ahí lleva `touch-action:none` y todo es de aquí (main.js, syncTouch).
+// Un gesto que no es de aquí (fuera de los paneles, con la página ampliada por el navegador) no se le quita.
 //
 // Las reglas, en orden:
 //  · Toque (el dedo no se mueve SLOP px): es del navegador, que manda su `click` → la vista de la tx, al momento.
@@ -19,7 +23,8 @@
 //    debajo de SNAP× vuelve a 1×. Si se levanta uno, el otro sigue arrastrando.
 //
 //  · createGesture(env): la cuenta, sin DOM ni reloj propio (tests/touch.test.mjs).
-//  · createTouch(…): los oyentes del lienzo.
+//  · fingers(lista, cv, xy): los dedos de una TouchList, por índice (no en todos los Safari es iterable).
+//  · createTouch(…): lo que hace cada evento del lienzo (handle).
 export const SLOP = 8;                                   // px antes de que un toque sea un arrastre
 export const Z_DRAG = 2, Z_MAX = 12, SNAP = 1.05;
 export const SWIPE_PX = 56, SWIPE_K = 2.2, SWIPE_MS = 260, SWIPE_OLD = 700;
@@ -36,7 +41,9 @@ const ease = k => 1 - (1 - k) ** 3;
 // Los puntos son { x, y } en px del lienzo; t, en ms.
 export function createGesture(env) {
   let st = 'idle';             // idle · wait (un dedo, aún no se sabe) · hold (¿deslizar entre bloques?) · pan · pinch · dead (hasta que se levanten)
-  let which = null, sw = false, moved = false, pinched = false;
+  // took: el gesto llegó a ser nuestro (hold, pan o pinch). Uno que muere después sigue siéndolo hasta que se levantan
+  // los dedos (que el navegador no empiece nada a medias); uno que nace muerto es del navegador: no se le quita.
+  let which = null, sw = false, moved = false, pinched = false, took = false;
   let p0 = null, t0 = 0, tm = 0, last = null, pd = 0, pc = null, gz = 1, over = { x: 0, y: 0 };
   let anim = null, sched = false, tr = [];
   const mine = () => { const Z = env.zoom(); return Z && Z.which === which ? Z : null; };
@@ -92,7 +99,7 @@ export function createGesture(env) {
   }
   function beginPan(p, t) {
     if (!which) { st = 'dead'; return; }
-    st = 'pan'; moved = true; last = p; tr = [{ t, x: p.x, y: p.y }];
+    st = 'pan'; moved = took = true; last = p; tr = [{ t, x: p.x, y: p.y }];
     const Z = mine(), a = anim?.k === 'zoom' ? anim : null;
     if (!a) anim = null;
     // sin lupa (o saliendo de ella): entra donde está el dedo, y ya lo sigue
@@ -101,8 +108,9 @@ export function createGesture(env) {
   function beginPinch(pts) {
     const a = pts[0], b = pts[1], c = mid(a, b);
     which = env.panel(c.x, c.y) || (st === 'pan' && which) || env.panel(a.x, a.y) || env.panel(b.x, b.y);
-    moved = pinched = true; anim = null;
+    moved = pinched = true;                              // (dos dedos nunca son un toque: su final no abre nada)
     if (!which) { st = 'dead'; return; }
+    took = true; anim = null;
     if (env.zoom()) over = env.pan(0, 0, 0);
     st = 'pinch'; pd = gap(a, b); pc = c; gz = mine()?.z || 1; last = c;
   }
@@ -111,24 +119,25 @@ export function createGesture(env) {
     get state() { return st; },
     get which() { return which; },
     get busy() { return !!anim; },
+    get took() { return took; },
     tick,
     start(pts, t) {
       const n = pts.length;
-      if (n >= 2) { beginPinch(pts); return; }
+      if (n >= 2) { if (st === 'idle') moved = pinched = took = false; beginPinch(pts); return; }      // (los dos a la vez: gesto nuevo)
       if (!n) return;
       const p = pts[0];                                  // un solo dedo: gesto nuevo (si el anterior se quedó sin su final, se olvida)
       if (anim?.k === 'fling') anim = null;              // el dedo para lo que seguía por inercia
       over = env.pan(0, 0, 0);
       which = env.panel(p.x, p.y); sw = !!env.onBlock(p.x, p.y);
-      p0 = last = p; t0 = t; moved = pinched = false;
+      p0 = last = p; t0 = t; moved = pinched = took = false;
       st = which || sw ? 'wait' : 'dead';
     },
     // → ¿el gesto es nuestro? (quien llama se lo quita al navegador)
     move(pts, t) {
       const n = pts.length;
-      if (st === 'idle' || st === 'dead' || !n) return st === 'dead' && moved;
+      if (st === 'idle' || st === 'dead' || !n) return st === 'dead' && took;
       if (n >= 2) {
-        if (st !== 'pinch') { beginPinch(pts); return true; }
+        if (st !== 'pinch') { beginPinch(pts); return took; }
         const a = pts[0], b = pts[1], d = gap(a, b), c = mid(a, b);
         if (mine()) env.pan(c.x - pc.x, c.y - pc.y, 0);
         gz = Math.max(0.85, Math.min(Z_MAX * 1.15, gz * d / pd));
@@ -142,8 +151,8 @@ export function createGesture(env) {
       if (st === 'wait') {
         if (Math.hypot(dx, dy) < SLOP) return false;
         moved = true;
-        if (sw && Math.abs(dx) > SWIPE_K * Math.abs(dy)) { st = 'hold'; tm = t; last = p; return true; }
-        if (!which) { st = 'dead'; return true; }
+        if (sw && Math.abs(dx) > SWIPE_K * Math.abs(dy)) { st = 'hold'; tm = t; last = p; took = true; return true; }
+        if (!which) { st = 'dead'; return false; }       // (un cubo pequeño, y no en horizontal: del navegador)
         beginPan(p, t); return true;
       }
       if (st === 'hold') {
@@ -191,20 +200,46 @@ export function createGesture(env) {
   };
 }
 
+// Los dedos de una TouchList que empezaron en `cv`, en px del lienzo. Por índice y no con for…of: la lista de
+// Safari en iPhone no tiene por qué ser iterable (en Chromium y en el WebKit de escritorio sí lo es, así que ahí
+// no se nota). Un punto que no da cifras se descarta.
+export function fingers(list, cv, xy) {
+  const out = [], n = list ? list.length >>> 0 : 0;
+  for (let i = 0; i < n; i++) {
+    const t = list[i] ?? list.item?.(i);
+    if (!t || t.target !== cv) continue;
+    const [x, y] = xy(t);
+    if (Number.isFinite(x) && Number.isFinite(y)) out.push({ x, y });
+  }
+  return out;
+}
+
 // cv: el lienzo · xy(touch) → [x, y] en px del lienzo · moved(): hubo arrastre (el `click` que pudiera llegar no abre nada)
 // first: el touchstart que trajo este archivo (el gesto sigue desde donde empezó) · lo demás, el env de createGesture
+// → { g, handle(ev) → ¿se le quita al navegador? (quien llama hace preventDefault), last: el final del último gesto }
+// Los oyentes no se ponen aquí: los pone main.js al arrancar y llaman a handle.
 export function createTouch({ cv, xy, moved, first = null, now = () => performance.now(), ...env }) {
   const g = createGesture({ frame: fn => requestAnimationFrame(fn), ...env });
   // la hora del evento (la del toque, no la de cuando se atiende); si el navegador la da en otra escala, la de ahora
   const at = ev => (ev.timeStamp > 0 && ev.timeStamp < 1e11 ? ev.timeStamp : now());
-  const pts = ev => { const out = []; for (const t of ev.touches) if (t.target === cv) { const [x, y] = xy(t); out.push({ x, y }); } return out; };
-  const stop = ev => { if (ev.cancelable) ev.preventDefault(); };
-  const opt = { passive: false };
-  cv.addEventListener('touchstart', ev => { const p = pts(ev); g.start(p, at(ev)); if (p.length > 1) stop(ev); }, opt);
-  cv.addEventListener('touchmove', ev => { if (g.move(pts(ev), at(ev))) stop(ev); }, opt);
-  cv.addEventListener('touchend', ev => { const r = g.end(pts(ev), at(ev)); if (r && r !== 'tap') { moved(); stop(ev); } }, opt);
-  cv.addEventListener('touchcancel', () => g.cancel(), { passive: true });
-  cv.addEventListener('gesturestart', stop, opt);        // Safari sin `touch-action:none` (iOS < 13): que no amplíe la página
+  const pts = ev => fingers(ev.touches, cv, xy);
+  let last = null;
+  function handle(ev) {
+    switch (ev.type) {
+      case 'touchstart': { const p = pts(ev); g.start(p, at(ev)); return p.length > 1 && g.state === 'pinch'; }
+      case 'touchmove': return g.move(pts(ev), at(ev));
+      case 'touchend': {
+        const p = pts(ev), was = g.state, r = g.end(p, at(ev));
+        if (!p.length && was !== 'idle') last = r || (was === 'dead' ? 'dead' : null);      // (el gesto entero, al levantar el último dedo)
+        if (r && r !== 'tap') { moved(); return true; }
+        return false;
+      }
+      case 'touchcancel': if (g.state !== 'idle') last = 'cancel'; g.cancel(); return false;
+      // Safari: el pellizco de la página llega también como gesturestart/change; si el pellizco es nuestro, no amplía
+      case 'gesturestart': case 'gesturechange': return g.state === 'pinch';
+    }
+    return false;
+  }
   if (first && first.target === cv) g.start(pts(first), at(first));
-  return g;
+  return { g, handle, get last() { return last; } };
 }

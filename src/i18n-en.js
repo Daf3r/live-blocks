@@ -2217,6 +2217,9 @@ export default {
   'Suelta para recargar': 'Release to reload',
   'Recargando…': 'Reloading…',
   'Sin conexión: no se pudo recargar': 'Offline: couldn\'t reload',
+  // lupa en pantallas táctiles: «+» y «−» junto al mosaico (solo símbolos; esto es lo que oye un lector de pantalla)
+  'Acercar': 'Zoom in',
+  'Alejar': 'Zoom out',
 };
 export const SAME = [
   '1080×1080 · feed',

@@ -223,6 +223,29 @@ test('con el WebSocket trayendo las txs nuevas, el sondeo REST se espacia a 15 s
   assert.equal(n.to(B).length, 0); assert.equal(src.onBackup, false);
 });
 
+test('un servidor cuyo WebSocket nunca trae `transactions` (un nodo propio): sondeo cada 2 s desde el principio, y sus txs llegan a la escena', async t => {
+  let k = 0;
+  const desc = Object.getOwnPropertyDescriptor(BODY, '/api/mempool/recent');
+  Object.defineProperty(BODY, '/api/mempool/recent', { configurable: true, enumerable: true, get: () => [{ txid: (++k).toString(16).padStart(64, '0'), fee: 300, vsize: 150, value: 1e5 }] });
+  t.after(() => Object.defineProperty(BODY, '/api/mempool/recent', desc));
+  const n = net(), { src, ev } = await live(t, n), got = [];
+  src.on('tx', l => got.push(...l));
+  const say = o => n.socks.at(-1).onmessage?.({ data: JSON.stringify(o) });
+  for (let i = 0; i < 60; i++) { say({ mempoolInfo: { size: 10, bytes: 1000 } }); await run(1000); }
+  const polls = n.to(A, /mempool\/recent/), g = gaps(polls);
+  assert.equal(ev.status.at(-1), 'ok'); assert.equal(src.health().ws, true, 'el WebSocket está vivo (solo que no trae txs)');
+  assert.ok(polls.length >= 29 && g.every(x => x === 2), `un sondeo cada 2 s, nunca a 15 s (${g})`);
+  assert.ok(got.length >= 29, `las txs del sondeo llegan (${got.length})`);
+  // la pestaña se oculta: ni un sondeo; vuelve: en ≤ 2 s se sondea otra vez, y sigue cada 2 s
+  doc.hidden = true; const c0 = n.to(A, /mempool\/recent/).length;
+  await run(20000);
+  assert.equal(n.to(A, /mempool\/recent/).length, c0, 'oculta: nada');
+  doc.hidden = false; const t0 = Date.now();
+  await run(10000);
+  const after = n.to(A, /mempool\/recent/).slice(c0);
+  assert.ok(after.length >= 4 && after[0].t - t0 <= 2000 && gaps(after).every(x => x === 2), `de vuelta, cada 2 s (${after.map(c => (c.t - t0) / 1000)})`);
+});
+
 test('cableado: una franja para «sin conexión», con «Reintentar»; bloqueada reintenta sola cada minuto; sw.js sigue sin caché', () => {
   const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
   const main = read('src/main.js'), html = read('index.html');

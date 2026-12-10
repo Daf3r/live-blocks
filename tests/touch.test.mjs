@@ -298,69 +298,111 @@ test('robustez: la lupa que se quita sola corta el gesto, touchcancel lo cierra 
   g.start([{ x: 300, y: 300 }], 9000); assert.equal(g.state, 'wait'); assert.equal(g.end([], 9050), 'tap');
 });
 
-// ---------- los oyentes ----------
-function canvas() {
-  const on = {};
-  return { on, addEventListener(t, f, o) { on[t] = { f, o }; } };
+// ---------- los eventos ----------
+// Como Safari en iPhone: la lista de dedos se lee por índice (y .item); no tiene por qué ser iterable
+function touchList(arr) {
+  const l = { length: arr.length, item: i => arr[i] ?? null };
+  arr.forEach((t, i) => { l[i] = t; });
+  return l;
 }
-function bound({ first = null } = {}) {
-  const w = world({ still: true }), cv = canvas(), other = {};
+function bound({ first = null, env = {} } = {}) {
+  const w = world({ still: true }), cv = { id: 'scene' }, other = {};
   let moved = 0;
-  const g = createTouch({ ...w.env, cv, xy: t => [t.clientX, t.clientY - 100], moved: () => moved++, first: first && first(cv), now: () => 0 });
+  const T = createTouch({ ...w.env, ...env, cv, xy: t => [t.clientX, t.clientY - 100], moved: () => moved++, first: first && first(cv), now: () => 0 });
   let clock = 1000;
+  // lo que hace el oyente de main.js: handle(ev) → ¿preventDefault?
   const ev = (type, pts, { target = cv, t = (clock += 16) } = {}) => {
-    const touches = pts.map(([x, y, tg = cv]) => ({ target: tg, clientX: x, clientY: y }));
+    const touches = touchList(pts.map(([x, y, tg = cv]) => ({ target: tg, clientX: x, clientY: y })));
     const e = { type, target, touches, timeStamp: t, cancelable: true, prevented: false, preventDefault() { this.prevented = true; } };
-    cv.on[type].f(e); return e;
+    if (T.handle(e) && e.cancelable) e.preventDefault();
+    return e;
   };
-  return { ...w, g, cv, other, ev, get moved() { return moved; }, get z() { return w.z; } };
+  return { ...w, g: T.g, T, cv, other, ev, get moved() { return moved; }, get z() { return w.z; } };
 }
+
+test('fingers: la lista de dedos se lee por índice (en iPhone no tiene por qué ser iterable); solo los del lienzo, y con cifras', () => {
+  const cv = {}, xy = t => [t.clientX, t.clientY];
+  const l = touchList([{ target: cv, clientX: 1, clientY: 2 }, { target: {}, clientX: 3, clientY: 4 }, { target: cv, clientX: NaN, clientY: 5 }, { target: cv, clientX: 6, clientY: 7 }]);
+  assert.equal(typeof l[Symbol.iterator], 'undefined');
+  assert.deepEqual(TOUCH.fingers(l, cv, xy), [{ x: 1, y: 2 }, { x: 6, y: 7 }]);
+  const onlyItem = { length: 1, item: () => ({ target: cv, clientX: 9, clientY: 9 }) };      // (solo .item)
+  assert.deepEqual(TOUCH.fingers(onlyItem, cv, xy), [{ x: 9, y: 9 }]);
+  assert.deepEqual(TOUCH.fingers(null, cv, xy), []); assert.deepEqual(TOUCH.fingers(undefined, cv, xy), []);
+  assert.doesNotMatch(read('src/touch.js'), /for \(const \w+ of ev\.(touches|changedTouches|targetTouches)\)|\[\.\.\.ev\.touches\]/, 'ni for…of ni … sobre una TouchList');
+});
 
 test('oyentes: al navegador solo se le quita lo que es nuestro; un toque conserva su clic y un arrastre no lo deja', () => {
   const b = bound();
-  for (const t of ['touchstart', 'touchmove', 'touchend', 'gesturestart']) assert.equal(b.cv.on[t].o.passive, false, t);
   // toque: nada se toca, el clic llega
   assert.equal(b.ev('touchstart', [[200, 380]]).prevented, false);
   assert.equal(b.ev('touchmove', [[202, 381]]).prevented, false);
-  assert.equal(b.ev('touchend', []).prevented, false); assert.equal(b.moved, 0);
+  assert.equal(b.ev('touchend', []).prevented, false); assert.equal(b.moved, 0); assert.equal(b.T.last, 'tap');
   // arrastre (las coordenadas pasan por xy: y − 100)
   b.ev('touchstart', [[200, 380]], { t: 5000 });
   assert.equal(b.ev('touchmove', [[200, 400]]).prevented, true);
   assert.equal(b.scene.zoom.which, 'pool'); assert.equal(b.z, Z_DRAG);
-  const e = b.ev('touchend', []); assert.equal(e.prevented, true); assert.equal(b.moved, 1);
+  const e = b.ev('touchend', []); assert.equal(e.prevented, true); assert.equal(b.moved, 1); assert.equal(b.T.last, 'drag');
   // dos dedos: desde el touchstart
   assert.equal(b.ev('touchstart', [[150, 380], [250, 380]]).prevented, true);
   b.ev('touchmove', [[100, 380], [300, 380]]); assert.equal(b.z, Z_DRAG * 2);
-  assert.equal(b.ev('touchend', []).prevented, true); assert.equal(b.moved, 2);
+  assert.equal(b.ev('touchend', []).prevented, true); assert.equal(b.moved, 2); assert.equal(b.T.last, 'pinch');
   // un dedo posado fuera del lienzo (la cabecera) no cuenta: con otro en el lienzo, es un arrastre, no un pellizco
   b.scene.setZoom(null);
   b.ev('touchstart', [[60, 30, b.other], [200, 380]]); assert.equal(b.g.state, 'wait');
   b.ev('touchmove', [[60, 90, b.other], [200, 410]]); assert.equal(b.g.state, 'pan'); b.ev('touchend', [[60, 90, b.other]]); assert.equal(b.g.state, 'idle');
-  // touchcancel y el gesto de Safari
-  b.ev('touchstart', [[200, 380]]); b.cv.on.touchcancel.f({}); assert.equal(b.g.state, 'idle');
-  const gs = { cancelable: true, prevented: false, preventDefault() { this.prevented = true; } }; b.cv.on.gesturestart.f(gs); assert.ok(gs.prevented);
+  // touchcancel y el gesto de Safari (gesturestart/change): solo si el pellizco es nuestro
+  b.ev('touchstart', [[200, 380]]); b.T.handle({ type: 'touchcancel' }); assert.equal(b.g.state, 'idle'); assert.equal(b.T.last, 'cancel');
+  assert.equal(b.T.handle({ type: 'gesturestart' }), false, 'sin pellizco nuestro, el de la página sigue');
+  b.ev('touchstart', [[150, 380], [250, 380]]); assert.equal(b.T.handle({ type: 'gesturestart' }), true); assert.equal(b.T.handle({ type: 'gesturechange' }), true);
+  b.ev('touchend', []); b.scene.setZoom(null);
   // una hora de evento en otra escala (Safari antiguo: ms desde 1970) no rompe nada: se usa la de ahora
   b.ev('touchstart', [[200, 380]], { t: 1.7e12 }); assert.equal(b.ev('touchend', [], { t: 1.7e12 + 50 }).prevented, false); assert.equal(b.g.state, 'idle');
 });
 
+test('oyentes: lo que no es de la lupa se queda en el navegador (página ampliada, fuera de los paneles, cubo pequeño)', () => {
+  // la página ampliada con dos dedos (o en modo pantalla): main.js no da panel → ni un dedo ni dos se le quitan
+  const b = bound({ env: { panel: () => null, onBlock: () => false } });
+  assert.equal(b.ev('touchstart', [[200, 380]]).prevented, false); assert.equal(b.g.state, 'dead');
+  for (let i = 1; i <= 6; i++) assert.equal(b.ev('touchmove', [[200 - i * 15, 380 + i * 10]]).prevented, false, 'arrastre: lo mueve el navegador');
+  assert.equal(b.ev('touchend', []).prevented, false); assert.equal(b.T.last, 'dead'); assert.equal(b.scene.zoom, null);
+  assert.equal(b.ev('touchstart', [[150, 380], [250, 380]]).prevented, false, 'pellizco: lo amplía el navegador');
+  assert.equal(b.ev('touchmove', [[100, 380], [300, 380]]).prevented, false); assert.equal(b.T.handle({ type: 'gesturestart' }), false);
+  b.ev('touchend', []); assert.equal(b.scene.zoom, null);
+  // pero un gesto que fue nuestro y se queda sin lupa a medias (llega un bloque) sigue siéndolo hasta soltar
+  const c = bound();
+  c.ev('touchstart', [[200, 380]]); assert.equal(c.ev('touchmove', [[200, 410]]).prevented, true);
+  c.scene.setZoom(null); assert.equal(c.ev('touchmove', [[200, 430]]).prevented, true); assert.equal(c.g.state, 'dead');
+  assert.equal(c.ev('touchend', []).prevented, true);
+});
+
 test('oyentes: el toque que trajo el archivo sigue desde donde empezó (si fue en el lienzo)', () => {
-  let b = bound({ first: cv => ({ target: cv, touches: [{ target: cv, clientX: 200, clientY: 380 }], timeStamp: 900 }) });
+  let b = bound({ first: cv => ({ target: cv, touches: touchList([{ target: cv, clientX: 200, clientY: 380 }]), timeStamp: 900 }) });
   assert.equal(b.g.state, 'wait');
   assert.equal(b.ev('touchmove', [[200, 420]]).prevented, true); assert.equal(b.z, Z_DRAG);
-  b = bound({ first: () => ({ target: {}, touches: [{ target: {}, clientX: 200, clientY: 30 }], timeStamp: 900 }) });
+  b = bound({ first: () => ({ target: {}, touches: touchList([{ target: {}, clientX: 200, clientY: 30 }]), timeStamp: 900 }) });
   assert.equal(b.g.state, 'idle');
 });
 
 // ---------- el enganche ----------
-test('main.js: touch.js llega aparte (primer toque, o al rato en un aparato táctil; nunca bloqueada) y el lienzo se queda con sus gestos', () => {
+test('main.js: los oyentes del lienzo, desde el arranque; touch.js al abrir en un aparato táctil (o con el primer toque); nunca bloqueada', () => {
   assert.equal((MAIN.match(/import\('\.\/touch\.js'\)/g) || []).length, 1);
-  assert.match(MAIN, /const load = once\(\(\) => import\('\.\/touch\.js'\)\.then\(m => \{ m\.createTouch\(\{ \.\.\.env, first \}\); \}\)\);/);
-  assert.match(MAIN, /const arm = ev => \{ if \(kLock\) return; first = ev; removeEventListener\('touchstart', arm, opt\); load\(\)\.catch\(\(\) => addEventListener\('touchstart', arm, opt\)\); \};\n\s*addEventListener\('touchstart', arm, opt\);/, 'con el primer toque (si no llega, se reintenta con el siguiente)');
-  assert.match(MAIN, /if \(navigator\.maxTouchPoints > 0\) setTimeout\(\(\) => \{ if \(!kLock\) load\(\)\.catch\(\(\) => \{\}\); \}, 2500\);/, 'con pantalla táctil no espera al primer toque; sin ella (o bloqueada), nunca');
+  assert.match(MAIN, /try \{ const m = await import\('\.\/touch\.js'\); tmod = m\.createTouch\(\{ \.\.\.env, first: tFirst \}\); TD\.mod = 'ok'; \}/);
+  assert.match(MAIN, /catch \(e\) \{ TD\.mod = 'error'; tErr\(e\); throw e; \}/, 'si no llega, queda dicho (y el siguiente toque lo vuelve a pedir)');
+  // Safari en iPhone decide al posarse el dedo según los oyentes que haya entonces: se ponen al arrancar, no al llegar el archivo
+  assert.match(MAIN, /for \(const k of \['touchstart', 'touchmove', 'touchend'\]\) cv\.addEventListener\(k, onTouch, \{ passive: false \}\);/);
+  assert.match(MAIN, /cv\.addEventListener\('touchcancel', onTouch, \{ passive: true \}\);/);
+  assert.doesNotMatch(read('src/touch.js'), /addEventListener/, 'touch.js no pone oyentes');
+  assert.match(MAIN, /if \(!kLock && \(navigator\.maxTouchPoints > 0 \|\| 'ontouchstart' in window\)\) setTimeout\(\(\) => \{ if \(!kLock\) load\(\)\.catch\(\(\) => \{\}\); \}, 0\);/, 'con pantalla táctil, al abrir');
+  assert.match(MAIN, /if \(k === 'touchstart' && !kLock\) \{ tFirst = ev; load\(\)\.catch\(\(\) => \{\}\); \}/, 'si aún no ha llegado: el toque que lo pide sigue desde donde empezó');
+  // un error en un gesto no lo deja a medias: el resto es del navegador, y el lienzo le devuelve sus gestos
+  assert.match(MAIN, /try \{ take = tmod\.handle\(ev\); \} catch \(e\) \{ tBroken = true; tProven = false; tErr\(e\); syncTouch\(\); return; \}/);
+  assert.match(MAIN, /if \(take && ev\.cancelable\) \{ ev\.preventDefault\(\); TD\.prevented\+\+; \}/);
+  // el lienzo solo se queda con los gestos cuando uno suyo ha funcionado, y no con la página ampliada ni en modo pantalla
+  assert.match(MAIN, /const own = tProven && !!tmod && !tBroken && !kLock && !kiosk && !pageZoomed\(\) && \(scene\.canZoom\('pool'\) \|\| scene\.canZoom\('block'\)\);/);
+  assert.match(MAIN, /set: \(w, z, ax, ay\) => \{ zoomSet\(w, z, ax, ay\); if \(scene\.zoom && !scene\.zoom\.quiet\) \{ tProven = true; TD\.ok\+\+; \} \},/);
+  assert.match(MAIN, /if \(pageZoomed\(\)\) \{ TD\.why = 'page-zoom'; return null; \}/);
   assert.match(MAIN, /\$\('zm-1'\)\.onclick = \(\) => \{ scene\.setZoom\(null\); if \(kbd \|\| !finger\) cv\.focus\(\{ preventScroll: true \}\); \};/, 'con ratón o teclado el foco vuelve al lienzo, como siempre');
   assert.ok(!read('index.html').includes('touch.js'), 'ni precargado');
-  // el lienzo ya no lleva oyentes touch propios en main.js (un gesto, un dueño)
-  assert.doesNotMatch(MAIN, /cv\.addEventListener\('touch/);
   assert.doesNotMatch(MAIN, /zTouch/);
   // un toque abre su tx al momento, como siempre (sin esperas ni doble toque); el final de un arrastre no abre nada
   assert.match(MAIN, /cv\.addEventListener\('click', ev => \{\n\s*if \(zMoved\) \{ zMoved = false; return; \}[^\n]*\n\s*const e = entAt\(ev, ev\.pointerType === 'mouse' \? 0 : 12\);\n\s*if \(e\) openTx\(e\); else unpin\(\);\n\}\);/);
@@ -368,13 +410,25 @@ test('main.js: touch.js llega aparte (primer toque, o al rato en un aparato tác
   assert.doesNotMatch(MAIN, /tapWait|tapOff|tapT\b|touchUi|dblclick/);
   assert.doesNotMatch(read('src/touch.js'), /tapWait|dtap|DTAP|Z_TAP|env\.hold/);
   // bloqueada o en modo pantalla no hay lupa con el dedo; el teclado y el ratón siguen por zoomBy
-  assert.match(MAIN, /panel: \(x, y\) => \{ if \(kLock \|\| kiosk\) return null;/);
+  assert.match(MAIN, /panel: \(x, y\) => \{\n\s*if \(kLock \|\| kiosk\) \{ TD\.why = 'kiosk'; return null; \}/);
   assert.match(MAIN, /function zoomSet\(which, z, ax, ay\) \{[^\n]*\n\s*if \(kLock \|\| kiosk\) return;\n\s*cineStop\(\);/);
   assert.match(MAIN, /zoomBy\(ev\.key === '-' \? 1 \/ 1\.5 : 1\.5,/, '+ y − como siempre');
   const css = read('style.css');
-  assert.match(css, /#scene\{[^}]*touch-action:manipulation;touch-action:none;[^}]*-webkit-touch-callout:none/, 'el navegador no empieza gestos suyos en el lienzo');
+  assert.match(css, /#scene\{[^}]*touch-action:manipulation;[^}]*-webkit-touch-callout:none/, 'de entrada, los gestos del navegador (ampliar la página y moverse por ella)');
+  assert.doesNotMatch(css, /#scene\{[^}]*touch-action:none/);
+  assert.match(css, /#scene\.tk\{touch-action:none\}/, '…y los suyos, cuando se ha visto que funcionan');
   assert.match(css, /\.zm\.tch button,\.zm\.tch\.sm button\{min-width:44px;min-height:44px/, 'con el dedo, «1×» mide 44 px');
+  // «+ −» a la vista en táctil, de 44 px, sin texto (solo para el lector de pantalla)
+  assert.match(read('index.html'), /<div id="zc" class="zc" hidden role="group" aria-label="Lupa"><button id="zc-out" type="button" aria-label="Alejar" hidden>−<\/button><button id="zc-in" type="button" aria-label="Acercar">\+<\/button><\/div>/);
+  assert.match(css, /\.zc button\{width:44px;height:44px;/);
+  assert.match(MAIN, /\$\('zc-in'\)\.onclick = \(\) => \{ zoomBy\(1\.5, 'pool'\); zcWake\(\); \};/);
+  assert.match(MAIN, /if \(zc\.style\.right !== x\) zc\.style\.right = x;/, 'anclados por la derecha: «+» no se mueve al aparecer «−»');
+  // el diagnóstico lleva lo del dedo y si la escena está viva (sin identificadores)
+  assert.match(MAIN, /\.\.\.diagTouch\(\),/);
+  for (const k of ['Touch: mod=', 'Touch ev: start=', 'Scene: frame=']) assert.ok(MAIN.includes('`' + k), k);
+  for (const k of [' iter=', ' standalone=', ' ta=', ' prevented=', ' errs=', ' last=', ' cover=', ' vis=', ' paused=', ' lastTx=']) assert.ok(MAIN.includes(k + '${'), k);
 });
+
 
 test('scene.js: el borde blando solo existe si se pide; la rueda, el teclado y el ratón siguen topando en seco', () => {
   const s = Object.create(Scene.prototype);
@@ -390,4 +444,23 @@ test('scene.js: el borde blando solo existe si se pide; la rueda, el teclado y e
   s.panZoom(-5000, -5000, 20); assert.deepEqual(s.zoomOver(), { x: -20, y: -20 });
   s.setZoom('pool', 2.5); assert.deepEqual(s.zoomOver(), { x: 0, y: 0 }, 'cualquier otro cambio de la lupa la deja dentro');
   s.setZoom(null); assert.deepEqual(s.zoomOver(), { x: 0, y: 0 });
+});
+
+test('scene.js: con un mempool casi vacío en un móvil (vertical), la caja de la lupa mide como poco 140 px y se puede ampliar', () => {
+  const box = (vertical, P, ys) => { const s = Object.create(Scene.prototype);
+    Object.assign(s, { zoom: null, vertical, poolRect: P, pbox: null, blockRect: CUBE, poolArr: ys.map(q => ({ where: 'pool', vis: true, dead: false, a: 1, x: q, y: q, s: 10 })) });
+    return [s.poolBox(), s.canZoom('pool')]; };
+  const V = { x: 18, y: 120, w: 354, h: 300 };
+  // dos filas de cuadrados abajo del todo: antes, una caja de ~30 px (sin lupa con el dedo)
+  let [R, can] = box(true, V, [400, 410]);
+  assert.deepEqual(R, { x: 18, y: 280, w: 354, h: 140 }); assert.equal(can, true);
+  // lleno: la caja va de los cuadrados más altos al borde, como siempre
+  [R, can] = box(true, V, [160, 300, 410]);
+  assert.deepEqual(R, { x: 18, y: 151, w: 354, h: 269 }); assert.equal(can, true);
+  // un panel de menos de 140 px: el panel entero (y si no llega a 96 px, sin lupa)
+  [R, can] = box(true, { x: 18, y: 120, w: 354, h: 90 }, [200]);
+  assert.deepEqual(R, { x: 18, y: 120, w: 354, h: 90 }); assert.equal(can, false);
+  // en horizontal, lo de antes
+  [R] = box(false, { x: 0, y: 0, w: 800, h: 300 }, [760]);
+  assert.deepEqual(R, { x: 660, y: 0, w: 140, h: 300 });
 });

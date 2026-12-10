@@ -2226,6 +2226,9 @@ export default {
   'Suelta para recargar': 'Relâche pour recharger',
   'Recargando…': 'Rechargement…',
   'Sin conexión: no se pudo recargar': 'Hors ligne : rechargement impossible',
+  // loupe sur écran tactile : «+» et «−» à côté de la mosaïque
+  'Acercar': 'Zoom avant',
+  'Alejar': 'Zoom arrière',
 };
 export const SAME = [
   '1080×1080 · feed',

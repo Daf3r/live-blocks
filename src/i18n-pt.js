@@ -2035,6 +2035,9 @@ export default {
   'Suelta para recargar': 'Solte para recarregar',
   'Recargando…': 'Recarregando…',
   'Sin conexión: no se pudo recargar': 'Sem conexão: não deu para recarregar',
+  // lupa em telas de toque: «+» e «−» ao lado do mosaico
+  'Acercar': 'Aproximar',
+  'Alejar': 'Afastar',
 };
 export const SAME = [
   'Buscando… {}/{}',

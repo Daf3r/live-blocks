@@ -148,8 +148,10 @@ para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de 
   pantalla bloqueada no se graba.
 - **Copiar diagnóstico** (Herramientas → Ajustes): copia al portapapeles un texto para pedir ayuda
   —versión, tipo de servidor (por defecto, público o «propio», sin su dirección), estado y latencias,
-  pantalla, opciones y navegador—. Sin datos personales: ni tu servidor, ni las txs que sigues, ni
-  lo que has buscado, ni tus direcciones o carteras. No pide nada.
+  pantalla, opciones y navegador—, y tres líneas para depurar sin cable (`Touch`, `Touch ev`, `Scene`:
+  si `touch.js` llegó, cuántos toques y cuáles se quedó la escena, qué hizo el último gesto, qué había
+  bajo el primer dedo, y si la escena pinta y le llegan txs). Sin datos personales: ni tu servidor,
+  ni las txs que sigues, ni lo que has buscado, ni tus direcciones o carteras. No pide nada.
 - **Modo aprender** (Herramientas → Ver → Aprender; apagado por defecto): un «?» pequeño junto a
   cada rótulo clave (altura, mempool, vB, próximo bloque, halving, cola, bloque, sat/vB, corte,
   próximos y confirmados). Al tocarlo o enfocarlo sale una frase de 14 palabras como mucho, y un
@@ -381,9 +383,12 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
   (el punto entre los dedos se queda quieto) y, soltando casi sin aumento, vuelve a 1×. Un toque sigue
   abriendo la tx al momento: no hay doble toque, para que ese toque no tenga que esperar a nada.
   Mientras hay lupa el «1×» mide 44 px, y la primera vez late dos veces para que se vea por dónde se sale. Con «reducir movimiento» no
-  hay inercia ni animaciones: todo cambia de golpe. El lienzo no deja que el navegador desplace o
-  amplíe la página desde él (`touch-action:none`); en el resto de la página el zoom de dos dedos del
-  navegador sigue ahí.
+  hay inercia ni animaciones: todo cambia de golpe. El lienzo empieza con los gestos del navegador
+  (`touch-action:manipulation`: ampliar la página con dos dedos y moverse por ella) y pasa a los suyos
+  (`touch-action:none`) en cuanto uno de ellos ha funcionado de verdad; si `touch.js` no llega o falla,
+  o la página está ampliada por el navegador, se queda con los del navegador. En pantallas táctiles,
+  «+» y «−» (44 px, arriba a la derecha del mosaico; se apagan un poco sin usarlos) acercan y alejan
+  sin ningún gesto.
 - **Preferencias** (⚙ Ajustes): **Idioma** (ver abajo), **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
   se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
   **Contraste** alto (texto y bordes más marcados, txs con contorno) y **Cámara** (apagada por defecto:
@@ -667,10 +672,11 @@ Con el dedo, sobre la escena (`src/touch.js`):
 | Gesto | Dónde | Qué hace |
 |---|---|---|
 | Tocar | una tx | abre su vista al momento (no hay doble toque: nada que esperar) |
-| Arrastrar con un dedo | mempool o cubo | sin lupa, entra a 2× donde está el dedo; con ella, mueve lo que se ve. Al soltar sigue por inercia y el borde cede y vuelve |
+| Arrastrar con un dedo | mempool o cubo (fuera de ellos, el más cercano) | sin lupa, entra a 2× donde está el dedo; con ella, mueve lo que se ve. Al soltar sigue por inercia y el borde cede y vuelve |
 | Deslizar deprisa y en horizontal | empezando en el cubo, sin lupa en él | bloque anterior (hacia la izquierda) o siguiente (hacia la derecha), como `←` `→` |
 | Pellizcar con dos dedos | mempool o cubo | acerca o aleja (1×–12×) alrededor del punto entre los dedos, y lo arrastra con ellos; soltar por debajo de 1,05× vuelve a 1× |
 | Tocar «1×» | la esquina del panel ampliado | quita la lupa |
+| Tocar «+» / «−» | arriba a la derecha del mempool | acerca o aleja (×1,5); «−» solo con lupa |
 | Tirar hacia abajo | la cabecera | recarga (ver arriba) |
 
 Deslizar o arrastrar sobre el cubo: es **deslizar** (cambia de bloque) si el dedo va casi en horizontal

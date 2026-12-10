@@ -16,7 +16,7 @@ import { syncSwLang, forgetSwLang } from './swlang.js';
 import { createStore, wipeBrowser } from './store.js';
 import { DEFAULT_API, PUBLIC_API, hostOf, serverInfo } from './servers.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
-import { VERSION, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
+import { VERSION, VER, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
 import { T, N, tr, getLang, setLang, autoLang, onLang } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -489,7 +489,7 @@ function openServers() {
 $('settings').onclick = () => openCfg();                // ⚙ abre Ajustes; «Servidor» es su primera fila
 cfgUrl.addEventListener('input', () => { cfgBad(false); cfgSync(); });
 cfgBk.addEventListener('change', () => { bkTouched = true; });
-$('cfg-ver').textContent = 'v' + VERSION;
+$('cfg-ver').textContent = VER;
 // Borrar mis datos locales (Ajustes → Datos): todo lo que esta página guarda en este navegador (claves lb.*, la base
 // IndexedDB «lb», sw.js y cualquier caché). Lo primero, congelar store: desde ese clic nada vuelve a
 // escribir (ni lb.last al irse, ni un sondeo de «Siguiendo» o «Direcciones» durante la espera). Si
@@ -765,7 +765,8 @@ src.on('slow', () => note(T`${subject()} va lento. Puedes activar el respaldo en
 setInterval(() => { if (src.returnReady && !holding && !scene.flight && !document.hidden) src.restore(); }, 1000);
 
 // ---------- datos en vivo ----------
-src.on('tx', txs => { if (paused) { if (pauseTx.length < 6000) pauseTx.push(...txs); } else txs.forEach(t => scene.addTx(t)); });
+let lastTxAt = 0;                                          // cuándo llegó la última tanda de txs (el diagnóstico: ¿la escena está viva?)
+src.on('tx', txs => { if (txs.length) lastTxAt = Date.now(); if (paused) { if (pauseTx.length < 6000) pauseTx.push(...txs); } else txs.forEach(t => scene.addTx(t)); });
 src.on('projection', p => { if (holding || paused) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
 let mem = null, hist = null, histAt = 0, histAsk = performance.now() - 22000, qhSig = '';   // hist: la cola por tramos de fee (si el servidor la da)
 src.on('mempool', m => { if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; trend?.sample(m, inflow); $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
@@ -998,7 +999,7 @@ function cfgView() {
     sec('dat', T`Datos`, !demo && bk, el('div', 'fw-acts', null, wipeB), wipeR, store.unsaved > 0 && saveKo()),
     addrs && sec('xp', T`Carteras`, addrs.flagView()),
     sec('app', T`App`, el('div', 'fw-acts', null, act(T`Cómo leerlo`, () => showGuide(true)), act(T`Recargar la app`, () => location.reload()),
-      act(T`Copiar diagnóstico`, copyDiag, T`Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda`), way === 'prompt' && inst), way === 'ios' && inst, el('p', 'pf-n', 'v' + VERSION)),
+      act(T`Copiar diagnóstico`, copyDiag, T`Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda`), way === 'prompt' && inst), way === 'ios' && inst, el('p', 'pf-n', VER)),
   ].filter(Boolean));
   // a una sección: arriba del panel y con el foco en su primer mando
   const go = id => requestAnimationFrame(() => { const s = secs[id]; if (!s?.isConnected) return; s.scrollIntoView({ block: 'start' }); (s.querySelector('button:not(:disabled)') || s).focus({ preventScroll: true }); });
@@ -1893,6 +1894,7 @@ function everySecond() {
   markLabel();
   if (band || pickK) renderBand();
   colorTick();
+  placeZc(); syncTouch();                          // el mosaico crece y mengua: «+ −» y los gestos del lienzo, con él
 }
 setInterval(everySecond, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) everySecond(); });
@@ -2182,7 +2184,31 @@ function openTx(e) { if (kLock) return; kbEnt = kbd ? e : null; unpin(); if (!e.
 // Con el dedo (arrastrar, pellizcar, inercia) lo lleva touch.js, que llega aparte: sus reglas, allí.
 const zm = $('zm'), cvXY = p => { const r = cv.getBoundingClientRect(), z = pageZoom; return [(p.clientX - r.left) / z, (p.clientY - r.top) / z]; };
 let zPanel = 'pool', zDrag = null, zMoved = false, finger = false;      // último panel bajo el puntero · arrastre con ratón · ¿hubo arrastre? (ese clic no abre nada) · ¿lo último fue un dedo?
+// «+» y «−» a la vista junto al mosaico, en pantallas táctiles: la lupa sin gesto que aprender (y aunque los gestos
+// no llegaran). Solo para el mempool; con el cubo ampliado manda su «1×». Se apagan un poco cuando no se usan.
+const zc = $('zc'), coarse = matchMedia('(pointer:coarse)');
+let zcT = 0;
+function zcWake() { zc.classList.remove('idle'); clearTimeout(zcT); zcT = setTimeout(() => zc.classList.add('idle'), 4000); }
+function placeZc() {
+  const Z = scene.zoom, R = scene.zoomRect('pool');
+  const show = (coarse.matches || navigator.maxTouchPoints > 0) && !kiosk && !kLock && !!R && scene.canZoom('pool') && !(Z && (Z.quiet || Z.which !== 'pool'));
+  if (zc.hidden !== !show) { zc.hidden = !show; if (show) zcWake(); }
+  if (!show) return;
+  $('zc-out').hidden = !Z;
+  // en la esquina de arriba a la derecha del mosaico: lejos del «1×» (arriba a la izquierda), del minimapa (abajo a la
+  // derecha), de la nota pasajera (abajo, al centro) y de donde suelen posarse los dedos de un pellizco (un dedo que
+  // cae en un botón ya no es del lienzo; en un móvil bajo el mosaico mide ~150 px). Anclados por la derecha, «+» no
+  // se mueve cuando aparece «−» a su izquierda: tocarlo dos veces seguidas acerca dos veces.
+  const x = Math.round(cv.clientWidth - R.x - R.w + 6) + 'px', y = Math.round(R.y + 6) + 'px';
+  if (zc.style.right !== x) zc.style.right = x;
+  if (zc.style.top !== y) zc.style.top = y;
+}
+$('zc-in').onclick = () => { zoomBy(1.5, 'pool'); zcWake(); };
+$('zc-out').onclick = () => { zoomBy(1 / 1.5, 'pool'); zcWake(); };
+cv.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'mouse' && !zc.hidden) zcWake(); }, { passive: true });
+addEventListener('resize', () => requestAnimationFrame(() => placeZc()));      // (al girar: con la escena ya recolocada)
 scene.onZoom = Z => {
+  placeZc();
   zm.hidden = !Z || !!Z.quiet; cv.classList.toggle('zoomed', !!Z && !Z.quiet);
   if (!Z) { cv.style.cursor = ''; zm.classList.remove('tch', 'pulse'); return; }
   if (Z.quiet) return;                              // la cámara: sin controles
@@ -2246,29 +2272,103 @@ cv.addEventListener('click', ev => {
 document.addEventListener('pointerdown', ev => { if (pinned && ev.target !== cv) unpin(); });
 // Táctil (touch.js): arrastrar mueve el mosaico (entra en la lupa si no estaba), pellizcar la pone y la quita, y
 // deslizar deprisa y en horizontal sobre el cubo pasa al bloque anterior o al siguiente (como ← →). Un toque
-// sigue siendo el `click` de siempre: abre la tx al momento. El archivo llega con el primer toque en cualquier sitio (ese gesto sigue desde donde empezó) o, si
-// el aparato tiene pantalla táctil, un momento después de abrir: con ratón o teclado no se descarga nunca.
+// sigue siendo el `click` de siempre: abre la tx al momento.
+// Los oyentes del lienzo se ponen aquí, al arrancar, y no cuando llega touch.js: Safari en iPhone decide al posarse
+// el dedo si ese gesto se le cuenta a la página y si se le puede quitar al navegador, según los oyentes que el
+// lienzo tenga EN ESE MOMENTO (uno puesto a medio gesto no cuenta). touch.js (lo que hace cada evento) se pide al
+// arrancar en un aparato táctil y, si no, con el primer toque en cualquier sitio; con ratón o teclado, nunca.
+// El lienzo empieza con los gestos del navegador (`touch-action:manipulation`: ampliar la página con dos dedos y
+// moverse por ella, como siempre) y pasa a los suyos (`.tk` → `touch-action:none`) cuando uno de sus gestos ha
+// funcionado de verdad (ha puesto o movido la lupa, o ha pasado de bloque). Si el archivo no llega o falla, si la
+// página está ampliada por el navegador o si no hay panel que ampliar, vuelve a los del navegador. Lo que pasa
+// queda en el diagnóstico (Ajustes → App → «Copiar diagnóstico», líneas Touch y Scene) y, con ?debug=1, en window.__touch().
+// TD: la cuenta de esta visita, sin identificadores (solo números, estados y el tipo de elemento tocado).
+const TD = { mod: 'no', err: '', errs: 0, start: 0, move: 0, end: 0, cancel: 0, pcancel: 0, prevented: 0, sync: null, last: '', why: '', lastWhy: '', at: '', cover: 0, coverAt: '', ok: 0 };
+const pageZoomed = () => (window.visualViewport?.scale || 1) > 1.01;      // ampliada con dos dedos por el navegador: sus gestos mandan
+const tDesc = n => (n instanceof Element ? n.tagName.toLowerCase() + (n.id ? '#' + n.id : typeof n.className === 'string' && n.className.trim() ? '.' + n.className.trim().split(/\s+/)[0] : '') : n === document ? 'document' : n === window ? 'window' : '?');
+let tmod = null, tFirst = null, tBroken = false, tProven = false, pulsed = false;
 {
   const near = (R, x, y, m) => !!R && x >= R.x - m && x <= R.x + R.w + m && y >= R.y - m && y <= R.y + R.h + m;
   const env = {
-    cv, xy: cvXY, step: stepBlock, set: zoomSet, still: () => reduce.matches,
-    // el panel ampliable bajo el dedo (con 16 px de margen: un dedo no apunta como un ratón)
-    panel: (x, y) => { if (kLock || kiosk) return null; const w = scene.panelAt(x, y) || ['block', 'pool'].find(w => near(scene.zoomRect(w), x, y, 16)); return w && scene.canZoom(w) ? w : null; },
-    onBlock: (x, y) => !kLock && scene.zoom?.which !== 'block' && near(scene.blockRect, x, y, 8),
+    cv, xy: cvXY, still: () => reduce.matches,
+    step: d => { tProven = true; TD.ok++; stepBlock(d); },
+    set: (w, z, ax, ay) => { zoomSet(w, z, ax, ay); if (scene.zoom && !scene.zoom.quiet) { tProven = true; TD.ok++; } },
+    // el panel ampliable bajo el dedo o, fuera de ellos, el más cercano: en el lienzo no hay rincones muertos
+    panel: (x, y) => {
+      if (kLock || kiosk) { TD.why = 'kiosk'; return null; }
+      if (pageZoomed()) { TD.why = 'page-zoom'; return null; }
+      const hit = scene.panelAt(x, y);
+      if (hit) { if (scene.canZoom(hit)) return hit; TD.why = 'small'; return null; }
+      let best = null, bd = Infinity;
+      for (const w of ['block', 'pool']) {
+        const R = scene.zoomRect(w); if (!R || !scene.canZoom(w)) continue;
+        const d = Math.hypot(Math.max(R.x - x, 0, x - R.x - R.w), Math.max(R.y - y, 0, y - R.y - R.h));
+        if (d < bd) { bd = d; best = w; }
+      }
+      if (!best) TD.why = 'small';
+      return best;
+    },
+    onBlock: (x, y) => !kLock && !pageZoomed() && scene.zoom?.which !== 'block' && near(scene.blockRect, x, y, 8),
     zoom: () => (scene.zoom && !scene.zoom.quiet ? scene.zoom : null),
     pan: (dx, dy, soft) => { if (scene.zoom && !scene.zoom.quiet) scene.panZoom(dx, dy, soft); return scene.zoomOver(); },
     moved: () => { zMoved = true; },
     entered: () => { zm.classList.add('tch'); if (!pulsed) { pulsed = true; zm.classList.add('pulse'); } },      // el «1×», a tamaño de dedo; la primera vez, late
   };
-  let pulsed = false;
+  const tErr = e => { TD.errs++; TD.err = String(e?.message || e).split(location.origin).join('').replace(/[\u0000-\u001f"]/g, ' ').slice(0, 120); };
+  const load = once(async () => {
+    try { const m = await import('./touch.js'); tmod = m.createTouch({ ...env, first: tFirst }); TD.mod = 'ok'; }
+    catch (e) { TD.mod = 'error'; tErr(e); throw e; }      // (once: el siguiente toque lo vuelve a pedir)
+  });
+  // un gesto que acaba: lo que fue, y si el lienzo ya puede quedarse con los gestos
+  const done = () => { const r = tmod?.last; if (r) { TD.last = r; if (r === 'dead') TD.lastWhy = TD.why || 'outside'; } syncTouch(); };
+  function onTouch(ev) {
+    const k = ev.type;
+    if (k === 'touchstart') { TD.start++; TD.why = ''; tBroken = false; if (TD.sync == null) TD.sync = !!ev.cancelable; }
+    else TD[k === 'touchmove' ? 'move' : k === 'touchend' ? 'end' : 'cancel']++;
+    if (!tmod) {                                         // aún no ha llegado: el toque que lo pide sigue desde donde empezó
+      if (k === 'touchstart' && !kLock) { tFirst = ev; load().catch(() => {}); }
+      else if (k !== 'touchmove' && !ev.touches?.length) tFirst = null;      // (ese gesto ya acabó: no hay nada que seguir)
+      return;
+    }
+    if (tBroken) return;                                 // falló a medio gesto: el resto es del navegador
+    let take = false;
+    try { take = tmod.handle(ev); } catch (e) { tBroken = true; tProven = false; tErr(e); syncTouch(); return; }
+    if (take && ev.cancelable) { ev.preventDefault(); TD.prevented++; }
+    if ((k === 'touchend' || k === 'touchcancel') && !ev.touches?.length) done();
+  }
+  for (const k of ['touchstart', 'touchmove', 'touchend']) cv.addEventListener(k, onTouch, { passive: false });
+  cv.addEventListener('touchcancel', onTouch, { passive: true });
+  // Safari: si el pellizco es de la lupa, la página no se amplía con él
+  for (const k of ['gesturestart', 'gesturechange']) cv.addEventListener(k, ev => { try { if (tmod && !tBroken && tmod.handle(ev) && ev.cancelable) ev.preventDefault(); } catch (e) { tErr(e); } }, { passive: false });
+  cv.addEventListener('pointercancel', () => { TD.pcancel++; }, { passive: true });
   const opt = { capture: true, passive: true };
-  let first = null;                                      // el toque que lo pidió, si llega a haberlo antes que el archivo
-  const load = once(() => import('./touch.js').then(m => { m.createTouch({ ...env, first }); }));
-  const arm = ev => { if (kLock) return; first = ev; removeEventListener('touchstart', arm, opt); load().catch(() => addEventListener('touchstart', arm, opt)); };
-  addEventListener('touchstart', arm, opt);
-  if (navigator.maxTouchPoints > 0) setTimeout(() => { if (!kLock) load().catch(() => {}); }, 2500);
+  // el primer toque en cualquier sitio trae el archivo (si no llegó al arrancar); y qué hay bajo el dedo, por si
+  // algo tapara el lienzo (solo el tipo de elemento)
+  addEventListener('touchstart', ev => {
+    const t = ev.touches?.[0];
+    if (!TD.at) TD.at = tDesc(ev.target);
+    if (t && ev.target !== cv) { const r = cv.getBoundingClientRect(); if (t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom) { TD.cover++; TD.coverAt = tDesc(ev.target); } }
+    if (!tmod && !kLock) load().catch(() => {});
+  }, opt);
+  if (!kLock && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window)) setTimeout(() => { if (!kLock) load().catch(() => {}); }, 0);
   addEventListener('pointerdown', ev => { finger = ev.pointerType === 'touch'; }, opt);
+  window.visualViewport?.addEventListener('resize', () => syncTouch());
 }
+// ¿El lienzo se queda con los gestos (touch-action:none) o los deja al navegador (manipulation)? Ver arriba.
+function syncTouch() {
+  const own = tProven && !!tmod && !tBroken && !kLock && !kiosk && !pageZoomed() && (scene.canZoom('pool') || scene.canZoom('block'));
+  if (own !== cv.classList.contains('tk')) cv.classList.toggle('tk', own);
+}
+// Qué ha pasado con el dedo en esta visita (diagnóstico y ?debug=1)
+function touchInfo() {
+  const vv = window.visualViewport, n = x => +(+x || 0).toFixed(2);
+  // iter: ¿la TouchList de este navegador se puede recorrer con for…of? (hasta 0.4.0, touch.js lo daba por hecho)
+  return { ...TD, ta: getComputedStyle(cv).touchAction, own: cv.classList.contains('tk'), proven: tProven, pts: navigator.maxTouchPoints | 0, standalone: standalone(),
+    iter: typeof TouchList !== 'undefined' && TouchList?.prototype ? Symbol.iterator in TouchList.prototype : null,
+    vv: vv ? `${n(vv.width)}×${n(vv.height)}@${n(vv.scale)}` : '—', inner: `${innerWidth}×${innerHeight}`, dpr: n(devicePixelRatio || 1),
+    canPool: scene.canZoom('pool'), canBlock: scene.canZoom('block'), zoom: scene.zoom ? `${scene.zoom.which} ${n(scene.zoom.z)}×${scene.zoom.quiet ? ' cine' : ''}` : '' };
+}
+debugHook('__touch', touchInfo);
 // teclado sobre el canvas: flechas para recorrer txs, Enter para abrir su vista.
 // Solo si el foco llega con el teclado (un clic o un toque ya abren la tx que tocan). No se
 // pregunta a :focus-visible: en iOS un focus() por script lo da por bueno aunque vengas de un
@@ -2502,7 +2602,7 @@ function diagText() {
   const server = demo ? T`demo (sin servidor)` : base === DEFAULT_API ? T`por defecto (${hostOf(base)})` : base === PUBLIC_API ? T`público (${hostOf(base)})` : T`propio (su dirección no se incluye)`;
   const ms = v => (v == null ? '—' : Math.round(v) + ' ms');
   return [
-    `live-blocks ${VERSION}`,
+    `live-blocks ${VER}`,
     T`Servidor: ${server}${h.onBackup ? T` · ahora en el respaldo` : ''}`,
     T`Estado: ${demo ? 'demo' : ({ ok: T`conectado`, degraded: T`con problemas`, error: T`sin conexión`, connecting: T`conectando` })[connState] || connState}${demo ? '' : T` · WebSocket ${h.ws ? T`sí` : 'no'}${h.wsMs != null ? ` (${ms(h.wsMs)})` : ''} · REST ${ms(h.restMs)}${h.slow ? ' (lento)' : ''} · respaldo ${h.auto ? T`activado` : T`apagado`}`}`,
     T`Altura: ${chain[0] ? nf.format(chain[0].height) : '—'} · mempool en pantalla: ${nf.format(scene.pool.size)} txs`,
@@ -2511,7 +2611,19 @@ function diagText() {
     T`Opciones: hitos ${hitos ? T`sí` : 'no'} · cometas ${comets ? T`sí` : 'no'} · sonido ${sound.on ? T`sí` : 'no'}${kiosk ? T` · modo pantalla` : ''}`,
     ((i, n) => T`Sonido: ${i.status} (audio ${i.state}${i.rate ? ` · ${i.rate} Hz` : ''}${i.session ? ` · sesión ${i.session}` : ''}${(i.style && i.style !== 'classic' ? ` · ${i.style}` : '') + (i.vol && i.vol !== 'normal' ? ` · vol ${i.vol}` : '')}${i.missed ? T` · ${i.missed} sin sonar` : ''}${i.err ? ` · ${i.err}` : ''}) · notificaciones: permiso ${notifyPerm()}${n ? T` · avisar ${n.want ? T`sí` : 'no'}` : ''} · service worker ${navigator.serviceWorker?.controller ? T`activo` : navigator.serviceWorker ? T`sin activar` : 'no'} · pantalla encendida ${awake?.held ? T`sí` : 'no'} · con la app cerrada ${!push?.can ? 'no' : !push.supported ? T`sin servidor` : push.active ? T`${push.count} txs` : T`apagado`}${push?.own ? T` (servidor propio)` : ''}`)(sound.info(), watch?.notify),
     T`Navegador: ${ua}`,
+    ...diagTouch(),
   ].join('\n');
+}
+// El dedo y la escena, para saber sin cable por qué un gesto no hace nada o si la escena está viva. Es para quien
+// lo lee al otro lado (como un registro: claves cortas y cifras, igual en todos los idiomas); sin identificadores:
+// ni txids ni direcciones, solo cuentas, estados y el tipo de elemento tocado.
+function diagTouch() {
+  const i = touchInfo(), b = v => (v ? 1 : 0), s = ms => (ms == null ? '-' : ms < 1000 ? Math.round(ms) + 'ms' : Math.round(ms / 1000) + 's');
+  return [
+    `Touch: mod=${i.mod}${i.err ? ` err="${i.err}"` : ''} pts=${i.pts} iter=${i.iter == null ? '-' : b(i.iter)} standalone=${b(i.standalone)} vv=${i.vv} inner=${i.inner}@${i.dpr} ta=${i.ta} own=${b(i.own)} proven=${b(i.proven)} ok=${i.ok}`,
+    `Touch ev: start=${i.start} move=${i.move} end=${i.end} cancel=${i.cancel} pcancel=${i.pcancel} prevented=${i.prevented} sync=${i.sync == null ? '-' : b(i.sync)} errs=${i.errs} last=${i.last || '-'}${i.last === 'dead' ? `(${i.lastWhy})` : ''} zoom=${i.zoom || '-'} can=${b(i.canPool)}${b(i.canBlock)} first=${i.at || '-'} cover=${i.cover}${i.cover ? `(${i.coverAt})` : ''}`,
+    `Scene: frame=${s(performance.now() - scene.last)} fps=${Math.round(1000 / Math.max(1, scene.lag))} vis=${document.visibilityState} paused=${b(paused)} pool=${scene.pool.size} lastTx=${lastTxAt ? s(Date.now() - lastTxAt) : '-'} conn=${connState} data=${b(gotData)}${stale ? ' stale=1' : ''}`,
+  ];
 }
 async function copyDiag() {
   try { await navigator.clipboard.writeText(diagText()); note(T`Diagnóstico copiado ✓`); } catch { note(T`No se pudo copiar el diagnóstico.`); }
@@ -2583,7 +2695,7 @@ tools = createTools({
         { label: T`Guardar`, act: true, run: backupSave, title: T`Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)` },
         { label: T`Restaurar…`, act: true, run: backupLoad, title: T`Elige un archivo de copia de live-blocks` }] },
       !kLock && { label: T`Borrar mis datos locales`, keep: true, kw: T`privacidad`, run: () => openCfg('dat') },
-      { label: T`Recargar la app`, note: 'v' + VERSION, kw: T`actualizar versión`, run: () => location.reload() },      // la PWA de iPhone no tiene gesto de recarga
+      { label: T`Recargar la app`, note: VER, kw: T`actualizar versión`, run: () => location.reload() },      // la PWA de iPhone no tiene gesto de recarga
       { label: T`Copiar diagnóstico`, note: T`sin datos personales`, run: copyDiag },
       ...(way => (way ? [{ label: T`Instalar app`, note: way === 'ios' ? '' : T`en tu equipo`, kw: T`añadir a inicio · añadir a pantalla de inicio · escritorio · pwa`, keep: way === 'ios', run: way === 'ios' ? () => openCfg('app') : installApp }] : []))(installNow()),
     ].filter(Boolean) },

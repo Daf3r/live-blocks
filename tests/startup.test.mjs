@@ -109,7 +109,7 @@ test('ganchos de depuración: nada se cuelga de window salvo con ?debug=1 o en l
     assert.equal(window.__x, want);
   }
   const hooks = [...MAIN.matchAll(/debugHook\('(__\w+)'/g)].map(x => x[1]);
-  assert.deepEqual(sorted(hooks), ['__alerts', '__card', '__kiosk', '__lang', '__scene', '__spike', '__src'], 'los de siempre: los leen las pruebas con navegador');
+  assert.deepEqual(sorted(hooks), ['__alerts', '__card', '__kiosk', '__lang', '__scene', '__spike', '__src', '__touch'], 'los de siempre: los leen las pruebas con navegador (__touch: la cuenta del dedo)');
 });
 
 // ---------- con la pestaña oculta ----------
@@ -122,12 +122,12 @@ test('pestaña oculta: el tic de cada segundo no mide ni repinta la página; vis
   const ctx = { document: { hidden: true, querySelectorAll: () => { calls.push('ago'); return []; } }, chain: [{ id: 'a', timestamp: Date.now() / 1000 - 2000 }], $: id => { calls.push('$' + id); return {}; },
     ago: spy('ago'), clock: spy('clock'), pip: { sync: spy('pip') }, gotData: true, connState: 'ok', slowFor: null, Date, ticker: spy('ticker'), T: s => s[0], pinned: {}, unpin: spy('unpin'),
     scene: { isLive: () => false, flight: null }, txv: { tick: spy('txv') }, watch: { update: spy('watch') }, follow: { update: spy('follow') }, viewing: null,
-    poolLabel: spy('poolLabel'), markLabel: spy('markLabel'), band: true, pickK: null, renderBand: spy('renderBand'), colorTick: spy('colorTick') };
+    poolLabel: spy('poolLabel'), markLabel: spy('markLabel'), band: true, pickK: null, renderBand: spy('renderBand'), colorTick: spy('colorTick'), placeZc: spy('placeZc'), syncTouch: spy('syncTouch') };
   vm.runInNewContext(m[0] + 'everySecond();', ctx);
   assert.deepEqual(calls, ['pip', 'unpin', 'txv', 'watch', 'follow'], 'oculta: solo lo que no es pintar (la ventana flotante, la tx fijada, lo que sigues)');
   calls.length = 0; ctx.document.hidden = false;
   vm.runInNewContext(m[0] + 'everySecond();', ctx);
-  assert.deepEqual(calls, ['ago', '$s-ago', 'clock', 'pip', 'ticker', 'unpin', 'txv', 'watch', 'follow', '$blk-img', 'poolLabel', 'markLabel', 'renderBand', 'colorTick'], 'visible: todo, como siempre');
+  assert.deepEqual(calls, ['ago', '$s-ago', 'clock', 'pip', 'ticker', 'unpin', 'txv', 'watch', 'follow', '$blk-img', 'poolLabel', 'markLabel', 'renderBand', 'colorTick', 'placeZc', 'syncTouch'], 'visible: todo, como siempre (y «+ −» y los gestos del lienzo, con el mosaico)');
 });
 
 test('pestaña oculta: lb.last se guarda al ocultarla y al cerrarla, y después solo cuando llega un bloque', () => {

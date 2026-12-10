@@ -1329,7 +1329,9 @@ export class Scene {
     let lo = Infinity;
     const v = this.vertical;
     for (const e of this.poolArr) if (e.where === 'pool' && e.vis && !e.dead && e.a > 0.1) { const q = (v ? e.y : e.x) - e.s / 2; if (q < lo) lo = q; }
-    const far = v ? P.y + P.h : P.x + P.w, start = Math.max(v ? P.y : P.x, Math.min(far - (v ? 0 : Math.min(140, P.w)), (lo === Infinity ? far : lo) - 4));
+    // (como poco 140 px, o el panel entero si mide menos: con un mempool casi vacío en un móvil la lupa seguía
+    // pudiendo ponerse en horizontal, pero en vertical la caja medía lo que dos filas y no llegaba a los 96 px de canZoom)
+    const far = v ? P.y + P.h : P.x + P.w, start = Math.max(v ? P.y : P.x, Math.min(far - Math.min(140, v ? P.h : P.w), (lo === Infinity ? far : lo) - 4));
     const R = v ? { x: P.x, y: start, w: P.w, h: far - start } : { x: start, y: P.y, w: far - start, h: P.h };
     this.pbox = { t: now, P, R };
     return R;

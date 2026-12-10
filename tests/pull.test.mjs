@@ -206,7 +206,7 @@ test('main.js: pull.js llega con el primer toque (nunca al abrir ni con la panta
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of ['txv', 'tools']) assert.match(html, new RegExp(`<section id="${id}"[^>]*role="dialog"[^>]*hidden>`), `${id}: lo ve el selector de «algo abierto»`);
   assert.ok(!html.includes('pull.js'), 'ni precargado');
-  for (const f of ['Recargar la app`, () => location.reload()', "T`Recargar la app`, note: 'v' + VERSION"]) assert.ok(MAIN.includes(f), 'Ajustes conserva «Recargar la app»: el gesto es un atajo, no la única forma');
+  for (const f of ['Recargar la app`, () => location.reload()', "T`Recargar la app`, note: VER"]) assert.ok(MAIN.includes(f), 'Ajustes conserva «Recargar la app»: el gesto es un atajo, no la única forma');
 });
 
 test('reload: recarga solo si el sitio contesta; sin red, recién cargada o con algo abierto no recarga (reintenta si no va en vivo)', async () => {
