@@ -1,0 +1,9 @@
+// Cloudflare Workers Builds. Es lo mismo que wrangler deducía solo al desplegar (sitio estático, sin
+// Worker propio, la raíz del repo como carpeta); «previews» es lo que pide `wrangler preview`, el
+// comando de las ramas que no son producción, para publicar la vista previa de cada PR.
+{
+  "name": "live-blocks",
+  "compatibility_date": "2026-12-11",
+  "assets": { "directory": "." },
+  "previews": {}
+}

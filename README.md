@@ -1152,7 +1152,7 @@ python3 -m http.server 8000   # y abre http://localhost:8000
 **Cloudflare Pages**: conecta el repositorio, deja el *build command* vacío y pon `/` como
 *output directory*. Cada push a la rama conectada redespliega. `_headers` aplica las cabeceras de
 arriba; otros servidores lo ignoran (copia las cabeceras a tu nginx o similar). `.assetsignore` deja
-`tests/`, `.github/`, `docs/`, `relay/` y `CONTRIBUTING.md` fuera de lo que se publica (con Cloudflare Workers Builds; en otros servidores, no copies esas carpetas).
+`tests/`, `.github/`, `docs/`, `relay/` y `CONTRIBUTING.md` fuera de lo que se publica (con Cloudflare Workers Builds; en otros servidores, no copies esas carpetas). `wrangler.jsonc` describe el sitio para Workers Builds y deja que cada PR tenga su vista previa (`wrangler preview`).
 
 **Avisos con la app cerrada** (opcional): el servidor de avisos es un proceso Node aparte, con su guía
 de despliegue en [relay/README.md](relay/README.md). La web solo los ofrece si `RELAY_KEYS`

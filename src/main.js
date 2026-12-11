@@ -2582,7 +2582,7 @@ async function find(raw) {
 const headerEl = document.querySelector('header'), statsEl = document.querySelector('.stats');
 // (el nombre del servidor es lo primero que se pliega: queda en el tooltip de ⚙ y en Herramientas;
 // mientras se usa el respaldo no se pliega nunca)
-const FOLD = [headerEl, $('api-label'), statsEl.querySelector('.p3'), $('tagline'), statsEl.querySelector('.p2'), $('st-moscow')];
+const FOLD = [headerEl, $('api-label'), $('donate-l'), statsEl.querySelector('.p3'), $('tagline'), statsEl.querySelector('.p2'), $('st-moscow')];
 let fitQueued = false, fitW = -1;
 const EARLY = { es: 1140, pt: 1120 };                       // hasta qué ancho acaba en dos filas (en y fr: 1060)
 function fitHeader() {
