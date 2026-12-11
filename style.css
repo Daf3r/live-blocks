@@ -223,6 +223,11 @@ body.offline :is(.stats dd,#projected){opacity:.5}
 #api-label{margin-left:6px}
 #settings:hover,#tools-btn:hover,#tools-btn[aria-expanded="true"]{color:var(--or);border-color:var(--or)}
 #settings.bk{color:var(--amb);border-color:rgba(255,196,61,.45)}
+/* Apóyame ⚡: el enlace a las donaciones, en el naranja de la marca pero sin rellenar (no compite con las cifras) */
+#donate{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid rgba(247,147,26,.45);color:var(--or2);border-radius:7px;padding:6px 10px;
+  font:600 12px var(--sans);text-decoration:none;white-space:nowrap;transition:color .15s,border-color .15s,background-color .15s}
+#donate:hover{color:var(--or3);border-color:var(--or);background:rgba(247,147,26,.08)}
+#donate-l.fold{display:none}
 
 /* ---------- escena ---------- */
 main{position:relative;min-height:0;overflow:hidden;
@@ -1590,6 +1595,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .card-o .sgc{display:flex;width:100%}.card-o .sgc button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:11px;min-height:36px}#card .acts button{min-height:40px}
   #search kbd{display:none}
   #settings{width:31px;padding:6px 0}
+  #donate{width:31px;padding:6px 0;justify-content:center}#donate-l{display:none}
   .tpl{gap:4px}.tpl b{padding:2px 5px}
   .plabel h2{height:20px}
   #blk-h{font-size:17px}
@@ -1663,7 +1669,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   body:not(.kiosk)>footer .legend{padding-top:2px;padding-bottom:2px}
   body:not(.kiosk) .legend .lt{line-height:13px;margin-bottom:4px}
   body:not(.kiosk) .legend .ticks{height:13px;margin-top:1px}body:not(.kiosk) .legend .ticks i span{top:3px;line-height:12px}
-  body:not(.kiosk) :is(.name,#settings){display:none}
+  body:not(.kiosk) :is(.name,#settings){display:none}body:not(.kiosk) #donate{display:none}
   body:not(.kiosk) .stats{order:0;flex:1 1 0;display:flex;gap:12px;border:0;padding:0;overflow-x:clip;overflow-y:visible}      /* (visible en vertical: la tilde de «PRÓXIMO») */
   body:not(.kiosk) .stats .st:not(#st-height):not(:has(#s-fast)){display:none}
   body:not(.kiosk) .stats .st dd{flex-wrap:nowrap}
@@ -1707,7 +1713,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .rep dd small{white-space:normal}      /* «subvention 3,125 + frais 0,0557»: mejor en dos líneas que cortado */
 }
 @media (pointer:coarse){
-  #tools-btn,#settings{min-width:40px;min-height:40px;justify-content:center}.watch{min-height:40px}#search input{min-height:40px;min-width:40px}
+  #tools-btn,#settings,#donate{min-width:40px;min-height:40px;justify-content:center}.watch{min-height:40px}#search input{min-height:40px;min-width:40px}
   .txv .x,.copy{width:40px;height:40px}#guide .x{width:40px;height:40px}
   #back{padding:8px 12px}
 }
@@ -1717,8 +1723,8 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
 @media (pointer:coarse){:root{--hit:44px}.rep .x{top:8px;right:8px}}
 /* táctil: lo que quedaba por debajo de 40 px de alto */
 @media (pointer:coarse){.gl-q{min-height:44px}.g-learn{min-height:42px}.vs-pick input{padding:12px 0;margin:-12px 0}}
-:where(#blk-rep,#blk-img,#back,.pool,.cmp,.vs-go,.vs-s,.vs-l,.vs-load,.vs-get,.rec button,#cfg-wipe,.about a,#txv-id,.tx-more summary,dialog .more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button){position:relative}
-:where(#blk-rep,#blk-img,#back,.pool,.cmp,.vs-go,.vs-s,.vs-l,.vs-load,.vs-get,.rec button,#cfg-wipe,.about a,#txv-id,.tx-more summary,dialog .more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button)::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--hit));height:max(100%,var(--hit));transform:translate(-50%,-50%)}
+:where(#blk-rep,#blk-img,#back,.pool,.cmp,.vs-go,.vs-s,.vs-l,.vs-load,.vs-get,.rec button,#cfg-wipe,.about a,#txv-id,.tx-more summary,dialog .more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,#donate,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button){position:relative}
+:where(#blk-rep,#blk-img,#back,.pool,.cmp,.vs-go,.vs-s,.vs-l,.vs-load,.vs-get,.rec button,#cfg-wipe,.about a,#txv-id,.tx-more summary,dialog .more summary,.txv-f a,.txv-f button,.x,.copy,.tl-back,#tools-btn,#settings,#donate,.sgc button,dialog button,.rep .big button,.txv .btn,.blockl .nav button)::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--hit));height:max(100%,var(--hit));transform:translate(-50%,-50%)}
 #blk-prev::after{left:auto;right:-1px;transform:translateY(-50%)}      /* ‹ y › están pegados: una crece a la izquierda, la otra a la derecha */
 #blk-next::after{left:-1px;transform:translateY(-50%)}
 .blockl .acts,.blockl .acts .r{display:contents}      /* solo agrupan en móvil */
@@ -1758,7 +1764,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   #txv-id::after{top:auto;bottom:0;transform:translateX(-50%)}
   dialog .acts{row-gap:14px}
   .lbar::before{inset:-8px 0 -26px}
-  #tools-btn,#settings{min-width:44px;min-height:44px}#search input{min-width:44px;min-height:44px}
+  #tools-btn,#settings,#donate{min-width:44px;min-height:44px}#search input{min-width:44px;min-height:44px}
   #tools-q,dialog input[type=url],dialog input[type=text]{min-height:44px}
   .txv-f{padding-top:11px;padding-bottom:11px}
   .rep .big button{padding-top:14px;padding-bottom:14px}
@@ -1803,6 +1809,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   button.blk:hover{transform:none}button.blk:not(.active):not(.hl):hover{border-color:var(--line2);color:var(--dim)}
   .txv .btn:hover{transform:none}.tx-sq:hover,button.fam-q:hover{transform:none}
   #settings:not(.bk):hover,#tools-btn:hover:not([aria-expanded="true"]){color:var(--dim);border-color:var(--line2)}
+  #donate:hover{color:var(--or2);border-color:rgba(247,147,26,.45);background:var(--panel)}
 }
 @supports (padding:max(0px)){
   body>header{padding-left:max(var(--pad),env(safe-area-inset-left));padding-right:max(var(--pad),env(safe-area-inset-right))}
@@ -2250,7 +2257,7 @@ html.hc .bh-r>[role=gridcell].bh-win::after{width:7px;height:7px;margin:-3.5px 0
   body:not(.kiosk)>header{align-self:start;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 6px;
     padding:0 calc(var(--lp-r) + 8px) 6px 10px;border-bottom:1px solid var(--line)}
   body:not(.kiosk)>header .brand{grid-column:1;grid-row:1;gap:8px;min-width:0}
-  body:not(.kiosk)>header :is(.name,#settings){display:none}
+  body:not(.kiosk)>header :is(.name,#settings,#donate){display:none}
   body:not(.kiosk)>header .badge{font-size:11px;padding:2px 6px}
   body:not(.kiosk)>header .tools{grid-column:2;grid-row:1;gap:4px;margin:0;flex:none}
   body:not(.kiosk)>header .stats{grid-column:1/-1;grid-row:2;display:flex!important;justify-content:space-between;gap:10px!important;margin:0!important;padding:0;border:0;overflow:visible;min-width:0}
