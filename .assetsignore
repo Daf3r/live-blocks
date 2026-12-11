@@ -4,3 +4,4 @@ tests/
 CONTRIBUTING.md
 docs/
 relay/
+wrangler.jsonc
