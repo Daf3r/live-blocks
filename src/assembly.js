@@ -1096,7 +1096,16 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   }
   // Una pieza puede haberse desplazado cuando el navegador emite el clic.
   cv.onpointerdown = ev => {
-    pressed = ev.isPrimary && ev.button === 0 ? { id:hit(ev)?.e.id, x:ev.clientX, y:ev.clientY } : null;
+    pressed = null;
+    if (!ev.isPrimary || ev.button !== 0) return;
+    const p = hit(ev);
+    pressed = { id:p?.e.id, x:ev.clientX, y:ev.clientY };
+    if (!p || ev.pointerType !== 'touch' || scene.replay) return;
+    // Un recorte del fotograma al apoyar el dedo. No retener toda la escena en la ficha.
+    const near = hits.filter(q => q !== p && q.x < p.x+p.s+24 && q.y < p.y+p.s+24 &&
+      q.x+q.s > p.x-24 && q.y+q.s > p.y-24);
+    pressed.near = [p,...near].map(({x,y,s,e}) => ({x,y,s,id:e.id,col:e.col,
+      vsize:e.vsize,rate:e.rate,unknown:e.unknown,coinbase:e.coinbase}));
   };
   cv.onpointercancel = () => { pressed = null; };
   cv.onpointermove = ev => {
@@ -1118,10 +1127,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   cv.onpointerleave = cv.onblur = clear;
   cv.onclick = ev => {
     const start = pressed;
-    pressed = null; clear(); release();
-    if (start && Math.hypot(start.x-ev.clientX,start.y-ev.clientY) > 10) return;
+    pressed = null;
+    if (start ? Math.hypot(start.x-ev.clientX,start.y-ev.clientY) > 10 : ev.pointerType === 'touch') return;
+    clear(); release();
     const id = start ? start.id : hit(ev)?.e.id;
-    if (id) open(id);
+    if (id) open(id,start?.near);
   };
   cv.onkeydown = ev => {
     if (ev.key === 'Escape') return clear();

@@ -3559,7 +3559,7 @@ const assembly = createAssembly(scene, {
   el, loadFail, landed, milestone: m => hitosOf(m).length > 0,
   state: () => ({ kiosk, source:host, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
     offline:!!offAt || connState === 'error', replaySecs:rp?.plan.secs || 0 }),
-  reduce, box:cssBox, open:id => { if (!kLock) txv.open(id); },
+  reduce, box:cssBox, open:(id,near) => { if (!kLock) txv.open(id,{near}); },
   tip:(e,x,y) => showTip(e,x/pageZoom,y/pageZoom), hide:hideTip,
 });
 function setLive(on) {

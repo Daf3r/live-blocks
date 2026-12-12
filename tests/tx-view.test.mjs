@@ -135,3 +135,23 @@ test('la tarifa manual conserva las centésimas en los cuatro idiomas y coincide
     assert.match(root.querySelector('.adv-c').textContent, /^2[., ]098 sats$/);
   }
 });
+
+test('la ficha táctil mantiene la selección local al cambiar de pieza, recibir eventos y cerrar', async t => {
+  const f = fixture(t);
+  const near = [id,b].map((id,i)=>({id,x:i*5,y:0,s:5,col:'#fff',rate:i+1,vsize:200}));
+  f.panel.open(id,{near});
+  const [center,right] = f.body.querySelectorAll('button');
+  assert.equal(center['aria-pressed'],'true');
+  assert.equal(f.panel.txid,id);
+  f.panel.onWatch();
+  right.onclick();
+  assert.equal(f.panel.txid,b);
+  assert.equal(center['aria-pressed'],'false');
+  assert.equal(right['aria-pressed'],'true');
+  assert.equal(f.panel.card(),null);
+  f.panel.onWatch(); f.panel.onLearn(); f.panel.onBlock();
+  await f.run(30000);
+  f.panel.close();
+  assert.equal(f.panel.isOpen,false);
+  assert.deepEqual(f.calls,[]);
+});

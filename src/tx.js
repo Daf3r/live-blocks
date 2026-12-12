@@ -8,6 +8,7 @@
 // SEGURIDAD: todo lo que viene del servidor (direcciones, scripts, OP_RETURN) se inserta con
 // textContent o atributos de texto; aquí no hay ni un innerHTML.
 import { TXID } from './api.js';
+import { tilePicker } from './neighbors.js';
 import { legendRate, feeCss, feePos, posFee, legendGradient } from './color.js';
 import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
@@ -75,10 +76,10 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
 
   // ---------- abrir / cerrar ----------
   // push: añade una entrada al historial del navegador (atrás vuelve a la tx anterior o cierra)
-  function open(txid, { push = true, full = false, privacy = false } = {}) {
+  function open(txid, { push = true, full = false, privacy = false, near } = {}) {
     txid = String(txid || '').toLowerCase();
     if (!(demo ? scene.find(txid, false) : TXID.test(txid))) return false;
-    if (cur?.txid === txid) {
+    if (cur?.txid === txid && !cur.near && !near) {
       if (full || privacy) setPreview(false);
       root.focus({ preventScroll: true });
       if (privacy && !scene.discrete && !demo) { cur.jump = true; jumpToPrivacy(cur); }
@@ -88,6 +89,24 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!was) opener = document.activeElement;
     onOpen?.(); onRate?.(null);
     stopPoll();
+    root.classList.toggle('near',!!near);
+    if (near) {
+      // En una tableta puede quedar abierta otra ficha. Retiramos su enlace.
+      if (was && !cur.near) url(null,'replaceState');
+      // Solo Detalles abre una consulta. Elegir una vecina no publica su ID.
+      cur = {txid,near:true,phase:'local'};
+      setPreview(true);
+      body.replaceChildren(tilePicker(h,near,demo,scene.discrete,id => {
+        if (!cur?.near) return;
+        cur.txid = id;
+        mark(true); head();
+        $('txv-lens').hidden = !scene.assembly?.canFollow(id);
+        requestAnimationFrame(reframe);
+      }));
+      side(true);
+      show(was);
+      return true;
+    }
     const reviewState = watch?.info?.(txid)?.review ? 'review' : null;
     cur = { txid, jump:privacy && !scene.discrete && !demo, seq: ++seq, run: 0, reviewState, phase: reviewState || 'loading', tx: null, cpfp: null, spends: null, boom: false };
     if (push && !scene.discrete) url(txid, 'pushState');
@@ -105,6 +124,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
 
   function close({ history = true, restore = true } = {}) {
     if (!cur) return;
+    if (cur.near) history = false;
     stopPoll();
     cur = null;
     stage.style.removeProperty('--lift');
@@ -260,7 +280,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // espera dos ausencias antes de darla por perdida. La ficha no abre otro sondeo.
   function onWatch() {
     const c = cur;
-    if (!c) return;
+    if (!c || c.near) return;
     const w = watch?.info?.(c.txid);
     if (!w && c.reviewState) {
       if (c.phase === 'review') return retry(c);
@@ -321,6 +341,12 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       ext.removeAttribute('href');
     } else if (idEl.dataset.id !== c.txid) { idEl.dataset.id = c.txid; idEl.setAttribute('aria-expanded', 'false'); idEl.textContent = short(c.txid, 12, 12); }
     if (!scene.discrete) idEl.setAttribute('aria-label', T`txid ${c.txid}. Pulsa para verlo entero`);
+    if (c.near) {
+      badge.className = 'txv-badge';
+      badge.textContent = T`Elige una pieza`;
+      ext.hidden = shareBtn.hidden = imgBtn.hidden = live.hidden = watchBtn.hidden = bellBtn.hidden = true;
+      return;
+    }
     const [cls, txt] = pre ? (st.confirmed ? ['ok', T`✓ CONFIRMADA`] : ['pend', T`SIN CONFIRMAR`])
       : c.phase === 'review' ? ['wait', T`Volviendo a comprobar`]
       : c.phase === 'loading' ? ['wait', T`BUSCANDO…`]
@@ -350,6 +376,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // ---------- cuerpo ----------
   function render(anim = true) {
     const c = cur;
+    if (c.near) return;
     body.classList.toggle('still', !anim);
     // Mientras llega el detalle (o si no llega) se enseña lo que la escena ya sabe de ella:
     // lo que paga, lo que ocupa, lo que mueve y por dónde va. El resto se suma después.
@@ -1008,22 +1035,26 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   }
   function setPreview(on) {
     root.classList.toggle('preview', on);
-    $('txv-grab').setAttribute('aria-label', on ? T`Detalles` : T`Cerrar la transacción`);
+    $('txv-grab').setAttribute('aria-label', on && !cur?.near ? T`Detalles` : T`Cerrar la transacción`);
     detail.textContent = on ? T`Detalles` : T`Resumen`;
     detail.setAttribute('aria-expanded', String(!on));
     body.scrollTop = 0;
     requestAnimationFrame(reframe);
   }
-  detail.onclick = () => setPreview(!root.classList.contains('preview'));
+  detail.onclick = () => {
+    if (cur?.near) {
+      if (!scene.discrete) open(cur.txid,{full:true});
+    } else setPreview(!root.classList.contains('preview'));
+  };
   new ResizeObserver(reframe).observe(root);
   addEventListener('resize', () => { if (cur) requestAnimationFrame(() => side(true)); });
   let grabY;
   root.addEventListener('touchstart', ev => { grabY = ev.touches.length === 1 ? ev.touches[0].clientY : null; }, { passive:true });
   root.addEventListener('touchend', ev => {
-    if (grabY != null && root.classList.contains('preview') && grabY - ev.changedTouches[0].clientY > 32) setPreview(false);
+    if (!cur?.near && grabY != null && root.classList.contains('preview') && grabY - ev.changedTouches[0].clientY > 32) setPreview(false);
     grabY = null;
   }, { passive:true });
-  $('txv-grab').onclick = () => root.classList.contains('preview') ? setPreview(false) : close();
+  $('txv-grab').onclick = () => !cur?.near && root.classList.contains('preview') ? setPreview(false) : close();
   // En móvil es una hoja con velo: tocar fuera la cierra, y ese toque no abre nada de debajo.
   const sheet = matchMedia('(max-width:760px)');
   document.addEventListener('pointerdown', ev => {
