@@ -3340,12 +3340,42 @@ function kAttract() {
     return;
   }
 }
-function toggleFull() {
+let fullRequest = null, exitHelp;
+async function toggleFull() {
   if (!canFull) { note(T`Este navegador no tiene pantalla completa para páginas.`); return; }
-  const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  p?.catch?.(() => note(T`No se pudo pasar a pantalla completa.`));
+  if (fullRequest) return;
+  try {
+    fullRequest = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    await fullRequest;
+  } catch { note(T`No se pudo pasar a pantalla completa.`); }
+  finally { fullRequest = null; }
 }
-document.addEventListener('fullscreenchange', () => { kFull.setAttribute('aria-pressed', String(!!document.fullscreenElement)); tools?.refresh(); });
+async function leaveFull() {
+  // Salir puede llegar antes de que el navegador termine de entrar.
+  if (fullRequest) await fullRequest.catch(() => {});
+  if (kiosk) return;
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); }
+    catch { /* El usuario puede haber salido ya con Escape. */ }
+  }
+  // La pantalla completa nativa del navegador es independiente de la API.
+  // Esperar al ajuste de la vista para que no tape el aviso.
+  clearTimeout(exitHelp);
+  exitHelp = setTimeout(() => {
+    if (kiosk) return;
+    if (document.fullscreenElement) note(T`Pulsa Esc para salir de pantalla completa.`, 5500);
+    else if (matchMedia('(display-mode: fullscreen)').matches && matchMedia('(pointer: fine)').matches)
+      note(T`El navegador sigue en pantalla completa. Pulsa F11 o usa su menú para salir.`, 6500);
+  }, 250);
+}
+function fullLabel() {
+  const on = !!document.fullscreenElement;
+  kFull.setAttribute('aria-pressed', String(on));
+  const label = on ? T`Salir de pantalla completa` : T`Pantalla completa`;
+  kFull.setAttribute('aria-label', label);
+  kFull.title = label + ' (f)';
+}
+document.addEventListener('fullscreenchange', () => { fullLabel(); tools?.refresh(); });
 function applyKiosk() {
   const B = document.body;
   const fromMode = kbd && document.activeElement === $('view-immersive');
@@ -3356,6 +3386,7 @@ function applyKiosk() {
   kOut.hidden = kClock.hidden = !kiosk || overlay; kFull.hidden = !kiosk || !canFull || overlay;
   if (overlay) { dispatchEvent(new Event('resize')); serverLabel(); poolLabel(); return; }     // ni reloj, ni pie, ni nota, ni toca la URL
   if (kiosk) {
+    fullLabel();
     if (kLock) {
       // nada abierto y nada señalado: bloqueada solo se mira, y siempre el presente
       closeTx?.(); tools?.close(false); report?.close(); if (cfg.open) cfg.close('cancel'); if (guideOpen()) showGuide(false);
@@ -3390,6 +3421,7 @@ function setKiosk(on, lock = false) {
   const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
   if (!on) kAlias = false;
   kiosk = on; modeState(); kLock = lock; if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
+  if (!on) leaveFull();
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
   B.classList.add('kswap');

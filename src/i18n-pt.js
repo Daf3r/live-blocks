@@ -2232,6 +2232,8 @@ export default {
   // lupa em telas de toque: «+» e «−» ao lado do mosaico
   'Acercar': 'Aproximar',
   'Alejar': 'Afastar',
+  "Pulsa Esc para salir de pantalla completa.": "Pressione Esc para sair da tela cheia.",
+  "El navegador sigue en pantalla completa. Pulsa F11 o usa su menú para salir.": "O navegador continua em tela cheia. Pressione F11 ou use o menu para sair.",
 };
 export const SAME = [
   "Relé oficial",

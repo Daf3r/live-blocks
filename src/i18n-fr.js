@@ -2448,6 +2448,8 @@ export default {
   // loupe sur écran tactile : «+» et «−» à côté de la mosaïque
   'Acercar': 'Zoom avant',
   'Alejar': 'Zoom arrière',
+  "Pulsa Esc para salir de pantalla completa.": "Appuyez sur Échap pour quitter le plein écran.",
+  "El navegador sigue en pantalla completa. Pulsa F11 o usa su menú para salir.": "Le navigateur reste en plein écran. Appuyez sur F11 ou utilisez son menu pour en sortir.",
 };
 export const SAME = [
   "Ambient",

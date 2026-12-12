@@ -2439,6 +2439,8 @@ export default {
   // lupa en pantallas táctiles: «+» y «−» junto al mosaico (solo símbolos; esto es lo que oye un lector de pantalla)
   'Acercar': 'Zoom in',
   'Alejar': 'Zoom out',
+  "Pulsa Esc para salir de pantalla completa.": "Press Esc to exit fullscreen.",
+  "El navegador sigue en pantalla completa. Pulsa F11 o usa su menú para salir.": "Your browser is still in fullscreen. Press F11 or use its menu to exit.",
 };
 export const SAME = [
   "Ambient",
