@@ -4,8 +4,7 @@
 # Content-Security-Policy, directiva a directiva:
 #   default-src 'none'   nada que no se permita aquí abajo.
 #   script-src 'self'    solo los módulos del sitio, sin scripts en línea ni eval y sin analítica de
-#                        terceros. Si algún día activas Cloudflare Web Analytics en Pages, añade aquí
-#                        https://static.cloudflareinsights.com (si no, el navegador bloqueará su beacon).
+#                        terceros. La página también pide al proxy que no inyecte scripts.
 #   style-src 'self'     solo style.css; el JS cambia estilos por CSSOM (permitido), nunca con atributos style.
 #   img-src 'self'       favicon e iconos del sitio.
 #   manifest-src 'self'  el manifest de la app instalable (manifest.webmanifest). sw.js solo muestra notificaciones en el móvil: no cachea
@@ -25,9 +24,14 @@
   Cross-Origin-Opener-Policy: same-origin
   Strict-Transport-Security: max-age=15552000
 
-# Caché. El HTML, el CSS y los módulos JS no llevan huella en el nombre (no hay build), así que
-# se dejan con el valor por defecto de Pages (max-age=0, must-revalidate + ETag): cada visita
-# revalida con un 304 barato y un despliegue nunca mezcla módulos nuevos con viejos.
+# Impedir que el proxy inserte Web Analytics en el HTML. Conservar la revalidación
+# en cada visita. Los módulos y el CSS mantienen la política de caché del servidor.
+# https://developers.cloudflare.com/web-analytics/get-started/
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
 # Los iconos y la imagen para compartir cambian rara vez: un día de caché.
 /favicon.svg
   Cache-Control: public, max-age=86400
