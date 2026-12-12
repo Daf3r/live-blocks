@@ -51,6 +51,18 @@ async function run(width,height,lang='es') {
   await p.waitForSelector('body.kiosk:not(.idle)');
   await p.keyboard.press('f');
   await p.waitForFunction(()=>!document.fullscreenElement);
+  if (lang==='es') {
+    await p.evaluate(()=>window.__kiosk(true,true));
+    await p.waitForSelector('#note.in-flow:visible');
+    await p.waitForTimeout(380);
+    assert.ok(await p.evaluate(()=>{
+      const n=document.querySelector('#note').getBoundingClientRect();
+      const f=document.querySelector('#a-flow').getBoundingClientRect();
+      return n.top>=f.top && n.bottom<=f.bottom && n.left>=f.left && n.right<=f.right;
+    }),'el aviso queda en la cola sin tapar el último minado ni el candidato');
+    if (out) await p.screenshot({path:path.join(out,'aviso-'+width+'.png')});
+    await p.evaluate(()=>window.__kiosk(true,false));
+  }
   await p.click('#kexit');
   await p.waitForSelector('body.live:not(.kiosk)');
   await p.close();

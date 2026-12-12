@@ -539,6 +539,12 @@ body.stale :is(.stats dd,#projected,#history){opacity:.5}
 #note{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:8;background:var(--s6);border:1px solid var(--line2);border-left:3px solid var(--or);
   border-radius:8px;padding:8px 14px;font:12.5px var(--sans);color:var(--fg);box-shadow:0 10px 30px rgba(0,0,0,.6);max-width:calc(100% - 24px)}
 #note.go{animation:noteIn .3s ease-out}
+.live.kiosk #note.in-flow{
+  position:fixed;top:var(--ny);left:var(--nx);bottom:auto;translate:0 -50%;
+  width:max-content;max-width:min(var(--nw),420px);font-size:clamp(12px,1vw,17px);
+  line-height:1.4;letter-spacing:normal;text-wrap:pretty;overflow-wrap:anywhere
+}
+.live.kiosk #note.in-flow:not(:has(button)){pointer-events:none}
 /* tirar hacia abajo para recargar (pull.js, solo táctil): una pastilla que baja con el dedo desde el borde de arriba, se
    recoge sola si se suelta pronto y gira mientras recarga. Con «reducir movimiento» no baja ni gira: sale quieta. */
 .ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) - 44px);z-index:40;display:flex;align-items:center;height:40px;min-width:40px;padding:0 9px;

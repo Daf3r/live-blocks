@@ -2778,8 +2778,25 @@ narrow.addEventListener('change', queueFit);
 queueFit();
 
 let noteTimer;
+addEventListener('resize', () => { if (!$('note').hidden) requestAnimationFrame(notePlace); });
 function notePlace() {
   const n = $('note');
+  // En pantalla completa el pie del lienzo contiene datos. Usar el hueco de
+  // la cola y, si no cabe la nota, la zona interior del mosaico.
+  const floating = live && kiosk && !sheets().some(s=>s && !s.hidden);
+  n.classList.toggle('in-flow',floating);
+  if (floating) {
+    n.classList.remove('low');
+    let r = cssBox($('a-flow'));
+    n.style.setProperty('--nw',Math.max(140,r.width-20)+'px');
+    if (r.width < 180 || n.offsetHeight+10 > r.height) {
+      r = cssBox($('a-square'));
+      n.style.setProperty('--nw',Math.max(140,r.width-18)+'px');
+    }
+    n.style.setProperty('--nx',r.left+r.width/2+'px');
+    n.style.setProperty('--ny',r.top+r.height/2+'px');
+    return;
+  }
   // en vertical va al pie del mosaico del mempool: ahí solo tapa cuadrados, ni la etiqueta del bloque ni la escala de fees
   const P = scene.vertical && !kiosk && scene.poolRect, C = P && $('scene').getBoundingClientRect();
   let y = P ? C.top + P.y + P.h - 8 : 0;
