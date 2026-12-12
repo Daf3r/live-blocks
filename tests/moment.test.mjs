@@ -112,3 +112,14 @@ test('una pieza más grande tarda más, el tráfico alto acorta el viaje sin sal
     assert.equal(flightDuration(5,80,seed),flightDuration(5,2000,seed));
   }
 });
+
+test('reanudar el registro largo no vuelve a sellar ni modifica la repetición corta',()=>{
+  const h=createMoments();
+  h.push(100,event(100),end);
+  h.push(1000,event(1000,2,1000),end);
+  const clip=h.latest;
+  h.push(1200,event(1200,2,1000),end,true);
+  assert.equal(h.latest,clip);
+  assert.equal(h.latest.events.length,2);
+  assert.equal(h.latest.seal,1000);
+});

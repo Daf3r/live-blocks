@@ -30,11 +30,21 @@ export function createMoments() {
     if (!mosaics.has(m)) mosaics.set(m,encode(m,publicTx));
     return mosaics.get(m);
   }
-  function reset() { events = []; latest = null; tiles = 0; }
-  function push(now,view,ending) {
+  // Solo En vivo en movimiento pide el registro largo. El cierre preciso
+  // también funciona si no se ha podido descargar ese módulo.
+  let timeline, loading;
+  function watch(stamp,on) {
+    if (on && !loading) loading = import('./timeline.js').then(m=>{ timeline = m.createTimeline(); }).catch(()=>{});
+    return timeline?.observe(stamp,on);
+  }
+  function reset(all = true) {
+    events = []; latest = null; tiles = 0;
+    if (all) timeline?.reset();
+  }
+  function push(now,view,ending,timelineOnly = false) {
     const {board,block,before,waiting,flights,flow,target,meta,data,sealed,buildAt,changed,manual,partial} = view;
     if (!meta?.id || !flow.w || !flow.h || !target.w || !target.h) return;
-    if (meta.reorg || (sealed && events.length && events.at(-1).meta.height+1 !== meta.height)) { reset(); return; }
+    if (meta.reorg || (!timelineOnly && sealed && events.length && events.at(-1).meta.height+1 !== meta.height)) { reset(); return; }
     if (!board.tiles.size && !sealed) return;
     if (latest && latest.id !== meta.id) latest = null;
     const moves = [];
@@ -50,6 +60,10 @@ export function createMoments() {
       prior:previous?.waiting,meta:{height:meta.height,miner:meta.extras?.pool?.name,timestamp:meta.timestamp},
       count:data.count,delta:data.delta && {in:data.delta.in,out:data.delta.out,gone:data.delta.gone}
     };
+    timeline?.push(item);
+    // Reanudar el registro largo no duplica una plantilla ni vuelve a sellar
+    // el bloque de la repetición corta si se pausó durante el cierre.
+    if (timelineOnly) return;
     events.push(item);
     tiles += item.board.txs.length;
     const start = now+(sealed ? ending : 0)-WINDOW;
@@ -63,5 +77,5 @@ export function createMoments() {
     // disponible si esa plantilla no cambia antes de volver a minarse.
     latest = {id:meta.id,first,last,seal:now,seconds:(last-first)/1000,events:events.slice()};
   }
-  return {push,reset,get latest() {return latest;}};
+  return {push,reset,watch,interrupt() { timeline?.interrupt(); },get timeline() { return timeline?.clip(); },get latest() {return latest;}};
 }

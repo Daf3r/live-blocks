@@ -36,3 +36,56 @@ export function momentPlayer(clip,stream) {
     }
   };
 }
+
+// La cronología muestra estados de la plantilla, sin inventar trayectorias
+// entre observaciones. Para ver los vuelos se mantiene la repetición precisa.
+export function timelinePlayer(clip,stream) {
+  const {events,first,last} = clip;
+  const stamp = p => first+(last-first)*Math.max(0,Math.min(1,p));
+  function key(p) {
+    const now = stamp(p);
+    let lo = 0, hi = events.length;
+    while (hi-lo>1) {
+      const mid = (lo+hi)>>1;
+      if (events[mid].at <= now+.001) lo = mid;
+      else hi = mid;
+    }
+    const gap = events[hi]?.gap;
+    return gap != null && now>gap ? -1 : lo;
+  }
+  function move(p,direction) {
+    const now = stamp(p);
+    const next = direction<0 ? events.findLast(e=>e.at<now-.01) : events.find(e=>e.at>now+.01);
+    return next ? Math.max(0,(next.at-first)/(last-first)) : direction<0 ? 0 : 1;
+  }
+  const empty = {tiles:new Map()};
+  const missing = {still:true,gap:true,board:empty,block:empty,partial:true,meta:{}};
+  let current = -1, model, target;
+  function at(p,flow,rect,portrait) {
+    const i = key(p);
+    if (i<0) return missing;
+    if (current === i && target === rect) return model;
+    let base = i;
+    while (events[base].board.removed && base!==current) base--;
+    let board;
+    if (base === current) board = model.board;
+    else board = decode(events[base].board);
+    if (base < i) {
+      const tiles = new Map(board.tiles);
+      for (let n=base+1; n<=i; n++) {
+        const diff = events[n].board;
+        for (const id of diff.removed) tiles.delete(id);
+        for (const [id,t] of decode(diff).tiles) tiles.set(id,t);
+      }
+      const {edge,cols,weight} = events[i].board;
+      board = {tiles,edge,cols,weight};
+    }
+    const e = events[i];
+    const block = events[current]?.block === e.block ? model.block : decode(e.block);
+    model = {...e,still:true,gap:false,board,block,now:e.at,sealed:0,buildAt:null,
+      queue:stream(e.waiting,flow,portrait),flights:new Map(),poolPositions:new Map()};
+    current = i; target = rect;
+    return model;
+  }
+  return {...clip,stamp,key,move,at};
+}
