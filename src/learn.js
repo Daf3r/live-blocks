@@ -137,5 +137,53 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
     return box;
   }
 
-  return { get on() { return on; }, set, place, glossary, count: Object.keys(LEARN).length };
+  return { get on() { return on; }, set, place, glossary, quiz, count: Object.keys(LEARN).length };
+}
+
+// La lección conserva su propia escena. El mempool puede cambiar sin mover las tres respuestas.
+function quiz() {
+  const box = el('div', 'lesson'), step = el('div', 'lesson-step'), title = el('h3', 'lesson-title');
+  const hint = el('p', 'lesson-hint'), choices = el('div', 'lesson-choices'), feedback = el('p', 'lesson-feedback');
+  const result = el('div', 'lesson-result'), reset = el('button', 'lesson-reset', T`Repetir la lección`);
+  title.id = 'lesson-title'; title.tabIndex = -1;
+  hint.id = 'lesson-hint'; feedback.id = 'lesson-feedback'; step.id = 'lesson-step';
+  title.setAttribute('aria-describedby', 'lesson-step lesson-hint lesson-feedback');
+  choices.setAttribute('role', 'group'); choices.setAttribute('aria-labelledby', title.id);
+  choices.setAttribute('aria-describedby', 'lesson-step lesson-hint');
+  result.append(el('b', '', 'A · 144 vB'), el('span', '', '36 vB'));
+  result.setAttribute('aria-hidden', 'true');       // las dos cifras se leen también en la explicación
+  box.append(step, title, hint, choices, result, feedback, reset);
+
+  const txs = [['A', 144, 6], ['B', 400, 3], ['C', 225, 8]];
+  let index = 0;
+  const options = txs.map(([id, size, rate]) => {
+    const b = el('button', 'lesson-tx'), sq = el('i', 'lesson-' + id);
+    b.type = 'button'; sq.setAttribute('aria-hidden', 'true');
+    b.append(sq, el('b', '', id), el('span', '', size + ' vB'), el('span', '', rate + ' sat/vB'));
+    b.onclick = () => {
+      const explain = [T`B ocupa más espacio, 400 vB. El área del cuadrado representa el tamaño virtual.`,
+        T`C paga 8 sat/vB. Esa tarifa indica cuántos sats paga por cada byte virtual.`,
+        T`Entra A. Ocupa 144 vB y deja 36 vB libres. C paga más por vB, pero ni C ni B caben en los 180 vB disponibles.`];
+      const answer = ['B', 'C', 'A'][index];
+      if (!answer) return;
+      feedback.textContent = T`${id === answer ? T`¡Bien!` : T`Elegiste ${id}.`} ${explain[index]}`;
+      index++; render(true);
+    };
+    choices.append(b); return b;
+  });
+  function render(focus) {
+    const done = index === 3;
+    step.textContent = T`${T`Demo`} · ${Math.min(3, index + 1)} / 3`;
+    title.textContent = [T`Encuentra la de mayor tamaño`, T`¿Cuál paga más por vB?`, T`¿Cuál crees que entrará?`, T`Bloque simulado`][index];
+    hint.textContent = index === 2 ? T`Quedan 180 vB en el bloque. El minero elige la tx que más paga por vB entre las que caben.` : '';
+    hint.hidden = !hint.textContent;
+    feedback.hidden = !index;
+    result.hidden = reset.hidden = !done;
+    for (const b of options) b.disabled = done;
+    if (focus) title.focus();
+  }
+  reset.type = 'button';
+  reset.onclick = () => { index = 0; feedback.textContent = ''; render(true); };
+  render(false);
+  return box;
 }
