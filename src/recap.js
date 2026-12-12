@@ -208,6 +208,7 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
     log(r) {
       if (!r || typeof r.id !== 'string') return;
       if (r.k === 'conf') add(confEvent(r, Date.now()));
+      else if (r.k === 'review' || r.k === 'pending') add({ k: r.k, t: Date.now(), id: r.id, h: r.h });
       else if (r.k === 'gone') { add({ k: 'gone', t: Date.now(), id: r.id }); lost(r); }
     },
     // de addrs.js: los avisos de una dirección en una ronda y, al volver a abrir, sus movimientos nuevos

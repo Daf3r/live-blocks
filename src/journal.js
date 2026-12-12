@@ -10,6 +10,7 @@
 //     a?: la dirección abreviada (8…5 caracteres, nunca entera), v?: importe (sats; con signo en rbf y lost) }
 // Tipos:
 //   conf  una tx que sigues se ha confirmado (t = la hora de su bloque si el servidor la da; h, f, w)
+//   review / pending  la confirmación se revisa tras un cambio de bloque / vuelve a estar pendiente
 //   gone  una tx que sigues ha salido del mempool: reemplazada (RBF) o descartada
 //   in    llega un pago a una de tus direcciones, aún sin confirmar (a, v)
 //   inok  un pago a una de tus direcciones, confirmado (a, v, h)
@@ -22,7 +23,7 @@ import { nf } from './format.js';
 import { T, getLang } from './i18n.js';
 
 export const LOG_KEY = 'lb.log', LOG_MAX = 200, LOG_DAYS = 90, DAY = 86400000;
-export const KINDS = ['conf', 'gone', 'in', 'inok', 'rbf', 'lost'];
+export const KINDS = ['conf', 'review', 'pending', 'gone', 'in', 'inok', 'rbf', 'lost'];
 export const WINDOWS = [1, 7, 30];                       // hoy, 7 días, 30 días (días naturales, contando hoy)
 const STORE_MAX = 80000, MAX_SATS = 21e14, SKEW = 2 * 3600e3;
 const TXID = /^[0-9a-f]{64}$/, SHORT = /^[0-9A-Za-z]{2,12}…[0-9A-Za-z]{2,8}$/;
@@ -36,10 +37,11 @@ export function cleanEvent(x) {
   if (t == null) return null;
   const e = { k: x.k, t, id: x.id };
   const h = int(x.h, 1, 1e8), f = int(x.f, 0, MAX_SATS), w = int(x.w, 0, 1e9), v = int(x.v, -MAX_SATS, MAX_SATS);
+  if ((x.k === 'review' || x.k === 'pending') && h == null) return null;
   if (h != null) e.h = h;
   if (f != null && x.k === 'conf') e.f = f;
   if (w != null && x.k === 'conf') e.w = w;
-  if (x.k !== 'conf' && x.k !== 'gone') {
+  if (['in', 'inok', 'rbf', 'lost'].includes(x.k)) {
     if (typeof x.a === 'string' && SHORT.test(x.a)) e.a = x.a;
     if (v != null) e.v = v;
   }
@@ -81,7 +83,10 @@ export function addEvent(list, ev, now = Date.now()) {
   const e = cleanEvent(ev);
   if (!e || list.some(x => key(x) === key(e))) return { list, added: false };
   let out = list;
-  if (e.k === 'conf') out = out.filter(x => !(x.k === 'gone' && x.id === e.id));
+  // Una transacción en revisión no suma una confirmación ni su fee. Sustituir solo el
+  // estado de «Siguiendo» y conservar los movimientos de direcciones con el mismo txid.
+  const states = ['conf', 'review', 'pending', 'gone'];
+  if (states.includes(e.k)) out = out.filter(x => x.id !== e.id || !states.includes(x.k));
   if (e.k === 'inok') out = out.filter(x => !(x.k === 'lost' && x.id === e.id));
   out = prune([...out, e], now);
   return { list: out, added: out.some(x => key(x) === key(e)) };
@@ -165,6 +170,7 @@ export function stats(list, o = {}) {
     waitN: waits.length, waitAvg: waits.length ? Math.round(sum(waits.map(e => e.w)) / waits.length) : null,
     waitMed: waits.length ? Math.round(median(waits.map(e => e.w))) : null, waitMax: max?.w ?? null, waitMaxId: max?.id ?? null,
     feeN: fees.length, fee: sum(fees.map(e => e.f)),
+    review: events.filter(e => e.k === 'review').length, pending: events.filter(e => e.k === 'pending').length,
     gone: events.filter(e => e.k === 'gone').length,
     recv: recv.size, recvOk: [...recv.values()].filter(r => r.ok).length, recvAmt: sum([...recv.values()].map(r => r.v)),
     moved: events.filter(e => e.k === 'rbf' || e.k === 'lost').length,
@@ -195,6 +201,8 @@ export function summaryText(s, days) {
   if (!s?.n) return days === 1 ? T`Hoy no ha pasado nada de lo que sigues.` : T`En los últimos ${days} días no ha pasado nada de lo que sigues.`;
   const parts = [];
   if (s.conf) parts.push((s.conf === 1 ? T`1 tx confirmada` : T`${nf.format(s.conf)} txs confirmadas`) + (s.waitMed != null ? T` (espera mediana: ${fmtWait(s.waitMed)})` : ''));
+  if (s.review) parts.push(T`${s.review} en revisión`);
+  if (s.pending) parts.push(T`${s.pending} de nuevo sin confirmar`);
   if (s.gone) parts.push(s.gone === 1 ? T`1 tx que salió del mempool` : T`${nf.format(s.gone)} txs que salieron del mempool`);
   if (s.recv) parts.push(s.recv === 1 ? T`1 pago recibido` : T`${nf.format(s.recv)} pagos recibidos`);
   if (s.moved) parts.push(s.moved === 1 ? T`1 pago reemplazado o desaparecido` : T`${nf.format(s.moved)} pagos reemplazados o desaparecidos`);
@@ -206,6 +214,8 @@ export function lineOf(e, name) {
   const who = name || e.a || T`una dirección`;
   switch (e.k) {
     case 'conf': return { tag: T`Tx confirmada`, text: [e.h ? T`En el bloque #${nf.format(e.h)}` : T`Confirmada`, e.w != null ? T`esperó ${fmtWait(e.w)}` : '', e.f != null ? T`fee ${nf.format(e.f)} sats` : ''].filter(Boolean).join(' · ') };
+    case 'review': return { tag: T`Volviendo a comprobar`, text: T`La confirmación del bloque #${nf.format(e.h)} está en revisión.` };
+    case 'pending': return { tag: T`Sin confirmar`, text: T`El servidor ya no confirma la inclusión en el bloque #${nf.format(e.h)}.` };
     case 'gone': return { tag: T`Fuera del mempool`, text: T`Una tx que seguías ya no está en el mempool: reemplazada (RBF) o descartada.` };
     case 'in': return { tag: eventText({ kind: 'new', net: e.v }, who).title, text: eventText({ kind: 'new', net: e.v }, who).body };
     case 'inok': return { tag: eventText({ kind: 'conf', net: e.v }, who).title, text: eventText({ kind: 'conf', net: e.v, h: e.h }, who).body };
