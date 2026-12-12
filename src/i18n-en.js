@@ -4,6 +4,9 @@
 // SAME: lo que se escribe igual en los dos idiomas (nombres propios, unidades, siglas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Al encajar": "On landing",
+  "Con el sonido activo, un toque suave al entrar un grupo de piezas. Como máximo uno cada 3 s.": "When sound is on, a soft tap marks a group of arrivals. At most once every 3 s.",
+  "por llegada · pausas breves": "by arrival · shorter pauses",
   "Indica una tarifa mínima o máxima.": "Enter a minimum or maximum fee rate.",
   "Permiso bloqueado": "Permission blocked",
   "Falta permiso": "Permission needed",

@@ -327,10 +327,19 @@ export function createBus(ctx) {
   };
 }
 
+// La entrada de un lote es un acento de la escena, independiente de los avisos.
+function landing(style,variant) {
+  const f = [D5,A5,Fs5,E5,B5,Fs5][variant % 6];
+  const [tim,d,a] = {classic:['wood',.28,.003], marimba:['mar',.36,.003],
+    calm:['soft',.54,.045], min:['tick',.14,.004]}[readStyle(style)];
+  return {gain:.115,send:.12,notes:[{t:0,f,tim,d,a,lvl:1}]};
+}
+
 // Programa un aviso en un contexto de audio (el real o un OfflineAudioContext, para medirlo).
 // dest: un bus de createBus() o un nodo cualquiera (sin sala). Devuelve { dur (s), duck(t), stop(t) } o null.
 export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, gain = 1, style = DEF_STYLE } = {}) {
-  const v = score(kind, variant, style); if (!v) return null;
+  const v = kind === 'landing' ? landing(style,variant) : score(kind, variant, style);
+  if (!v) return null;
   const nodes = [], srcs = [], mk = n => { nodes.push(n); return n; };
   const base = v.gain * gain, bus = mk(ctx.createGain());
   bus.gain.value = base;
@@ -412,8 +421,8 @@ export function offline(ctx, kind, { vol = 'normal', variant = 0, at = WARM * 2,
 }
 
 // ---- quién suena cuando coinciden varios
-export const PRIO = { comet: 0, hito: 1, block: 2, test: 2, conf: 3 };
-const GAP = { comet: 4, hito: 2, block: 1.5, conf: 1, test: 0 };   // s mínimos entre dos avisos del mismo tipo
+export const PRIO = { landing: -1, comet: 0, hito: 1, block: 2, test: 2, conf: 3 };
+const GAP = { landing: 3, comet: 4, hito: 2, block: 1.5, conf: 1, test: 0 };
 export const MAX_VOICES = 3;
 const HOLD = 1.5;                                                // lo que dura la parte fuerte de un aviso
 // admit(kind, now) → null (no suena) o { at, gain, duck: [...], kill: [...] }; add() apunta el que suena.
@@ -426,7 +435,7 @@ export function createMixer() {
       const p = PRIO[kind] ?? 0;
       if (now - (last[kind] ?? -Infinity) < (GAP[kind] ?? 0)) return null;
       const louder = live.filter(v => PRIO[v.kind] > p && now < v.t0 + HOLD);
-      if (louder.length && p === 0) return null;                   // un cometa no se mete encima de nada importante
+      if ((louder.length && p === 0) || (kind === 'landing' && live.length)) return null;
       let at = now;
       const blk = live.find(v => v.kind === 'block' && now - v.t0 < 0.6);
       if (kind === 'conf' && blk) at = blk.t0 + 0.6;               // tu tx, cuando ya se ha oído la campana del bloque
@@ -456,6 +465,7 @@ export function createSound({ store, locked }) {
   let on = !!AC && store.get('lb.sound') === '1', ring = !!session && store.get('lb.ring') === '1', vol = readVol(store.get('lb.vol')), style = readStyle(store.get('lb.snd'));
   let ctx = null, bus = null, an = null, plugged = false, idleT = 0, stale = false, err = '', missed = 0, prev = '', comets = 0, closeT = 0;
   const mixer = createMixer();
+  let landings = store.get('lb.landings') === '1', beat = 0;
   const subs = new Set();
   const status = () => (!AC ? 'unsupported' : !on ? 'off' : ctx && ctx.state === 'running' ? 'ready' : 'blocked');
   const emit = () => { const s = status(); if (s === prev) return; prev = s; for (const f of subs) { try { f(s); } catch (e) { console.error(e); } } };
@@ -529,7 +539,8 @@ export function createSound({ store, locked }) {
     for (const v of plan.kill) v.h?.stop(now);
     for (const v of plan.duck) v.h?.duck(plan.at);
     plug(true);
-    const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant: kind === 'comet' ? comets++ : 0, gain: plan.gain, style });
+    const variant = kind === 'comet' ? comets++ : kind === 'landing' ? beat++ : 0;
+    const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant, gain: plan.gain, style });
     if (h) mixer.add(kind, plan.at, plan.at + h.dur, h);
     unplugLater();
     return h;
@@ -560,6 +571,11 @@ export function createSound({ store, locked }) {
   return {
     supported: !!AC,
     get on() { return on; },
+    get landings() { return landings; },
+    setLandings(v) {
+      landings = !!v;
+      if (landings) store.set('lb.landings','1'); else store.del('lb.landings');
+    },
     status,
     // fn(estado) ahora y cada vez que cambie
     subscribe(fn) { subs.add(fn); fn(status()); },
@@ -582,6 +598,7 @@ export function createSound({ store, locked }) {
     setRing(v) { ring = !!v && !!session; if (ring) store.set('lb.ring', '1'); else store.del('lb.ring'); applySession(); },
     // hidden: también con la pestaña oculta (el aviso de tu tx cuando no se pudo mostrar una notificación)
     play(kind, { hidden = false } = {}) {
+      if (kind === 'landing' && (!landings || document.hidden)) return false;
       if (!on || locked?.() || (document.hidden && !hidden)) return false;
       if (!ctx || ctx.state !== 'running') { missed++; if (ctx && !stale) resume(); emit(); return false; }   // 'blocked': lo dice la interfaz
       try { return !!start(kind, false); } catch (e) { fail('play', e); return false; }
@@ -595,7 +612,7 @@ export function createSound({ store, locked }) {
     // «Escuchar»: un aviso concreto, con tu gesto, aunque el sonido esté apagado
     async preview(kind) {
       if (!AC) return { ok: false, why: 'unsupported' };
-      if (!KINDS.includes(kind)) return { ok: false, why: 'kind' };
+      if (kind !== 'landing' && !KINDS.includes(kind)) return { ok: false, why: 'kind' };
       return audition(kind, true);
     },
     // para «Copiar diagnóstico»

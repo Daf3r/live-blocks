@@ -220,6 +220,11 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
     u.sty = seg(T`Estilo`, u.styles.map(([id, label]) => ({ label, run: () => { sound.setStyle(id); update(); listen('block'); } })));
     u.sty.bs.forEach((b, i) => { b.title = u.styles[i][2]; });
     u.sty.row.classList.add('av-sty');
+    u.land = seg(T`Al encajar`, [
+      { label:T`No`, run:()=>{ sound.setLandings(false); update(); } },
+      { label:T`Sí`, run:()=>{ sound.setLandings(true); update(); listen('landing'); } },
+    ]);
+    const help = el('p','pf-n',T`Con el sonido activo, un toque suave al entrar un grupo de piezas. Como máximo uno cada 3 s.`);
     // «Escuchar»: cada sonido, a voluntad (también con el sonido apagado: es tu toque). [tipo, botón, nombre, qué es]
     u.ls = el('div', 'av-ls', null, el('span', 'av-lt', T`Escuchar`));
     u.ls.setAttribute('role', 'group'); u.ls.setAttribute('aria-label', T`Escuchar cada sonido`);
@@ -234,7 +239,7 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
     u.stest = btn('fw-a', T`Probar sonido`, T`Suena con el estilo y el volumen elegidos, y se mide si llega señal a la salida de audio`); u.stest.onclick = () => testSound(false);
     u.sr = el('p', 'av-r'); u.sr.setAttribute('role', 'status'); u.sr.hidden = true;
     // apagado, lo demás queda plegado a un toque (se puede escuchar sin encenderlo); encendido, a la vista
-    u.smore = el('details', 'av-sm', null, el('summary', '', T`Estilo, volumen y prueba`), u.sty.row, u.vol.row, u.ls, el('div', 'fw-acts', null, u.stest), u.sr);
+    u.smore = el('details', 'av-sm', null, el('summary', '', T`Estilo, volumen y prueba`), u.sty.row, u.vol.row, u.land.row, help, u.ls, el('div', 'fw-acts', null, u.stest), u.sr);
     u.root.append(u.snd.row, u.sst, u.smore);
     if (sound.canRing) {
       u.ring = seg(T`Con el iPhone en silencio`, [{ label: T`Calla`, run: () => { sound.setRing(false); update(); } }, { label: T`Suena`, run: () => { sound.setRing(true); testSound(false); } }]);
@@ -242,7 +247,7 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
     }
     async function testSound(turnOn) {
       say(u.sr, T`Probando…`);
-      const r = turnOn || !sound.on ? await sound.set(true) : await sound.test();
+      const r = turnOn ? await sound.set(true) : await sound.preview('test');
       update();
       if (!r) return;
       const where = ios ? T` ¿No lo oyes? Quita el silencio del iPhone y sube el volumen.` : T` ¿No lo oyes? Sube el volumen y mira que la pestaña no esté silenciada.`;
@@ -264,6 +269,7 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
     u.paint = () => {
       const st = sound.status();
       press(u.snd, sound.on ? 1 : 0);
+      press(u.land, sound.landings ? 1 : 0);
       // el interruptor ya dice si está encendido: aquí solo lo que pide hacer algo
       say(u.sst, { blocked: T`El navegador espera un toque: pulsa «Probar sonido».`, unsupported: T`Este navegador no tiene audio web.` }[st] || '', st === 'blocked' ? 'ko' : '');
       // apagado, estilo, volumen y pruebas se pliegan; al encenderlo se abren solos

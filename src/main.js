@@ -1613,7 +1613,7 @@ async function startReplay() {
   const block = scene.block;
   const mod = await import('./replay-view.js').catch(loadFail);
   if (!mod || kLock || rp || block !== scene.block) return;
-  rp = mod.openReplay({ scene, live, clip:live && assembly.replay(), host, reduce, note, el,
+  rp = mod.openReplay({ scene, live, clip:live && assembly.replay(), host, reduce, note, el, landed,
     ready() { if (live) assembly.release(); report?.close(); unpin(); } });
 }
 $('first-replay').addEventListener('focus', () => import('./replay-view.js').catch(() => {}));
@@ -3061,7 +3061,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.haptic','lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.haptic','lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.landings', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
@@ -3520,7 +3520,11 @@ function linkStrip() {
 linkStrip();
 
 // Cambiar de vista no reinicia la fuente, la plantilla ni el historial.
+function landed() {
+  if (sound?.landings && !paused && !offAt && connState !== 'error' && !privateScreen() && !scene.eco && !reduce.matches) sound.play('landing');
+}
 const assembly = createAssembly(scene, {
+  landed,
   state: () => ({ kiosk, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
     offline:!!offAt || connState === 'error', replaySecs:rp?.plan.secs || 0 }),
   reduce, box:cssBox, open:id => { if (!kLock) txv.open(id); },

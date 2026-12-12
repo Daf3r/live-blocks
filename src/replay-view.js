@@ -6,7 +6,7 @@ import { T } from './i18n.js';
 
 // La repetición observada comparte la barra con la reconstrucción por hora o
 // tarifa. Solo esta última filtra las piezas del bloque por orden de entrada.
-export function openReplay({scene,live,clip,host,reduce,note,el,ready}) {
+export function openReplay({scene,live,clip,host,reduce,note,el,ready,landed}) {
   const $ = id => document.getElementById(id);
   const block = scene.block;
   if (clip) clip = momentPlayer(clip.data,clip.stream);
@@ -24,13 +24,21 @@ export function openReplay({scene,live,clip,host,reduce,note,el,ready}) {
 
   function rpSync(force = true) {
     if (instant) scene.replay.p = rp.p;
-    else scene.setReplay(rp.p);
+    else {
+      const before = scene.replay.n;
+      scene.setReplay(rp.p);
+      if (!force && scene.replay.n > before && rp.p < 1) landed?.();
+    }
     const {n,changes} = scene.replay, end = rp.p >= 1, now = performance.now();
     if (!force && !end && now - (rp.shownAt || 0) < 100) return;      // la barra y la cuenta, 10 veces por segundo: el cubo, cada fotograma
     rp.shownAt = now;
+    if (!instant) {
+      scene.replay.displayCount = n;
+      scene.assembly?.syncReplay();
+    }
     const txt = instant ? T`Repetición instantánea · ${fix(rp.p * clip.seconds,1)} / ${fix(clip.seconds,1)} s`
       : changes ? T`${nf.format(changes.extra.length)} fuera de la plantilla · ${nf.format(changes.waiting.length)} sin incluir`
-      : T`${nf.format(n)} / ${nf.format(plan.order.length)} txs · ${plan.mode === 'time' ? T`×30, por hora de llegada` : T`orden por fee`}`;
+      : T`${nf.format(n)} / ${nf.format(plan.order.length)} txs · ${plan.compact ? T`por llegada · pausas breves` : plan.mode === 'time' ? T`×30, por hora de llegada` : T`orden por fee`}`;
     rpBar.value = String(Math.round(rp.p * 1000)); rpBar.setAttribute('aria-valuetext', txt);
     $('rp-t').textContent = txt;
     const lbl = end ? T`Repetir desde el principio` : rp.playing ? T`Pausar la repetición` : rp.p ? T`Seguir la repetición` : T`Reproducir`;
@@ -71,7 +79,7 @@ export function openReplay({scene,live,clip,host,reduce,note,el,ready}) {
       button(T`Ver armado`,()=>mode(false));
     } else {
       const time = plan.mode === 'time';
-      button(time ? T`Ya esperaban` : T`Tarifas altas`,()=>seek(time ? .04 : .25,false));
+      button(time ? T`Ya esperaban` : T`Tarifas altas`,()=>seek(time ? plan.head ?? .04 : .25,false));
       button(time ? T`Llegadas` : T`Tarifas medias`,()=>seek(.6,false));
       button(T`Completo`,()=>seek(1,false));
       if (clip) switchBack = button(T`Ver minado`,()=>mode(true));

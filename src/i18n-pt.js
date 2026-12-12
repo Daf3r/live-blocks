@@ -5,6 +5,9 @@
 // SAME: lo que se escribe igual que en español (nombres propios, unidades, siglas y palabras idénticas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Al encajar": "Ao encaixar",
+  "Con el sonido activo, un toque suave al entrar un grupo de piezas. Como máximo uno cada 3 s.": "Com o som ligado, um toque suave marca a chegada de um grupo de peças. No máximo uma vez a cada 3 s.",
+  "por llegada · pausas breves": "por chegada · pausas curtas",
   "Indica una tarifa mínima o máxima.": "Indique uma taxa mínima ou máxima.",
   "Permiso bloqueado": "Permissão bloqueada",
   "Falta permiso": "Permissão necessária",

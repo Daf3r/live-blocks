@@ -1,6 +1,6 @@
 // «Ver cómo se llenó»: el plan de la repetición de un bloque. Puro (sin DOM ni red): tests/replay.test.mjs.
 // Con las horas de primera vista que da el resumen del bloque (`time`, lo que tardó cada tx en
-// llegar a ESE servidor), las txs entran en ese orden, ~30 veces más deprisa. Si las horas no son de
+// llegar a ESE servidor), las txs entran en ese orden, ~30 veces más deprisa o con pausas abreviadas. Si las horas no son de
 // fiar (faltan, o casi todas valen lo mismo: un servidor recién arrancado las ve llegar de golpe),
 // entran por fee, de más a menos, y se dice.
 //   txs: las del bloque, la coinbase primero.
@@ -22,7 +22,29 @@ export function replayPlan(txs) {
     const early = rest.filter(i => (time(i) ?? start) <= start).length;      // las que ya esperaban: entran seguidas, al principio
     rest.forEach((i, k) => { order[k] = i; const t = time(i) ?? start; at[k] = t <= start ? HEAD * (k + 1) / (early + 1) : HEAD + (1 - HEAD) * 0.995 * (t - start) / span; });
     order[n - 1] = 0; at[n - 1] = 1;                // la coinbase la pone el minero al final
-    return { mode: 'time', order, at, secs: Math.max(6, Math.min(40, span / SPEED)), span };
+    const secs = Math.max(6, Math.min(40, span / SPEED));
+    // Acortar las esperas solo en la reconstrucción, sin invertir llegadas ni
+    // modificar el reloj de la grabación observada.
+    const compact = at.some((t,i) => i >= early && i < n-1 && (t-at[i-1])*secs > 2);
+    if (!compact) return { mode:'time', order, at, secs, span };
+    let last = HEAD, elapsed = 0;
+    for (let i=early; i<n-1; i++) {
+      const original = at[i];
+      elapsed += Math.min(.65,(original-last)*secs);
+      at[i] = elapsed;
+      last = original;
+    }
+    const duration = Math.min(secs,Math.max(6,elapsed/(.995-HEAD)));
+    // Reservar el 60 % del tiempo para ver las piezas, incluso cuando miles
+    // ya esperaban al inicio. El resto sigue los intervalos del servidor.
+    const first = early >= 200 ? 0 : early;
+    const offset = first ? HEAD : 0;
+    for (let i=first; i<n-1; i++) {
+      const clock = i < early ? at[i] : HEAD + (.995-HEAD)*at[i]/elapsed;
+      const pace = offset + (.995-offset)*(i-first+1)/(n-1-first);
+      at[i] = .4*clock + .6*pace;
+    }
+    return {mode:'time',order,at,secs:duration,span,compact,head:offset || at[early-1]};
   }
   const rate = i => (Number.isFinite(txs[i]?.rate) ? txs[i].rate : 0);
   rest.sort((a, b) => rate(b) - rate(a) || a - b);

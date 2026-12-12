@@ -165,7 +165,7 @@ export function flightDuration(cells,arrivals,seed) {
   return 790+Math.min(260,cells*22)+130*seed-175*clamp(arrivals/80);
 }
 
-export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
+export function createAssembly(scene, { state, box, reduce, open, tip, hide, landed }) {
   const $ = id => document.getElementById('a-' + id);
   const stage = document.getElementById('assembly');
   const cv = document.getElementById('assembly-canvas'), c = cv.getContext('2d');
@@ -384,7 +384,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     const view = closing || R ? frame?.block || block : frame?.board || board;
     const sample = !closing && !R && (frame ? frame.partial : partial);
     const est = sample && !view.tiles.size && data.estimate;
-    const count = R?.n ?? view.tiles.size;
+    const count = R?.displayCount ?? R?.n ?? view.tiles.size;
     if (facts === view && replayed === count && prior === est) return;
     facts = view; replayed = count; prior = est;
     const n = est ? est.nTx : count;
@@ -603,6 +603,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
         flights.delete(id); paint(f.e,end); continue;
       }
       const shown = matchesFilter(f.e,scene.band,scene.pick);
+      if (!f.back && t >= 1 && !f.landed && !observing) {
+        f.landed = true;
+        if (shown) landed?.();
+      }
       const p = pathAt(f.from,end,f.gate,t);
       f.pos = p;
       const alpha = f.fade ? ease(t*7) : 1;
@@ -899,7 +903,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       refresh(now,data,motion);
       if (motion && !frozen && !replay) record(data);
     } else if (resized) queue = stream(waiting,flow,portrait);
-    if (fresh || update || now > nextTick || (scene.replay && replayed !== scene.replay.n && (now > nextTick-860 || Math.abs(replayed-scene.replay.n)>99))) {
+    if (fresh || update || now > nextTick || (replay && replayed !== (replay.displayCount ?? replay.n))) {
       labels(data,!!sealed && now-sealed < nextLabel);
       nextTick = now+950;
     }
@@ -978,6 +982,8 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     return p && { x:p.x+p.s/2 + cv.parentNode.offsetLeft, y:p.y+p.s/2, s:p.s };
   }
   return { frame, pause, position, follow, release,
+    // Barra y cifras usan el mismo avance, incluso si la escena dibuja a 30 Hz.
+    syncReplay() { if (block && last === scene.block) metrics(state(),false); },
     replay() {
       const data = moments.latest;
       return data && data.id === scene.block.meta?.id && !reduce.matches && !scene.eco ? {data,stream} : null;

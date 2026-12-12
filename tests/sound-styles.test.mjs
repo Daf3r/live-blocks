@@ -50,6 +50,19 @@ test('cuatro estilos, el clásico por defecto, y lo que no es un estilo no cuent
   for (const s of STYLES) for (const bad of ['no-existe', 'constructor', 'toString', '__proto__']) assert.equal(score(bad, 0, s), null);
 });
 
+test('el encaje es breve y más suave que el bloque en cada estilo', () => {
+  for (const style of STYLES) {
+    const block = render(style,'block');
+    for (let v=0; v<6; v++) {
+      const {L,R,h} = render(style,'landing',v);
+      const pk = peak(L,R);
+      assert.ok(pk > .001 && pk < peak(block.L,block.R),style);
+      assert.ok(h.dur < .7,style);
+      assert.ok(Math.abs(L.at(-1))+Math.abs(R.at(-1)) < .00001);
+    }
+  }
+});
+
 test('el clásico no ha cambiado: las mismas notas y los mismos niveles de siempre', () => {
   // una huella de la partitura: si alguien toca el clásico sin querer, salta aquí
   const sum = kind => { const s = score(kind); return [s.gain, s.send, s.notes.length, (s.noise || []).length, +s.notes.reduce((a, n) => a + n.f * n.lvl * n.d + n.t, 0).toFixed(3)]; };
@@ -260,6 +273,38 @@ test('el estilo se guarda en lb.snd solo si no es el clásico, y lo que no vale 
   assert.equal(Object.keys(saved).filter(k => k !== 'lb.snd').length, 0, 'elegir estilo no toca nada más (ni enciende el sonido)');
 });
 
+test('el encaje requiere ambos controles, pestaña visible y pantalla desbloqueada', async () => {
+  let clock, blocked = false;
+  class AC {
+    constructor() {
+      Object.assign(this, fakeCtx());
+      this.close = () => { this.state = 'closed'; };
+      clock = this;
+    }
+  }
+  const {saved,store} = browser(AC);
+  const sound = createSound({store,locked:()=>blocked});
+  assert.equal(sound.landings,false);
+  sound.setLandings(true);
+  assert.deepEqual(saved,{'lb.landings':'1'});
+  assert.equal(createSound({store}).landings,true);
+  assert.equal(sound.play('landing'),false);
+  await sound.set(true);
+  clock.currentTime = 10;
+  blocked = true;
+  assert.equal(sound.play('landing'),false);
+  blocked = false;
+  document.hidden = true;
+  try { assert.equal(sound.play('landing',{hidden:true}),false); }
+  finally { document.hidden = false; }
+  assert.equal(sound.play('landing'),true);
+  sound.setLandings(false);
+  assert.equal('lb.landings' in saved,false);
+  clock.currentTime = 20;
+  assert.equal(sound.play('landing'),false);
+  await sound.set(false);
+});
+
 test('con un audio de mentira: «Escuchar» y los avisos suenan con el estilo elegido, desde el siguiente', async () => {
   const ctxs = [];
   class AC { constructor() { Object.assign(this, fakeCtx()); this.currentTime = 1; this.resume = async () => {}; this.close = () => { this.state = 'closed'; }; ctxs.push(this); } }
@@ -321,7 +366,7 @@ test('lb.snd va en la copia de seguridad, se borra con «Borrar mis datos locale
   const main = read('src/main.js'), avisos = read('src/avisos.js');
   const keys = /const BACKUP_KEYS = \[([^\]]+)\]/.exec(main)[1].split(',').map(k => k.trim().replace(/'/g, ''));
   assert.ok(keys.includes('lb.snd'), 'lb.snd en BACKUP_KEYS');
-  for (const k of ['lb.sound', 'lb.vol', 'lb.ring']) assert.ok(keys.includes(k), `${k} sigue en la copia`);
+  for (const k of ['lb.sound', 'lb.vol', 'lb.ring', 'lb.landings']) assert.ok(keys.includes(k), `${k} sigue en la copia`);
   assert.match(main, /wipeBrowser\(\{ store,/, '«Borrar mis datos locales» borra todas las claves lb.* (store.js, tests/store.test.mjs)');
   for (const s of STYLES) assert.ok(avisos.includes(`['${s}', T\``), `${s}: sin botón en «Sonido y avisos»`);
   assert.match(avisos, /sound\.setStyle\(id\); update\(\); listen\('block'\)/, 'al elegir un estilo suena su bloque');

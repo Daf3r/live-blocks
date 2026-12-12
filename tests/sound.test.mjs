@@ -9,6 +9,20 @@ import assert from 'node:assert/strict';
 import { schedule, score, KINDS, TIMBRES, MAXF, createMixer, PRIO, MAX_VOICES, roomIR, ceilingCurve, VOLS, readVol, createSound, WARM } from '../src/sound.js';
 
 const RATE = 48000;
+test('el encaje respeta tres segundos de margen y cede ante los avisos', () => {
+  const mix = createMixer();
+  assert.ok(mix.admit('landing',0));
+  mix.add('landing',0,.4);
+  const payment = mix.admit('conf',.1);
+  assert.equal(payment.at,.1);
+  assert.equal(payment.duck[0].kind,'landing');
+  assert.equal(mix.admit('landing',2.999),null);
+  assert.ok(mix.admit('landing',3));
+  mix.add('block',5,7);
+  assert.equal(mix.admit('landing',6.9),null);
+  assert.ok(mix.admit('landing',7));
+});
+
 // ---------- un Web Audio de mentira
 class Param {
   constructor(v = 0) { this.value = v; this.ev = []; }
