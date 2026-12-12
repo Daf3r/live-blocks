@@ -1816,7 +1816,7 @@ export default {
   'Copiar enlace de esta vista': 'Copier le lien de cette vue',
   'Escena': 'Scène',
   'Hitos': 'Jalons',
-  'Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes': 'Un repère sur la bande et une note quand un bloc a quelque chose de spécial : hauteur ronde, ajustement de difficulté, halving ou record parmi les récents',
+  'Marca los hitos en la tira y celebra el halving, los récords recientes y los bloques inusuales.': 'Marque les jalons sur la bande et célèbre le halving, les records récents et les blocs inhabituels.',
   'Cometas': 'Comètes',
   'Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto': 'Une brève traînée quand arrive une tx qui paie 20 fois la médiane du prochain bloc ou pèse 100 kvB ou plus. Au plus une par minute',
   'Sonido': 'Son',

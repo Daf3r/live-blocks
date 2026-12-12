@@ -1823,7 +1823,7 @@ export default {
   'Copiar enlace de esta vista': 'Copy link to this view',
   'Escena': 'Scene',
   'Hitos': 'Milestones',
-  'Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes': 'A mark on the strip and a note when a block has something special: round height, difficulty adjustment, halving or a record among the recent ones',
+  'Marca los hitos en la tira y celebra el halving, los récords recientes y los bloques inusuales.': 'Marks milestones on the timeline and celebrates the halving, recent records and unusual blocks.',
   'Cometas': 'Comets',
   'Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto': 'A brief trail when a tx arrives that pays 20 times the next block\'s median or weighs 100 kvB or more. At most one per minute',
   'Sonido': 'Sound',

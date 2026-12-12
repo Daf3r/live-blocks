@@ -4,7 +4,7 @@ import { createAssembly } from './assembly.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
 import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks, setPalette, feeFocus, legendRate } from './color.js';
-import { milestones, pickHito, oddBlock, oddText } from './hitos.js';
+import { milestones, pickHito, oddBlock, oddText, fanfare } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { installWay, standalone, ios } from './platform.js';
 import { syncSwLang, forgetSwLang, setPublicView, anyPublicView } from './swlang.js';
@@ -990,7 +990,7 @@ function shield(on) {
 reading();
 let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') === '1', cine = store.get('lb.cine') === '1';
 setUtc(store.get('lb.utc') === '1');
-const applyPrefs = () => { if (eco && scene.replay?.moment) scene.stopReplay(); scene.eco = eco; scene.setOutline(hc); root.classList.toggle('hc', hc); };
+const applyPrefs = () => { if (eco && scene.replay?.moment) scene.stopReplay(); scene.eco = eco; root.classList.toggle('eco', eco); scene.setOutline(hc); root.classList.toggle('hc', hc); };
 function quality(mode) {
   if (ecoAuto) { if (mode !== 'eco') note(T`Tu navegador pide ahorrar datos: se queda encendido.`); return; }
   balanced = mode === 'balanced';
@@ -1359,22 +1359,27 @@ src.on('block', b => {
   arrive(b);
 });
 let awayBlock = false, lateBlock = null;
-// Hitos (hitos.js): marca en la tira, línea en el informe y, al llegar el bloque, una nota. Se
-// apagan en Herramientas; con la pantalla bloqueada no salen.
+// Hitos en la tira, el informe y las llegadas. Al volver de una pausa se conserva
+// el hito más notable de los bloques que llegaron entretanto (pickHito).
 let hitos = store.get('lb.hitos') !== '0', hitoT = 0;
 const hitosOf = m => (hitos && !kLock && m ? milestones(m, chain) : []);
-function setHitos(on) { hitos = !!on; if (hitos) store.del('lb.hitos'); else store.set('lb.hitos', '0'); clearTimeout(hitoT); away = []; renderHistory(); if (report?.isOpen && viewing) report.render(viewing, hlPool); }
-// Los bloques que llegaron sin que miraras (escena en pausa, pestaña oculta) y se quedaron sin su nota de
-// hito: al volver solo se anima el último, pero el hito de cualquiera de ellos se dice entonces (pickHito).
+function setHitos(on) {
+  hitos = !!on;
+  if (hitos) store.del('lb.hitos'); else store.set('lb.hitos', '0');
+  if (!hitos && $('toast').dataset.fanfare) $('toast').hidden = true;
+  clearTimeout(hitoT); away = []; renderHistory();
+  if (report?.isOpen && viewing) report.render(viewing, hlPool);
+}
 let away = [];
 const missHito = b => { if (hitos && !kLock && !away.includes(b)) { away.push(b); if (away.length > 40) away.shift(); } };
-// La nota del bloque `b` (su hito, uno que se perdió o, si no, `odd`) espera a que se vaya su rótulo.
+// El hito destacado va en el rótulo. Los demás esperan a que se retire.
 function hitoSoon(b, live = false) {
   clearTimeout(hitoT);
   const h = hitos && !kLock ? pickHito(b, away, chain) : null;
-  // sin hito, y solo en vivo: una nota si el bloque llega casi vacío, muy tarde o muy pronto (hitos.js)
   const odd = h || !live || !hitos || kLock ? null : oddBlock(b, chain.find(m => m.height === b.height - 1 && !m.stale), { demo });
   if (!h && !odd) { if (!document.hidden) away = []; return; }
+  const special = live && !document.hidden && !away.length && fanfare(b, h, odd);
+  if (special) return special;
   hitoT = setTimeout(() => {
     if (kLock || !hitos) return;
     if (rp) { if (h) missHito(b); return; }
@@ -1386,10 +1391,10 @@ function hitoSoon(b, live = false) {
 }
 function arrive(b) {
   latestChange = null;
-  hitoSoon(b, true);
+  const special = hitoSoon(b, true);
   holding = true; holdToken = token + 1;           // la plantilla espera a que el bloque esté dibujado
   clearTimeout(holdTimer); holdTimer = setTimeout(release, 25000);
-  celebrate(b);
+  celebrate(b, special);
   showBlock(b, { animate: true });
 }
 
@@ -1716,7 +1721,7 @@ scene.onSettle = kind => {
   const seal = $('seal');
   seal.hidden = false; seal.classList.remove('stamp'); void seal.offsetWidth; seal.classList.add('stamp');
   const m = viewing;
-  if (m?.fromPool != null && m.txs > 1) {
+  if (m?.fromPool != null && m.txs > 1 && !$('toast').dataset.fanfare) {
     $('toast-sub').textContent = T`La app registró ${nf.format(m.fromPool)} de ${nf.format(m.txs - 1)} txs antes del bloque`;
   }
 };
@@ -1725,34 +1730,35 @@ scene.onSettle = kind => {
 const firstChime = chimeGate();
 let blockChime, personalUntil = 0;
 let toastTimer, pendingCelebrate = null, spoken = null;
-function celebrate(b) {
+function celebrate(b, special) {
   if (Date.now() < personalUntil) { updateHeight(true); return; }
   if (document.hidden) { pendingCelebrate = b; unseen = true; updateHeight(false); return; }   // la altura sí se actualiza (título de la pestaña)
   pendingCelebrate = null;
   const t = $('toast');
-  $('toast-kicker').textContent = b.reorg ? '⚠ REORG' : demo ? T`⛏ BLOQUE · SIMULADO` : T`⛏ BLOQUE MINADO`;
+  if (special) t.dataset.fanfare = special.kind; else delete t.dataset.fanfare;
+  $('toast-kicker').textContent = special ? (demo ? T`Bloque simulado` : T`Minado`) : b.reorg ? '⚠ REORG' : demo ? T`⛏ BLOQUE · SIMULADO` : T`⛏ BLOQUE MINADO`;
   $('toast-main').textContent = '#' + nf.format(b.height);
   const pool = b.extras?.pool?.name;
   const med = kiosk && b.extras?.medianFee > 0 ? T`mediana ${fmtRate(b.extras.medianFee)} sat/vB` : '';     // en modo pantalla, el rótulo grande lo cuenta todo
-  $('toast-sub').textContent = [pool, b.tx_count ? txsN(b.tx_count) : '', med, b.reorg ? T`sustituye al anterior` : ''].filter(Boolean).join(' · ');
+  $('toast-sub').textContent = special?.text || [pool, b.tx_count ? txsN(b.tx_count) : '', med, b.reorg ? T`sustituye al anterior` : ''].filter(Boolean).join(' · ');
   ticker(`${b.reorg ? '⚠ reorg' : '⛏'} ${nf.format(b.height)}${pool ? ' · ' + pool : ''}`, true);
   // para lectores de pantalla: una frase por bloque, una sola vez (el rótulo grande es solo visual)
   if (spoken !== b.id) {
     spoken = b.id;
     const mf = b.extras?.medianFee;
     $('sr').textContent = [`${b.reorg ? T`Reorganización: bloque` : demo ? T`Bloque simulado` : T`Bloque`} ${nf.format(b.height)}${b.reorg ? T` sustituye al anterior` : pool ? T` minado por ${pool}` : T` minado`}`,
-      b.tx_count ? txsN(b.tx_count) : '', mf > 0 ? T`fee mediana ${fmtRate(mf)} sat/vB` : ''].filter(Boolean).join(', ') + '.';
+      b.tx_count ? txsN(b.tx_count) : '', special?.text || (mf > 0 ? T`fee mediana ${fmtRate(mf)} sat/vB` : '')].filter(Boolean).join(', ').replace(/\.?$/, '.');
   }
   if (!scene.vertical && !live) kFoot(9000);                 // en vertical el pie taparía el cubo justo cuando llega el bloque
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
-  if (!live && !scene.ambient && !eco) scene.boom();
   clearTimeout(blockChime);
   // Si hay pagos pendientes, deja que la ronda de estado (a los 2,5 s) dé prioridad a su aviso.
   blockChime = setTimeout(() => {
     if (Date.now() >= personalUntil && sound?.allows('block') && firstChime(b.height)) sound.play('block', { id: b.reorg ? null : b.id, demo });
   }, watch?.pending ? 4500 : 650);
-  if (!live && !scene.ambient && !eco && !reduce.matches) {
+  if (!live && !special && !scene.ambient && !eco && !reduce.matches) {
+    scene.boom();
     const lg = document.querySelector('.logo'); lg.classList.remove('tick'); void lg.offsetWidth; lg.classList.add('tick');
     const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
     const m = document.querySelector('main'); m.classList.remove('shake'); void m.offsetWidth; m.classList.add('shake');

@@ -1650,7 +1650,7 @@ export default {
   'Copiar enlace de esta vista': 'Copiar link desta vista',
   'Escena': 'Cena',
   'Hitos': 'Marcos',
-  'Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes': 'Uma marca na faixa e uma nota quando um bloco tem algo especial: altura redonda, ajuste de dificuldade, halving ou recorde entre os recentes',
+  'Marca los hitos en la tira y celebra el halving, los récords recientes y los bloques inusuales.': 'Marca os eventos na faixa e celebra o halving, os recordes recentes e os blocos incomuns.',
   'Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto': 'Um rastro breve quando entra uma tx que paga 20 vezes a mediana do próximo bloco ou pesa 100 kvB ou mais. No máximo uma por minuto',
   'Sonido': 'Som',
   'sin datos personales': 'sem dados pessoais',

@@ -34,7 +34,7 @@ export const milestones = (meta, recent = []) => listed(meta, recent).map(x => x
 
 // La nota de hito que toca al anunciar un bloque. `now`: el bloque que se anuncia (o null). `missed`: los que
 // llegaron mientras no mirabas (escena en pausa, pestaña oculta) y se quedaron sin su nota. `recent`: los
-// bloques en memoria. → { text, height, mine } o null. Gana el hito más notable; a igual clase, el del bloque
+// bloques en memoria. → { k, text, height, mine } o null. Gana el hito más notable; a igual clase, el del bloque
 // que se anuncia y, si no, el más reciente. De los que se perdieron solo cuentan los que siguen en la cadena
 // (un reorg los quita) y nunca una cuenta atrás («Faltan 10 bloques…»), que ya no sería verdad; van con su
 // altura delante («#979.776 · Ajuste de dificultad…») para que se sepa de qué bloque se habla.
@@ -48,8 +48,8 @@ export function pickHito(now, missed = [], recent = []) {
   }
   if (!all.length) return null;
   all.sort((a, b) => RANK.indexOf(a.k) - RANK.indexOf(b.k) || b.mine - a.mine || b.height - a.height);
-  const { text, height, mine } = all[0], tag = '#' + nf.format(height);
-  return { text: mine || text.includes(tag) ? text : `${tag} · ${text}`, height, mine };
+  const { k, text, height, mine } = all[0], tag = '#' + nf.format(height);
+  return { k, text: mine || text.includes(tag) ? text : `${tag} · ${text}`, height, mine };
 }
 
 // Bloque fuera de lo corriente al llegar en vivo: casi vacío (< 35 % del peso máximo), muy lento
@@ -73,4 +73,12 @@ export function oddText(o) {
   if (o.kind === 'vacio') return T`Bloque casi vacío (${o.pct < 1 ? '<1' : Math.round(o.pct)} % lleno): a veces el minero incluye pocas txs.`;
   if (o.kind === 'lento') return T`${Math.round(o.gap / 60)} min desde el bloque anterior. Es normal: minar es cuestión de azar.`;
   return T`${Math.round(o.gap)} s tras el bloque anterior. Es azar: la media son 10 min.`;
+}
+
+// Solo para el bloque recién anunciado. Los hitos pendientes mantienen su nota.
+export function fanfare(b, h, odd) {
+  if (b.reorg || b.stale || (h && !h.mine)) return null;
+  const kind = h?.k === 'halving' ? 'halving' : h?.k === 'fees' || h?.k === 'caro' ? 'record'
+    : odd || h?.k === 'vacio' || h?.k === 'ajuste' ? 'rare' : null;
+  return kind && { kind, text:h?.text || oddText(odd) };
 }

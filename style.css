@@ -3706,7 +3706,7 @@ html.light .pressure-show{color:white}
   #a-flow{height:min(23cqh,14cqw)}
   @media (min-height:521px) {
     .a-pool:has(#a-verdict:not([hidden])) #a-activity:not([hidden]){display:flex;visibility:hidden}
-    #a-verdict{position:absolute;bottom:0;max-width:84%;min-height:5cqh}
+    .a-pool:has(#a-activity:not([hidden])) #a-verdict{position:absolute;bottom:0;max-width:84%;min-height:5cqh}
   }
   .live .a-wait{display:none}
   .live .a-pool{padding-right:1vw}
@@ -3783,6 +3783,93 @@ html.ambient :is(.dot,.flow i,.press i,.feed li,.feed li b,.fdot,.seal,.tagline,
 html.ambient #toast{box-shadow:0 8px 28px #000a}
 html.ambient #toast .m{filter:none;background:none;color:var(--or2)}
 html.ambient #a-fill::-webkit-progress-value{transition:none}
+
+/* Una sola cartela sobre el mosaico. La línea se abre al sellarse el bloque
+   y se recoge al final. El motivo del hito se lee también sin movimiento. */
+#toast[data-fanfare]{
+  --metal:#f6bcac;--wash:#a0473538;
+  min-width:0;width:min(370px,40%);white-space:normal;text-wrap:balance;
+  padding:14px 18px 16px;overflow:hidden;border-radius:12px;
+  background:radial-gradient(ellipse at 50% 0,var(--wash),transparent 80%),#0c0c11f7;
+  border:1px solid color-mix(in srgb,var(--metal) 50%,transparent);
+  box-shadow:0 12px 45px #0009,0 0 26px var(--wash);animation:none
+}
+#toast[data-fanfare=halving]{--metal:#ffd58a;--wash:#dd872c40}
+#toast[data-fanfare=record]{--metal:#b5dcff;--wash:#528dda42}
+#toast[data-fanfare]::before{
+  content:"";display:block;box-sizing:border-box;width:18px;height:18px;
+  margin:2px auto 11px;border:2px solid var(--metal);transform:rotate(45deg);
+  background:var(--metal);box-shadow:inset 0 0 0 3px #20151b
+}
+#toast[data-fanfare=halving]::before{
+  border-radius:50%;transform:none;width:22px;height:22px;margin:0 auto 9px;
+  background:linear-gradient(90deg,var(--metal) 50%,transparent 50%);
+  box-shadow:0 0 16px var(--wash),inset 0 0 0 2px #29201a
+}
+#toast[data-fanfare=record]::before{
+  transform:none;box-shadow:none;width:20px;
+  clip-path:polygon(0 65%,25% 65%,25% 100%,37% 100%,37% 34%,63% 34%,63% 100%,75% 100%,75% 0,100% 0,100% 100%,0 100%)
+}
+#toast[data-fanfare] .k{
+  display:flex;align-items:center;justify-content:center;gap:1em;color:var(--metal);text-transform:uppercase;
+  font:700 clamp(10px,.8vw,13px)/1.25 var(--sans);letter-spacing:.13em
+}
+#toast[data-fanfare] .k::before,#toast[data-fanfare] .k::after{
+  content:"";width:14%;height:1px;background:linear-gradient(90deg,transparent,var(--metal))
+}
+#toast[data-fanfare] .k::after{transform:rotate(180deg)}
+#toast[data-fanfare] .m{
+  color:#fff9f0;font-size:clamp(24px,3vw,46px);letter-spacing:-.055em;
+  background:none;filter:none;margin:.1em 0 .14em
+}
+#toast[data-fanfare] .s{display:block;color:var(--metal);font:550 clamp(13px,1.06vw,18px)/1.35 var(--sans)}
+body.live:not(.klock,.paused) main:not(:has(:is(#rp,#banner,#blk-msg,#a-lens):not([hidden]))) #toast[data-fanfare]:not([hidden]){
+  display:block!important;top:50%!important;left:50%!important;translate:0 -50%;
+  width:var(--fan-width,min(38cqw,65cqh,460px))
+}
+@media (orientation:portrait),(max-width:760px) {
+  #toast[data-fanfare]{--fan-width:min(86%,370px);width:var(--fan-width)}
+}
+@media (max-width:380px),(max-height:600px){
+  #toast[data-fanfare]{padding:8px 10px 10px}
+  #toast[data-fanfare]::before{display:none}
+  #toast[data-fanfare] .s{font-size:12px}
+  #toast[data-fanfare] .m{font-size:22px}
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  html:not(.eco,.ambient) #toast[data-fanfare].go{animation:revealBlock 7s ease both}
+  html:not(.eco,.ambient) #toast[data-fanfare].go::after{
+    content:"";position:absolute;inset:0 0 auto;height:2px;
+    background:linear-gradient(90deg,transparent,var(--metal),transparent);
+    animation:sealLine 7s ease both
+  }
+  #a-cube{position:relative}
+  html:not(.eco,.ambient,.hc) .live:not(.klock,.paused) main:has(> #toast[data-fanfare]:not([hidden])) #a-cube::before{
+    content:"";position:absolute;inset:-16%;pointer-events:none;
+    background:radial-gradient(ellipse,transparent 28%,#ffa14220 48%,transparent 72%);
+    animation:minedLight 7s ease both
+  }
+  @keyframes minedLight {0%,36%,100%{opacity:0}50%,77%{opacity:1}}
+  @keyframes revealBlock {
+    0%,23%{opacity:0;transform:translate(-50%,8px)}
+    33%,91%{opacity:1;transform:translateX(-50%)}
+    100%{opacity:0;transform:translateX(-50%)}
+  }
+  @keyframes sealLine {
+    0%,27%,98%,100%{transform:scaleX(0)}
+    46%,82%{transform:scaleX(1)}
+  }
+}
+html.ambient #toast[data-fanfare]{--metal:#d9b58c;--wash:transparent;box-shadow:0 8px 20px #0009}
+html.ambient #toast[data-fanfare] .m{color:var(--fg)}
+html.hc #toast[data-fanfare]{border:2px solid var(--fg)}
+@media (prefers-contrast:more),(forced-colors:active){
+  #toast[data-fanfare]{border:2px solid currentColor;box-shadow:none}
+}
+@media (forced-colors:active){
+  #toast[data-fanfare]{background:Canvas}
+  #toast[data-fanfare]::before{display:none}
+}
 
 @media (orientation:landscape) and (max-height:520px) and (max-width:1000px){
   body:not(.kiosk){--lp-rw:clamp(200px,25vw,232px);--lp-r:env(safe-area-inset-right,0px);--lp-l:env(safe-area-inset-left,0px);--lp-b:env(safe-area-inset-bottom,0px);

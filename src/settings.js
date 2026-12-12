@@ -160,9 +160,9 @@ export const effects = ({ ambient, setAmbient, haptic, setHaptic, hitos, setHito
     options:[false,true].map(on => ({ label:on ? T`Sí` : T`No`, on:ambient === on, run:() => setAmbient(on) })) },
   typeof navigator.vibrate === 'function' && { label:T`Vibrar al minar`,
     options:[false,true].map(on=>({ label:on ? T`Sí` : T`No`, on:haptic === on, run:()=>setHaptic(on) })) },
-  { label: T`Hitos`, options: [
+  { label: T`Hitos`, hint:T`Marca los hitos en la tira y celebra el halving, los récords recientes y los bloques inusuales.`, options: [
     { label: T`No`, on: !hitos, run: () => setHitos(false) },
-    { label: T`Sí`, on: hitos, run: () => setHitos(true), title: T`Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes` }] },
+    { label: T`Sí`, on: hitos, run: () => setHitos(true) }] },
   !demo && { label: T`Cometas`, options: [
     { label: T`No`, on: !comets, run: () => setComets(false) },
     { label: T`Sí`, on: comets, run: () => setComets(true), title: T`Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto` }] },
