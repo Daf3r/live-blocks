@@ -2652,6 +2652,7 @@ export default {
   "Buscar herramientas y ajustes": "Chercher un outil ou un réglage",
   "Limpiar filtro": "Effacer le filtre",
   "Volver arriba": "Haut de page",
+  "Sin coincidencias. Prueba otra muestra o limpia los filtros.": "Aucun résultat. Essayez un autre échantillon ou effacez les filtres.",
 };
 export const SAME = [
   "Ambient",

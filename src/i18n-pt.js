@@ -2430,6 +2430,7 @@ export default {
   "Buscar herramientas y ajustes": "Buscar ferramentas e ajustes",
   "Limpiar filtro": "Limpar filtro",
   "Volver arriba": "Voltar ao topo",
+  "Sin coincidencias. Prueba otra muestra o limpia los filtros.": "Nenhum resultado. Tente outra amostra ou limpe os filtros.",
 };
 export const SAME = [
   "Máximo",

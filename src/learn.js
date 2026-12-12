@@ -131,9 +131,29 @@ export function createLearn({ store, anchors, hidden, before, onChange }) {
       if (more) dd.append(el('small', '', more));
       rows.push([plain(`${term} ${short} ${more || ''}`), dt, dd]); dl.append(dt, dd);
     }
-    none.hidden = true;
-    q.oninput = () => { const v = plain(q.value.trim()); let n = 0; for (const [t, dt, dd] of rows) { const ok = !v || t.includes(v); dt.hidden = dd.hidden = !ok; n += ok; } none.hidden = n > 0; };
-    box.append(q, dl, none);
+    const head = el('div','gl-head'), count = el('span','num');
+    count.setAttribute('role','status');
+    count.setAttribute('aria-atomic','true');
+    q.oninput = () => {
+      const parts = plain(q.value.trim()).split(/\s+/);
+      let n = 0;
+      for (const [t, dt, dd] of rows) {
+        const match = parts.every(s => t.includes(s));
+        if (dt.hidden === match) dt.hidden = dd.hidden = !match;
+        if (match) n++;
+      }
+      none.hidden = n > 0;
+      count.textContent = T`Resultados · ${n}`;
+      if (box.parentElement) box.parentElement.scrollTop = 0;
+    };
+    q.onkeydown = ev => {
+      if (ev.key !== 'Escape' || !q.value || ev.isComposing) return;
+      ev.preventDefault(); ev.stopPropagation();
+      q.value = ''; q.oninput();
+    };
+    head.append(q, count);
+    box.append(head, dl, none);
+    q.oninput();
     return box;
   }
 

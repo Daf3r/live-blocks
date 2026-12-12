@@ -245,7 +245,10 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
     body.removeAttribute('role'); body.removeAttribute('aria-labelledby');
     body.replaceChildren(node); body.scrollTop = 0;
     enter('fwd');
-    ([...node.querySelectorAll('button,input,textarea')].find(n => n.offsetParent && !n.disabled) || root).focus();
+    const first=[...node.querySelectorAll('button,input,textarea,select')].find(n => n.offsetParent && !n.disabled);
+    const wouldType=first?.matches('input:not([type=checkbox],[type=radio]),textarea') && matchMedia('(pointer:coarse)').matches;
+    // En móvil el teclado se abre cuando la persona toca el campo.
+    (wouldType || !first ? root : first).focus({preventScroll:true});
   }
   function home(focus = true) {
     const s = sub; sub = null; s?.onClose?.();

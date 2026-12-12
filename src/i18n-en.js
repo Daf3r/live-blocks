@@ -2643,6 +2643,7 @@ export default {
   "Buscar herramientas y ajustes": "Search tools and settings",
   "Limpiar filtro": "Clear filter",
   "Volver arriba": "Back to top",
+  "Sin coincidencias. Prueba otra muestra o limpia los filtros.": "No matches. Try another sample or clear the filters.",
 };
 export const SAME = [
   "Ambient",

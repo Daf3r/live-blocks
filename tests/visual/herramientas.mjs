@@ -59,6 +59,39 @@ try {
       assert.equal(await body.evaluate(n=>n.scrollTop),0);
       assert.ok(r.paints<=r.elapsed/55+3,'la interacción tiene prioridad '+JSON.stringify(r));
     }
+    if(lang==='es' && width!==1024) {
+      await page.click('#tools-back');
+      await field.fill('glosario');
+      await field.press('Enter');
+      const terms=page.locator('.gl-q');
+      await terms.fill('rbf acelerar');
+      assert.equal(await page.locator('.gl dt:visible').innerText(),'RBF');
+      await terms.press('Escape');
+      assert.equal(await terms.inputValue(),'');
+      await body.evaluate(el=>el.scrollTop=450);
+      await shot('glosario');
+      assert.ok(await terms.evaluate(el=>el.getBoundingClientRect().y>=el.closest('#tools-body').getBoundingClientRect().y));
+      await page.click('#tools-back');
+      await field.fill('explorar transacciones');
+      await field.press('Enter');
+      const pins=page.locator('.xp-pin'), last=pins.last();
+      await last.evaluate(el=>window.lastPin=el);
+      await last.click();
+      await pins.nth(2).click();
+      assert.ok(await last.evaluate(el=>el===window.lastPin));
+      assert.equal(await page.locator('.xp-cell').count(),2);
+      assert.equal(await page.locator('.xp-pin[aria-pressed=true]').count(),2);
+      assert.doesNotMatch(await body.innerText(),/\b(null|undefined|NaN)\b/);
+      await shot('comparar');
+      await page.locator('.xp-cell button').first().click();
+      assert.equal(await page.locator('.xp-pin[aria-pressed=true]').innerText(),'A');
+      await page.locator('.xp-bounds input').first().fill('999999');
+      await page.click('.xp-bounds .xp-primary');
+      await page.waitForSelector('.xp-empty',{timeout:1500});
+      await page.click('.xp-bounds button:last-child');
+      await page.waitForSelector('.xp-open');
+      assert.ok(await page.locator('.xp-empty').isHidden());
+    }
     await page.click('#tools-x');
     assert.equal(await body.evaluate(n=>n.childElementCount),0);
     await page.keyboard.press('Control+k');
