@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activityLog, group } from '../src/block-layers.js';
+import { activityLog, ageColor, group } from '../src/block-layers.js';
 import { FLAG } from '../src/flags.js';
 
 const sample=(...ids)=>({
@@ -10,6 +10,11 @@ const sample=(...ids)=>({
 test('Antigüedad distingue datos ausentes de horas futuras y respeta los límites',()=>{
   const age=t=>group('age',{time:t},null,100000000);
   assert.deepEqual([undefined,NaN,0,100001,'3',100000,99941,99940,96400,13600].map(age),[-1,-1,-1,-1,-1,0,0,1,2,3]);
+});
+test('La antigüedad distingue minutos dentro de la hora sin cambiar de grupo',()=>{
+  assert.notEqual(ageColor(1,61),ageColor(1,1620));
+  assert.equal(ageColor(3,1e8),ageColor(3,1e12));
+  assert.equal(ageColor(-1,NaN),'#777e92');
 });
 test('Tipo usa la primera característica en la leyenda, incluso con bits altos',()=>{
   const type=flags=>group('type',{flags});

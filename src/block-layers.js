@@ -14,6 +14,21 @@ const hues = {
   stability:['#6763c6','#59c5c4','#ff995b','#ffde72'],
   type:['#ff9655','#c57bff','#478aeb','#5ecabb'],
 };
+// Dentro de una hora suele caer casi todo el bloque. Conservar el tono de
+// cada tramo y graduarlo por minutos permite reconocer oleadas más pequeñas.
+const ageRamps=[
+  ['#fff6b0','#ffed96','#ffe582','#ffdb71','#ffd162'],
+  ['#ffba55','#ffab52','#ff9a4d','#ff8f4f','#ff7955','#f36562','#df526e','#cd4471'],
+  ['#da91ed','#c883ec','#b263da','#9e52c9','#8447b8'],
+  ['#708fed','#5e80e6','#537bde','#466bc0','#415da8'],
+];
+export function ageColor(index,seconds) {
+  const ramp=ageRamps[index];
+  if (!ramp) return neutral;
+  const t=index===0?seconds/60:index===1?Math.log(seconds/60)/Math.log(60):
+    index===2?(seconds-3600)/82800:(seconds-86400)/259200;
+  return ramp[Math.max(0,Math.min(ramp.length-1,Math.floor(t*ramp.length)))];
+}
 export function keys(mode) {
   switch (mode) {
     case 'age': return ['<1 min','1–60 min','1–24 h','≥24 h'];
@@ -138,7 +153,7 @@ export function createLayers({el,loadFail,repaint}) {
     show(next,lang);
     shown=next;
     if (shown==='fee') { marks=null; return; }
-    const ink=colors(shown);
+    const ink=colors(shown), graduated=shown==='age' && palette()!=='cb';
     counts=[0,0,0,0,0];
     let changed=false;
     if (!marks || marks.size!==m.tiles.size || m!==painted) marks=new Map();
@@ -146,7 +161,7 @@ export function createLayers({el,loadFail,repaint}) {
     for (const [id,t] of m.tiles) {
       const i=group(shown,t.e,log.get(id),now);
       counts[i<0?4:i]++;
-      const col=ink[i] || neutral;
+      const col=graduated ? ageColor(i,now/1000-t.e.time) : ink[i] || neutral;
       if (marks.get(id)!==col) changed=true;
       marks.set(id,col);
     }
