@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { createVideo } from '../src/video.js';
 
 function setup(t, support) {
@@ -138,3 +140,83 @@ test('una captura PNG utiliza el fotograma público y suelta el lienzo al termin
   assert.ok(!scene.publicFrame);
   assert.equal(downloads[0], 'live-blocks-escena-120.png');
 });
+
+
+test('la grabación de una llegada no hereda el modo de una repetición abierta', t => {
+  const { video, labels, scene } = setup(t, true);
+  video.arm('portrait');
+  assert.equal(video.nextBlock({ ...scene.block, meta: { height: 124 } }), true);
+  assert.match(labels.join(' '), /#124/);
+  assert.match(labels.join(' '), /Demo/i);
+  assert.doesNotMatch(labels.join(' '), /Repetición|#123|private/);
+});
+
+// Solo el enlace con el controlador. Las promesas modelan respuestas en distinto orden sin red.
+function arrival(t, summary, support = true) {
+  const env = setup(t, support), notes = [], layouts = [];
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const fallback = /function blockTransactions\(meta, txs\) \{[\s\S]*?\n\}/.exec(main)[0];
+  const capture = /async function recordArrival\(meta\) \{[\s\S]*?\n\}/.exec(main)[0];
+  env.scene.pool = new Map();
+  env.scene.layout = txs => {
+    layouts.push(txs);
+    return { ordered: txs, pos: txs.flatMap((_, i) => [3 * i, 0, 3]), rows: 3 };
+  };
+  const record = runInNewContext(fallback + '\n' + capture + '\nrecordArrival', {
+    video: env.video, scene: env.scene, summary, feeCss: () => '#fff', T: s => s[0], note: msg => notes.push(msg),
+  });
+  return { ...env, notes, layouts, record };
+}
+
+test('dos llegadas seguidas reservan la primera aunque el segundo resumen esté listo', async t => {
+  const first = Promise.withResolvers(), requested = [];
+  const { video, labels, record, frames } = arrival(t, meta => {
+    requested.push(meta.height);
+    return meta.height === 124 ? first.promise : [{ vsize: 180 }];
+  });
+  video.arm('portrait');
+  const pending = record({ height: 124 });
+  await record({ height: 125 });
+  const duplicate = record({ height: 124 });
+  assert.deepEqual(requested, [124]);
+  assert.equal(frames.length, 0);
+  first.resolve([{ vsize: 200 }]);
+  await Promise.all([pending, duplicate]);
+  assert.equal(frames.length, 1);
+  assert.match(labels.join(' '), /#124/);
+  assert.doesNotMatch(labels.join(' '), /#125|estimados/i);
+});
+
+test('cancelar durante la descarga deja otra reserva libre e invalida el primer error', async t => {
+  const first = Promise.withResolvers(), second = Promise.withResolvers();
+  const { video, labels, record, notes } = arrival(t, m => m.height === 124 ? first.promise : second.promise);
+  video.arm('portrait');
+  const old = record({ height: 124 });
+  video.stop(); video.arm('landscape');
+  const current = record({ height: 125 });
+  first.reject(Error());
+  await old;
+  assert.equal(video.armed, 'landscape');
+  second.resolve([{ vsize: 200 }]);
+  await current;
+  assert.match(labels.join(' '), /#125/);
+  assert.doesNotMatch(labels.join(' '), /#124/);
+  assert.deepEqual(notes, []);
+});
+
+for (const support of [true, false]) {
+  test('solo txids conserva los datos del mempool y rotula los tamaños estimados · ' + (support ? 'vídeo' : 'PNG'), async t => {
+    const ids = ['coinbase', 'conocida', 'sin datos'].map(txid => ({ txid, fee: 0, vsize: 0, value: 0, rate: 0, unknown: true }));
+    const { video, labels, record, scene, layouts, notes } = arrival(t, () => ids, support);
+    scene.pool.set('conocida', { fee: 708, vsize: 177, rate: 4, value: 300 });
+    video.arm('portrait');
+    await record({ height: 124, extras: { medianFee: 7 } });
+    assert.deepEqual(notes, []);
+    assert.deepEqual(layouts[0].map(x => [x.vsize, x.rate]), [[200, 7], [177, 4], [200, 7]]);
+    assert.ok(ids.every(x => x.unknown), 'el resumen que usa también la escena conserva su origen');
+    assert.match(labels.join(' '), /#124.*Tamaños estimados/);
+    assert.doesNotMatch(labels.join(' '), /coinbase|conocida|sin datos|Repetición/);
+    video.stop();
+    assert.equal(video.blob.type, support ? 'video/webm' : 'image/png');
+  });
+}

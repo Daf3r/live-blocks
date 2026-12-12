@@ -35,7 +35,7 @@ function blockCard(scene, portrait, height, mode) {
   text('#' + nf.format(height), portrait ? 282 : 313, '800 77px ' + MONO, '#f5f1e8');
   text(T`${nf.format(block.ents.length)} txs`, portrait ? 990 : 385, '700 38px ' + MONO, '#ffb347');
   text(T`Cada cuadrado es una transacción.`, portrait ? 1045 : 446, '500 25px ' + SANS, '#ddd9d1');
-  text(T`Más área, más bytes virtuales.`, portrait ? 1083 : 484, '500 25px ' + SANS, '#ddd9d1');
+  text(block.estimated ? T`Tamaños estimados en bytes virtuales.` : T`Más área, más bytes virtuales.`, portrait ? 1083 : 484, '500 25px ' + SANS, '#ddd9d1');
   text(utc(new Date()), portrait ? 1173 : 589, '500 22px ' + MONO, '#aea89d');
   text(SITE, portrait ? 1210 : 625, '600 23px ' + SANS, '#f5f1e8');
 
@@ -78,7 +78,8 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
   bX.title = T`Descartar`;
   box.replaceChildren(dot, txt, bStop, bSave, bX);
   let rec = null, stream = null, raf = 0, tick = 0, t0 = 0, blob = null, name = '', armed = null, version = 0;
-  const mode = I => [I.demo && T`Demo`, (I.replay || scene.replay) && T`Repetición`].filter(Boolean).join(' · ');
+  let reservedHeight = null;
+  const mode = I => [I.demo && T`Demo`, (I.replay ?? scene.replay) && T`Repetición`].filter(Boolean).join(' · ');
 
   function ui() {
     box.hidden = !rec && !blob && !armed;
@@ -87,13 +88,16 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
     bStop.textContent = armed ? T`Cancelar` : T`Parar`;
     bSave.textContent = blob?.type === 'image/png' ? T`Descargar PNG` : T`Descargar`;
     bX.setAttribute('aria-label', blob?.type === 'image/png' ? T`Descartar` : T`Descartar el vídeo`);
-    if (armed) txt.replaceChildren(el('span', 'rec-w', T`Próximo bloque` + ' · '), (type ? '' : 'PNG ') + (armed === 'portrait' ? '9:16' : '16:9'));
+    if (armed) {
+      const target = reservedHeight == null ? T`Próximo bloque` : '#' + nf.format(reservedHeight);
+      txt.replaceChildren(el('span', 'rec-w', target + ' · '), (type ? '' : 'PNG ') + (armed === 'portrait' ? '9:16' : '16:9'));
+    }
     else if (rec) txt.replaceChildren(el('span', 'rec-w', T`Grabando · `), `${Math.max(0, Math.ceil(seconds - (performance.now() - t0) / 1000))} s`);
     else if (blob) txt.replaceChildren(el('span', 'rec-w', T`Listo · `), blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB');
   }
   function discard() {
     const had = box.contains(document.activeElement);
-    version++; armed = null; blob = null;
+    version++; armed = null; reservedHeight = null; blob = null;
     if (rec) { stop(); rec = null; }
     ui(); if (had) rest?.();
   }
@@ -183,13 +187,20 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
     if (!a || a === document.body || box.contains(a) || !a.isConnected || a.hidden) bSave.focus({ preventScroll: true });
   }
 
-  function nextBlock() {
+  // Se reserva al recibir el aviso, antes de pedir el resumen. La espera sigue siendo cancelable.
+  function reserveArrival(height) {
+    if (!armed || reservedHeight != null || locked?.() || !Number.isSafeInteger(height) || height < 0) return null;
+    reservedHeight = height; ui();
+    return version;
+  }
+
+  function nextBlock(block = scene.block) {
     if (!armed || locked?.() || rec) return false;
-    const height = scene.block?.meta?.height ?? info().height;
-    if (!Number.isSafeInteger(height) || height < 0 || !scene.block?.ents?.length) return false;
+    const height = block?.meta?.height ?? info().height;
+    if (!Number.isSafeInteger(height) || height < 0 || !block?.ents?.length || (reservedHeight != null && reservedHeight !== height)) return false;
     const portrait = armed === 'portrait';
-    armed = null;
-    try { return record(blockCard(scene, portrait, height, mode(info())), height); }
+    armed = null; reservedHeight = null;
+    try { return record(blockCard({block}, portrait, height, mode(block === scene.block ? info() : {...info(), replay:false})), height); }
     catch { ui(); say?.(T`No se pudo crear la imagen.`); return false; }
   }
 
@@ -285,6 +296,6 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
   bSave.onclick = () => { if (blob && !locked?.()) download(blob, name); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && rec) stop(); });
   ui();
-  return { supported: !!type, ext: type?.[1] || '', get isOn() { return !!rec; }, get armed() { return armed; },
-    get blob() { return blob; }, get lastPhoto() { return lastPhoto; }, start, stop, discard, photo, arm, nextBlock };
+  return { supported: !!type, ext: type?.[1] || '', get isOn() { return !!rec; }, get armed() { return armed; }, get armId() { return version; },
+    get blob() { return blob; }, get lastPhoto() { return lastPhoto; }, start, stop, discard, photo, arm, reserveArrival, nextBlock };
 }
