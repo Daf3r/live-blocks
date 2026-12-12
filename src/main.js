@@ -34,8 +34,12 @@ const debugHook = (name, v) => { if (DEBUG) window[name] = v; };
 // de la que no se sale: no abre nada, no atiende teclas y no guarda nada.
 const overlay = params.get('overlay') === '1';
 if (overlay) document.documentElement.classList.add('ovl');
-let kiosk = overlay || params.get('kiosk') === '1' || params.get('screen') === '1';
-let kLock = overlay || (kiosk && params.get('lock') === '1');
+// ?tv=1 arranca en directo, sin abrir enlaces personales ni históricos.
+// Al entrar con T, tv recuerda la vista y la privacidad que se deben restaurar.
+let tv = !overlay && params.get('tv') === '1' ? { live: true } : null;
+if (tv) for (const k of ['tx','block','vs']) params.delete(k);
+let kiosk = overlay || !!tv || params.get('kiosk') === '1' || params.get('screen') === '1';
+let kLock = overlay || !!tv || (kiosk && params.get('lock') === '1');
 // lb.* en este navegador (store.js): con la pantalla bloqueada no se escribe; al borrar, se congela antes
 // Si el navegador no deja guardar (lleno, cookies bloqueadas): sigue en memoria y se dice, una vez, cuando lo
 // que se pierde al recargar es una lista hecha a mano. Ajustes → Datos lo recuerda mientras siga así.
@@ -122,7 +126,7 @@ const fitZoom = () => {
 };
 fitZoom(); addEventListener('resize', fitZoom);            // antes que la escena: su resize ya ve el zoom nuevo
 const cssBox = n => { const r = n.getBoundingClientRect(), z = pageZoom; return z === 1 ? r : { left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z, width: r.width / z, height: r.height / z }; };
-let live = !overlay && !['block','vs','tx'].some(k => params.has(k)) && (params.get('view') === 'live' || !kiosk && params.get('view') !== 'explorer');
+let live = !!tv || !overlay && !['block','vs','tx'].some(k => params.has(k)) && (params.get('view') === 'live' || !kiosk && params.get('view') !== 'explorer');
 document.body.classList.toggle('live', live);
 const scene = new Scene($('scene'));
 const needPainter = once(async () => {
@@ -537,7 +541,7 @@ $('scene').addEventListener('pointerdown', () => { if (!first.hidden && LAND.mat
 const KEYS = [
   ['/', N`Buscar una tx o un bloque`], ['Ctrl K', N`Herramientas, con filtro`], ['← →', N`Bloque anterior o siguiente`],
   ['Tab  ↑ ↓ ← →', N`Recorrer las txs`], ['↵', N`Abrir la tx señalada`], ['P', N`Pausar o volver a lo vivo`],
-  ['+ − 0', N`Lupa: acercar, alejar y volver a 1×`], ['I', N`Informe del bloque`], ['K', N`Modo pantalla`], ['F', N`Pantalla completa`], ['?', N`Cómo leerlo`],
+  ['+ − 0', N`Lupa: acercar, alejar y volver a 1×`], ['I', N`Informe del bloque`], ['K', N`Modo pantalla`], ['T', N`Modo exhibición (TV)`], ['F', N`Pantalla completa`], ['?', N`Cómo leerlo`],
   ['↓ ↑', N`Recientes, en el buscador`], ['Esc', N`Cerrar o quitar el resaltado`],
 ];
 const hasKeys = matchMedia('(hover:hover) and (pointer:fine)');
@@ -928,8 +932,9 @@ function reading() {
   document.body.classList.toggle('comfy',comfy);
   document.body.classList.toggle('large-type',textSize >= 150);
   document.documentElement.style.setProperty('--reading',String(textSize/100));
-  scene.detail = maxDetail;
-  scene.balanced = balanced;
+  // En TV la escena adapta el detalle al rendimiento y conserva el ahorro de energía.
+  scene.detail = !tv && maxDetail;
+  scene.balanced = !tv && balanced;
 }
 function shield(on) {
   discrete = on;
@@ -1243,7 +1248,7 @@ async function openBlock(q) {
   if (demo || (byH && chain[0] && +q > chain[0].height)) return false;
   const hash = byH ? await src.fetchBlockHash(+q) : q;
   const meta = hash && await src.fetchBlockMeta(hash);
-  if (!meta) return false;
+  if (!meta || tv) return false;
   showBlock(meta);
   return true;
 }
@@ -1801,7 +1806,7 @@ function renderHistory() {
     if (!c) {
       c = card('button', '');
       c.el.dataset.id = m.id;
-      c.el.onclick = () => { const cur = chain.find(h => h.id === m.id); if (cur && cur.id !== viewing?.id) showBlock(cur); };
+      c.el.onclick = () => { if (kLock) return; const cur = chain.find(h => h.id === m.id); if (cur && cur.id !== viewing?.id) showBlock(cur); };
       c.el.addEventListener('animationend', () => c.el.classList.remove('new'));
       // Los bloques sin abrir enseñan su perfil de fees (franjas). Al detener el ratón encima se trae
       // su mosaico de verdad: de uno en uno y con la misma petición que haría el clic.
@@ -1810,7 +1815,7 @@ function renderHistory() {
         clearTimeout(thumbT);
         thumbT = setTimeout(() => {
           const cur = chain.find(h => h.id === m.id);
-          if (!cur || cur.thumb || cur.stale || thumbBusy) return;
+          if (kLock || !cur || cur.thumb || cur.stale || thumbBusy) return;
           thumbBusy = true;
           loadThumb(cur).then(ok => { thumbBusy = false; if (ok) renderHistory(); });
         }, 350);
@@ -2908,6 +2913,7 @@ function mountTools() {
     groups: () => [
       { title: T`Pantalla`, tab: 'ver', items: [
         { label: kiosk ? T`Salir del modo pantalla` : T`Modo pantalla`, note: kiosk ? '' : T`inmersivo`, kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? T`Salir de pantalla` : T`Modo pantalla`, on: kiosk, d: 1 } },
+        { label: T`Modo exhibición (TV)`, note: T`solo mirar · Esc sale`, kbd: 't', run: enterTv },
         canFull && { label: document.fullscreenElement ? T`Salir de pantalla completa` : T`Pantalla completa`, kbd: 'f', run: toggleFull },
         pip.supported && !kLock && { label: pip.open ? T`Cerrar la ventana flotante` : T`Ventana flotante`, note: pip.open ? '' : T`siempre encima`, run: () => pip.toggle() },
         kiosk && { label: T`Bloquear la pantalla`, note: T`solo mirar · Esc sale`, run: () => setKiosk(true, true) },
@@ -3321,13 +3327,27 @@ let kIdleT = 0, kFootT = 0, kHoldT = 0, kTickT = 0, kNoteT = 0, kSwapT = 0, kHx 
 let kFootAt = -1e9;                                          // el toque que hace salir el pie no pulsa lo que aparece debajo del dedo
 document.querySelector('body>footer').addEventListener('click', ev => { if (kiosk && performance.now() - kFootAt < 500) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 let kAttT = 0, kAttEndT = 0, kAttN = 0, kAttOn = null;       // paseo: temporizadores, turno y lo que está enseñando
-function kTick() { setText(kClock, fmtHM(new Date(), true)); }
+function kTick() {
+  if (document.hidden) return;
+  setText(kClock, fmtHM(new Date(), true));
+  tv?.tick?.(chain);
+}
+function enterTv() {
+  if (kLock || shot?.isOpen) return;
+  tv = { live, kiosk, discrete };
+  scene.stopReplay();
+  if (guideOpen()) showGuide(false,false);
+  setLive(true);
+  setKiosk(true, true);
+}
+$('ktv').onclick = enterTv;
+const loadTv = once(() => import('./tv.js'));
 const canHover = matchMedia('(hover: hover)');
 const kBusy = () => !kLock && (txv.isOpen || tools.isOpen || cfg.open || shot?.isOpen || report?.isOpen && kAttOn !== 'rep' || guideOpen()
   || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || canHover.matches && !!document.querySelector('body>header:hover,body>footer:hover'));   // en táctil «:hover» se queda pegado al último toque
 // El pie (leyenda y cadena) sale al acercarse al borde de abajo, con el teclado, al entrar y cuando cae un bloque
 function kFoot(ms = K_IDLE) {
-  if (!kiosk) return;
+  if (!kiosk || live) return;
   if (!document.body.classList.contains('kfoot')) kFootAt = performance.now();
   document.documentElement.style.setProperty('--kfoot', document.querySelector('body>footer').offsetHeight + 'px');   // el panel de la tx y el informe le dejan sitio
   document.body.classList.add('kfoot'); clearTimeout(kFootT);
@@ -3408,6 +3428,22 @@ function applyKiosk() {
   B.classList.toggle('kiosk', kiosk); B.classList.toggle('klock', kLock); B.classList.remove('idle', 'kfoot');
   kOut.hidden = kClock.hidden = !kiosk || overlay; kFull.hidden = !kiosk || !canFull || overlay;
   if (overlay) { dispatchEvent(new Event('resize')); serverLabel(); poolLabel(); return; }     // ni reloj, ni pie, ni nota, ni toca la URL
+  B.classList.toggle('tv', !!tv);
+  if (tv) {
+    const session = tv;
+    if (!discrete) shield(true);
+    reading();
+    pip.close();
+    clearTimeout(thumbT);
+    if (band) setBand(null);
+    if (pickK) setPick(null);
+    if (hlPool) setPool(null);
+    loadTv().then(m => {
+      if (session !== tv) return;
+      tv.tick = m.context($('tv-context'), setText);
+      kTick();
+    }, loadFail);
+  }
   if (kiosk) {
     fullLabel();
     if (kLock) {
@@ -3418,7 +3454,7 @@ function applyKiosk() {
     } else tools?.close(false);
     kTick(); kTickT = setInterval(kTick, 1000); kWake(); kFoot(6000);
     if (fromMode && !kLock) kOut.focus({preventScroll:true});
-    if (!live || kLock) kNoteT = setTimeout(() => note(kLock ? T`Pantalla bloqueada · Esc o «✕ Salir» para salir` : matchMedia('(pointer:coarse)').matches ? T`Modo pantalla · toca abajo para ver el pie · «✕» para salir` : T`Modo pantalla · el pie sale al acercarte al borde de abajo · k o Esc para salir`), 1200);
+    if (!tv && (!live || kLock)) kNoteT = setTimeout(() => note(kLock ? T`Pantalla bloqueada · Esc o «✕ Salir» para salir` : matchMedia('(pointer:coarse)').matches ? T`Modo pantalla · toca abajo para ver el pie · «✕» para salir` : T`Modo pantalla · el pie sale al acercarte al borde de abajo · k o Esc para salir`), 1200);
   } else {
     $('note').hidden = true;
     if (fromExit) $(live ? 'view-immersive' : 'view-live').focus({preventScroll:true});
@@ -3429,9 +3465,12 @@ function applyKiosk() {
   serverLabel(); if (offAt) { offTick(); if (!$('banner').hidden) details(true); }
   poolLabel();
   const q = new URLSearchParams(location.search);
-  for (const k of ['kiosk', 'screen', 'lock']) q.delete(k);
-  if (live && kiosk) q.set('view','live'); else if (q.get('view') === 'live') q.delete('view');
-  if (kiosk) { q.set(kAlias ? 'kiosk' : 'screen', '1'); if (kLock) q.set('lock', '1'); }
+  for (const k of ['kiosk', 'screen', 'lock', 'tv']) q.delete(k);
+  if (tv) {
+    for (const k of ['view','tx','block','vs']) q.delete(k);
+    q.set('tv','1');
+  } else if (live && kiosk) q.set('view','live'); else if (q.get('view') === 'live') q.delete('view');
+  if (kiosk && !tv) { q.set(kAlias ? 'kiosk' : 'screen', '1'); if (kLock) q.set('lock', '1'); }
   history.replaceState(history.state, '', pageUrl(q));
 }
 // Un fundido corto tapa el cambio de tamaño (≈ 70 ms de ida y 100 de vuelta); el fondo no cambia.
@@ -3445,6 +3484,14 @@ function setKiosk(on, lock = false) {
   if (!on) kAlias = false;
   kiosk = on; modeState(); kLock = lock; if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
   if (!on) leaveFull();
+  if (tv && !kLock) {
+    const prior = tv;
+    tv = null;
+    if (!prior.discrete) shield(false);
+    $('note').hidden = true;
+    if (!prior.live) setLive(false);
+    reading(); linkStrip();
+  }
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
   B.classList.add('kswap');
@@ -3480,17 +3527,18 @@ addEventListener('keydown', ev => {
   kWake(); if (!/^(Shift|Control|Alt|Meta)$/.test(ev.key) && (kLock || !kOnTx(document.activeElement))) kFoot();
   if (!kLock) return;
   // bloqueada, el teclado no abre nada: solo salir, pantalla completa y los atajos del navegador
-  if (ev.key === 'Escape' || ev.key === 'k') { ev.preventDefault(); ev.stopImmediatePropagation(); setKiosk(false); return; }
   if (ev.ctrlKey || ev.metaKey || ev.altKey || /^F\d+$/.test(ev.key)) return;
+  if (ev.key === 'Escape' || ev.key === 'k') { ev.preventDefault(); ev.stopImmediatePropagation(); setKiosk(false); return; }
   if ((ev.key === 'Enter' || ev.key === ' ') && (ev.target === kOut || ev.target === kFull)) return;      // estos dos botones sí se pulsan
   ev.preventDefault(); ev.stopImmediatePropagation();
+  if (tv && !ev.repeat && ev.key.toLowerCase() === 't') setKiosk(!!tv.kiosk);
   if (ev.key === 'f') toggleFull();
   if (ev.key === 'Tab') (document.activeElement === kOut && !kFull.hidden ? kFull : kOut).focus();          // el foco solo puede ir ahí
 }, true);
 if (kiosk) applyKiosk();
 
 document.addEventListener('keydown', ev => {
-  if (cfg.open || shot?.isOpen || $('a-journey')?.open || $('a-picker')?.open) return;  // los diálogos gestionan sus teclas
+  if (kLock || cfg.open || shot?.isOpen || $('a-journey')?.open || $('a-picker')?.open) return;  // los diálogos gestionan sus teclas
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {   // paleta
     ev.preventDefault();
     if (tools.isOpen) tools.close(); else openMenu(true);
@@ -3517,6 +3565,7 @@ document.addEventListener('keydown', ev => {
   else if (ev.key === '?') showGuide(!guideOpen());
   else if (ev.key === 'i' && !txv.isOpen) toggleReport();
   else if (ev.key === 'k' && !tools.isOpen) setKiosk(!kiosk);
+  else if (ev.key.toLowerCase() === 't' && !ev.repeat) enterTv();
   else if (ev.key === 'p' && !tools.isOpen && !txv.isOpen) setPause(!paused);
   else if (ev.key === 'f' && !tools.isOpen) toggleFull();
   else if ((ev.key === '+' || ev.key === '=' || ev.key === '-') && !tools.isOpen && !txv.isOpen) {      // lupa: sobre la tx señalada, o en el centro del panel

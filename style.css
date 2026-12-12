@@ -1938,18 +1938,18 @@ html.hc.light main{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
 #kclock[hidden]{display:none}
 body.kiosk.idle,body.kiosk.idle *{cursor:none!important}
 /* los mandos de la cabecera se apagan con la inactividad; las cifras se quedan */
-body.kiosk .tools,#kexit,#kfull{transition:opacity .25s,border-color .15s,color .15s}
-body.kiosk.idle :is(.tools,#kexit,#kfull):not(:focus-visible):not(:has(:focus-visible)){opacity:0;pointer-events:none!important}
+body.kiosk .tools,#kexit,#kfull,#ktv{transition:opacity .25s,border-color .15s,color .15s}
+body.kiosk.idle :is(.tools,#kexit,#kfull,#ktv):not(:focus-visible):not(:has(:focus-visible)){opacity:0;pointer-events:none!important}
 /* salir y pantalla completa: píldoras sobrias junto al reloj. Ocupan siempre su sitio (no mueven nada);
    el área de toque llega a 44 px. */
-#kexit,#kfull{position:relative;align-self:center;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--panel2);border:1px solid var(--line2);color:var(--fg);font:600 12px var(--sans);cursor:pointer;pointer-events:auto!important}
+#kexit,#kfull,#ktv{position:relative;align-self:center;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--panel2);border:1px solid var(--line2);color:var(--fg);font:600 12px var(--sans);cursor:pointer;pointer-events:auto!important}
 #kfull{margin-left:auto;padding:0;width:30px;font-size:14px}#kexit{margin-left:8px}#kfull[hidden]+#kexit{margin-left:auto}
 #kexit[hidden],#kfull[hidden]{display:none}
-#kexit::after,#kfull::after{content:'';position:absolute;inset:-7px -4px}
+#kexit::after,#kfull::after,#ktv::after{content:'';position:absolute;inset:-7px -4px}
 #kexit span{font-size:11px;color:var(--dim);pointer-events:none}#kexit b{font-weight:600}
-:is(#kexit,#kfull):is(:focus-visible,:active),#kfull[aria-pressed="true"]{border-color:var(--or);color:var(--or);outline:none}
-:is(#kexit,#kfull):focus-visible{box-shadow:0 0 0 3px rgba(247,147,26,.2)}
-@media (hover:hover){:is(#kexit,#kfull):hover{border-color:var(--or);color:var(--or)}}
+:is(#kexit,#kfull,#ktv):is(:focus-visible,:active),#kfull[aria-pressed="true"]{border-color:var(--or);color:var(--or);outline:none}
+:is(#kexit,#kfull,#ktv):focus-visible{box-shadow:0 0 0 3px rgba(247,147,26,.2)}
+@media (hover:hover){:is(#kexit,#kfull,#ktv):hover{border-color:var(--or);color:var(--or)}}
 body.kiosk header .tools{margin-left:12px}
 /* el pie flota sobre el lienzo (que llega hasta abajo) y solo sale cuando se le llama */
 body.kiosk>footer{position:fixed;left:0;right:0;bottom:0;z-index:9;opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .3s,transform .3s;background:rgba(var(--r4),.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -2922,6 +2922,82 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   #modes button{width:39px}
 }
 
+
+/* Pantalla grande. La misma cadena y sus mismas miniaturas que en En vivo.
+   La tira tiene su fila desde el primer fotograma, incluso con los mandos ocultos. */
+#ktv,#tv-context{display:none}
+@media(min-width:1280px) and (orientation:landscape){
+  body.live.kiosk:not(.klock) #ktv{display:inline-flex;padding:0;width:36px}
+  body.live.kiosk:not(.klock) #ktv+#kfull{margin-left:0}
+  body.live.kiosk:not(.klock)>header{gap:8px}
+  body.live.kiosk:not(.klock)>header .brand{margin-right:0}
+  body.live.kiosk:not(.klock)>header .stats{position:static;transform:none;margin:0 auto;flex:none}
+  body.live.kiosk:not(.klock)>header #tools-btn{width:40px;padding:0}
+  body.live.kiosk:not(.klock)>header #tools-btn .lbl{display:none}
+  #ktv svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-width:1.65}
+}
+body.live.kiosk>footer{
+  position:relative;inset:auto;transform:none;opacity:1;pointer-events:auto;
+  container-type:inline-size;flex-flow:row nowrap;align-items:center;gap:2%;padding:0 2.4%;
+  background:var(--bg);border-color:var(--line2);backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.live.kiosk>footer :is(.legend,#thumb-bar){display:none!important}
+@media(min-width:960px) and (min-height:640px),(min-width:761px) and (orientation:portrait){
+  body.live.kiosk>footer{display:flex!important;height:clamp(74px,10.6vh,94px)}
+  body.live.kiosk>footer .chain{flex:1;min-width:0}
+  body.live.kiosk #history{padding:4px;gap:1.2%;overflow:clip;scroll-snap-type:none}
+  body.live.kiosk #history .blk{min-width:0;flex:1;gap:clamp(8px,1cqw,14px);background:transparent;padding:4px;border-color:transparent}
+  body.live.kiosk:not(.klock) #history .blk:hover{border-color:var(--line2);background:var(--panel)}
+  body.live.kiosk #history canvas{flex:none;width:clamp(38px,min(6.4vh,4.2cqw),58px)}
+  body.live.kiosk #history .txt{min-width:0}
+  body.live.kiosk #history b{font-size:clamp(15px,1.2cqw,20px)}
+  body.live.kiosk #history .ago{font:clamp(12px,.99cqw,16px)/1.35 var(--sans);overflow:hidden;text-overflow:ellipsis}
+  body.live.kiosk #history .txt::after{font:500 clamp(12px,.99cqw,16px)/1.35 var(--sans);color:var(--dim)}
+  .live.kiosk #history .blk:nth-child(n+8),.live.tv #history .blk:nth-child(n+7){display:none}
+  @container(max-width:1140px){
+    .live.kiosk #history .blk:nth-child(n+7),.live.tv #history .blk:nth-child(n+6){display:none}
+  }
+  @container(max-width:914px){
+    .live.kiosk #history .blk:nth-child(n+6),.live.tv #history .blk:nth-child(n+5){display:none}
+  }
+}
+
+@media(min-width:700px) and (orientation:portrait){
+  body.live.kiosk #assembly{--edge:min(90cqw,58cqh,100cqh - 280px)}
+  body.live.kiosk>header :is(.name,#kclock){display:none}
+  body.live.kiosk:not(.idle)>header .stats{display:none!important}
+  body.live.kiosk.idle>header .stats{left:auto;right:4%;transform:none}
+}
+
+/* Exhibición (?tv=1). Pantalla solo para mirar: rótulos públicos y mandos de salida. */
+body.tv :is(#tip,#note,#snd,#lnk,#txv,#watch,#tools,#banner){display:none!important}
+body.tv #tv-context{display:grid;flex:0 0 22%;align-content:center;gap:.25em;min-width:0;
+  border-right:1px solid var(--line2);font:600 clamp(14px,1.22cqw,20px)/1.15 var(--sans);color:var(--dim)}
+#tv-context b{font-size:clamp(16px,1.65cqw,26px);color:var(--or);letter-spacing:-.045em}
+@media(min-width:960px) and (min-height:640px) and (orientation:landscape){
+  body.live.tv>header .stats{display:flex!important}
+  body.live.tv>header .stats dt{font-size:clamp(13px,1.04vw,18px)}
+  body.live.tv>header .stats dd{font-size:clamp(18px,1.54vw,27px)}
+  body.live.tv #kclock{font-size:clamp(20px,1.8vw,32px)}
+  body.live.tv #assembly .a-title{font-size:min(6.6cqw,5.3cqh)}
+  body.live.tv #a-miner{font-size:.9em}
+  body.live.tv #a-ago{font-size:.77em}
+}
+@media(max-width:760px) and (min-height:740px){
+  body.live.tv>footer{display:flex!important;padding:9px 12px max(9px,env(safe-area-inset-bottom))}
+  body.live.tv>footer .chain{display:none}
+  body.live.tv #tv-context{display:flex;flex:1;justify-content:space-between;align-items:center;border:0}
+  #tv-context b{font-size:15px}
+}
+/* Desplazar las superficies juntas un máximo de dos píxeles. Un paso por minuto,
+   sin animación continua ni un segundo bucle de dibujo. */
+@media(prefers-reduced-motion:no-preference){
+  body.tv.idle :is(#assembly,.brand,.stats,#kclock),body.tv.idle>footer>*{animation:tvDrift 480s steps(1,end) infinite}
+  @keyframes tvDrift{
+    0%{translate:0 0}12.5%{translate:1px -1px}25%{translate:2px 0}37.5%{translate:1px 1px}
+    50%{translate:0 2px}62.5%{translate:-1px 1px}75%{translate:-2px 0}87.5%{translate:-1px -1px}
+  }
+}
 
 /* El bloque que se repite ocupa el mismo sitio que la plantilla, con el control fuera del lienzo. */
 .live main:has(.txv.preview:not([hidden])) #assembly{translate:0 var(--lift,0px)}

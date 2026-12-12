@@ -82,6 +82,7 @@
     <div class="st" id="st-moscow" hidden><dt>Sats por $</dt><dd><span id="s-moscow" class="num"></span></dd></div>
   </dl>
 
+  <button id="ktv" type="button" aria-label="Modo exhibición (TV)" title="Modo exhibición (TV) · T"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M6 9h4m-2 0v5m5-5 2 5 2-5"/></svg></button>
   <button id="kfull" type="button" hidden aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa (f)"><span aria-hidden="true">⛶</span></button>
   <button id="kexit" type="button" hidden aria-label="Salir del modo pantalla" title="Salir del modo pantalla (k o Esc)"><span aria-hidden="true">✕</span> <b>Salir</b></button>
   <time id="kclock" class="num" hidden aria-label="Hora local"></time>
@@ -244,6 +245,7 @@
 </aside>
 
 <footer>
+  <div id="tv-context" aria-live="off"><span></span><b class="num"></b></div>
   <div class="legend" aria-label="Escala de color: fee en sat/vB">
     <div class="lt"><span id="lg-t">FEE · sat/vB</span><button id="lg-x" type="button" hidden>Restablecer</button><span id="lg-cut" class="cut-l" title="Fee mínima para entrar en el próximo bloque"><i></i> corte</span></div>
     <div id="lbar" class="lbar" tabindex="0" role="slider" aria-label="Resaltar un tramo de fee (flechas; Esc lo quita)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="sin filtro" title="Pasa, arrastra o toca para resaltar las txs de un tramo de fee"><div id="legend-bar"></div><i id="legend-band" hidden></i><b id="legend-cut" hidden></b><b id="legend-mark" hidden></b></div>
