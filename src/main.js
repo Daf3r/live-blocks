@@ -3261,7 +3261,7 @@ function kFoot(ms = K_IDLE) {
 }
 function kWake() {
   document.body.classList.remove('idle'); clearTimeout(kIdleT);
-  kIdleT = setTimeout(function idle() { if (kBusy()) { kIdleT = setTimeout(idle, 1000); return; } document.body.classList.add('idle'); }, K_IDLE);
+  kIdleT = setTimeout(function idle() { if (kBusy()) { kIdleT = setTimeout(idle, 1000); return; } scene.assembly?.idle(); document.body.classList.add('idle'); }, K_IDLE);
   kAttStop(); clearTimeout(kAttT); kAttT = setTimeout(kAttract, K_ATTRACT);
 }
 // --- el paseo ---
@@ -3273,7 +3273,7 @@ function kAttStop() {
 }
 function kAttract() {
   clearTimeout(kAttT);
-  if (!kiosk) return;
+  if (!kiosk || live) return;
   kAttT = setTimeout(kAttract, K_STEP);
   if (document.hidden || scene.flight || kBusy() || pinned || report?.isOpen) return;
   const R = cv.getBoundingClientRect(), z = pageZoom, inView = e => !e.dead && !e.gone && !e.ghost && e.s >= 4 && e.x > 4 && e.y > 4 && e.x < R.width / z - 4 && e.y < R.height / z - 4;
@@ -3313,7 +3313,7 @@ function applyKiosk() {
     } else tools?.close(false);
     kTick(); kTickT = setInterval(kTick, 1000); kWake(); kFoot(6000);
     if (fromMode && !kLock) kOut.focus({preventScroll:true});
-    kNoteT = setTimeout(() => note(kLock ? T`Pantalla bloqueada · Esc o «✕ Salir» para salir` : matchMedia('(pointer:coarse)').matches ? T`Modo pantalla · toca abajo para ver el pie · «✕» para salir` : T`Modo pantalla · el pie sale al acercarte al borde de abajo · k o Esc para salir`), 1200);
+    if (!live || kLock) kNoteT = setTimeout(() => note(kLock ? T`Pantalla bloqueada · Esc o «✕ Salir» para salir` : matchMedia('(pointer:coarse)').matches ? T`Modo pantalla · toca abajo para ver el pie · «✕» para salir` : T`Modo pantalla · el pie sale al acercarte al borde de abajo · k o Esc para salir`), 1200);
   } else {
     $('note').hidden = true;
     if (fromExit) $(live ? 'view-immersive' : 'view-live').focus({preventScroll:true});

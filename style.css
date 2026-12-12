@@ -1820,7 +1820,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
 @media (max-height:480px) and (orientation:landscape){
   body>footer .legend{display:none}
   body>header .stats{order:0!important;flex:0 1 auto!important;display:flex!important;gap:16px;margin:0 auto 0 6px;padding:0;border:0;overflow:visible}
-  body>header .stats .st:not(#st-height):not(:has(#s-fast)){display:none!important}
+  body:not(.live)>header .stats .st:not(#st-height):not(:has(#s-fast)){display:none!important}
   body>header .stats .st{padding:0;border:0}body>header .stats #s-ago,body>header .stats .arr{display:none}
   #back span{display:none}
 }
@@ -1933,7 +1933,7 @@ html.hc.light main{--dim:#e2ddd3;--mute:#c9c3b8;--line:#4a4a54;--line2:#8a8a96}
 body.kiosk.idle,body.kiosk.idle *{cursor:none!important}
 /* los mandos de la cabecera se apagan con la inactividad; las cifras se quedan */
 body.kiosk .tools,#kexit,#kfull{transition:opacity .25s,border-color .15s,color .15s}
-body.kiosk.idle :is(.tools,#kexit,#kfull):not(:focus-visible):not(:focus-within){opacity:0;pointer-events:none!important}
+body.kiosk.idle :is(.tools,#kexit,#kfull):not(:focus-visible):not(:has(:focus-visible)){opacity:0;pointer-events:none!important}
 /* salir y pantalla completa: píldoras sobrias junto al reloj. Ocupan siempre su sitio (no mueven nada);
    el área de toque llega a 44 px. */
 #kexit,#kfull{position:relative;align-self:center;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--panel2);border:1px solid var(--line2);color:var(--fg);font:600 12px var(--sans);cursor:pointer;pointer-events:auto!important}
@@ -2743,11 +2743,47 @@ body:not(.paused) #a-pause path+path,.paused #a-pause path:first-child{display:n
 .live.kiosk>header{display:flex}
 .live.kiosk .brand{margin-right:auto}
 .live.kiosk :is(.a-actions,#a-pause,#a-rebuild),.live.kiosk>footer{display:none!important}
-.live.kiosk #assembly{--edge:min(49cqw,84cqh)}
+.live.kiosk #assembly{--edge:min(47cqw,78cqh)}
 .live.kiosk.idle>header{background:none;border-color:transparent}
-.live.kiosk.idle>header :is(.name,.logo,.dot,#kclock),.live.kiosk.idle>header::after{opacity:0}
-.live.kiosk.idle>header .badge{opacity:.68}
-.live.kiosk.idle #assembly :is(.a-pool>*,.a-title,.a-metrics,.a-previous,.a-by,#a-fill){opacity:0}
+/* En reposo siguen visibles el estado, la hora y el contexto de los tres mosaicos. */
+.live.kiosk.idle>header::after{opacity:0}
+.live.kiosk.idle>header :is(.name,.logo,#kclock){opacity:.8}
+html:not(.hc) .live.kiosk.idle #assembly :is(.a-title,.a-previous,.a-pool h2,#a-count){opacity:.92}
+.live.kiosk #assembly .a-title{justify-content:space-between}
+body.live.kiosk>header #kclock{order:9}
+body.live.kiosk>header .stats{
+  position:absolute;left:50%;transform:translateX(-50%);align-self:center;
+  gap:clamp(16px,2.6vw,48px);justify-content:center;margin:0;padding:0;border:0
+}
+body.live.kiosk.idle>header .stats{display:flex!important}
+body.live.kiosk>header .stats .st:is(.p2,.p3){display:flex!important}
+body.live.kiosk>header .stats .num:empty::before{content:'—'}
+@media(min-width:1280px) and (min-height:560px){
+  body.live.kiosk>header .stats{display:flex!important}
+}
+@media(min-width:860px){
+  body.live.kiosk>header .stats :is(#st-height,#st-mem,#st-halving,#st-moscow,#fee-spark){display:none!important}
+  body.live.kiosk>header .stats .st{border:0;padding:0}
+  body.live.kiosk>header .stats dt{font-size:clamp(10px,.83vw,15px)}
+  body.live.kiosk>header .stats dd{font-size:clamp(15px,1.16vw,22px)}
+  body.live.kiosk>header .stats dd u{font-size:.74em}
+}
+@media(max-width:859px){
+  body.live.kiosk.idle>header .stats{left:auto;right:max(3vw,env(safe-area-inset-right));transform:none;gap:5vw}
+  body.live.kiosk>header .stats .st:not(.p3,.p2){display:none!important}
+  body.live.kiosk>header .stats :is(.p2,.p3){display:flex!important;margin:0;padding:0;border:0}
+  body.live.kiosk>header .stats dt{position:static;width:auto;height:auto;clip-path:none;font-size:10px}
+  body.live.kiosk>header .stats dd{font-size:14px}
+  body.live.kiosk>header .stats dd u{font-size:11px}
+  body.live.kiosk.idle>header #kclock{opacity:0}
+}
+@media(max-width:390px){
+  body.live.kiosk.idle>header .stats{gap:3vw}
+  body.live.kiosk>header .stats dd{font-size:13px;gap:3px}
+}
+@media(max-width:315px){
+  body.live.kiosk>header .stats .p2{display:none!important}
+}
 @media(prefers-reduced-motion:no-preference){
   .live.kiosk #assembly :is(.a-pool>*,.a-title,.a-metrics,.a-previous,.a-by,#a-fill){transition:opacity .45s}
   body:not(.paused) #a-fill::-webkit-progress-value{transition:width .45s}
@@ -2873,7 +2909,7 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   .a-metrics{font-size:max(9px,3.6cqw);min-width:232px;margin-inline:min(0px,50% - 116px)}
   .a-actions svg{display:block}
   #assembly .a-actions button{font-size:15px;height:32px}
-  body.live.kiosk #assembly{--edge:min(48cqw,82cqh)}
+  body.live.kiosk #assembly{--edge:min(45cqw,73cqh)}
 }
 @media(orientation:landscape) and (max-height:520px) and (max-width:700px){
   #modes button span,body.live>header #settings{display:none}

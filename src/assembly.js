@@ -1034,6 +1034,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     return p && { x:p.x+p.s/2 + cv.parentNode.offsetLeft, y:p.y+p.s/2, s:p.s };
   }
   return { frame, pause, position, follow, release,
+    idle() { if (hovered && !key) clear(); },
     pan(e) {
       const t = block?.tiles.get(e?.id);
       return t ? (t.x + (block.edge-block.cols+t.s)/2)/block.edge : .5;
