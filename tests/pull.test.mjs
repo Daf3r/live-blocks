@@ -224,7 +224,8 @@ test('main.js: pull.js llega con el primer toque (nunca al abrir ni con la panta
   assert.equal((MAIN.match(/import\('\.\/pull\.js'\)/g) || []).length, 1);
   assert.match(MAIN, /const arm = ev => \{\n\s*if \(kLock\) return;\n\s*removeEventListener\('touchstart', arm, opt\);\n\s*import\('\.\/pull\.js'\)\.then\(m => \{ m\.createPull\(\{ zones, can, busy: pullBusy, live: \(\) => gotData && lastStatus\?\.state === 'ok', retry: \(\) => src\.retryNow\(\), say: note, still: \(\) => reduce\.matches, first: ev, log: pgLog\('pull'\) \}\); PG\.mods\.pull = 'ok'; \},\n\s*\(\) => \{ PG\.mods\.pull = 'error'; addEventListener\('touchstart', arm, opt\); \}\);/);
   assert.match(MAIN, /\n  addEventListener\('touchstart', arm, opt\);\n\}/);
-  assert.equal((MAIN.match(/location\.reload\(\)/g) || []).length, 4, 'main.js no recarga por el gesto: eso es de reload(), que antes pregunta');
+  const app = MAIN + fs.readFileSync(new URL('../src/settings.js', import.meta.url), 'utf8');
+  assert.equal((app.match(/location\.reload\(\)/g) || []).length, 4, 'main.js no recarga por el gesto: eso es de reload(), que antes pregunta');
   assert.match(MAIN, /const zones = \[document\.querySelector\('body>header'\), \$\('off'\), \$\('lnk'\), \$\('watch'\), document\.querySelector\('\.legend'\)\]/, 'ni el lienzo ni la cadena de bloques');
   const busy = /const pullBusy = \(\) => (.+\n.+);\n/.exec(MAIN)[1];
   for (const k of ['kiosk', '!!rp', 'video?.isOn', 'pip.open', 'typing()', 'visualViewport?.scale', 'watch?.list.some(w => push?.busy(w.id))', 'dialog[open]', '[role="dialog"]:not([hidden])', '#rep:not([hidden])', '#guide:not([hidden])']) assert.ok(busy.includes(k), k);
@@ -233,7 +234,7 @@ test('main.js: pull.js llega con el primer toque (nunca al abrir ni con la panta
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of ['txv', 'tools']) assert.match(html, new RegExp(`<section id="${id}"[^>]*role="dialog"[^>]*hidden>`), `${id}: lo ve el selector de «algo abierto»`);
   assert.ok(!html.includes('pull.js'), 'ni precargado');
-  for (const f of ['Recargar la app`, () => location.reload()', "T`Recargar la app`, note: VER"]) assert.ok(MAIN.includes(f), 'Ajustes conserva «Recargar la app»: el gesto es un atajo, no la única forma');
+  for (const f of ['Recargar la app`, () => location.reload()', "T`Recargar la app`, note: VER"]) assert.ok(app.includes(f), 'Ajustes conserva «Recargar la app»: el gesto es un atajo, no la única forma');
 });
 
 test('reload: recarga solo si el sitio contesta; sin red, recién cargada o con algo abierto no recarga (reintenta si no va en vivo)', async () => {

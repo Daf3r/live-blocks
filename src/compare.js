@@ -18,7 +18,7 @@ const when = ts => (new Date(ts * 1000).getFullYear() === new Date().getFullYear
 function facts(m) {
   const fees = num(m.extras?.totalFees) ?? num(m.fees), w = num(m.weight);
   const range = Array.isArray(m.extras?.feeRange) ? m.extras.feeRange.map(num).filter(v => v != null) : [];
-  return { pool: clean(m.extras?.pool?.name, 32), t: num(m.timestamp), n: num(m.txs ?? m.tx_count), full: w != null ? Math.min(100, w / 4e4) : null, vb: w != null ? w / 4 : null,
+  return { pool: clean(m.extras?.pool?.name, 32), t: num(m.timestamp) > 0 && m.timestamp <= 8.64e12 ? m.timestamp : null, n: num(m.txs ?? m.tx_count), full: w != null ? Math.min(100, w / 4e4) : null, vb: w != null ? w / 4 : null,
     med: num(m.extras?.medianFee), lo: range.length > 1 ? range[0] : null, hi: range.length > 1 ? range[range.length - 1] : null, pay: fees != null ? subsidy(m.height) + fees : null };
 }
 // Las mismas seis filas, siempre en el mismo orden, para cada bloque y para sus diferencias.
@@ -92,10 +92,20 @@ export function createCompare({ find, fetch, canFetch, mosaic, draw, tip, link, 
     inp.type = 'text'; inp.inputMode = 'numeric'; inp.maxLength = 10; inp.value = nf.format(h); inp.dataset.k = 'h'; inp.autocomplete = 'off'; inp.spellcheck = false;
     inp.setAttribute('aria-label', T`Altura del bloque con el que comparar`);
     inp.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); inp.onchange(); } };
-    inp.oninput = () => inp.classList.remove('bad');
+    const error = el('p','vs-err');
+    error.id = 'vs-error'; error.hidden = true; error.setAttribute('role','alert');
+    inp.setAttribute('aria-describedby',error.id);
+    inp.oninput = () => { inp.classList.remove('bad'); inp.removeAttribute('aria-invalid'); error.hidden = true; };
     inp.onfocus = () => { if (!inp.classList.contains('bad')) inp.value = String(h); inp.select(); };
     inp.onblur = () => { if (!inp.classList.contains('bad')) inp.value = nf.format(h); };
-    inp.onchange = () => { const t = inp.value.replace(/[\s.#]/g, ''), n = /^\d{1,8}$/.test(t) ? +t : NaN; if (n === h) return; if (valid(n)) go(n); else inp.classList.add('bad'); };
+    inp.onchange = () => {
+      const t = inp.value.replace(/[\s.,#]/g, ''), n = /^\d{1,8}$/.test(t) ? +t : NaN;
+      if (n === h) return;
+      if (valid(n)) { go(n); return; }
+      inp.classList.add('bad'); inp.setAttribute('aria-invalid','true');
+      error.textContent = T`Elige otra altura de bloque válida.`;
+      error.hidden = false;
+    };
     const step = d => { let n = h + d; if (n === a.height) n += d; return n; };
     const prev = btn('vs-s', '‹', T`Un bloque más antiguo`, () => go(step(-1))), next = btn('vs-s', '›', T`Un bloque más nuevo`, () => go(step(1)));
     prev.dataset.k = 'p'; next.dataset.k = 'n'; prev.disabled = !valid(step(-1)); next.disabled = !valid(step(1));
@@ -123,8 +133,8 @@ export function createCompare({ find, fetch, canFetch, mosaic, draw, tip, link, 
       msg.setAttribute('role', 'status');
       right = el('section', 'vs-c vs-b vs-none', null, el('h3', '', null, el('span', 'vs-tag', 'B'), ...pick), el('div', 'vs-w', null, msg, load2 || ''));
     }
-    body.replaceChildren(el('div', 'vs-g', null, card(a, 'A', [el('b', 'num', H(a.height))]), right, diff || ''), foot);
-    if (key) body.querySelector(`[data-k="${key}"]:not(:disabled)`)?.focus({ preventScroll: true });
+    body.replaceChildren(error, el('div', 'vs-g', null, card(a, 'A', [el('b', 'num', H(a.height))]), right, diff || ''), foot);
+    if (key) (body.querySelector(`[data-k="${key}"]:not(:disabled)`) || inp).focus({ preventScroll: true });
   }
   return api;
 }

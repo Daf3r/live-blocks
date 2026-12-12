@@ -31,7 +31,7 @@ test('index.html precarga justo lo que main.js importa al abrir: ni falta ni sob
 });
 
 test('lo que no pinta la pantalla principal no se descarga al abrir', () => {
-  const lazy = ['notify.js', 'icons.js', 'tx.js', 'privacy.js', 'privacy-more.js', 'txtype.js', 'boltzmann.js', 'psbt.js', 'review.js', 'card.js', 'video.js', 'report.js', 'compare.js', 'verify.js', 'pulse.js',
+  const lazy = ['settings.js', 'notify.js', 'icons.js', 'tx.js', 'privacy.js', 'privacy-more.js', 'txtype.js', 'boltzmann.js', 'psbt.js', 'review.js', 'card.js', 'video.js', 'report.js', 'compare.js', 'verify.js', 'pulse.js',
     'besthour.js', 'besthour-view.js', 'journal.js', 'recap.js', 'follow.js', 'addrs.js', 'addr.js', 'addrwatch.js', 'wallets.js', 'walletscan.js', 'xpub.js', 'learn.js', 'learn-text.js',
     'sound.js', 'avisos.js', 'push.js', 'pushcard.js', 'seal.js', 'alerts.js', 'advisor.js', 'node.js', 'demo.js', 'pull.js', 'touch.js', 'sheet.js', 'i18n-en.js', 'i18n-pt.js', 'i18n-fr.js'];
   for (const f of lazy) { assert.ok(fs.existsSync(new URL('../src/' + f, import.meta.url)), f + ' existe'); assert.ok(!BOOT.has(f), `${f} no va en el arranque`); }

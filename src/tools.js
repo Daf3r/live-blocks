@@ -37,13 +37,15 @@ const rank = it => (it.quick ? (phone.matches ? it.quick.m : it.quick.d) : 0) ||
 export function createTools({ btn, groups, onOpen, tab, miss, settings, context, gate = fn => fn() }) {
   const root = $('tools'), body = $('tools-body'), filter = $('tools-q'), title = $('tools-t'), back = $('tools-back'), top = $('tools-top');
   let opener = null, sub = null, from = null, cur = TABS.some(t => t[0] === tab?.get()) ? tab.get() : 'acc';   // from: lo que abrió la subvista (para devolverle el foco)
-  const tiles = el('div', 'tl-tiles'), tabs = el('div', 'tl-tabs'), bar = el('div', 'tl-bar'), cfg = el('button', 'tl-tab tl-cfg', T`Ajustes`);
-  tiles.setAttribute('role', 'group'); tiles.setAttribute('aria-label', T`Rápido`);
-  tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', T`Secciones`);
+  const count = el('span', 'tl-count');
+  count.setAttribute('role', 'status'); count.setAttribute('aria-atomic', 'true');
+  title.after(count);
+  const tiles = el('div', 'tl-tiles'), tabs = el('div', 'tl-tabs'), bar = el('div', 'tl-bar'), cfg = el('button', 'tl-tab tl-cfg');
+  tiles.setAttribute('role', 'group');
+  tabs.setAttribute('role', 'tablist');
   const tabBtn = new Map();
-  for (const [k, name0] of TABS) {
-    const name = tr(name0);
-    const b = el('button', 'tl-tab', name); b.type = 'button'; b.id = 'tl-tab-' + k; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'tools-body');
+  for (const [k] of TABS) {
+    const b = el('button', 'tl-tab'); b.type = 'button'; b.id = 'tl-tab-' + k; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'tools-body');
     b.onclick = () => setTab(k, true);
     tabBtn.set(k, b); tabs.append(b);
   }
@@ -65,6 +67,7 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
     b.append(icon(it.quick.icon), el('span', '', it.quick.label || it.label));
     if (it.kbd) { const k = el('kbd', '', it.kbd); k.setAttribute('aria-hidden', 'true'); b.append(k); }
     b.title = it.label + (it.note ? ` · ${it.note}` : '');
+    if (it.quick.on != null) b.setAttribute('aria-pressed', String(it.quick.on));
     if (it.quick.on) b.classList.add('on');
     if (it.off) b.disabled = true;
     b.dataset.id = it.label;
@@ -93,6 +96,7 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
     }
     const b = el('button', 'tl-i'); b.type = 'button';
     if (it.off) b.disabled = true;
+    if (it.icon || it.quick) b.append(icon(it.icon || it.quick.icon, 18));
     b.append(el('span', 'tl-l', it.label));
     if (it.note) b.append(el('small', '', it.note));
     if (it.kbd) { const k = el('kbd', '', it.kbd); k.setAttribute('aria-hidden', 'true'); b.append(k); }
@@ -110,7 +114,16 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
   let contextual = false;
   function render() {
     if (sub) return;
+    title.textContent = T`Herramientas`;
+    cfg.replaceChildren(icon('settings', 16), T`Ajustes`);
+    tiles.setAttribute('aria-label', T`Rápido`);
+    tabs.setAttribute('aria-label', T`Secciones`);
+    for (const [k, name] of TABS) tabBtn.get(k).textContent = tr(name);
     const q = plain(filter.value.trim()), out = [], all = groups();
+    const words = q.split(/\s+/);
+    let results = 0;
+    const actions = contextual && !q ? context?.() || [] : [];
+    const reserved = new Set(actions.map(it => it.label));
     const picks = all.flatMap(g => g.items).filter(rank).sort((a, b) => rank(a) - rank(b)).slice(0, 6);
     // sin filtro: fichas + la pestaña elegida (sin repetir lo que ya está en las fichas)
     top.hidden = !!q || contextual;
@@ -121,17 +134,19 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
       for (const [k, b] of tabBtn) { b.setAttribute('aria-selected', String(k === cur)); b.tabIndex = k === cur ? 0 : -1; }
       body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', 'tl-tab-' + cur);
     } else { body.removeAttribute('role'); body.removeAttribute('aria-labelledby'); }
-    if (contextual && !q && context) {
-      const actions = context();
-      if (actions.length) {
-        const group = el('section','tl-g tl-context');
-        group.append(...actions.map(it=>item(it)));
-        out.push(group);
-      }
+    if (actions.length) {
+      const group = el('section','tl-g tl-context');
+      group.append(...actions.map(it=>item(it)));
+      out.push(group);
     }
     for (const g of all) {
       if (!q && (contextual ? g.tab === 'aj' : g.tab !== cur)) continue;
-      const items = g.items.filter(it => (q || (!it.deep && (contextual || !picks.includes(it)))) && (!q || plain(`${g.title} ${it.label} ${it.note || ''} ${(it.options || []).map(o => o.label).join(' ')} ${it.kw || ''}`).includes(q)));
+      const items = g.items.filter(it => {
+        if (!q) return !it.deep && (contextual ? !reserved.has(it.quick?.label || it.label) : !picks.includes(it));
+        const text = plain([g.title, it.label, it.note, it.kw, it.quick?.label, ...(it.options || []).map(o => o.label)].join(' '));
+        return words.every(word => text.includes(word));
+      });
+      results += items.length;
       if (!items.length && !(g.empty && !q)) continue;
       const sec = el('section', 'tl-g'), h = el('h3', '', g.title);
       sec.append(h, ...items.map(it => item(it)));
@@ -144,6 +159,8 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
       out.push(el('p', 'tl-empty', alt ? T`Ninguna herramienta se llama así.` : T`Nada con ese nombre. Prueba «tema», «avisos», «imagen»…`));
       if (alt) out.push(item(alt));
     }
+    const text = q ? T`Resultados · ${results}` : '';
+    if (count.textContent !== text) count.textContent = text;
     body.replaceChildren(...out);
   }
 
@@ -153,9 +170,9 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
     onOpen?.();
     opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : btn;
     from = null;
-    home(false);
     filter.value = '';
-    render();
+    home(false);
+    body.scrollTop = 0;
     root.hidden = false; root.classList.remove('out'); root.classList.add('in');
     btn.setAttribute('aria-expanded', 'true');
     // con teclado (paleta) se empieza escribiendo; con ratón o dedo no se abre el teclado del móvil
@@ -172,7 +189,10 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
   }
   // Subvista (p. ej. el asesor de fee): ocupa el panel, con «volver» a la lista.
   function show(name, node, onClose) {
-    sub = { onClose };
+    const previous = sub;
+    sub = { onClose, scroll: previous?.scroll ?? body.scrollTop };
+    if (body.firstChild !== node) previous?.onClose?.();
+    count.textContent = '';
     root.classList.add('see');                           // en móvil, menos velo: la subvista señala cosas en la escena
     title.textContent = name; back.hidden = false; filter.hidden = true; top.hidden = true;
     body.removeAttribute('role'); body.removeAttribute('aria-labelledby');
@@ -183,11 +203,11 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
   function home(focus = true) {
     const s = sub; sub = null; s?.onClose?.();
     root.classList.remove('see');
-    title.textContent = T`Herramientas`; back.hidden = true; filter.hidden = false;
+    back.hidden = true; filter.hidden = false;
     render();
     if (!focus) return;
-    if (s) enter('bck');
-    const origin = from != null && [...root.querySelectorAll('.tl-t,button.tl-i,.tl-cfg')].find(b => b.dataset.id === from && !b.disabled);
+    if (s) { enter('bck'); body.scrollTop = s.scroll; }
+    const origin = from != null && [...root.querySelectorAll('.tl-t,button.tl-i,.tl-cfg')].find(b => b.dataset.id === from && !b.disabled && b.getClientRects().length);
     from = null;
     if (origin) origin.focus();
     else if (matchMedia('(hover:hover) and (pointer:fine)').matches) filter.focus();
@@ -199,36 +219,52 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !root.hidden && !root.contains(ev.target)) { ev.preventDefault(); ev.stopPropagation(); if (sub) home(); else close(); } }, true);
   $('tools-x').onclick = () => close();
   back.onclick = () => home();
-  filter.addEventListener('input', render);
+  filter.addEventListener('input', () => { render(); body.scrollTop = 0; });
   root.addEventListener('keydown', ev => {
-    const focusable = [...root.querySelectorAll('input:not([hidden]),textarea,button:not([hidden]),select')].filter(n => n.offsetParent && n.tabIndex >= 0);
+    if (ev.isComposing || ev.defaultPrevented) return;
+    const focusable = [...root.querySelectorAll('input,textarea,button,select,summary,a[href],[tabindex]')]
+      .filter(n => n.getClientRects().length && n.tabIndex >= 0 && !n.matches(':disabled') && !n.closest('[inert]'));
     const act = document.activeElement, i = focusable.indexOf(act);
     // fichas (rejilla de 3 columnas) y pestañas: también con ← → ; ↑ ↓ saltan de fila
     if (!sub && ev.key.startsWith('Arrow') && (act?.classList.contains('tl-t') || act?.classList.contains('tl-tab'))) {
       const T = [...tiles.children], k = T.indexOf(act), dx = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0, dy = ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowUp' ? -1 : 0;
       ev.preventDefault(); ev.stopPropagation();
+      const cols = matchMedia('(max-height:550px)').matches ? 6 : 3;
       if (k >= 0) {
-        if (dx) T[(k + dx + T.length) % T.length].focus();
-        else if (T[k + dy * 3]) T[k + dy * 3].focus();
+        if (dx) {
+          for (let j=1; j<=T.length; j++) {
+            const next = T[(k + dx*j + T.length) % T.length];
+            if (!next.disabled) { next.focus(); break; }
+          }
+        }
+        else if (T[k + dy * cols] && !T[k + dy * cols].disabled) T[k + dy * cols].focus();
         else (dy > 0 ? tabBtn.get(cur) : filter).focus();
       } else if (dx) {                                    // las pestañas y, tras ellas, «Ajustes»
         const B = [...tabBtn.values(), ...(cfg.hidden ? [] : [cfg])], to = B[(B.indexOf(act) + dx + B.length) % B.length];
         if (to === cfg) cfg.focus(); else setTab(TABS[B.indexOf(to)][0], true);
       }
-      else if (dy < 0) (T[Math.min(T.length - 1, 3)] || filter).focus();
+      else if (dy < 0) (T.filter(t=>!t.disabled).at(-1) || filter).focus();
       else (body.querySelector('button') || filter).focus();
       return;
     }
-    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (sub) home(); else close(); }
+    if (ev.key === 'Escape') {
+      ev.preventDefault(); ev.stopPropagation();
+      if (sub) home();
+      else if (filter.value) { filter.value = ''; render(); filter.focus(); body.scrollTop = 0; }
+      else close();
+    }
     else if (ev.key === 'Enter' && document.activeElement === filter) {
       // Enter en el filtro pulsa lo primero que queda; si es una elección (Sí/No…), la opción que no está puesta
       ev.preventDefault();
-      const first = body.querySelector('button'), seg = first?.closest('.sgc');
+      const first = body.querySelector('button:not(:disabled)'), seg = first?.closest('.sgc');
       (seg ? seg.querySelector('button[aria-pressed="false"]') || first : first)?.click();
     }
     else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-      if (document.activeElement?.tagName === 'SELECT' || document.activeElement?.type === 'number' || document.activeElement?.type === 'textarea') return;   // las flechas cambian la cifra o mueven el cursor
+      if (act?.matches('select,textarea,input:not(#tools-q)')) return;   // las flechas cambian la cifra o mueven el cursor
       ev.preventDefault();
+      if (act === filter && filter.value.trim() && ev.key === 'ArrowDown') {
+        (body.querySelector('button:not(:disabled)') || filter).focus(); return;
+      }
       focusable[(i + (ev.key === 'ArrowDown' ? 1 : -1) + focusable.length) % focusable.length]?.focus();
     } else if (ev.key === 'Tab' && focusable.length) {             // el foco no se escapa del panel
       const first = focusable[0], last = focusable[focusable.length - 1];
@@ -247,9 +283,13 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
   // Algo ha cambiado fuera (p. ej. el estado de una tx seguida): se repinta sin mover el foco.
   function refresh() {
     if (root.hidden || sub) return;
-    const i = [...body.querySelectorAll('button')].indexOf(document.activeElement);
+    const act = document.activeElement, inside = body.contains(act);
     render();
-    if (i >= 0) ([...body.querySelectorAll('button')][i] || root).focus();
+    if (inside) {
+      const same = [...body.querySelectorAll('button:enabled')].find(b =>
+        act.dataset.id ? b.dataset.id === act.dataset.id : act.dataset.opt && b.dataset.opt === act.dataset.opt);
+      (same || filter).focus({ preventScroll: true });
+    }
   }
 
   return { open, close, show, home, refresh, get isOpen() { return !root.hidden; } };

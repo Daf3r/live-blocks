@@ -50,11 +50,11 @@ export function consentBits(push, all = false) {
 // «Aviso de prueba» y lo que pasa: say(texto, 'ok' | 'ko' | '').
 export function pingRunner(push, say) {
   let my = 0, t = 0, off = null;
-  const stop = () => { clearTimeout(t); off?.(); off = null; };
+  const stop = () => { ++my; clearTimeout(t); off?.(); off = null; };
   return {
     stop,
     async run() {
-      const n = ++my; stop();
+      stop(); const n = my;
       say(T`Enviando la prueba…`, '');
       const since = Date.now(), r = await push.ping();
       if (n !== my) return r;
@@ -81,7 +81,8 @@ export function createPushCard({ push, id, copy, onHide }) {
   const desc = el('p', 'pc-d'), steps = el('ol', 'pc-ol');
   for (const s of [T`Toca Compartir (el cuadrado con la flecha).`, T`Elige «Añadir a pantalla de inicio».`,
     T`Abre Live·Blocks desde su icono, pega este txid en el buscador y síguela.`]) steps.append(el('li', '', s));
-  const consent = el('div', 'pc-cw', null, ...consentBits(push));
+  const consent = el('div', 'pc-cw');
+  let destination;
   const b1 = btn('btn pc-1'), b2 = btn('btn pc-2');
   const st = el('p', 'pc-s'); st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
   root.append(title, desc, steps, consent, el('div', 'pc-a', null, b1, b2), st);
@@ -89,6 +90,7 @@ export function createPushCard({ push, id, copy, onHide }) {
   const pr = pingRunner(push, (text, kind) => { note = { text, kind }; paint(); });
 
   b1.onclick = () => {
+    if (push.switching || push.destination !== destination) { paint(); return; }
     if (mode === 'install') {
       let p;                                                     // el portapapeles, dentro del mismo gesto (Safari lo exige)
       try { p = copy ? Promise.resolve(copy()) : Promise.reject(new Error('sin copia')); } catch (e) { p = Promise.reject(e); }
@@ -115,6 +117,12 @@ export function createPushCard({ push, id, copy, onHide }) {
   function paint() {
     root.hidden = !(show && (push.supported || push.installFirst || push.iosOld) && !dismissed.has(id));
     if (root.hidden) return;
+    root.inert = push.switching;
+    if (destination !== push.destination || !consent.firstChild) {
+      destination = push.destination;
+      consent.replaceChildren(...consentBits(push));
+      note = null; pr.stop();
+    }
     const busy = push.busy(id), on = push.has(id), last = push.last(id), was = mode;
     mode = push.installFirst ? 'install' : push.iosOld ? 'old' : busy === 'on' ? 'busy' : on || busy === 'off' ? 'on' : 'off';
     if (was === 'busy' && mode !== 'busy') note = mode === 'on' ? { text: T`✓ Listo`, kind: 'ok' } : null;

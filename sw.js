@@ -80,15 +80,27 @@ self.addEventListener('push', e => {
     .then(l => { for (const c of l) c.postMessage({ lb: 'ping' }); }).catch(() => {}) : shown);
 });
 
-// Tocar la notificación trae la página al frente (o la abre) y, si era de una tx, la enseña.
+// Al abrir desde cero, el fragmento no viaja en la petición HTTP de la página.
+// Una pantalla pública, una demo u otra página del mismo origen no deben recibir la tx.
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const tx = TX.test((e.notification.data && e.notification.data.tx) || '') ? e.notification.data.tx : null;
-  const url = tx ? './?tx=' + tx : './';
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
-    const w = l.find(c => 'focus' in c);
-    if (!w) return self.clients.openWindow(url);
-    if (tx) w.postMessage({ tx });
-    return Promise.resolve(w.focus()).catch(() => self.clients.openWindow(url));     // si no deja enfocarla, se abre
+  const { tx, section } = e.notification.data || {};
+  const id = typeof tx === 'string' && TX.test(tx) ? tx : null;
+  const to = e.notification.tag === 'lb-ping' ? 'alerts' : ['alerts', 'fee', 'addresses'].includes(section) ? section : null;
+  const data = id ? { tx: id } : to ? { section: to } : null;
+  const url = data ? './#notice=' + (id || to) : './';
+  const eligible = c => {
+    if (typeof c.focus !== 'function') return false;
+    if (!c.url) return true;
+    const u = new URL(c.url), app = new URL('./', self.registration.scope);
+    return u.origin === app.origin && (u.pathname === app.pathname || u.pathname === app.pathname + 'index.html') &&
+      !['demo','lock','overlay','api'].some(k => u.searchParams.has(k));
+  };
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clients => {
+    const w = clients.find(eligible);
+    if (w) {
+      try { await w.focus(); if (data) w.postMessage(data); return; } catch { /* abrir otra ventana */ }
+    }
+    return self.clients.openWindow(url);
   }));
 });

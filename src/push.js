@@ -138,6 +138,7 @@ export function whyText(r = {}, ctx = {}) {
     clock: T`La hora de este dispositivo está muy desajustada y el servidor de avisos rechaza los envíos así. Pon la fecha y la hora en automático (en el iPhone: Ajustes → General → Fecha y hora) y vuelve a probar.`,
     unknown: T`El servidor de avisos aún no ve esta tx. Reintenta en unos segundos.`,
     too_many: T`Como mucho ${MAX} txs con aviso a la vez. Quita el aviso de alguna en «Siguiendo» y vuelve a probar.`,
+    busy: T`Espera a que termine el cambio de avisos.`,
     url: T`Pon la dirección https de tu servidor de avisos, sin ruta (p. ej. https://avisos.tudominio.es).`,
     fp: T`La huella son 32 caracteres hexadecimales: la imprime «node server.mjs keys» en tu servidor.`,
   }[why] || T`Algo no ha ido bien (una respuesta inesperada del servidor de avisos). Vuelve a probar; si se repite, recarga la app.`;
@@ -187,7 +188,7 @@ export function createPush({ store, demo, locked, onChange }) {
   const iosTab = !demo && !locked && !can && plat === 'ios-tab';
   let saved = parseSaved(store.get(KEY));
   const busy = new Map(), last = new Map(), stage = new Map(), pingFns = new Set();
-  let retryAt = 0, refreshed = false, skew = 0, pingAt = 0, lastSvc = '';
+  let switching = false, retryAt = 0, refreshed = false, skew = 0, pingAt = 0, lastSvc = '';
   const changed = () => onChange?.();
   const persist = () => { if (saved) store.set(KEY, JSON.stringify(saved)); else store.del(KEY); };
   const ctx = () => ({ plat, brave, host: hostOf(conf().url), online: nav?.onLine !== false });
@@ -335,6 +336,8 @@ export function createPush({ store, demo, locked, onChange }) {
   }
 
   return {
+    get switching() { return switching; },
+    get destination() { const c = conf(); return c.url + '/' + c.fp; },
     get can() { return can; },                                    // el navegador podría (con un relé configurado)
     get supported() { return can && ready(); },
     // iPhone/iPad en Safari: primero, añadir la app a la pantalla de inicio. iosOld: instalada, pero
@@ -352,7 +355,7 @@ export function createPush({ store, demo, locked, onChange }) {
     // «Avisar siempre así en este dispositivo»: opcional y solo de este navegador (no va en la copia de
     // seguridad). Solo se enciende tras el consentimiento de la primera vez; «Borrar todo» lo apaga.
     get auto() { return can && ready() && store.get(AUTO) === '1'; },
-    setAuto(on) { if (on && can && ready()) store.set(AUTO, '1'); else store.del(AUTO); changed(); },
+    setAuto(on) { if (switching) return; if (on && can && ready()) store.set(AUTO, '1'); else store.del(AUTO); changed(); },
     // ya activaste un aviso en este dispositivo: la 🔔 activa a la primera, sin repetir qué sale (solo de este
     // navegador; «Borrar todo» y cambiar de relé lo olvidan)
     get consented() { return can && ready() && store.get(OK) === '1'; },
@@ -371,6 +374,7 @@ export function createPush({ store, demo, locked, onChange }) {
     // Activar el aviso para una tx (con tu clic). Devuelve { ok } o { ok: false, why, h }.
     // Hasta pedir el permiso no hay ni un await: así el navegador lo enseña dentro de tu gesto.
     async on(txid) {
+      if (switching) return { ok: false, why: 'busy' };
       if (!can || !ready() || !TXID.test(txid)) return { ok: false, why: 'unsupported' };
       if (saved?.txs.includes(txid) || busy.has(txid)) return { ok: true };
       if ((saved?.txs.length || 0) >= MAX) { last.set(txid, { why: 'too_many' }); changed(); return { ok: false, why: 'too_many' }; }
@@ -387,14 +391,15 @@ export function createPush({ store, demo, locked, onChange }) {
     // { ok, svc, code } o { ok: false, why, … } (prate: espera; push: lo rechazó el servicio push).
     async ping() {
       if (!can || !saved?.txs.length) return { ok: false, why: 'none' };      // sin txs, el relé ya no guarda la suscripción
-      const c = conf();
-      if (saved.relay !== c.url) return { ok: false, why: 'none' };
+      const c = conf(), s = saved;
+      if (switching || saved.relay !== c.url) return { ok: false, why: 'none' };
       if (perm() === 'denied') return { ok: false, why: 'denied' };
       const reg = await registration(), sub = await browserSub(reg);
-      if (!saved) return { ok: false, why: 'none' };
+      if (saved !== s || switching) return { ok: false, why: 'none' };
       if (!sub) { const old = saved; forget('lost'); sealed(c, { op: 'wipe', s: old.secret }).catch(() => {}); return { ok: false, why: 'lost' }; }
       try { reg.update?.()?.catch?.(() => {}); } catch { /* que el service worker sea el último: el que entiende la prueba */ }
-      const s = saved, r = await sealed(c, { op: 'ping', s: s.secret }, 15e3);
+      const r = await sealed(c, { op: 'ping', s: s.secret }, 15e3);
+      if (saved !== s || switching) return { ok: false, why: 'none' };
       const d = r.data || {};
       if (svcName(d.svc)) lastSvc = d.svc;
       if (r.ok) return { ok: true, svc: lastSvc, code: d.code };
@@ -410,7 +415,7 @@ export function createPush({ store, demo, locked, onChange }) {
     get pingAt() { return pingAt; },
     onPing(fn) { pingFns.add(fn); return () => pingFns.delete(fn); },
     async off(txid) {
-      if (busy.has(txid)) return { ok: false, why: 'busy' };
+      if (switching || busy.has(txid)) return { ok: false, why: 'busy' };
       busy.set(txid, 'off'); last.delete(txid); changed();
       const r = await remove(txid);
       busy.delete(txid);
@@ -425,7 +430,9 @@ export function createPush({ store, demo, locked, onChange }) {
       if (!saved) return { ok: true, none: true };
       const c = conf();
       if (saved.relay !== c.url) return { ok: false, why: 'bad' };
-      const r = await sealed(c, { op: 'me', s: saved.secret });
+      if (switching) return { ok: false, why: 'busy' };
+      const s = saved, r = await sealed(c, { op: 'me', s: saved.secret });
+      if (saved !== s || switching) return { ok: false, why: 'busy' };
       if (r.why === 'gone') { saved = null; persist(); await dropBrowserSub(); changed(); return { ok: true, none: true }; }
       if (!r.ok) return r;
       const d = r.data, num = v => (Number.isFinite(v) ? v : 0);
@@ -434,22 +441,31 @@ export function createPush({ store, demo, locked, onChange }) {
     // Tu propio relé (Preferencias): comprueba que en esa dirección hay un relé con esa huella antes
     // de guardarlo. Lo tuyo en el relé anterior se borra primero. url vacía: volver al oficial.
     async setOwn(url, fp) {
-      if (!url) { if (saved) await wipe(); store.del(OWN); changed(); return { ok: true }; }
-      const u = relayUrl(url), f = cleanFp(fp);
-      if (!u) return { ok: false, why: 'url' };
-      if (!/^[0-9a-f]{32}$/.test(f)) return { ok: false, why: 'fp' };
-      const k = await keys({ url: u, fp: f, own: true, keys: [] });
-      if (!k.ok) return k;
-      if (saved) await wipe();
-      store.set(OWN, JSON.stringify({ url: u, fp: f, key: b64uEnc(k.key) }));
-      changed();
-      return { ok: true };
+      if (switching || busy.size) return { ok: false, why: 'busy' };
+      const u = relayUrl(url), f = cleanFp(fp), prev = conf();
+      if (url && !u) return { ok: false, why: 'url' };
+      if (url && !/^[0-9a-f]{32}$/.test(f)) return { ok: false, why: 'fp' };
+      switching = true; changed();
+      try {
+        const k = url && await keys({ url: u, fp: f, own: true, keys: [] });
+        if (url && !k.ok) return k;
+        // Verificar de nuevo el mismo destino no debe cancelar los avisos.
+        if (url ? prev.own && u === prev.url && f === prev.fp && prev.keys.length : !prev.own) return { ok: true, same: true };
+        // El permiso para enviar txids solo vale para el relé aceptado. Puede haber
+        // consentimiento automático incluso si todavía no se ha seguido ninguna tx.
+        const erased = !saved || (await wipe()).ok;
+        store.del(AUTO); store.del(OK); last.clear();
+        lastSvc = ''; skew = pingAt = 0;
+        if (url) store.set(OWN, JSON.stringify({ url: u, fp: f, key: b64uEnc(k.key) }));
+        else store.del(OWN);
+        return erased ? { ok: true } : { ok: true, unconfirmed: true };
+      } finally { switching = false; changed(); }
     },
     // Con la lista de «Siguiendo»: lo que ya se confirmó se olvida aquí (el relé lo borra al avisar, sin
     // petición), y lo caducado también (el relé ya lo borró: se dice); lo que dejaste de seguir se quita
     // también del relé.
     sync(list) {
-      if (!saved || !can) return;
+      if (switching || !saved || !can) return;
       const byId = new Map(list.map(w => [w.id, w])), now = Date.now();
       const old = saved.txs.filter(id => !byId.get(id)?.c && saved.x[id] && saved.x[id] <= now);
       for (const id of old) last.set(id, { why: 'expired' });
@@ -485,7 +501,7 @@ export function createPush({ store, demo, locked, onChange }) {
         const k = await keys(c);
         if (!k.ok) return;
         const r = await sealed(c, { op: 'sub', tx: saved.txs[0], e: j.endpoint, p: j.keys?.p256dh, a: j.keys?.auth, vk: k.vk, s: saved.secret });
-        if (r.ok && !r.data.confirmed) { saved.e = e; persist(); }
+        if (saved && saved.relay === c.url && !switching && r.ok && !r.data.confirmed) { saved.e = e; persist(); }
       }
     },
   };

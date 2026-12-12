@@ -1,5 +1,6 @@
 // Exploración local. Congelamos filas y métricas al entrar para que ni el foco ni
 // una comparación salten de transacción cuando el servidor actualice la plantilla.
+import { icon } from './icons.js';
 import { T } from './i18n.js';
 import { nf, fmtRate, fmtHM, fmtSize, fmtVsize } from './format.js';
 import { KINDS, kindOf } from './flags.js';
@@ -35,12 +36,14 @@ function number(label, value) {
 }
 const short = id => id.slice(0,6) + '…' + id.slice(-5);
 
-export function explore({ scene, tools, pick, apply, openTx, say, star, second, masked, time }) {
+export function explore({ scene, tools, pick, apply, openTx, say, star, second, masked, time, privacy }) {
   const root = el('div','explore'), head = el('div','xp-head'), compare = el('section','xp-compare');
   const list = el('ol','xp-list'), count = el('p','xp-count'), pages = el('div','pages');
   const selected = [], size = 10;
   let scope = 'pool', sort = 'rate', offset = 0, rows, total, kind = pick || '';
   count.setAttribute('role','status');
+  const pvNote = privacy && !masked ? el('p','xp-privacy',null,icon('shield',16),
+    el('span','',T`Privacidad` + ' · ' + T`Al abrir una tx, el servidor recibe su ID. El análisis se hace en tu navegador.`)) : null;
   const label = e => masked ? T`Transacción` : short(e.id);
   function copy(e) {
     const {id, rate, fee, vsize, time, flags, where, vis, band, col} = e;
@@ -58,7 +61,7 @@ export function explore({ scene, tools, pick, apply, openTx, say, star, second, 
   const applyRange = action(T`Aplicar`,filter,'xp-primary');
   const bounds = el('div','xp-bounds',null,lo,hi,applyRange,clear);
   bounds.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); filter(); } };
-  head.append(el('div','xp-select',null,panel,order,kinds), bounds, count);
+  head.append(el('div','xp-select',null,panel,order,kinds), bounds, count, pvNote);
   const status = e => e.where === 'block' ? T`Minada` : e.band ? T`Candidata` : T`En cola`;
   function badges(items) {
     scene.labelsOn = items.map((e,i)=>[e.id, i ? 'B' : 'A']);
@@ -91,10 +94,23 @@ export function explore({ scene, tools, pick, apply, openTx, say, star, second, 
     list.replaceChildren();
     for (const [i,e] of rows.slice(offset,offset+size).entries()) {
       const index = selected.findIndex(t=>t.id === e.id);
-      const btn = action('',()=>{
+      function inspect(from, jump) {
         if (!scene.find(e.id,false)) { say(T`La transacción ya no está en la muestra.`); return; }
-        tools.close(false); openTx(e.id);
-      },'xp-open');
+        const parent = root.parentElement, top = parent.scrollTop;
+        tools.close(false);
+        openTx(e.id, jump, () => {
+          tools.open(); show(); badges(selected);
+          parent.scrollTop = top;
+          from.focus({ preventScroll:true });
+        });
+      }
+      const btn = action('',()=>inspect(btn,false),'xp-open');
+      const shield = pvNote && action('',()=>inspect(shield,true),'xp-shield');
+      if (shield) {
+        shield.append(icon('shield',17));
+        shield.title = T`Ver el análisis de privacidad`;
+        shield.setAttribute('aria-label',T`Privacidad de la transacción ${label(e)}`);
+      }
       const tile = el('i');
       tile.style.setProperty('--tile', feeCss(e.rate));
       const age = e.time ? nf.format(Math.max(0,Math.floor(((e.stamp || time) - e.time)/60)))+' min' : '—';
@@ -105,7 +121,7 @@ export function explore({ scene, tools, pick, apply, openTx, say, star, second, 
       const pin = action(letter,()=>choose(e),'xp-pin');
       pin.setAttribute('aria-pressed',String(index>=0));
       pin.setAttribute('aria-label',T`Comparar ${label(e)} · ${letter}`);
-      list.append(el('li','',null,btn,pin));
+      list.append(el('li','',null,btn,shield,pin));
       if (e.id === focusId) pin.focus({preventScroll:true});
     }
     pages.replaceChildren();
@@ -118,6 +134,8 @@ export function explore({ scene, tools, pick, apply, openTx, say, star, second, 
   }
   function filter() {
     const low = +lo.value, high = hi.value ? +hi.value : Infinity;
+    lo.setAttribute('aria-invalid',String(!lo.checkValidity() || low >= high));
+    hi.setAttribute('aria-invalid',String(!hi.checkValidity() || low >= high));
     if (!lo.checkValidity() || !hi.checkValidity() || low >= high) { count.textContent = T`Revisa el intervalo de tarifas.`; return; }
     const band = low || isFinite(high) ? {lo:low,hi:high} : null;
     const k = kindOf(kind), sample = sources[scope];
@@ -133,7 +151,8 @@ export function explore({ scene, tools, pick, apply, openTx, say, star, second, 
   if (second && second.id!==star?.id) selected.push(copy(second));
   root.append(head,compare,list,pages);
   paintComparison(); filter();
-  tools.show(T`Explorar transacciones`,root,()=>{ scene.labelsOn=null; scene.dirty=true; });
+  function show() { tools.show(T`Explorar transacciones`,root,()=>{ scene.labelsOn=null; scene.dirty=true; }); }
+  show();
 }
 
 export function feesView({ fees, block, proj, mem, scene, source, feesAt, feesSource, memAt, lastCheck, backup, openAdvisor, reference, pin, fixed, isAuto, demo }) {

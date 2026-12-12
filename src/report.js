@@ -2,9 +2,10 @@
 // y sus tres transacciones más grandes. Todo sale de lo que la página ya tiene del bloque (sus
 // metadatos y su maqueta): no hace ninguna petición. Los textos del servidor entran por textContent.
 import { difference } from './inspection.js';
-import { nf, fmtHM, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, subsidy } from './format.js';
+import { nf, fmtHM, fmtDate, numStr, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, subsidy } from './format.js';
 import { feeCss } from './color.js';
-import { opReturnShare } from './flags.js';
+import { blockStats } from './block-stats.js';
+import { icon } from './icons.js';
 import { T, N, tr } from './i18n.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
@@ -18,7 +19,7 @@ const short = id => id.slice(0, 6) + '…' + id.slice(-6);
 // verify(meta, onStep): pide el encabezado y los txids y devuelve las cuatro comprobaciones de
 // verify.js (o null si aquí no se puede: modo demo). Solo se llama al pulsar «Verificar este bloque».
 // replay(meta): arranca «Ver cómo se llenó» (la repetición del bloque en el cubo; la lleva main.js).
-export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos, verify, replay, source, sourceLabel, candidate, inQueue, highlight, follow }) {
+export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos, verify, replay, source, sourceLabel, candidate, inQueue, highlight, follow, draw, canInspect, failed, retry }) {
   const body = el('div', 'rep-b'), title = el('h2', '', T`Informe`), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', T`Cerrar el informe`); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
@@ -34,7 +35,8 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     'sin lista de txs': N`el servidor no dio la lista de txs`, 'lista de txs no válida': N`la lista de txs no es válida`, 'bits no válidos': N`el objetivo del encabezado no es válido`,
     'anterior no cargado': N`el bloque anterior no está cargado aquí`, 'encabezado ajeno': N`ese encabezado no es el de este bloque` };
   function verifyNode(meta) {
-    let c = checks.get(meta.id);
+    const key = source() + "/" + meta.id;
+    let c = checks.get(key);
     if (c) return c.node;
     const go = el('button', 'vf-go', T`Verificar este bloque`), hint = el('p', 'vf-h', T`Pide el encabezado y la lista de txs, y hace las cuentas en tu navegador.`);
     const list = el('ul', 'vf-l'), say = el('p', 'vf-s'), node = el('section', 'vf', null, el('h3', '', T`No confíes, verifica`), go, hint, list, say);
@@ -42,7 +44,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     const line = (ok, text) => { const [m, cls, sr0] = MARK[String(ok)], sr = tr(sr0); const i = el('i', '', m); i.setAttribute('aria-hidden', 'true'); return el('li', cls, null, i, el('span', 'sr', sr), el('span', '', text)); };
     const prevN = meta.height > 0 ? '#' + nf.format(meta.height - 1) : '';
     go.onclick = async () => {
-      go.disabled = true; go.textContent = T`Verificando…`; hint.hidden = true; list.hidden = false;
+      say.hidden = true; go.disabled = true; go.textContent = T`Verificando…`; hint.hidden = true; list.hidden = false;
       const wait = el('li', 'na', T`Pidiendo el encabezado y las txs…`);
       list.replaceChildren(wait);
       let r = null;
@@ -64,7 +66,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
       if (part && !bad) { go.disabled = false; go.textContent = T`Reintentar`; }
       else { const had = document.activeElement === go; go.hidden = true; if (had) { say.tabIndex = -1; say.focus({ preventScroll: true }); } }   // el foco no se pierde con el botón
     };
-    checks.set(meta.id, { node });
+    checks.set(key, { node });
     if (checks.size > 6) checks.delete(checks.keys().next().value);
     return node;
   }
@@ -89,7 +91,9 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     function select(k, offset = 0) {
       const ids = diff[k], page = ids.slice(offset,offset + 5);
       for (const b of tabs.children) b.setAttribute('aria-pressed',String(b.dataset.k === k));
-      list.replaceChildren(el('p','vf-h',captions[k]));
+      const desc = el('p','vf-h',captions[k]);
+      list.replaceChildren(desc);
+      if (!ids.length) list.append(el('p','vf-h',T`Sin transacciones en este grupo.`));
       for (const id of page) {
         const seen = candidate()?.has(id) || inQueue(id);
         const text = k !== 'waiting' ? T`Localizar` : seen ? T`En cola` : T`Sin datos`;
@@ -109,6 +113,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
           const b = el('button','',step < 0 ? T`Anterior` : T`Siguiente`);
           b.type = 'button'; b.disabled = offset+step < 0 || offset+step >= ids.length;
           b.onclick = () => { select(k,offset+step); list.querySelector('button:not(:disabled)')?.focus(); };
+          if (step > 0) bar.append(el('span','num',`${nf.format(offset+1)}–${nf.format(offset+page.length)} / ${nf.format(ids.length)}`));
           bar.append(b);
         }
         list.append(bar);
@@ -123,64 +128,179 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     return box;
   }
 
+  // Solo conservamos el filtro del bloque actual. Identidad de la maqueta para
+  // reutilizar los recuentos al resaltar un pool o cambiar la paleta.
+  let shown, filter, cached, ordered;
+  function transactions(txs) {
+    const area = el('section', 'rp-tx');
+    const list = el('ol', 'big');
+    if (!txs || txs.length < 2) {
+      const text = txs ? T`Solo contiene la coinbase.` : failed?.() ? T`No se pudo descargar el bloque` : T`Cargando el bloque…`;
+      const status = el('p', 'vf-h', text); status.setAttribute('role','status');
+      area.append(status);
+      if (!txs && failed?.()) {
+        const b = el('button','vf-go',T`Reintentar`);
+        b.type = 'button'; b.onclick = retry; area.append(b);
+      }
+      return area;
+    }
+    if (txs !== ordered) { cached = blockStats(txs); ordered = txs; }
+    const { total, known, bands, marked, marks, largest } = cached;
+    const header = el('h3', 'rp-hist-title', T`Tarifas`, el('span', '', 'sat/vB'));
+    const bars = el('div', 'rp-bars'), tags = el('div', 'rp-tags');
+    const buttons = new Map();
+    const read = el('p','rp-read');
+    read.setAttribute('role','status'); read.setAttribute('aria-atomic','true');
+    const clear = el('button','rp-clear',T`Quitar filtro`);
+    clear.type = 'button';
+    const biggest = el('h3','rp-largest');
+    function select(k) {
+      filter = k;
+      const { n, top } = largest(k);
+      const label = buttons.get(k)?.title;
+      read.textContent = label || (known === total ? T`${nf.format(total)} txs sin coinbase` : T`${nf.format(known)} de ${nf.format(total)} txs sin coinbase`);
+      clear.hidden = k == null;
+      for (const [key, b] of buttons) b.setAttribute('aria-pressed',String(k === key));
+      biggest.textContent = n >= 3 ? T`Las 3 más grandes` : T`Transacciones`;
+      list.replaceChildren();
+      for (const t of top) {
+        const rank = String(list.children.length + 1);
+        const sq = el('i', 'sq'), b = el('button', 'rp-open', null, sq, el('code', '', short(t.txid)),
+          el('span', 'num', fmtSize(t.vsize)), el('span', 'num', `${fmtRate(t.rate)} sat/vB`));
+        sq.style.setProperty('background', feeCss(t.rate));
+        const li = el('li','',null,b);
+        const action = (btn, title, privacy) => {
+          btn.type = 'button'; btn.title = title; btn.dataset.tx = t.txid;
+          btn.onclick = () => onTx(t.txid, null, privacy);
+          btn.onmouseenter = btn.onfocus = () => highlight(t.txid, rank);
+          btn.onmouseleave = btn.onblur = () => highlight(null);
+        };
+        action(b, T`Abrir la transacción`, false);
+        if (canInspect?.()) {
+          const shield = el('button','rp-shield',null,icon('shield',17));
+          shield.setAttribute('aria-label', T`Privacidad de la transacción ${rank}`);
+          shield.setAttribute('aria-describedby','rp-pv-info');
+          action(shield, T`Ver el análisis de privacidad`, true);
+          li.append(shield);
+        }
+        list.append(li);
+      }
+      if (!known) list.append(el('li', 'none', T`Este servidor no da el tamaño de las txs.`));
+    }
+    function bind(b, key, count, title) {
+      b.type = 'button'; b.disabled = !count; b.title = title; b.setAttribute('aria-label', title);
+      b.onclick = () => select(filter === key ? null : key);
+      buttons.set(key,b);
+    }
+    if (known) {
+      const peak = Math.max(...bands.map(b => b.count));
+      for (const [i, { from, to, count }] of bands.entries()) {
+        const fill = el('i'), upper = to === Infinity ? '+' : '';
+        const text = upper ? '≥ ' + numStr(from) : T`Desde ${numStr(from)} hasta menos de ${numStr(to)}`;
+        const bar = el('button','',null,el('b','num',nf.format(count)),el('span','',null,fill),el('small','num',numStr(from)+upper));
+        fill.style.setProperty('--ratio',String(count/peak));
+        fill.style.setProperty('--fee',feeCss(upper ? from : (from+to)/2));
+        bind(bar,i,count,`${text} sat/vB · ${nf.format(count)} txs`);
+        bars.append(bar);
+      }
+      bars.setAttribute('role','group'); bars.setAttribute('aria-label',T`Filtrar por tarifa`);
+      area.append(header,bars);
+      if (marked) {
+        for (const {kind, count} of marks) {
+          const b = el('button','',kind.label,el('b','num',nf.format(count)));
+          bind(b,kind.k,count,`${kind.label} · ${nf.format(count)} / ${nf.format(marked)} txs`);
+          b.setAttribute('aria-description',kind.tip); b.title += ' · ' + kind.tip;
+          tags.append(b);
+        }
+        area.append(tags);
+        if (marked !== total) area.append(el('p','vf-h',T`Marcas disponibles en ${nf.format(marked)} de ${nf.format(total)} txs.`));
+      }
+      area.append(el('div','rp-info',null,read,clear));
+    }
+    clear.onclick = () => { const old = buttons.get(filter); select(null); old?.focus({ preventScroll:true }); };
+    area.append(biggest,list);
+    select(buttons.get(filter)?.disabled === false ? filter : null);
+    if (canInspect?.() && known) {
+      const help = el('p','rp-pv-info',null,icon('shield',16),
+        el('span','',T`Privacidad` + ' · ' + T`Al abrir una tx, el servidor recibe su ID. El análisis se hace en tu navegador.`));
+      help.id = 'rp-pv-info'; area.append(help);
+    }
+    return area;
+  }
+
   function render(meta, hl) {
     if (!meta) return;
-    if (compare?.h === meta.height) compare.set(meta.height > 0 ? meta.height - 1 : 1);   // el que se mira ha cambiado: nunca consigo mismo
+    const changed = shown !== meta.id;
+    if (changed) { shown = meta.id; filter = null; box.scrollTop = 0; }
+    const poolFocus = body.querySelector('.pool:focus');
+    if (compare?.h === meta.height) compare.set(meta.height > 0 ? meta.height - 1 : 1);
     box.classList.toggle('vs', compare?.h != null);
-    if (compare?.h != null) { compare.render(title, body, meta, () => { compare.set(null); render(meta, hl); body.querySelector('.vs-go')?.focus(); }); return; }
+    if (compare?.h != null) {
+      compare.render(title, body, meta, () => { compare.set(null); render(meta, hl); body.querySelector('.rp-compare')?.focus(); });
+      return;
+    }
     title.replaceChildren(T`Bloque `, el('b', 'num', '#' + nf.format(meta.height)));
     const pool = clean(meta.extras?.pool?.name, 32), n = num(meta.txs ?? meta.tx_count), w = num(meta.weight);
     const fees = num(meta.extras?.totalFees) ?? num(meta.fees), sub = subsidy(meta.height), med = num(meta.extras?.medianFee);
     const range = Array.isArray(meta.extras?.feeRange) ? meta.extras.feeRange.map(num).filter(v => v != null) : [];
-    const rows = [];
+    const txs = meta.thumb?.ordered;
+    const summary = el('div','rp-summary'), identity = el('div','rp-id');
+    if (txs?.length && draw) {
+      const cv = el('canvas','rp-mosaic'); cv.width = cv.height = 132;
+      cv.setAttribute('aria-hidden','true'); draw(cv,meta); summary.append(cv);
+    }
     if (pool) {
-      const b = el('button', 'pool', pool), [mine, all] = pools(pool);
+      const b = el('button','pool',pool), [mine, all] = pools(pool);
       b.type = 'button'; b.setAttribute('aria-pressed', String(hl === pool));
       b.title = hl === pool ? T`Quitar el resaltado` : T`Resaltar sus bloques recientes`;
-      b.onclick = () => onPool(pool);
-      rows.push(row(T`Pool`, b, all > 1 ? el('small', '', T`${mine} de los últimos ${all}`) : ''));
+      b.onclick = () => onPool(pool); identity.append(b);
+      if (all > 1) identity.append(el('small','',T`${mine} de los últimos ${all}`));
     }
+    if (num(meta.timestamp) > 0 && meta.timestamp <= 8.64e12) identity.append(el('time','',fmtDate(meta.timestamp)));
+    summary.append(identity);
+    const pct = w == null ? null : Math.min(100, w / 4e4);
+    const metrics = el('dl','rp-metrics',null,
+      row(T`Transacciones`, n == null ? '—' : nf.format(n)),
+      row(T`Lleno`, pct == null ? '—' : fix(pct,pct >= 99.95 ? 0 : 1) + ' %'),
+      row(T`Fee mediana`, med == null ? '—' : fmtRate(med), med == null ? '' : el('span','',' sat/vB')));
+    const actions = el('div','rp-actions');
+    if (replay && txs?.length > 1 && !txs.some(t => t.unknown)) {
+      const again = el('button','vs-go rp-play',null,icon('play',16),T`Repetir`);
+      again.type = 'button'; again.title = T`Ver cómo se llenó ▸`;
+      again.setAttribute('aria-description',T`Repite en el cubo la llegada de sus txs, unas 30 veces más deprisa`);
+      again.onclick = () => replay(meta); actions.append(again);
+    }
+    if (compare) {
+      const vs = el('button','vs-go rp-compare',null,icon('compare',16),T`Comparar`);
+      vs.type = 'button'; vs.title = T`Comparar con otro bloque…`;
+      vs.onclick = () => {
+        compare.set(meta.height > 0 ? meta.height - 1 : 1); render(meta, hl); box.scrollTop = 0;
+        body.querySelector('[data-k="p"]:not(:disabled),[data-k="b"]')?.focus({ preventScroll: true });
+      };
+      actions.append(vs);
+    }
+    const rows = [];
     rows.push(row(T`Recompensa`, fees == null ? '—' : fmtBTC(sub + fees), fees != null ? el('small', '', T`subsidio ${fix(sub / 1e8, 3)} + fees ${fix(fees / 1e8, fees >= 1e7 ? 3 : 4)}`) : ''));
-    if (w != null) {
-      const pct = Math.min(100, w / 4e4), bar = el('i', 'bar', null, el('i'));
-      bar.firstChild.style.setProperty('width', pct + '%');
-      rows.push(row(T`Lleno`, `${fix(pct, pct >= 99.95 ? 0 : 1)} %`, bar, el('small', '', [fmtVsize(w / 4), n ? nf.format(n) + T` txs` : ''].filter(Boolean).join(' · '))));
-    }
-    if (meta.fromPool != null && n > 1) {
-      rows.push(row(T`Muestra local`, T`La app registró ${nf.format(meta.fromPool)} de ${nf.format(n - 1)} txs antes del bloque`,
-        el('small', '', T`Sin la coinbase, creada por el minero.`)));
-    }
-    if (med != null) rows.push(row(T`Fee mediana`, `~${fmtRate(med)} sat/vB`, range.length > 1 ? el('small', '', T`de ${fmtRate(range[0])} a ${fmtRate(range[range.length - 1])}`) : ''));
-    const opr = opReturnShare(meta.thumb?.ordered);      // de las marcas que ya llegaron con el bloque: sin pedir nada
-    if (opr) rows.push(row('OP_RETURN', T`${nf.format(opr.n)} txs`, el('small', '', T`${fix(opr.pct, opr.pct >= 10 || !opr.n ? 0 : 1)} % de las txs, sin coinbase`)));
+    if (w != null) rows.push(row(T`Tamaño virtual`, fmtVsize(w / 4)));
+    if (range.length > 1) rows.push(row(T`Tarifas`, T`de ${fmtRate(range[0])} a ${fmtRate(range[range.length - 1])}` + ' sat/vB'));
+    if (meta.fromPool != null && n > 1) rows.push(row(T`Muestra local`,
+      T`La app registró ${nf.format(meta.fromPool)} de ${nf.format(n - 1)} txs antes del bloque`,
+      el('small', '', T`Sin la coinbase, creada por el minero.`)));
     const hs = hitos?.(meta) || [];
     if (hs.length) rows.push(el('div', 'r hito', null, el('dt', '', hs.length > 1 ? T`◆ Hitos` : T`◆ Hito`), el('dd', '', null, ...hs.map(h => el('span', '', h)))));
-    // las tres más grandes (por vbytes), sin la coinbase: salen de la maqueta, cuando ya está
-    const txs = meta.thumb?.ordered, list = el('ol', 'big');
-    if (txs?.length > 1) {
-      const top = txs.some(t => t.unknown) ? [] : txs.slice(1).filter(t => num(t.vsize)).sort((a, b) => b.vsize - a.vsize).slice(0, 3);
-      for (const t of top) {
-        const sq = el('i', 'sq'), b = el('button', '', null, sq, el('code', '', short(t.txid)), el('span', 'num', fmtSize(t.vsize)), el('span', 'num', `${fmtRate(t.rate)} sat/vB`));
-        sq.style.setProperty('background', feeCss(t.rate));
-        b.type = 'button'; b.title = T`Abrir la transacción`; b.onclick = () => onTx(t.txid);
-        const rank = String(list.children.length + 1);
-        b.dataset.tx = t.txid;
-        b.onmouseenter = b.onfocus = () => highlight(t.txid, rank);
-        b.onmouseleave = b.onblur = () => highlight(null);
-        list.append(el('li', '', null, b));
-      }
-      if (!top.length) list.append(el('li', 'none', T`Este servidor no da el tamaño de las txs.`));
-    } else list.append(el('li', 'none', T`Cargando el bloque…`));
-    const vs = compare && el('button', 'vs-go', T`Comparar con otro bloque…`);
-    if (vs) { vs.type = 'button'; vs.onclick = () => { compare.set(meta.height > 0 ? meta.height - 1 : 1); render(meta, hl); box.scrollTop = 0; body.querySelector('[data-k="p"]:not(:disabled),[data-k="b"]')?.focus({ preventScroll: true }); }; }
-    const again = replay && txs?.length > 1 && !txs.some(t => t.unknown) && el('button', 'vs-go', T`Ver cómo se llenó ▸`);
-    if (again) { again.type = 'button'; again.title = T`Repite en el cubo la llegada de sus txs, unas 30 veces más deprisa`; again.onclick = () => replay(meta); }
-    body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', T`Las 3 más grandes`), list, again || '', comparison(meta, txs), verify ? verifyNode(meta) : '', vs || '');
+    body.replaceChildren(summary,metrics,actions,transactions(txs),comparison(meta,txs),
+      el('dl','rp-details',null,...rows),verify ? verifyNode(meta) : '');
+    if (poolFocus && !changed) body.querySelector('.pool')?.focus({ preventScroll:true });
   }
 
   const api = {
     get isOpen() { return !box.hidden; },
     render,
+    escape() {
+      const action = box.classList.contains('vs') ? box.querySelector('[data-k="b"]') : body.querySelector('.rp-clear:not([hidden])');
+      if (!action) return false;
+      action.click(); return true;
+    },
     restore(state) { restoreForecast?.(state); },
     open(meta, hl) { box.hidden = false; render(meta, hl); },
     close() { if (box.hidden) return; const had = box.contains(document.activeElement); box.hidden = true; compare?.set(null); box.classList.remove('vs'); onClose?.(had); },

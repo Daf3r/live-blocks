@@ -18,7 +18,7 @@ test('instalar: nada si ya es una app; el diálogo del navegador si lo ofrece; e
 });
 
 test('main.js: una sola entrada en Ajustes → App y en el filtro del menú, con sus sinónimos; bloqueada, no', () => {
-  const main = read('src/main.js');
+  const main = read('src/main.js') + read('src/settings.js');
   assert.match(main, /const installNow = \(\) => \(kLock \? null : installWay\(\{ standalone: standalone\(\), ios, prompt: !!installEv \}\)\);/);
   assert.match(main, /addEventListener\('beforeinstallprompt', ev => \{ ev\.preventDefault\(\); installEv = ev;/);
   assert.match(main, /addEventListener\('appinstalled', \(\) => \{ installEv = null;/);

@@ -20,6 +20,8 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const params = new URLSearchParams(location.search);
 const demo = params.has('demo');
+const notice = /^#notice=([0-9a-f]{64}|alerts|fee|addresses)$/.exec(location.hash)?.[1];
+if (notice) history.replaceState(history.state, '', location.pathname + location.search);
 // Ganchos de depuración (window.__scene, __src, __alerts…): solo con ?debug=1 o en local (localhost, 127.0.0.1 y
 // live.test, el nombre con el que se prueba la página). En producción no se cuelga nada de window: ni la fuente
 // de datos ni su caché de txs quedan a mano de quien abra la consola o de una extensión.
@@ -53,6 +55,7 @@ const store = createStore({ locked: () => kLock, onFail: k => { if (!saveSaid &&
 const once = load => { let p = null; return () => (p ||= Promise.resolve().then(load).catch(e => { p = null; throw e; })); };
 const loadFail = () => note(T`No se pudo cargar. Reintenta.`, 6000);
 const UI = {
+  settings: () => import('./settings.js'),
   icons: () => import('./icons.js'), pip: () => import('./pip.js'), trend: () => import('./trend.js'),
   sound: () => import('./sound.js'), learn: () => import('./learn.js'), tools: () => import('./tools.js'),
   watch: () => import('./watch.js'), backup: () => import('./follow-calc.js'),
@@ -982,6 +985,7 @@ function shield(on) {
   document.body.classList.toggle('shield',on);
   $('q').value = ''; qAct.hidden = true; recShow();
   $('tools-q').value = '';
+  backList = null;
   if (on) {
     const q = new URLSearchParams(location.search);
     if (q.has('tx')) { q.delete('tx'); history.replaceState(history.state, '', pageUrl(q)); }
@@ -989,6 +993,7 @@ function shield(on) {
   }
   if (txv.isOpen) txv.close();
   scene.discrete = on;
+  avisos?.update();
   if (on) scene.assembly?.release();
   if (on) { scene.threads.length = 0; scene.journey = null; }
   serverLabel();
@@ -1037,7 +1042,6 @@ function setZone(on) {
 // en iPhone y iPad, una línea que dice dónde está (allí solo se puede a mano). Ya instalada, no sale.
 let installEv = null;
 const installNow = () => (kLock ? null : installWay({ standalone: standalone(), ios, prompt: !!installEv }));
-const IOS_ADD = N`Compartir → Añadir a pantalla de inicio`;
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installEv = ev; tools?.refresh(); });
 addEventListener('appinstalled', () => { installEv = null; tools?.refresh(); });
 async function installApp() {
@@ -1047,68 +1051,11 @@ async function installApp() {
   try { await ev.prompt(); } catch { /* el navegador ya no lo ofrece */ }
   tools?.refresh();
 }
-// ---------- Ajustes: una sola pantalla ----------
-// ⚙ y «Ajustes» en Herramientas abren lo mismo: servidor y apariencia, sonido, avisos, escena, datos, carteras
-// y la app. Cada ajuste vive solo aquí (el filtro del menú lo encuentra por su nombre y lo cambia allí mismo).
-function cfgView() {
-  const box = el('div', 'cf'), secs = {};
-  const sec = (id, title, ...kids) => { const s = el('section', 'cf-s', null, el('h3', '', title), ...kids); s.dataset.s = id; s.tabIndex = -1; secs[id] = s; return s; };
-  const act = (text, run, title) => { const b = el('button', 'fw-a', text); b.type = 'button'; if (title) b.title = title; b.onclick = run; return b; };
-  const gen = el('div'), esc = el('div'), srvN = el('small'), srvB = el('button', 'tl-i sub', null, el('span', 'tl-l', T`Servidor`), srvN);
-  srvB.type = 'button'; srvB.onclick = () => { tools.close(false); openServers(); };
-  const rows = (host, items, tag) => host.replaceChildren(...items.filter(Boolean).map((it, n) => {
-    const row = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
-    row.setAttribute('role', 'group'); row.setAttribute('aria-label', it.label);
-    it.options.forEach((o, k) => { const b = el('button', '', o.label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!o.on)); b.dataset.k = `${tag}${n}-${k}`; if (o.lang) b.lang = o.lang; if (o.title) b.title = o.title;
-      b.onclick = async () => { await o.run(); draw(); box.querySelector(`[data-k="${b.dataset.k}"]`)?.focus(); }; seg.append(b); });
-    row.append(el('span', 'tl-l', it.label), seg);
-    return row;
-  }));
-  const draw = () => {
-    const [lang, ecoIt, hora, hcIt, cam] = prefItems();
-    rows(gen, [lang, ...lookItems(), hcIt, hora], 'g');
-    rows(esc, [...sceneItems(), cam, ecoIt], 'e');
-    srvN.textContent = demo ? 'demo' : src.onBackup ? T`respaldo · ${hostTxt()}` : hostTxt();
-    srvB.classList.toggle('bk', !demo && src.onBackup);
-  };
-  draw();
-  // Datos: la copia de seguridad y borrarlo todo (este último, con un segundo toque)
-  const bk = el('div', 'tl-i tl-seg', null, el('span', 'tl-l', T`Copia de seguridad`), el('span', 'sgc', null,
-    act(T`Guardar`, backupSave, T`Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)`),
-    act(T`Restaurar…`, backupLoad, T`Elige un archivo de copia de live-blocks`)));
-  for (const b of bk.querySelectorAll('button')) b.className = '';
-  bk.setAttribute('role', 'group'); bk.setAttribute('aria-label', T`Copia de seguridad`);
-  const saveKo = () => { const p = el('p', 'av-r', tr(SAVE_KO)); p.dataset.k = 'ko'; return p; };
-  const wipeR = el('p', 'av-r'), wipeB = act(T`Borrar mis datos locales`, () => {
-    if (!arm) { wipeB.textContent = T`¿Seguro? Borrar todo`; wipeB.classList.add('warn'); arm = setTimeout(() => { arm = 0; wipeB.textContent = T`Borrar mis datos locales`; wipeB.classList.remove('warn'); }, 3000); return; }
-    clearTimeout(arm); wipeB.disabled = true; wipeLocal(wipeR);
-  }, T`Todo lo que esta página guarda en este navegador y, si lo activaste, lo del servidor de avisos`);
-  let arm = 0;
-  wipeR.setAttribute('role', 'status'); wipeR.hidden = true;
-  // la app: ayuda, recargar (la PWA de iPhone no tiene gesto de recarga), diagnóstico e instalar si el navegador lo ofrece
-  const way = installNow();
-  const inst = way === 'prompt' ? act(T`Instalar app`, async () => { await installApp(); inst.remove(); }, T`Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)`)
-    : way === 'ios' ? el('p', 'cf-inst', null, el('b', '', T`Instalar app`), M.icons.icon('share', 18), el('span', '', tr(IOS_ADD))) : null;
-  const own = push?.can && !demo ? M.avisos.relayPref(push) : null;          // «Tu propio servidor de avisos» (se construye una vez: lo escrito no se pierde)
-  box.append(...[
-    sec('gen', T`General`, srvB, gen),
-    sound.supported && sec('snd', T`Sonido`, avisos.soundSection()),
-    !demo && sec('av', T`Avisos`, avisos.section(own)),
-    sec('esc', T`Escena`, esc),
-    sec('dat', T`Datos`, !demo && bk, el('div', 'fw-acts', null, wipeB), wipeR, store.unsaved > 0 && saveKo()),
-    addrs && sec('xp', T`Carteras`, addrs.flagView()),
-    sec('app', T`App`, el('div', 'fw-acts', null, act(T`Cómo leerlo`, () => showGuide(true)), act(T`Recargar la app`, () => location.reload()),
-      act(T`Copiar diagnóstico`, copyDiag, T`Versión, servidor, pantalla y opciones, sin datos personales: para pedir ayuda`), way === 'prompt' && inst), way === 'ios' && inst, el('p', 'pf-n', VER)),
-  ].filter(Boolean));
-  // a una sección: arriba del panel y con el foco en su primer mando
-  const go = id => requestAnimationFrame(() => { const s = secs[id]; if (!s?.isConnected) return; s.scrollIntoView({ block: 'start' }); (s.querySelector('button:not(:disabled)') || s).focus({ preventScroll: true }); });
-  return { box, go };
-}
 function openCfg(to) {
   if (kLock) return;
   whenUi(() => {
     if (!tools.isOpen) tools.open();
-    const v = cfgView();
+    const v = M.settings.cfgView({ tools, openServers, prefItems, lookItems, sceneItems, demo, src, hostTxt, backupSave, backupLoad, wipeLocal, installNow, installApp, push, sound, avisos, store, addrs, showGuide, copyDiag, SAVE_KO });
     tools.show(T`Ajustes`, v.box);
     if (to) v.go(to);
   });
@@ -1747,26 +1694,34 @@ async function startReplay() {
 $('first-replay').addEventListener('focus', () => import('./replay-view.js').catch(() => {}));
 scene.onReplay = () => { const prev = rp; rp = null; prev?.close(); };
 reduce.addEventListener('change', () => { if (reduce.matches && rp) scene.stopReplay(); });
-let repFrom = null, backReport = null;
+let repFrom = null, backReport = null, backList = null;
 function dockReport(on) {
   if (!!scene.dock === on) return;
   scene.dock = on;
   scene.W = -1; scene.resize();
 }
-function reportTx(id, forecast) {
-  backReport = { id: viewing.id, top: $('rep').scrollTop, tx: id, forecast };
-  txv.open(id);
+function reportTx(id, forecast, privacy = false) {
+  backList = null;
+  backReport = { id: viewing.id, top: $('rep').scrollTop, tx: id, forecast, privacy, from:repFrom };
+  if (!txv.open(id, { privacy })) backReport = null;
 }
-function returnToReport() {
+function returnToOrigin() {
+  if (backList) {
+    const show = backList;
+    backList = null;
+    if (!kLock) show();
+    return;
+  }
   const back = backReport;
   backReport = null;
   if (!back || back.id !== viewing?.id) return;
   toggleReport(true);
+  repFrom = back.from;
   if (back.forecast) report.restore(back.forecast);
   $('rep').scrollTop = back.top;
-  [...$('rep').querySelectorAll(back.forecast ? '.forecast-row' : '.big [data-tx]')].find(b => b.dataset.tx === back.tx)?.focus({ preventScroll:true });
+  [...$('rep').querySelectorAll(back.forecast ? '.forecast-row' : back.privacy ? '.rp-shield' : '.rp-open')].find(b => b.dataset.tx === back.tx)?.focus({ preventScroll:true });
 }
-$('txv-back').onclick = () => { txv.close(); returnToReport(); };
+$('txv-back').onclick = () => { txv.close(); returnToOrigin(); };
 function startCompare(h) {
   if (kLock || !viewing) return;
   if (!report) { needReport().then(() => startCompare(h), loadFail); return; }
@@ -1783,6 +1738,7 @@ function toggleReport(open = !report?.isOpen) {
   const was = report.isOpen, from = document.activeElement;
   report.open(viewing, hlPool);
   dockReport(!kiosk);
+  $('a-report').setAttribute('aria-expanded', 'true');
   $('blk-rep').setAttribute('aria-expanded', 'true');
   if (!was && !kiosk) { repFrom = from && from !== document.body && !$('rep').contains(from) ? from : null; $('rep').focus({ preventScroll: true }); }
 }
@@ -2314,8 +2270,8 @@ const needTx = once(async () => {
     // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor
     onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
     server: () => (demo || kLock ? null : (s => ({ ...s, pub: s.pub || s.backup }))(srv())),      // pub: ¿se consulta un servidor público? (ahora o por respaldo)
-    onOpen: () => { if (guideOpen()) showGuide(false); report?.close(); $('txv-back').hidden = !backReport; $('txv-route').hidden = true; $('txv-locate').hidden = true; },      // la guía y una tx nunca a la vez
-    onClose: () => { unpin(); scene.setHover(null); queueMicrotask(() => { if (!txv.isOpen) backReport = null; }); },      // al cerrar no queda nada seleccionado en el lienzo
+    onOpen: () => { if (guideOpen()) showGuide(false); report?.close(); $('txv-back').hidden = !(backReport || backList); $('txv-back').textContent = backList ? T`Volver a la lista` : T`Volver al informe`; $('txv-route').hidden = true; $('txv-locate').hidden = true; },      // la guía y una tx nunca a la vez
+    onClose: () => { unpin(); scene.setHover(null); queueMicrotask(() => { if (!txv.isOpen) backList = backReport = null; }); },      // al cerrar no queda nada seleccionado en el lienzo
     keyboard: () => kbd,
     onImage: () => openShot('tx'),
     watch: { has: id => !!watch?.has(id), info: id => watch?.info(id), toggle: (id, info) => watch.toggle(id, info) },
@@ -2346,9 +2302,13 @@ let txv = {
 closeTx = () => { if (txv.isOpen) txv.close(); };
 addEventListener('popstate', () => {               // atrás/adelante del navegador: la URL manda
   const t = new URLSearchParams(location.search).get('tx');
-  if (t && txv.open(t, { push: false })) return;
-  const back = !!backReport; txv.close({ history: false });
-  if (back) returnToReport();
+  if (kLock) return;
+  if (discrete && t) {
+    const q = new URLSearchParams(location.search); q.delete('tx');
+    history.replaceState(null,'',pageUrl(q));
+  } else if (t && txv.open(t, { push: false })) return;
+  const back = !!(backReport || backList); txv.close({ history: false });
+  if (back) returnToOrigin();
 });
 
 // ---------- tooltip (al pasar el ratón o al recorrer con el teclado) ----------
@@ -3022,6 +2982,7 @@ function mountTools() {
     context: () => {
       const id = txv.txid || pinned?.id;
       if (id && !discrete) return [
+        !demo && { label:T`Privacidad`, run:()=>txv.open(id, { privacy:true }) },
         { label:T`Localizar`, run:()=>{ txv.close(); scene.find(id); } },
         { label:T`Copiar ID`, run:async()=>{ try { await navigator.clipboard.writeText(id); note(T`Copiado`); } catch { note(T`No se pudo copiar.`); } } },
         !demo && txv.txid === id && !$('txv-watch').hidden && !watch.has(id) &&
@@ -3050,16 +3011,21 @@ function mountTools() {
         { label: T`Cómo leerlo`, kbd: '?', kw: T`ayuda guía`, run: () => showGuide(true) },
         hasKeys.matches && { label: T`Atajos de teclado`, keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) }].filter(Boolean) },
       { title: T`Transacciones`, tab: 'acc', items: [
-        { label:T`Explorar transacciones`, note:T`Lista · filtros · A/B`, keep:true, run:()=>openExplore() },
-        { label:T`Entender las tarifas`, keep:true, run:openFees },
+        { label:T`Explorar transacciones`, icon:'grid', note:T`Lista · filtros · A/B`, keep:true, run:()=>openExplore() },
+        { label:T`Entender las tarifas`, icon:'fee', keep:true, run:openFees },
         !discrete && !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, kw: T`seguir estrella confirmación`, run: () => follow.open(), quick: { icon: 'star', m: 1 } },
-        { label: T`Buscar`, note: T`txid, bloque o dirección`, kbd: '/', run: () => $('q').focus() },
-        !discrete && addrs && !kLock && { label: T`Direcciones`, note: addrs.note, keep: true, kw: T`cartera wallet saldo pagos xpub`, run: () => addrs.open() },
-        !discrete && recap && !kLock && { label: T`Tu actividad`, note: recap.note, keep: true, kw: T`resumen registro historial`, run: () => recap.open() },
-        !discrete && { label: T`Revisar mi tx antes de enviarla`, note: T`PSBT o hex`, keep: true, kw: T`privacidad`, run: openReview }].filter(Boolean) },
+        { label: T`Buscar`, icon:'search', note: T`txid, bloque o dirección`, kbd: '/', run: () => $('q').focus() },
+        !discrete && addrs && !kLock && { label: T`Direcciones`, icon:'wallet', note: addrs.note, keep: true, kw: T`cartera wallet saldo pagos xpub`, run: () => addrs.open() },
+        !discrete && recap && !kLock && { label: T`Tu actividad`, icon:'history', note: recap.note, keep: true, kw: T`resumen registro historial`, run: () => recap.open() },
+        !discrete && { label: T`Revisar mi tx antes de enviarla`, icon:'shield', note: T`Privacidad` + ' · PSBT / hex', keep: true, kw: T`privacidad`, run: openReview }].filter(Boolean) },
+      !demo && !kLock && { title: T`Notificaciones`, tab: 'acc', items: [
+        { label: T`Avisos`, note: avisos.levelName, keep: true, kw: T`notificaciones push campana privacidad`, run: () => openCfg('av'), quick: { icon:'bell', d:1, m:1 } },
+        push?.can && !discrete && { label:T`Relé de avisos`, icon:'relay', note:T`Tu propio servidor de avisos`, keep:true, kw:'relay push', run:()=>openCfg('relay') },
+      ].filter(Boolean) },
       !kLock && { title: T`En vivo`, tab: 'acc', items: [
         { label: paused ? T`Volver a lo vivo` : T`Pausar la escena`, note: paused ? T`en pausa` : '', kbd: 'p', run: () => setPause(!paused) }] },
       { title: T`Bloque`, tab: 'acc', items: [
+        {label:T`Repetir`, icon:'play', off:!viewing?.thumb, run:startReplay},
         { label: T`Informe`, note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report', d: 2, m: 4 } },
         { label: T`Comparar con otro bloque`, off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: T`Comparar`, d: 3, m: 7 } }] },
       { title: T`Mempool y fee`, tab: 'acc', items: [
@@ -3080,7 +3046,6 @@ function mountTools() {
             typeof MediaRecorder !== 'undefined' && { label: T`Vídeo 10 s`, act: true, run: () => { setPause(false); tools.close(false); needVideo().then(v => v.supported ? v.start() : v.photo(), loadFail); }, title: T`10 segundos de la escena en ${video?.ext?.toUpperCase() || 'MP4 / WebM'}. Se graba en tu equipo` }].filter(Boolean) }),
         !discrete && { label: T`Copiar enlace de esta vista`, run: copyLink }].filter(Boolean) },
       { title: T`Ajustes`, tab: 'aj', items: [
-        !demo && { label: T`Avisos`, note: avisos.levelName, keep: true, kw: T`notificaciones push campana privacidad`, run: () => openCfg('av') },
         sound.supported && { label: T`Sonido`, note: avisos.soundNote, keep: true, kw: T`audio volumen estilo`, run: () => openCfg('snd') },
         { label: T`Servidor`, note: hostTxt(), kw: T`nodo mempool respaldo privacidad`, run: () => openServers() },
         ...prefItems(), ...lookItems(), ...sceneItems(),
@@ -3129,15 +3094,37 @@ function mountWatch() {
   });
   watch.onBlocks?.(chain);
 }
-// tocar una notificación de tx (sw.js) con la página abierta: se enseña esa tx
-navigator.serviceWorker?.addEventListener('message', ev => { const id = ev.data?.tx; if (typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) && !kLock) txv.open(id); });
+// Los mismos destinos para una pestaña abierta, una notificación local y la app recién abierta.
+function openNotice(data) {
+  if (demo || kLock || !data) return;
+  const { tx, section } = data;
+  if (typeof tx === 'string' && /^[0-9a-f]{64}$/.test(tx)) {
+    if (discrete) return note(T`Vista discreta`);
+    tools?.close(false);
+    if (txv.isOpen) txv.close({ restore:false, history:false });
+    backList = backReport = null;
+    const q = new URLSearchParams(location.search);
+    if (q.has('tx')) { q.delete('tx'); history.replaceState(null,'',pageUrl(q)); }
+    txv.open(tx, { push: false, full: true });
+  } else if (['alerts','fee','addresses'].includes(section)) whenUi(() => {
+    if (kLock) return;
+    tools.close(false);
+    if (txv.isOpen) txv.close({ restore:false });
+    tools.open();
+    if (section === 'fee' && alerts) alerts.open();
+    else if (section === 'addresses' && addrs && !discrete) addrs.open();
+    else openCfg('av');
+  });
+}
+navigator.serviceWorker?.addEventListener('message', ev => openNotice(ev.data));
+addEventListener('lb-notification', ev => openNotice(ev.detail));
 // si ya tiene el service worker, su copia del idioma (swlang.js) queda como lb.lang (p. ej. tras restaurar una copia)
 if (!kLock) syncSwLang(store.get('lb.lang')).catch(() => {});
 // «Revisar mi tx antes de enviarla» (review.js, que solo se descarga al abrirlo): se lee y se analiza
 // aquí; completar las entradas pide las txs anteriores al principal, solo si se confirma
 let reviewMod = null;
 function openReview() {
-  const go = m => { reviewMod = m; tools.show(T`Revisar mi tx`, m.reviewView({ server: () => (demo ? null : srv()), fetchPrev: id => src.fetchPrevTx(id) })); };
+  const go = m => { if (!tools.isOpen) return; reviewMod = m; tools.show(T`Revisar mi tx`, m.reviewView({ server: () => (demo ? null : srv()), fetchPrev: id => src.fetchPrevTx(id) })); };
   if (reviewMod) go(reviewMod);
   else import('./review.js').then(go).catch(() => note(T`No se ha podido cargar «Revisar mi tx».`, 6000));
 }
@@ -3229,15 +3216,17 @@ const needReport = once(async () => {
     show: (b, a) => { vsMem.set(a.height, a); cap(vsMem, 4); compare.set(a.height); showBlock(chain.find(m => m.id === b.id) || b); },
     onChange: () => { if (viewing && !askedBlock) blockUrl(viewing); },
   });
-  report = r.createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: reportTx, compare, follow: demo ? null : reportTx, source: () => host, sourceLabel: hostTxt, candidate: () => candidate.fresh ? candidate.ids : null,
+  report = r.createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: reportTx, compare, draw:drawThumb, canInspect:() => !demo && !discrete,
+    failed: () => !!$('blk-msg').querySelector('button') && !$('blk-msg').hidden, retry: () => $('blk-msg').querySelector('button')?.click(), follow: demo ? null : reportTx, source: () => host, sourceLabel: hostTxt, candidate: () => candidate.fresh ? candidate.ids : null,
     inQueue: id => candidate.fresh && !paused && !holding && scene.pool.has(id) && !scene.pool.get(id).gone, highlight: (id, label) => {
       scene.labelsOn = id ? [[id,label]] : null; scene.dirty = true;
     }, hitos: hitosOf, verify: verifyMeta, replay: startReplay,
     onClose: had => {
       dockReport(false); scene.labelsOn = null; scene.dirty = true;
+      $('a-report').setAttribute('aria-expanded', 'false');
       $('blk-rep').setAttribute('aria-expanded', 'false');
       // el foco vuelve a donde estaba al abrir (o al botón Informe) si seguía dentro del panel
-      if (had) { const to = repFrom?.isConnected && repFrom.getClientRects().length ? repFrom : $('blk-rep'); to.focus({ preventScroll: true }); }
+      if (had) { const to = repFrom?.isConnected && repFrom.getClientRects().length ? repFrom : $(live ? 'a-report' : 'blk-rep'); to.focus({ preventScroll: true }); }
       repFrom = null;
     } });
 });
@@ -3295,7 +3284,10 @@ function subview(fn) {
 }
 function openExplore(star,second) {
   subview(m => m.explore({scene,tools,star,second,masked:discrete,pick:pickK,say:note,time:Date.now()/1000,
-    openTx: id => txv.open(id), apply(k,b) {
+    privacy:!demo, openTx(id, privacy, show) {
+      backReport = null; backList = show;
+      if (!txv.open(id,{privacy})) backList = null;
+    }, apply(k,b) {
       setPick(k);
       if (!b) setBand(null);
       else setBand(feePos(b.lo), isFinite(b.hi) ? feePos(b.hi) : 1, true, b);
@@ -3312,9 +3304,7 @@ function openFees() {
   });
 }
 const feesControl = $('s-fast').closest('.st');
-feesControl.setAttribute('role','button'); feesControl.tabIndex = 0;
-feesControl.onclick = e => { if (!e.target.closest('button')) openFees(); };
-feesControl.onkeydown = e => { if (e.target === feesControl && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFees(); } };
+feesControl.onclick = e => { if (!e.target.closest('button:not(#fee-open)')) openFees(); };
 $('explore').onclick = () => openExplore();
 $('deep').firstElementChild.onclick = openFees;
 $('deep').firstElementChild.tabIndex = 0;
@@ -3363,7 +3353,7 @@ function buildUi(mods) {
   push.refresh();
   // El control «Avisos» y Ajustes → Sonido (avisos.js), y «Pantalla encendida» mientras esperas
   awake = M.avisos.createAwake({ store, pending: () => watch.pending, onChange: () => avisos?.update() });
-  avisos = M.avisos.createAvisos({ sound, watch, awake, demo, push });
+  avisos = M.avisos.createAvisos({ sound, watch, awake, demo, push, masked: () => discrete });
   awake.sync();
   if (store.get('lb.learn') === '1') learn.set(true, false);     // el modo aprender, si lo dejaste encendido
   // «Siguiendo»: el panel con una tarjeta por tx seguida (follow.js); el CSV se queda en tu equipo
@@ -3449,6 +3439,8 @@ function toggleFull() {
 document.addEventListener('fullscreenchange', () => { kFull.setAttribute('aria-pressed', String(!!document.fullscreenElement)); tools?.refresh(); });
 function applyKiosk() {
   const B = document.body;
+  const fromMode = kbd && document.activeElement === $('view-immersive');
+  const fromExit = kbd && [kOut,kFull].includes(document.activeElement);
   for (const t of [kIdleT, kFootT, kHoldT, kNoteT, kAttT, kAttEndT]) clearTimeout(t);
   clearInterval(kTickT); kHoldT = kTickT = 0; kAttStop();
   B.classList.toggle('kiosk', kiosk); B.classList.toggle('klock', kLock); B.classList.remove('idle', 'kfoot');
@@ -3462,9 +3454,11 @@ function applyKiosk() {
       if (document.activeElement && document.activeElement !== B) document.activeElement.blur();
     } else tools?.close(false);
     kTick(); kTickT = setInterval(kTick, 1000); kWake(); kFoot(6000);
+    if (fromMode && !kLock) kOut.focus({preventScroll:true});
     kNoteT = setTimeout(() => note(kLock ? T`Pantalla bloqueada · Esc o «✕ Salir» para salir` : matchMedia('(pointer:coarse)').matches ? T`Modo pantalla · toca abajo para ver el pie · «✕» para salir` : T`Modo pantalla · el pie sale al acercarte al borde de abajo · k o Esc para salir`), 1200);
   } else {
     $('note').hidden = true;
+    if (fromExit) $(live ? 'view-immersive' : 'view-live').focus({preventScroll:true});
   }
   if (!kLock) { saveLast(); alerts?.rearm(); alerts?.feed(); bootUi(); }     // bloqueada no se guardaba ni se avisaba: se retoma desde la cifra de ahora
   scene.setLow(kiosk ? 0 : LOW_H);
@@ -3486,7 +3480,7 @@ function setKiosk(on, lock = false) {
   if (lock && shot?.isOpen) return;
   const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
   if (!on) kAlias = false;
-  kiosk = on; kLock = lock; if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
+  kiosk = on; modeState(); kLock = lock; if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
   B.classList.add('kswap');
@@ -3540,8 +3534,11 @@ document.addEventListener('keydown', ev => {
   }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.isContentEditable;
   if (ev.key === 'Escape') {
-    if (txv.isOpen) { txv.close(); return; }
-    if (report?.isOpen) { report.close(); return; }
+    if (txv.isOpen) { txv.close(); returnToOrigin(); return; }
+    if (report?.isOpen) {
+      if (!report.escape()) report.close();
+      return;
+    }
     if (compareA) { compareA = null; scene.labelsOn = null; scene.dirty = true; return; }
     if (scene.expanded && !scene.zoom) { $('blk-expand').click(); return; }
     if (live && assembly.release()) return;
@@ -3551,7 +3548,7 @@ document.addEventListener('keydown', ev => {
     if (!some && kiosk && !document.fullscreenElement) setKiosk(false);       // nada que cerrar: Esc sale del modo pantalla
     return;
   }
-  if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (typing || ev.metaKey || ev.ctrlKey || ev.altKey || tools.isOpen) return;
   if (ev.key === '/') { ev.preventDefault(); $('q').focus(); }
   else if (ev.key === '?') showGuide(!guideOpen());
   else if (ev.key === 'i' && !txv.isOpen) toggleReport();
@@ -3619,7 +3616,7 @@ function setLive(on) {
   if (!live && !trend) UI.trend().then(mountTrend, loadFail);
   assembly.reset(); scene.assembly = on ? assembly : null;
   document.body.classList.toggle('live',on);
-  $('view-live').setAttribute('aria-pressed',String(on));
+  modeState();
   const q = new URLSearchParams(location.search);
   if (on && !kiosk) q.delete('view'); else q.set('view',on ? 'live' : 'explorer');
   history.replaceState(history.state,'',pageUrl(q));
@@ -3628,9 +3625,23 @@ function setLive(on) {
   fitHeader(); scene.resize();
 }
 scene.assembly = live ? assembly : null;
-$('view-live').setAttribute('aria-pressed',String(live));
+function modeState() {
+  $('view-live').setAttribute('aria-pressed', String(live && !kiosk));
+  $('view-explorer').setAttribute('aria-pressed', String(!live && !kiosk));
+  $('view-immersive').setAttribute('aria-pressed', String(kiosk));
+}
+modeState();
+$('modes').onkeydown = ev => {
+  if (!['ArrowRight','ArrowLeft','Home','End'].includes(ev.key)) return;
+  const all = [...$('modes').querySelectorAll('button')].filter(b=>b.getClientRects().length), i = all.indexOf(ev.target);
+  ev.preventDefault(); ev.stopPropagation();
+  all[ev.key === 'Home' ? 0 : ev.key === 'End' ? all.length-1 : (i+all.length+(ev.key === 'ArrowRight' ? 1 : -1))%all.length].focus();
+};
 $('view-live').onclick = () => { scene.stopReplay(); setLive(true); };
-$('view-explorer').onclick = () => setLive(false);
+$('view-explorer').onclick = () => {
+  setLive(false);
+  if (kbd) $('view-live').focus({preventScroll:true});
+};
 $('view-immersive').onclick = () => { scene.stopReplay(); setKiosk(true); };
 $('a-pause').onclick = () => setPause(!paused);
 $('a-report').onclick = () => toggleReport();
@@ -3644,6 +3655,7 @@ if (kLock) { /* pantalla bloqueada: no se abre nada, ni la tx de la URL */ } els
 } else if (badColor || badPal || location.href.split('#')[0].endsWith('?')) {
   window.history.replaceState(null, '', pageUrl(params));      // un «?» suelto heredado: se limpia
 }
+if (notice) openNotice(notice.length === 64 ? { tx: notice } : { section: notice });
 bootUi();                                                // lo que guardaste lo necesita (sonido, avisos, direcciones, una tx seguida…): que llegue ya
 { // …y si no, con el primer gesto: quien toca algo va a querer el menú, una tx o el buscador
   const EVS = ['pointerdown', 'keydown'];

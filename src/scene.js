@@ -219,7 +219,7 @@ export class Scene {
     // pie; la escena va en horizontal aunque el lienzo mida menos de 700 de ancho (un iPhone SE). Ver «rail», abajo.
     const rail = this.rail = (this.railFn && this.railFn()) || null;
     const v = this.vertical = !rail && ((W < 700 && !flat) || W < H * 0.97);
-    const gutter = !v && !rail && W >= 980 && this.dock ? 326 : 0;
+    const gutter = !v && !rail && W >= 980 && this.dock ? Math.min(398, Math.max(340, Math.round(W * .29) + 26)) : 0;
     W -= gutter;
     const rows = Math.max(BLOCK_COLS, this.block.rows || 0);
     const D = this.depth = v || rail ? 7 : 15;    // profundidad del "cubo" del bloque

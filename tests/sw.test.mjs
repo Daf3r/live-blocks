@@ -22,7 +22,7 @@ function load(language = 'es-ES', { idb, timer = setTimeout } = {}) {
     clients: { claim: async () => {}, matchAll: async () => (self.windows ? [win] : []), openWindow: async url => { opened.push(url); } },
     windows: false,
   };
-  const ctx = vm.createContext({ self, Intl, JSON, Number, String, setTimeout: timer, fetch: () => { fetched++; }, console });
+  const ctx = vm.createContext({ self, URL, Intl, JSON, Number, String, setTimeout: timer, fetch: () => { fetched++; }, console });
   vm.runInContext(SRC, ctx);
   const fire = async (type, ev) => { let p; on[type]({ ...ev, waitUntil: x => { p = x; } }); await p; };
   const push = data => fire('push', { data: data === undefined ? null : { text: () => (typeof data === 'string' ? data : JSON.stringify(data)) } });
@@ -71,7 +71,7 @@ test('tocarla: abre la app en esa tx, o se la pasa a la ventana abierta', async 
   const sw = load();
   let closed = 0;
   await sw.fire('notificationclick', { notification: { data: { tx: TX }, close: () => closed++ } });
-  assert.deepEqual(sw.opened, ['./?tx=' + TX]);
+  assert.deepEqual(sw.opened, ['./#notice=' + TX]);
   sw.self.windows = true;
   await sw.fire('notificationclick', { notification: { data: { tx: TX }, close: () => closed++ } });
   assert.deepEqual(sw.posted, [{ tx: TX }]);
@@ -115,7 +115,7 @@ test('si la ventana abierta no deja que la traigan al frente, se abre otra en es
   sw.self.windows = true;
   sw.self.clients.matchAll = async () => [{ focus: () => Promise.reject(new Error('no')), postMessage() {} }];
   await sw.fire('notificationclick', { notification: { data: { tx: TX }, close() {} } });
-  assert.deepEqual(sw.opened, ['./?tx=' + TX]);
+  assert.deepEqual(sw.opened, ['./#notice=' + TX]);
 });
 
 test('sigue sin caché ni intercepción de peticiones', () => {
@@ -238,4 +238,20 @@ test('respaldo por clave: si a un idioma le faltara un texto, sale en inglés (n
   await sw.push({ v: 1, tx: TX, h: 5 });
   assert.equal(sw.shown[1].title, 'Transação confirmada');
   assert.equal(sw.shown[1].body, 'c0ffeec0…ffeebeef · block #5');
+});
+
+test('los avisos llevan a su sección y evitan pantallas públicas, demos y servidores de enlaces', async () => {
+  const sw = load();
+  sw.self.registration.scope = 'https://app.test/bitcoin/';
+  const send = (data, tag) => sw.fire('notificationclick', { notification: { data, tag, close() {} } });
+  await send({ section: 'fee' });
+  await send({}, 'lb-ping');
+  await send({ section: '../otro' });
+  assert.deepEqual(sw.opened, ['./#notice=fee', './#notice=alerts', './']);
+  const got = [];
+  const client = path => ({ url: 'https://app.test/' + path, focus: async () => {}, postMessage: d => got.push([path, d.tx || d.section]) });
+  sw.self.clients.matchAll = async () => ['bitcoin/?screen=1&lock=1', 'bitcoin/?demo=1', 'otra/', 'bitcoin/?api=otro', 'bitcoin/index.html'].map(client);
+  await send({ tx: TX });
+  await send({ section: 'addresses' });
+  assert.deepEqual(got, [['bitcoin/index.html', TX], ['bitcoin/index.html', 'addresses']]);
 });

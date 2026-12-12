@@ -134,7 +134,7 @@ test('vetado (cookies bloqueadas, sin localStorage): nada lanza, todo vive en me
 test('cableado: Ajustes → Datos lo dice mientras siga así, y una lista hecha a mano avisa una vez', () => {
   const main = read('src/main.js');
   assert.match(main, /const SAVE_KO = N`No se pudo guardar en este navegador`;/);
-  assert.match(main, /sec\('dat', T`Datos`, [^\n]*store\.unsaved > 0 && saveKo\(\)\)/);
+  assert.match(read('src/settings.js'), /sec\('dat', T`Datos`, [^\n]*store\.unsaved > 0 && saveKo\(\)\)/);
   assert.match(main, /onFail: k => \{ if \(!saveSaid && \[[^\]]*'lb\.watch'[^\]]*\]\.includes\(k\)\) \{ saveSaid = true; setTimeout\(\(\) => note\(tr\(SAVE_KO\), 6000\), 4500\); \} \}/);
   for (const l of ['en', 'pt', 'fr']) assert.match(read(`src/i18n-${l}.js`), /'No se pudo guardar en este navegador': '/);
   // «Carteras (xpub)» sin poder guardar la marca: vale para la sesión, no se queda a medias

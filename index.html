@@ -66,15 +66,15 @@
   </div>
 
   <nav id="modes" aria-label="Vistas">
-    <button id="view-live" type="button" aria-pressed="true" title="En vivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>En vivo</span></button>
-    <button id="view-immersive" type="button" title="Inmersivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span>Inmersivo</span></button>
-    <button id="view-explorer" type="button" title="Explorador"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/></svg><span>Explorador</span></button>
+    <button id="view-live" type="button" aria-pressed="true" aria-label="En vivo" title="En vivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>En vivo</span></button>
+    <button id="view-immersive" type="button" aria-label="Inmersivo" title="Inmersivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span>Inmersivo</span></button>
+    <button id="view-explorer" type="button" aria-label="Explorador" title="Explorador"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/></svg><span>Explorador</span></button>
   </nav>
   <dl class="stats">
     <div class="st hero" id="st-height" title="Altura de la cadena y tiempo desde el último bloque"><dt>Altura</dt><dd><span id="s-height" class="num"></span><small id="s-ago" class="num"></small></dd></div>
     <div class="st g" id="st-mem" title="Transacciones sin confirmar y lo que ocupan"><dt>Mempool</dt><dd><span id="s-count" class="num"></span> <u>txs</u><small id="s-vsize" class="num"></small></dd></div>
     <div class="st p3" title="Ritmo de llegada al mempool"><dt data-i18n-c="ritmo">Entrada</dt><dd><span id="s-inflow" class="num"></span> <u>vB/s</u></dd></div>
-    <div class="st g" title="Fee para entrar en el próximo bloque"><dt>Tarifa est.</dt><dd id="s-fast"><i class="chip"></i><span class="v num"></span> <u>sat/vB</u><b id="fee-arr" class="arr" role="img" hidden></b><canvas id="fee-spark" class="spark" width="44" height="14" hidden aria-hidden="true"></canvas></dd></div>
+    <div class="st g" title="Fee para entrar en el próximo bloque"><dt id="fee-label">Tarifa est.</dt><dd id="s-fast"><i class="chip"></i><button id="fee-open" type="button" aria-labelledby="fee-label fee-amount fee-unit" aria-haspopup="dialog" aria-controls="tools"><span class="v num" id="fee-amount"></span></button> <u id="fee-unit">sat/vB</u><b id="fee-arr" class="arr" role="img" hidden></b><canvas id="fee-spark" class="spark" width="44" height="14" hidden aria-hidden="true"></canvas></dd></div>
     <div class="st p2" title="Fee si no hay prisa: confirmar en ~1 hora"><dt>En ~1 h</dt><dd id="s-hour"><i class="chip"></i><span class="v num"></span> <u>sat/vB</u></dd></div>
     <div class="st g" id="st-halving"><dt>Halving</dt><dd><i id="halv-ring" class="ring" aria-hidden="true"></i><span id="s-halving" class="num"></span> <u>bloques</u></dd></div>
     <div class="st" id="st-moscow" hidden><dt>Sats por $</dt><dd><span id="s-moscow" class="num"></span></dd></div>
@@ -132,7 +132,7 @@
       <div id="a-cube"></div>
       <div class="a-by"><b id="a-miner">—</b><span id="a-ago">—</span></div>
       <div class="a-actions">
-        <button id="a-report" type="button" title="Informe" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zm9 0v6h5M9 12h6m-6 4h6"/></svg><span>Informe</span></button>
+        <button id="a-report" type="button" aria-controls="rep" aria-expanded="false" title="Informe" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zm9 0v6h5M9 12h6m-6 4h6"/></svg><span>Informe</span></button>
         <button id="a-replay" type="button" title="Repetir" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 .5 6"/></svg><span>Repetir</span></button>
       </div>
     </div>
@@ -194,15 +194,15 @@
       <button id="txv-details" type="button" aria-controls="txv-body" aria-expanded="false">Detalles</button>
       <span id="txv-live" class="txv-live" title="Se actualiza sola: al cambiar la cola y al confirmarse" hidden><i></i>en vivo</span>
       <button id="txv-watch" type="button" aria-pressed="false" hidden>☆ Seguir</button>
-      <button id="txv-img" type="button" title="Imagen de esta transacción para compartir" hidden>Imagen</button>
+      <button id="txv-img" type="button" title="Imagen de esta transacción para compartir" hidden><span>Imagen</span><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 16l5-6 4 4 3-3 6 6"/><circle cx="16" cy="8" r="1"/></svg></button>
       <button id="txv-share" type="button" title="Copia el enlace a esta transacción">Compartir</button>
-      <a id="txv-ext" target="_blank" rel="noopener noreferrer">Explorador ↗</a>
+      <a id="txv-ext" target="_blank" rel="noopener noreferrer"><span>Explorador</span><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </footer>
   </section>
 
   <section id="tools" class="tlp" role="dialog" aria-modal="true" aria-labelledby="tools-t" tabindex="-1" hidden>
     <div class="tl-h"><button id="tools-back" class="tl-back" type="button" aria-label="Volver a Herramientas" title="Volver" hidden>‹</button><h2 id="tools-t">Herramientas</h2><button id="tools-x" class="x" type="button" aria-label="Cerrar (Esc)" title="Cerrar (Esc)">×</button></div>
-    <input id="tools-q" type="search" placeholder="Filtrar…" aria-label="Filtrar acciones" spellcheck="false" autocomplete="off" autocapitalize="off">
+    <input id="tools-q" type="search" aria-controls="tools-body" enterkeyhint="search" maxlength="160" placeholder="Filtrar…" aria-label="Filtrar acciones" spellcheck="false" autocomplete="off" autocapitalize="off">
     <div id="tools-top" class="tl-top"></div>
     <div id="tools-body" class="tl-b"></div>
   </section>

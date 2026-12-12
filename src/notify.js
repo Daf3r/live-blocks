@@ -36,6 +36,9 @@ export async function show(title, opts = {}) {
   if (!can()) return { ok: false, why: 'unsupported' };
   if (Notification.permission !== 'granted') return { ok: false, why: Notification.permission };
   const o = { lang: document.documentElement.lang || 'es', icon: 'icon-192.png', ...opts };
+  // Destinos cerrados, sin direcciones ni nombres de carteras en la ruta.
+  const section = { 'lb-fee-lo': 'fee', 'lb-fee-hi': 'fee', 'lb-addr': 'addresses', 'lb-addr-more': 'addresses', 'lb-w-more': 'addresses', 'lb-test': 'alerts' }[o.tag];
+  if (section) o.data = { section };
   const reg = await existing();
   if (reg) {
     try {
@@ -47,6 +50,10 @@ export async function show(title, opts = {}) {
   }
   try {
     const n = new Notification(title, o);
+    n.onclick = () => {
+      n.close(); window.focus();
+      if (o.data) window.dispatchEvent(new CustomEvent('lb-notification', { detail: o.data }));
+    };
     const r = await Promise.race([new Promise(res => { n.onshow = () => res('show'); n.onerror = () => res('error'); }), sleep(3000).then(() => 'quiet')]);
     return r === 'error' ? { ok: false, via: 'page', why: 'error' } : { ok: true, via: 'page', listed: r === 'show' ? true : null };
   } catch (e) { return { ok: false, via: 'page', why: e?.name === 'TypeError' ? 'sw-only' : 'error' }; }

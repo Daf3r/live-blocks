@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { privacyShort } from '../src/pushcard.js';
+import { privacyShort, pingRunner } from '../src/pushcard.js';
 import { privacyLines, RELAY_VIA } from '../src/push.js';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -54,7 +54,20 @@ test('ningún otro panel tiene su propio interruptor de avisos ni otro nombre pa
   }
   // ⚙ abre Ajustes (una sola pantalla) y «Servidor» es una fila suya
   assert.match(main, /\$\('settings'\)\.onclick = \(\) => openCfg\(\);/);
-  assert.match(main, /srvB\.onclick = \(\) => \{ tools\.close\(false\); openServers\(\); \};/);
+  assert.match(read('src/settings.js'), /srvB\.onclick = \(\) => \{ tools\.close\(false\); openServers\(\); \};/);
   // el interruptor «Sonido» está en un solo sitio (Ajustes → Sonido)
   assert.equal((main.match(/sound\.set\(/g) || []).length, 0, 'main.js ya no tiene su propio «Sonido»');
+});
+
+test('la prueba cancelada no anuncia ni escucha respuestas tardías de otro relé', async () => {
+  const events = [];
+  let resolve, subscriptions = 0;
+  const done = new Promise(fn => { resolve = fn; });
+  const ping = pingRunner({ ping: () => done, onPing: () => { subscriptions++; } }, text => events.push(text));
+  const task = ping.run();
+  ping.stop();
+  resolve({ ok:true, svc:'apple' });
+  await task;
+  assert.equal(subscriptions,0);
+  assert.deepEqual(events,['Enviando la prueba…']);
 });

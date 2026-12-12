@@ -12,7 +12,7 @@
 import { T } from './i18n.js';
 import { show, permHelp, installHelp, needsInstall, perm, here, noNotify, osHint, ios } from './notify.js';
 import { fmtShort } from './format.js';
-import { whyText, showFp } from './push.js';
+import { whyText, showFp, relayUrl } from './push.js';
 import { pingRunner, consentBits, privacyShort, busyText } from './pushcard.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
@@ -51,7 +51,7 @@ export function createAwake({ store, pending, onChange }) {
 }
 
 // sound (sound.js) · watch (watch.js) · awake (arriba) · demo · push (push.js)
-export function createAvisos({ sound, watch, awake, demo, push }) {
+export function createAvisos({ sound, watch, awake, demo, push, masked = () => false }) {
   const p = here(), mobile = p === 'ios-app' || p === 'android' || p === 'mobile';
   const live = new Set();                                         // lo que hay pintado ahora: cada uno, con su paint()
   let busy = '', msg = null, asking = false;                      // nivel que se está aplicando · { text, kind } de lo último · consentimiento a la vista
@@ -65,39 +65,53 @@ export function createAvisos({ sound, watch, awake, demo, push }) {
   }
   const press = (s, k) => s.bs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
   // lo que ya no está en la página se olvida (tras haber estado: recién creado aún no se ha colgado)
-  function update() { for (const u of [...live]) { if (u.root.isConnected) { u.seen = true; u.paint(); } else if (u.seen) live.delete(u); else u.paint(); } }
-  const track = u => { live.add(u); u.paint(); return u; };
+  function update() {
+    if (masked() || push?.switching) asking = false;
+    for (const u of live) {
+      if (u.root.isConnected || u.mounting) u.paint();
+      else { u.stop?.(); live.delete(u); }
+    }
+  }
+  const track = u => {
+    live.add(u); u.mounting = true; u.paint();
+    queueMicrotask(() => { u.mounting = false; });
+    return u;
+  };
 
   // ---------- el nivel ----------
   const can = !demo;
   const level = () => (!can || perm() === 'unsupported' ? 'off' : push?.auto ? 'closed' : watch.notify.want ? 'open' : 'off');
+  function permission() {
+    return watch.notify.perm === 'denied' ? T`Permiso bloqueado` : T`Falta permiso`;
+  }
   const waiting = () => watch.list.filter(w => !w.c && w.st !== 'gone').map(w => w.id);
   // Quitar del servidor de avisos lo que hubiera: tx a tx (así se conserva que ya aceptaste qué sale); si
   // no responde, se anula la suscripción entera (push.wipe): ya no puede llegar nada.
   async function dropPush() {
     if (!push?.active) return;
     for (const id of watch.list.map(w => w.id).filter(id => push.has(id))) { const r = await push.off(id); if (!r.ok) break; }
-    if (push.active) await push.wipe(4000);
+    if (push.active && !(await push.wipe(4000)).ok) msg = { text:T`El relé no confirmó el borrado. La caducidad habitual es de 72 h.`, kind:'ko' };
   }
   // Cambiar de nivel, con tu toque. ok = ya viste qué sale y pulsaste «Activar».
   async function setLevel(lv, ok = false) {
-    if (!can || busy || !LEVELS.includes(lv) || (lv !== 'off' && perm() === 'unsupported')) return;
+    if (!can || busy || push?.switching || !LEVELS.includes(lv) || (lv !== 'off' && perm() === 'unsupported')) return;
     msg = null;
     if (lv === 'closed') {
-      if (!push?.supported) return;
+      if (!push?.supported || masked()) return;
       if (!ok && !push.consented && !push.auto && !push.active) { asking = true; update(); return; }   // la primera vez: antes, qué sale
       asking = false; busy = lv; update();
+      const dest = push.destination;
       const ids = waiting().filter(id => !push.has(id));
       if (ids.length) {
         watch.notify.set(true, false);                            // la intención; el permiso lo pide push.on, en este mismo gesto
         const r = await push.on(ids[0]);
         if (!r.ok && r.why !== 'conf') msg = { text: push.whyText(r), kind: 'ko' };
-        if (perm() === 'granted' && !['unsupported', 'sw', 'subscribe', 'gesture'].includes(r.why)) {
+        if (dest === push.destination && !push.switching && perm() === 'granted' && !['unsupported', 'sw', 'subscribe', 'gesture'].includes(r.why)) {
           push.setAuto(true);
           // «unknown» es cosa de esa tx (el servidor de avisos no la ve): se dice y se sigue con las demás
           for (const id of ids.slice(1)) { const q = await push.on(id); if (!q.ok && q.why !== 'conf') { msg = { text: push.whyText(q), kind: 'ko' }; if (q.why !== 'unknown') break; } }
         }
-      } else if (await watch.notify.set(true)) push.setAuto(true);  // sin txs esperando: el permiso, con este toque
+      } else if (await watch.notify.set(true) && dest === push.destination) push.setAuto(true);  // sin txs esperando: el permiso, con este toque
     } else {
       asking = false; busy = lv; update();
       if (lv === 'open') await watch.notify.set(true); else watch.notify.set(false);
@@ -118,13 +132,21 @@ export function createAvisos({ sound, watch, awake, demo, push }) {
     const ask = el('div', 'nv-c'); ask.hidden = true;
     const test = btn('fw-a nv-t', T`Probar`), res = el('p', 'nv-st nv-r'); res.setAttribute('role', 'status'); res.hidden = true;
     const ping = push ? pingRunner(push, (t, k) => say(res, t, k)) : null;
+    let testing = 0, lastRoute;
+    const stop = () => { testing++; ping?.stop(); test.disabled = false; say(res, ''); };
     test.onclick = async () => {
-      if (level() === 'closed' && push.count) { ping.run(); return; }      // la de verdad: servidor de avisos → servicio push → aquí
-      say(res, T`Probando…`);
-      const r = await show(T`Prueba de Live·Blocks`, { body: T`Así llegará cuando se confirme tu transacción.`, tag: 'lb-test', renotify: true });
-      say(res, r.ok ? T`✓ Enviada.` + ' ' + osHint(p) : r.why === 'denied' || r.why === 'default' ? permHelp(r.why) : T`✗ El navegador no la ha mostrado.` + ' ' + osHint(p), r.ok ? 'ok' : 'ko');
+      const ticket = ++testing;
+      test.disabled = true;
+      try {
+        if (push?.count) { await ping.run(); return; }      // la de verdad: servidor de avisos → servicio push → aquí
+        say(res, T`Probando…`);
+        const r = await show(T`Prueba de Live·Blocks`, { body: T`Así llegará cuando se confirme tu transacción.`, tag: 'lb-test', renotify: true });
+        if (ticket === testing) say(res, r.ok ? T`✓ Enviada.` + ' ' + osHint(p) : r.why === 'denied' || r.why === 'default' ? permHelp(r.why) : T`✗ El navegador no la ha mostrado.` + ' ' + osHint(p), r.ok ? 'ok' : 'ko');
+      } finally { if (ticket === testing) test.disabled = false; }
     };
-    root.append(el('span', 'nv-l', T`Avisos`), s, ask, st, el('div', 'nv-a', null, test), res);
+    const route = el('div', 'nv-route'), destination = el('b'), path = el('span');
+    route.append(destination, path);
+    root.append(el('span', 'nv-l', T`Avisos`), s, route, ask, st, el('div', 'nv-a', null, test), res);
     let shown = false;
     function paint() {
       root.hidden = !can; if (!can) return;
@@ -134,17 +156,36 @@ export function createAvisos({ sound, watch, awake, demo, push }) {
       root.setAttribute('aria-busy', String(!!busy));
       // sin notificaciones aquí (iPhone en Safari: hace falta instalar la app), solo cabe «Apagados»
       const none = pm === 'unsupported';
-      bs[1].disabled = none; bs[2].disabled = none || !push?.supported;
+      for (const [i, b] of bs.entries()) {
+        b.disabled = !!push?.switching || (i > 0 && none) || (i === 2 && (!push?.supported || masked()));
+        b.setAttribute('aria-disabled', String(!!busy || b.disabled));
+      }
+      bs[2].setAttribute('aria-expanded', String(asking));
+      const routeId = [lv, pm, push?.destination, !!n].join('/');
+      if (lastRoute !== routeId) { stop(); lastRoute = routeId; }
+      const blocked = (lv !== 'off' || n) && pm !== 'granted';
+      route.hidden = none || (!n && lv === 'off' && !asking);
+      route.classList.toggle('warn', !!blocked);
+      destination.textContent = n || lv === 'closed' || asking ? T`Relé de avisos` : T`En este dispositivo`;
+      path.textContent = blocked ? permission() : n || lv === 'closed' || asking ? push.host : T`Permiso concedido`;
+      test.textContent = n ? T`Probar el relé` : T`Probar en este dispositivo`;
       bs[2].title = !none && !push?.supported ? T`Este navegador no puede avisar con la app cerrada.` : '';
       // el consentimiento de la primera vez: qué sale, y «Activar»
       if (asking && !shown) {
         const go = btn('fw-a fw-go', T`Activar`), no = btn('fw-a', T`Cancelar`);
-        go.onclick = () => setLevel('closed', true);
+        const dest = push.destination;
+        go.onclick = () => {
+          if (dest === push.destination) setLevel('closed', true);
+          else { asking = false; update(); bs[2].focus(); }
+        };
         no.onclick = () => { asking = false; update(); bs[2].focus(); };
         ask.replaceChildren(...consentBits(push, true), el('div', 'fw-acts', null, go, no));
         ask.hidden = false; shown = true;
         if (root.isConnected) { go.focus({ preventScroll: true }); ask.scrollIntoView?.({ block: 'nearest' }); }
-      } else if (!asking && shown) { ask.hidden = true; ask.replaceChildren(); shown = false; }
+      } else if (!asking && shown) {
+        if (ask.contains(document.activeElement)) bs[k].focus({ preventScroll: true });
+        ask.hidden = true; ask.replaceChildren(); shown = false;
+      }
       const failed = lv === 'closed' && !busy ? waiting().map(id => push.last(id)).find(Boolean) : null;
       const x = push?.soonest, until = x ? ' ' + T`Caduca el ${fmtShort(Math.floor(x / 1000))}.` : '';
       const [text, kind] = busy ? [busy === 'closed' ? busyText(push, waiting().find(id => push.busy(id)) || '') : T`Guardando…`, '']
@@ -156,11 +197,14 @@ export function createAvisos({ sound, watch, awake, demo, push }) {
                   : lv === 'closed' ? [n === 1 ? T`✓ 1 tx con aviso.` + until : n ? T`✓ ${n} txs con aviso.` + until : T`Se activa sola al seguir una tx.`, n ? 'ok' : '']
                     : n ? [n === 1 ? T`🔔 1 tx avisa también con la app cerrada.` : T`🔔 ${n} txs avisan también con la app cerrada.`, '']
                       : lv === 'open' && mobile && push?.supported ? [T`Con la pantalla bloqueada puede no llegar.`, ''] : ['', ''];
-      say(st, text, kind);
-      test.hidden = lv === 'off' || pm !== 'granted' || !!busy;
-      if (test.hidden && !res.hidden) { ping?.stop(); say(res, ''); }
+      if (masked()) say(st, T`Vista discreta. Las alertas externas conservan sus propios ajustes.`);
+      else say(st, text, kind);
+      test.hidden = masked() || (lv === 'off' && !n) || pm !== 'granted' || !!busy || !!push?.switching || asking;
+      if (test.hidden && (!res.hidden || test.disabled)) stop();
     }
-    return track({ root, paint });
+    // «Siguiendo» conserva su panel al cerrarlo. Al volver, vuelve a recibir eventos.
+    const u = { root, paint: () => { live.add(u); paint(); }, stop };
+    return track(u);
   }
 
   // ---------- Ajustes → Sonido ----------
@@ -247,16 +291,23 @@ export function createAvisos({ sound, watch, awake, demo, push }) {
     }
     if (!demo && push?.supported) {
       const short = el('ul', 'pc-l'), full = el('ul', 'pc-l');
-      for (const line of privacyShort(push)) short.append(el('li', '', line));
-      for (const line of [push.consent(), ...push.privacy()]) full.append(el('li', '', line));
+      let server;
+      u.syncRelay = () => {
+        const key = [push.destination, push.svc].join('/');
+        if (key === server) return;
+        if (server) { msg = null; asking = false; say(u.pr, ''); }
+        server = key;
+        short.replaceChildren(...privacyShort(push).map(l => el('li', '', l)));
+        full.replaceChildren(...[push.consent(), ...push.privacy()].map(l => el('li', '', l)));
+      };
       u.pme = btn('fw-a', T`Qué guarda de mí`, T`Pregunta al servidor de avisos (en un sobre sellado) qué tiene guardado de este navegador`);
-      u.pwipe = btn('fw-a', T`Borrar todo`, T`Borra tus txs del servidor de avisos y anula la suscripción de este navegador`);
+      u.pwipe = btn('fw-a', T`Borrar del relé`, T`Borra tus txs del servidor de avisos y anula la suscripción de este navegador`);
       u.pr = el('p', 'av-r'); u.pr.setAttribute('role', 'status'); u.pr.setAttribute('aria-live', 'polite'); u.pr.hidden = true;
       u.pacts = el('div', 'fw-acts', null, u.pme, u.pwipe);
       u.pme.onclick = async () => {
-        u.pme.disabled = true; say(u.pr, T`Preguntando…`);
+        u.pme.disabled = u.pwipe.disabled = true; say(u.pr, T`Preguntando…`);
         const r = await push.me();
-        u.pme.disabled = false;
+        u.pme.disabled = u.pwipe.disabled = false;
         if (!r.ok) { say(u.pr, push.whyText(r), 'ko'); update(); return; }
         if (r.none) { say(u.pr, T`El servidor de avisos no guarda nada de este navegador.`, 'ok'); update(); return; }
         const at = ms => fmtShort(Math.floor(ms / 1000));
@@ -266,16 +317,25 @@ export function createAvisos({ sound, watch, awake, demo, push }) {
           T`tu suscripción push de ${r.svc} (huella ${r.fp}${r.fp && r.fp === r.mine ? T`, la misma que la de este navegador` : ''});`,
           T`creada hacia el ${at(r.c)}.`].filter(Boolean).join(' '), 'ok');
       };
-      u.pwipe.onclick = async () => {
-        u.pwipe.disabled = true; say(u.pr, T`Borrando…`);
+      const confirm = btn('fw-a', T`Borrar del relé`), cancel = btn('fw-a', T`Cancelar`);
+      const prompt = el('div', 'nv-confirm', null, el('p', '', u.pwipe.title), el('div', 'fw-acts', null, confirm, cancel));
+      prompt.hidden = true;
+      u.pwipe.onclick = () => { prompt.hidden = false; cancel.focus(); };
+      cancel.onclick = () => { prompt.hidden = true; u.pwipe.focus(); };
+      confirm.onclick = async () => {
+        prompt.hidden = true;
+        u.pr.tabIndex = -1;
+        u.pme.disabled = u.pwipe.disabled = true; say(u.pr, T`Borrando…`);
+        u.pr.focus();
         const r = await push.wipe();
-        u.pwipe.disabled = false;
+        u.pme.disabled = u.pwipe.disabled = false;
         say(u.pr, r.ok ? T`✓ Borrado: el servidor de avisos ya no guarda nada tuyo.`
-          : T`El servidor de avisos no responde: este navegador ya ha anulado su suscripción (no te llegará nada) y lo que guardaba se borra solo en 72 h como mucho.`, r.ok ? 'ok' : 'ko');
+          : T`El relé no confirmó el borrado. La caducidad habitual es de 72 h.`, r.ok ? 'ok' : 'ko');
         update();
       };
       u.root.append(el('details', 'av-pd', null, el('summary', '', T`Qué sale y quién lo ve`), short,
-        el('details', 'pc-m pc-mm', null, el('summary', '', T`Más detalle`), full), u.pacts, u.pr));
+        el('details', 'pc-m pc-mm', null, el('summary', '', T`Más detalle`), full), u.pacts, prompt, u.pr));
+      u.syncPrompt = () => { if (!push.active || push.switching || busy || asking) prompt.hidden = true; };
     }
     if (own) u.root.append(own);
     u.paint = () => {
@@ -283,7 +343,9 @@ export function createAvisos({ sound, watch, awake, demo, push }) {
         press(u.wk, awake.on ? 1 : 0);
         say(u.wst, !awake.on ? '' : awake.held ? T`✓ Activa ahora` : awake.err ? T`No se pudo: ${awake.err}` : T`Se activa sola mientras esperas una tx.`, awake.held ? 'ok' : awake.err ? 'ko' : '');
       }
-      if (u.pacts) u.pacts.hidden = !push.active;
+      u.syncRelay?.(); u.syncPrompt?.();
+      if (u.pacts) u.pacts.hidden = !push.active || push.switching || !!busy;
+      if (own) own.inert = !!busy || asking;
     };
     return track(u).root;
   }
@@ -292,7 +354,7 @@ export function createAvisos({ sound, watch, awake, demo, push }) {
     update, control, soundSection, section, setLevel,
     get level() { return level(); },
     // una palabra para los menús
-    get levelName() { return [T`Apagados`, T`Con la app abierta`, T`También cerrada`][LEVELS.indexOf(level())]; },
+    get levelName() { if (level() !== 'off' && watch.notify.perm !== 'granted') return permission(); return [T`Apagados`, T`Con la app abierta`, T`También cerrada`][LEVELS.indexOf(level())]; },
     get soundNote() { const st = sound.status(); return st === 'ready' ? T`encendido` : st === 'blocked' ? T`en espera` : T`apagado`; },
   };
 }
@@ -304,27 +366,57 @@ export function relayPref(push) {
   const field = (label, input) => el('label', 'pf-f', null, el('span', '', label), input);
   const url = el('input', 'fw-n'); url.type = 'url'; url.placeholder = 'https://avisos.example.org'; url.value = own?.url || ''; url.autocomplete = 'off'; url.spellcheck = false; url.maxLength = 200;
   const fp = el('input', 'fw-n'); fp.type = 'text'; fp.placeholder = '2d49 c6fd 8160 f6ef …'; fp.value = own ? showFp(own.fp) : ''; fp.autocomplete = 'off'; fp.spellcheck = false; fp.maxLength = 60;
-  const use = btn('fw-a', T`Usar este`, T`Comprueba que en esa dirección hay un servidor de avisos con esa huella y lo usa desde ahora`);
+  const use = btn('fw-a fw-go', T`Usar este`, T`Comprueba que en esa dirección hay un servidor de avisos con esa huella y lo usa desde ahora`);
   const back = btn('fw-a', T`Volver al oficial`);
   const res = el('p', 'av-r'); res.setAttribute('role', 'status'); res.hidden = true;
   back.hidden = !own;
-  use.onclick = async () => {
-    use.disabled = true; say(res, T`Comprobando…`);
-    const r = await push.setOwn(url.value, fp.value);
-    use.disabled = false;
-    say(res, r.ok ? T`✓ Desde ahora, los avisos con la app cerrada pasan por ${push.host} (con su clave fijada). Lo que tuvieras en el anterior se ha borrado.` : whyText(r), r.ok ? 'ok' : 'ko');
-    back.hidden = !push.own;
+  const hint = el('p', 'av-r relay-host');
+  hint.id = 'relay-hint';
+  url.autocapitalize = fp.autocapitalize = 'off';
+  for (const field of [url, fp]) {
+    field.setAttribute('aria-describedby', 'relay-hint relay-result');
+    field.oninput = () => { field.removeAttribute('aria-invalid'); say(res, ''); };
+  }
+  res.id = 'relay-result';
+  const describe = () => { hint.textContent = T`Relé de avisos` + ' · ' + push.host; };
+  describe();
+  async function apply(reset) {
+    // Vaciar el campo por error nunca equivale a pulsar «Volver al oficial».
+    if (!reset && !relayUrl(url.value)) {
+      url.setAttribute('aria-invalid', 'true'); say(res, whyText({ why: 'url' }), 'ko'); url.focus(); return;
+    }
+    const fields = [url, fp, use, back];
+    fields.forEach(n => { n.disabled = true; n.removeAttribute('aria-invalid'); });
+    say(res, T`Comprobando…`);
+    let r;
+    try { r = await push.setOwn(reset ? '' : url.value, fp.value); }
+    catch { r = { ok: false, why: 'down' }; }
+    finally { fields.forEach(n => { n.disabled = false; }); }
+    if (!r.ok) {
+      const field = r.why === 'fp' || r.why === 'key' ? fp : url;
+      if (['fp','key','url'].includes(r.why)) field.setAttribute('aria-invalid', 'true');
+      say(res, whyText(r, {host: relayUrl(url.value)}), 'ko'); field.focus({ preventScroll: true });
+    } else {
+      back.hidden = !push.own;
+      url.value = push.own?.url || ''; fp.value = push.own ? showFp(push.own.fp) : '';
+      describe();
+      const result = r.same ? T`Clave verificada. Se mantienen tus avisos.`
+        : T`Ahora usas ${push.host}. Para enviarle transacciones, activa de nuevo los avisos con la app cerrada.`;
+      say(res, result + (r.unconfirmed ? ' ' + T`El relé no confirmó el borrado. La caducidad habitual es de 72 h.` : ''), r.unconfirmed ? 'ko' : 'ok');
+      res.tabIndex = -1; res.focus({ preventScroll: true });
+    }
     res.scrollIntoView?.({ block: 'nearest' });
+  }
+  use.onclick = () => apply(false);
+  back.onclick = () => apply(true);
+  for (const input of [url, fp]) input.onkeydown = ev => {
+    if (ev.key !== 'Enter' || ev.isComposing) return;
+    ev.preventDefault();
+    if (input === url) fp.focus(); else use.click();
   };
-  back.onclick = async () => {
-    back.disabled = true;
-    await push.setOwn('');
-    back.disabled = false; back.hidden = true; url.value = ''; fp.value = '';
-    say(res, T`✓ De vuelta al servidor oficial (${push.host}). Lo que tuvieras en el tuyo se ha borrado.`, 'ok');
-    res.scrollIntoView?.({ block: 'nearest' });
-  };
-  const d = el('details', 'pf-own', null, el('summary', '', T`Tu propio servidor de avisos`),
-    el('p', 'pf-n', T`Opcional, para quien monta su propio relé (relay/ de este proyecto). Verá lo mismo que el oficial: los txids que actives y la suscripción push de este navegador. La huella de su clave la imprime «node server.mjs keys» en tu servidor; sin ella no se usa. Cambiarlo borra lo que tuvieras en el anterior.`),
+  const d = el('details', 'pf-own', null, el('summary', '', T`Tu propio servidor de avisos`), hint,
+    el('p', 'pf-n', T`Tu relé recibirá los txids que actives y la suscripción de este navegador. Al cambiar de relé, se cancelan los avisos anteriores y se solicita su borrado.`),
+    el('p', 'pf-n', T`Obtén la huella en tu servidor con`, el('code','',' node server.mjs keys')),
     field(T`Dirección (https)`, url), field(T`Huella de la clave`, fp), el('div', 'fw-acts', null, use, back), res);
   d.open = !!own;
   return d;

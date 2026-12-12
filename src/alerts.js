@@ -54,17 +54,32 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
   }
 
   async function apply() {
+    if (ui.busy) return;
     const a = parse(ui.lo.value), b = parse(ui.hi.value);
-    const badA = a !== null && !(a >= MIN && a <= MAX), badB = b !== null && !(b >= MIN && b <= MAX), cross = !badA && !badB && a != null && b != null && a >= b;
+    const badA = a !== null && !(a >= MIN && a <= MAX), badB = b !== null && !(b >= MIN && b <= MAX), cross = !badA && !badB && a != null && b != null && clean(a) >= clean(b);
     ui.lo.setAttribute('aria-invalid', String(badA || cross)); ui.hi.setAttribute('aria-invalid', String(badB || cross));
     ui.err.textContent = badA || badB ? T`Entre 0,1 y 2.000 sat/vB.` : cross ? T`«Baja a» tiene que ser menor que «sube a».` : '';
     ui.err.hidden = !ui.err.textContent;
     if (badA || badB || cross) { (badA || cross ? ui.lo : ui.hi).focus(); return; }
-    lo = clean(a); hi = clean(b); save(); seen = false; feed();
+    if (a == null && b == null && lo == null && hi == null) {
+      ui.lo.setAttribute('aria-invalid','true');
+      ui.err.hidden = false; ui.err.textContent = T`Indica una tarifa mínima o máxima.`;
+      ui.lo.focus(); return;
+    }
+    lo = clean(a); hi = clean(b); save(); seen = false; failed = false; feed();
+    const form = ui;
+    form.lo.value = lo == null ? '' : numStr(lo); form.hi.value = hi == null ? '' : numStr(hi);
+    form.busy = form.go.disabled = form.off.disabled = true;
+    form.lo.readOnly = form.hi.readOnly = true;
+    form.root.setAttribute('aria-busy', 'true');
     // el permiso se pide aquí, con tu clic, y solo si hay algo de lo que avisar
     // (la primera vez que se concede sale una de prueba; si el navegador no lo da, se dice cómo arreglarlo)
     const on = lo != null || hi != null, p = on && can ? await askPermission(store) : 'granted';
-    onChange?.(); render();
+    form.busy = form.go.disabled = form.off.disabled = false;
+    form.lo.readOnly = form.hi.readOnly = false; form.root.setAttribute('aria-busy','false');
+    onChange?.();
+    if (form !== ui) return;
+    render();
     if (open) { if (p === 'granted') note(on ? T`Aviso guardado: solo con la app abierta.` : T`Aviso de comisión quitado.`); else note(permHelp(p), 9000); }
   }
 
@@ -74,6 +89,11 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
     const loI = inp('al-lo', T`Avisar si la fee baja a esta cifra o menos, en sat/vB`), hiI = inp('al-hi', T`Avisar si la fee sube a esta cifra o más, en sat/vB`);
     const row = (i, a, b) => { const l = el('label', '', a); l.htmlFor = i.id; return el('div', 'adv-s al-row', null, l, el('span', 'adv-in', null, i, el('u', '', b))); };
     const now = el('p', 'al-now'), err = el('p', 'al-err'), st = el('p', 'al-st'), go = el('button', 'adv-again al-go', T`Activar`), off = el('button', 'al-off', T`Quitar`);
+    err.id = 'al-error';
+    for (const input of [loI,hiI]) {
+      input.setAttribute('aria-describedby',err.id);
+      input.oninput = () => { err.hidden = true; err.textContent = ''; for (const f of [loI,hiI]) f.removeAttribute('aria-invalid'); };
+    }
     err.setAttribute('role', 'alert'); err.hidden = true; st.setAttribute('aria-live', 'polite');
     go.type = 'button'; off.type = 'button';
     go.onclick = apply;

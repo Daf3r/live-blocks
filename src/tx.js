@@ -75,19 +75,24 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
 
   // ---------- abrir / cerrar ----------
   // push: añade una entrada al historial del navegador (atrás vuelve a la tx anterior o cierra)
-  function open(txid, { push = true } = {}) {
+  function open(txid, { push = true, full = false, privacy = false } = {}) {
     txid = String(txid || '').toLowerCase();
     if (!(demo ? scene.find(txid, false) : TXID.test(txid))) return false;
-    if (cur?.txid === txid) { root.focus({ preventScroll: true }); return true; }
+    if (cur?.txid === txid) {
+      if (full || privacy) setPreview(false);
+      root.focus({ preventScroll: true });
+      if (privacy && !scene.discrete && !demo) { cur.jump = true; jumpToPrivacy(cur); }
+      return true;
+    }
     const was = !!cur;
     if (!was) opener = document.activeElement;
     onOpen?.(); onRate?.(null);
     stopPoll();
     const reviewState = watch?.info?.(txid)?.review ? 'review' : null;
-    cur = { txid, seq: ++seq, run: 0, reviewState, phase: reviewState || 'loading', tx: null, cpfp: null, spends: null, boom: false };
+    cur = { txid, jump:privacy && !scene.discrete && !demo, seq: ++seq, run: 0, reviewState, phase: reviewState || 'loading', tx: null, cpfp: null, spends: null, boom: false };
     if (push && !scene.discrete) url(txid, 'pushState');
     $('txv-locate').hidden = !scene.blockIds.has(txid) || (!scene.discrete && watch?.has(txid));
-    setPreview(!!scene.find(txid,false) && (sheet.matches || shortScreen.matches));
+    setPreview(!full && !privacy && !!scene.find(txid,false) && (sheet.matches || shortScreen.matches));
     cur.from = mark(true);                          // su cuadrado en la escena, si está a la vista
     $('txv-lens').hidden = !scene.assembly || !cur.from;
     side(true);
@@ -311,8 +316,11 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   function head(v) {
     const c = cur, pre = !v && !c.tx && !demo && (c.phase === 'loading' || c.phase === 'error') ? sceneTx(c) : null;
     const st = v?.status || c.tx?.status || (demo && c.phase === 'ok' ? demoTx(c)?.status : null) || pre?.status || {};
-    if (idEl.dataset.id !== c.txid) { idEl.dataset.id = c.txid; idEl.setAttribute('aria-expanded', 'false'); idEl.textContent = short(c.txid, 12, 12); }
-    idEl.setAttribute('aria-label', T`txid ${c.txid}. Pulsa para verlo entero`);
+    if (scene.discrete) {
+      delete idEl.dataset.id; idEl.textContent = ''; idEl.removeAttribute('aria-label');
+      ext.removeAttribute('href');
+    } else if (idEl.dataset.id !== c.txid) { idEl.dataset.id = c.txid; idEl.setAttribute('aria-expanded', 'false'); idEl.textContent = short(c.txid, 12, 12); }
+    if (!scene.discrete) idEl.setAttribute('aria-label', T`txid ${c.txid}. Pulsa para verlo entero`);
     const [cls, txt] = pre ? (st.confirmed ? ['ok', T`✓ CONFIRMADA`] : ['pend', T`SIN CONFIRMAR`])
       : c.phase === 'review' ? ['wait', T`Volviendo a comprobar`]
       : c.phase === 'loading' ? ['wait', T`BUSCANDO…`]
@@ -321,9 +329,9 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     badge.className = 'txv-badge ' + cls + (c.boom ? ' stamp' : '');
     badge.textContent = txt;
     if (cls === 'bad') setPreview(false);
-    ext.hidden = shareBtn.hidden = demo;            // en la demo no hay enlace que valga fuera de aquí
+    ext.hidden = shareBtn.hidden = demo || scene.discrete;            // en la demo no hay enlace que valga fuera de aquí
     imgBtn.hidden = !onImage || c.phase !== 'ok';
-    if (!demo) ext.href = `${src.explorer}/tx/${c.txid}`;      // servidor ya validado (http/https) + txid hexadecimal
+    if (!demo && !scene.discrete) ext.href = `${src.explorer}/tx/${c.txid}`;      // servidor ya validado (http/https) + txid hexadecimal
     live.hidden = !(c.phase === 'ok' && !demo && !st.confirmed);
     // Seguir: para las que aún esperan (o para dejar de seguir una que ya sigues)
     const on = !!watch?.has(c.txid);
@@ -370,9 +378,26 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (c.pc) c.pc.update({ show: !!watch?.has(c.txid) && !v.status.confirmed });
     const had = c.pc?.root.contains(document.activeElement) ? document.activeElement : null;    // al repintar no se pierde el foco
     const pw = c.pubAsk && !watch?.has(c.txid) && !v.status.confirmed ? pubCard(c) : null;      // «estás usando un servidor público», antes de seguirla
+    const active = document.activeElement;
+    const focusKey = active?.closest?.('.pv-c') ? active.dataset?.pvKey : null;
+    const panelFocus = active?.classList?.contains('pv-c');
     body.replaceChildren(...[hero(v, c.pv), life(c, v, anim), pw, c.pc?.root, ...rest].filter(Boolean));
     body.scrollTop = keep;
     if (had && had !== document.activeElement) had.focus({ preventScroll: true });
+    if (focusKey || panelFocus) {
+      const dest = [...body.querySelectorAll('[data-pv-key]')].find(b => b.dataset.pvKey === focusKey) || body.querySelector('.pv-c');
+      dest?.focus({ preventScroll: true });
+    }
+    jumpToPrivacy(c);
+  }
+
+  function jumpToPrivacy(c) {
+    if (!c.jump || c.phase !== 'ok' || !c.tx) return;
+    c.jump = false;
+    const chip = body.querySelector('.pv-chip');
+    if (chip) { chip.click(); return; }
+    const note = h('p', { class:'pv-note', role:'status', tabindex:-1, text:T`No hay suficientes datos para evaluar la privacidad de esta tx.` });
+    body.prepend(note); body.scrollTop = 0; note.focus({ preventScroll:true });
   }
 
   // Mientras llega: si la tx está en la escena ya se sabe su color y su tamaño (su cuadrado).
@@ -460,6 +485,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const b = h('button', { type: 'button', class: 'pv-chip pv-' + r.grade, title: T`Ver el análisis de privacidad` },
       h('i', { class: 'pv-i', 'aria-hidden': 'true' }), r.coinjoin ? null : h('span', { class: 'pv-k', text: T`Privacidad` }), h('b', { text: r.label }), h('span', { class: 'pv-go', 'aria-hidden': 'true', text: '›' }));
     b.addEventListener('click', () => {
+      if (root.classList.contains('preview')) setPreview(false);
       const t = body.querySelector('.pv-c');
       if (!t) return;
       body.scrollTo({ top: t.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 8, behavior: reduce.matches ? 'auto' : 'smooth' });
@@ -781,10 +807,24 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
         f.clues?.length ? h('span', {}, h('b', { text: T`Pistas: ` }), f.clues.map(clueText).join(', ') + (f.against?.length ? T` (en contra: ${f.against.map(clueText).join(', ')})` : '') + '.') : null,
         f.fp && h('span', {}, h('b', { text: T`Cuándo falla: ` }), f.fp),
         f.src && h('span', {}, h('b', { text: T`Fuente: ` }), f.src + '.'));
+      if (ev) {
+        const summary = ev.querySelector('summary');
+        summary.dataset.pvKey = 'evidence-' + f.id;
+        ev.open = !!c.evidence?.has(f.id);
+        ev.ontoggle = () => {
+          if (!ev.isConnected) return;
+          c.evidence ||= new Set();
+          if (!ev.open) { c.evidence.delete(f.id); return; }
+          if (c.evidence.has(f.id)) return;   // al repintar no se cambia la posición de lectura
+          c.evidence.add(f.id);
+          ev.scrollIntoView({ block:'nearest', behavior:reduce.matches ? 'auto' : 'smooth' });
+        };
+      }
       const why = h('div', { class: 'pv-why', id: 'pv-why-' + k, hidden: !open }, h('p', {}, h('b', { text: T`Qué significa: ` }), f.why),
         f.tip && h('p', {}, h('b', { text: T`Qué puedes hacer: ` }), f.tip), ev);
       const b = h('button', { type: 'button', class: 'pv-f', 'aria-expanded': String(open), 'aria-controls': why.id, title: refs ? T`Por qué, y señalarlo en el diagrama` : T`Por qué` },
-        f.text, refs && h('span', { class: 'sr', text: T` Señala en el diagrama: ${where(f)}.` }));
+        f.text, h('small', { class: 'pv-proof', text: [f.conf && confText(f.conf), refs && where(f)].filter(Boolean).join(' · ') }));
+      b.dataset.pvKey = 'finding-' + f.id;
       btns.set(f, { b, why });
       if (refs) {
         b.addEventListener('mouseenter', () => mark(f));
@@ -821,10 +861,13 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       if (more.open) fill(); else pvMore?.paint(io, null);
     });
     if (more.open) fill();
-    return h('section', { class: 'pv-c pv-' + r.grade },
-      h('h3', { class: 'ct' }, T`Privacidad`),
+    how.querySelector('summary').dataset.pvKey = 'how';
+    more.querySelector('summary').dataset.pvKey = 'more';
+    return h('section', { class: 'pv-c pv-' + r.grade, tabindex:-1, 'aria-labelledby':'pv-label' },
+      h('h3', { class: 'ct', id:'pv-label' }, T`Privacidad`, h('span', { class:'pv-count', text:T`Hallazgos · ${r.findings.length}` })),
       h('p', { class: 'pv-g' }, h('i', { class: 'pv-i', 'aria-hidden': 'true' }), h('b', { text: r.label }),
         h('span', { text: r.findings.length ? T`lo que deja ver esta tx` : T`nada llamativo en esta tx` })),
+      h('p', { class: 'pv-note', text: c.beyond?.uses ? T`Indicios estadísticos, no pruebas.` : T`Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.` }),
       r.type && h('p', { class: 'pv-type' }, h('span', { text: T`Parece: ` }), h('b', { text: r.type.label }), h('span', { text: ` · ${confText(r.type.conf)}` })),
       // por qué esa nota (lo que más resta), lo que juega a favor y si los datos son dudosos
       r.weighs.length && r.fixed == null ? h('p', { class: 'pv-sum' }, h('b', { text: T`Por qué «${r.label}»: ` }), weighText(r)) : null,
@@ -834,7 +877,6 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       wi && h('p', { class: 'pv-wi1' }, h('b', { text: T`Qué cambiaría: ` }), `${wi.text} (${wi.from} → ${wi.to}).`),
       r.tips.length ? how : null,
       more,
-      h('p', { class: 'pv-note', text: c.beyond?.uses ? T`Indicios estadísticos, no pruebas.` : T`Indicios estadísticos, no pruebas. Solo mira esta tx, no el resto de tu historial.` }),
       beyond(c));
   }
 
@@ -844,7 +886,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // enseña al servidor qué direcciones le interesan, y eso se dice antes, con el nombre del servidor.
   function beyond(c) {
     const st = c.beyond || (c.beyond = { phase: 'idle', uses: null });
-    const targets = st.targets || beyondTargets(c.tx, analyze(c.tx, { spends: c.spends }));
+    const targets = st.targets || beyondTargets(c.tx, c.pv);
     const sv = server?.();
     if (!sv || !src.fetchAddrUses || (!targets.length && st.phase === 'idle')) return null;
     const n = targets.length, dirs = n === 1 ? T`una dirección` : T`${n} direcciones`;

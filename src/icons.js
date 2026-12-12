@@ -1,6 +1,15 @@
 // Iconos propios (trazo fino, 24×24), creados con el DOM: nada de innerHTML ni de archivos aparte.
 const NS = 'http://www.w3.org/2000/svg';
 const ICONS = {
+  wallet: ['M20 8H5a2 2 0 0 1 0-4h12v4M3 6v12a2 2 0 0 0 2 2h15V8M20 12h-4a2 2 0 1 0 0 4h4'],
+  history: ['M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2'],
+  settings: ['M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0'],
+  bell: ['M4 17h16l-2-3V9a6 6 0 0 0-12 0v5z', 'M10 20a2.5 2.5 0 0 0 4 0'],
+  shield: ['M12 2.5 20 6v5q0 7-8 11-8-4-8-11V6z', 'm8.5 11.5 2.5 2.4 4.5-5'],
+  play: ['M7 4.5 19 12 7 19.5z'],
+  search: ['M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6'],
+  grid: ['M3 3h8v8H3zM15 3h6v8h-6zM3 15h8v6H3zM15 15h6v6h-6z'],
+  relay: ['M12 10a2 2 0 1 0 .01 0M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14'],
   // modo pantalla: un monitor con la escena dentro
   screen: ['M3.5 5h17v11.5h-17z', 'M9 20h6', 'M12 16.5V20', 'M7 9.5h3v3.5H7z', 'M13 8.5h4V13h-4z'],
   // informe: la ficha de un bloque

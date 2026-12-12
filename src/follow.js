@@ -166,7 +166,6 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     c.pu = el('div', 'fw-pu'); c.pu.hidden = true;
     if (push?.supported) {
       c.pb = btn('fw-pb'); c.pb.append(el('span', 'fw-sw'), el('span', '', T`Con la app cerrada`));
-      c.pb.title = T`Avisa al confirmarse también con la app cerrada. Pasa por el servidor de avisos: ${push.host}`;
       c.pb.setAttribute('aria-pressed', 'false');
       c.pb.onclick = () => pushToggle(id, c);
       c.pst = el('p', 'fw-pst'); c.pst.setAttribute('role', 'status'); c.pst.setAttribute('aria-live', 'polite');
@@ -180,7 +179,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     return c;
   }
   async function pushToggle(id, c) {
-    if (push.busy(id)) return;
+    if (push.switching || push.busy(id)) return;
     if (push.has(id)) { await push.off(id); return; }
     if (!push.active && !push.consented && !push.auto) { consent(id, c); return; }               // primera vez en este dispositivo: antes, qué sale
     await push.on(id);
@@ -189,6 +188,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
   // (lo mismo que dice la tarjeta de la tx). Nada se envía hasta pulsar «Activar el aviso».
   function consent(id, c) {
     if (c.pc) { c.pc.querySelector('button')?.focus(); return; }
+    const destination = push.destination;
     const ok = btn('fw-a fw-go', T`Activar el aviso`), no = btn('fw-a', T`Cancelar`);
     c.pc = el('div', 'fw-pc', null, ...consentBits(push), el('div', 'fw-acts', null, ok, no));
     c.pc.setAttribute('role', 'group'); c.pc.setAttribute('aria-label', T`Qué sale al activar el aviso con la app cerrada`);
@@ -196,7 +196,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     const close = () => { c.pc?.remove(); c.pc = null; c.pb.setAttribute('aria-expanded', 'false'); };
     no.onclick = () => { close(); c.pb.focus(); };
     // con este clic: el permiso (sin esperar nada antes), la suscripción y el envío
-    ok.onclick = () => { close(); c.pb.focus(); push.on(id); };
+    ok.onclick = () => { close(); c.pb.focus(); if (!push.switching && push.destination === destination) push.on(id); else update(); };
     c.pu.append(c.pc); ok.focus();
   }
   const set = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -236,6 +236,9 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     if (c.pb) {
       const show = !d.c && !d.gone && !d.review, on = push.has(d.id), busy = push.busy(d.id), last = push.last(d.id);
       c.pu.hidden = !show && !last;
+      c.pu.inert = push.switching;
+      c.pb.title = T`Avisa al confirmarse también con la app cerrada. Pasa por el servidor de avisos: ${push.host}`;
+      const destination = push.destination;
       c.pb.hidden = !show;
       c.pb.setAttribute('aria-pressed', String(on));
       c.pb.classList.toggle('busy', !!busy);
@@ -244,7 +247,10 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
       set(c.pst, t); c.pst.hidden = !t; c.pst.dataset.k = last || (on && push.blocked) ? 'ko' : on && !busy ? 'ok' : '';
       c.pt.hidden = !show || !on || !!busy;
       if (c.pt.hidden && !c.ptn.hidden) { c.pr.stop(); set(c.ptn, ''); c.ptn.hidden = true; }
-      if (!show && c.pc) { c.pc.remove(); c.pc = null; }
+      if (c.pc && (!show || on || push.switching || c.destination !== destination)) {
+        c.pc.remove(); c.pc = null; c.pb.setAttribute('aria-expanded', 'false');
+      }
+      c.destination = destination;
     }
     if (d.c && watch.fresh(d.id)) { c.root.classList.remove('just'); void c.root.offsetWidth; c.root.classList.add('just'); c.scroll = true; }
     if (document.activeElement !== c.note) { if (c.note.value !== (d.n || '')) c.note.value = d.n || ''; c.note.hidden = !d.n; c.pen.setAttribute('aria-expanded', String(!!d.n)); }

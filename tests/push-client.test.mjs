@@ -437,3 +437,36 @@ test('«consented»: tras activar un aviso, la 🔔 activa a la primera; se olvi
   assert.equal(push.consented, false); assert.equal(store.get('lb.pok'), null);
   assert.equal(P.createPush({ store: memStore({ 'lb.pok': '1' }), demo: true }).consented, false, 'en la demo, nunca');
 });
+
+test('el consentimiento pertenece al relé elegido, incluso sin txs pendientes', async t => {
+  const { push, store } = await setup(t);
+  store.set('lb.pok', '1'); push.setAuto(true);
+  assert.equal(push.active, false);
+  assert.equal(push.consented && push.auto, true);
+  await push.setOwn('');
+  assert.equal(push.auto, false);
+  assert.equal(push.consented, false);
+  assert.equal(seen.length, 0);
+});
+
+test('comprobar el mismo relé conserva los avisos y no permite altas simultáneas', async t => {
+  const env = await setup(t), { push } = env;
+  await push.on(env.tx()); push.setAuto(true);
+  const dest = push.destination;
+  const check = push.setOwn(FAKE, fingerprint(env.sealKey.pub));
+  assert.equal(push.switching, true);
+  assert.equal((await push.me()).why,'busy');
+  assert.equal((await push.ping()).ok,false);
+  assert.equal((await push.on(env.tx())).why, 'busy');
+  assert.equal((await push.setOwn('')).why, 'busy');
+  assert.deepEqual(await check, { ok: true, same: true });
+  assert.equal(push.switching, false);
+  assert.equal(push.destination, dest);
+  assert.ok(push.auto && push.consented && push.count === 1);
+  down = true;
+  assert.deepEqual(await push.setOwn(''), { ok: true, unconfirmed: true });
+  assert.notEqual(push.destination, dest);
+  assert.equal(push.own, null);
+  assert.equal(push.active || push.auto || push.consented, false);
+  assert.equal(env.relay.stats().subs, 1);
+});

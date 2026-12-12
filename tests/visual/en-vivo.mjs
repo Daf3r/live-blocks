@@ -82,6 +82,20 @@ async function layoutAndControls() {
       await p.click('#view-live');
       await p.waitForSelector('#assembly-canvas');
       assert.equal(new URL(p.url()).searchParams.has('view'),false);
+      // Cuando cambia de modo, el selector completo o el botón activo se ocultan.
+      // El foco debe terminar en un control que permita volver con el teclado.
+      await p.press('#view-live','End');
+      await p.waitForSelector('#view-explorer:focus');
+      await p.keyboard.press('Enter');
+      await p.waitForSelector('#view-live:focus[aria-pressed=false]');
+      await p.keyboard.press('Enter');
+      await p.waitForSelector('#view-live:focus[aria-pressed=true]');
+      await p.keyboard.press('ArrowRight');
+      await p.waitForSelector('#view-immersive:focus');
+      await p.keyboard.press('Enter');
+      await p.waitForSelector('#kexit:focus');
+      await p.keyboard.press('Escape');
+      await p.waitForSelector('#view-immersive:focus');
       await p.locator('#history button:visible').first().click();
       await p.waitForSelector('#scene:visible');
       assert.ok(new URL(p.url()).searchParams.has('block'));
