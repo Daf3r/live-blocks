@@ -1,3 +1,5 @@
+import { T } from './i18n.js';
+
 // Comparten criterio el Explorador, la escena inmersiva y el icono de la pestaña.
 // El tamaño es espacio en espera. No estima minutos ni fechas de confirmación.
 export const depths=[0,4,12,40], cuts=[0,8,20,50];
@@ -10,7 +12,12 @@ export function congestion(vsize,minimum,fastest) {
   const q=vsize/1e6;
   const cut=valid(minimum)?minimum:valid(fastest) && fastest>0?fastest:null;
   const depth=rank(q,depths), price=rank(cut,cuts);
-  return {q,cut,depth,price,lvl:Math.max(depth,price),fallback:!valid(minimum) && cut!=null};
+  // El respaldo sirve para el ritmo. Solo el corte proyectado mide la competencia.
+  const competition=valid(minimum)?price:null;
+  return {q,cut,depth,price,competition,lvl:Math.max(depth,price),fallback:competition==null && cut!=null};
+}
+export function cutoffLabel({competition}) {
+  return competition==null?T`Sin corte`:[T`Corte bajo`,T`Corte medio`,T`Corte alto`,T`Corte muy alto`][competition];
 }
 
 // Dos segundos de tolerancia al tic de la interfaz y al redondeo del reloj.

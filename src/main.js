@@ -10,7 +10,7 @@ import { installWay, standalone, ios } from './platform.js';
 import { syncSwLang, forgetSwLang, setPublicView, anyPublicView } from './swlang.js';
 import { createStore, wipeBrowser } from './store.js';
 import { DEFAULT_API, PUBLIC_API, hostOf, serverInfo } from './servers.js';
-import { congestion } from './pressure.js';
+import { congestion, cutoffLabel } from './pressure.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
 import { VERSION, VER, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, fmtDate, fmtHM } from './format.js';
 import { T, N, tr, getLang, setLang, autoLang, onLang } from './i18n.js';
@@ -912,7 +912,7 @@ const pipOptions = {
     h: chain[0]?.height, height: chain[0] ? '#' + nf.format(chain[0].height) : '#—',
     ago: chain[0]?.timestamp ? clock(chain[0].timestamp) : '',
     fee: lastFees?.fastestFee > 0 ? fmtRate(lastFees.fastestFee) : '—', chip: lastFees?.fastestFee > 0 ? feeCss(lastFees.fastestFee) : '',
-    press: connState === 'error' ? T`SIN CONEXIÓN` : pressLvl ? PRESS[pressLvl][0] : '', lvl: connState === 'error' ? 0 : pressLvl,
+    press: connState === 'error' ? T`SIN CONEXIÓN` : pressLvl ? $('press').lastElementChild.textContent : '', lvl: connState === 'error' ? 0 : pressLvl,
   }),
   onChange: () => tools.refresh(),
 };
@@ -1994,10 +1994,6 @@ const setKids = (node, kids) => {
 };
 const num = n => el('span', 'num', nf.format(n));
 
-// Presión del mempool con datos reales: bloques de cola (vsize ÷ 1 MvB) y lo que cuesta entrar
-// en el próximo bloque. 0 = en calma (no se muestra nada).
-const PRESS_ES = [null, [N`CON COLA`, N`Paciencia.`], [N`SATURADA`, N`Stack sats, paga fee.`], [N`EN LLAMAS`, N`Fee market en llamas.`]];
-const PRESS = new Proxy(PRESS_ES, { get: (o, k) => (o[k] ? o[k].map(tr) : o[k]) });   // en el idioma de ahora
 // Los bloques en cola: UN número para toda la página (el rótulo del mempool, la ficha de congestión, el
 // termómetro y la tira): todo lo que espera, en bloques de 1 MvB.
 function queueBlocks() { return mem ? Math.round(mem.vsize / 1e6) : 0; }
@@ -2018,7 +2014,7 @@ function syncPressure(p=pressure()) {
       syncPressure();
     }).catch(loadFail);
   }
-  renderPressure?.(visible?p:null,currentSignal(flowAt)?inflow:null,kLock,!reduce.matches && !scene.eco && !paused && scene.quality>0);
+  renderPressure?.(visible?p:null,currentSignal(flowAt)?inflow:null,kLock,!reduce.matches && !scene.eco && !paused && scene.quality>0,hist,histAt);
 }
 let pressLvl = 0, pressSeen = false;
 function poolLabel() {
@@ -2029,23 +2025,24 @@ function poolLabel() {
   const bits = [];
   if (nq >= 2) {
     bits.push(num(nq), T` bloques en cola`);
-    const dom = scene.projMode && hist && performance.now() - histAt < 90000 ? queueDom(st.bandVsize) : null;   // solo con el dato que ya hay: aquí no se pide nada
+    const dom = P && scene.projMode && hist && performance.now() - histAt < 90000 ? queueDom(st.bandVsize) : null;   // solo con el dato que ya hay: aquí no se pide nada
     if (dom) bits.push(el('i', 'sep', '·'), T`casi todo paga ${dom.a == null ? '< ' + cutLab(dom.b) : cutLab(dom.a) + '–' + cutLab(dom.b)}`);
   } else if (scene.projMode) bits.push(num(st.band), T` txs → próximo bloque`);
   else if (st.total) bits.push(num(st.total), T` txs vistas`);
   setKids($('pool-sub'), bits);
-  const press = $('press'), lvl = P?.lvl || 0;
+  const press = $('press'), lvl = P?.lvl || 0, label = P && cutoffLabel(P);
   press.hidden = !lvl;
   if (lvl) {
     press.className = 'press l' + lvl + (lvl > pressLvl && !reduce.matches ? ' up' : '');
-    press.lastElementChild.textContent = PRESS[lvl][0];
-    press.title = T`${nf.format(nq)} bloques de cola (${fmtVsize(mem.vsize)}, ${nf.format(mem.count)} txs) · próximo bloque desde ${fmtRate(P.cut)} sat/vB. ${PRESS[lvl][1]}`;
-    if (P.fallback || P.cut==null) press.title = fmtVsize(mem.vsize)+' · '+nf.format(mem.count)+' txs'+(P.fallback?' · '+T`Tarifa rápida`+' '+fmtRate(P.cut)+' sat/vB':'');
-    press.setAttribute('aria-label', T`Mempool ${PRESS[lvl][0].toLowerCase()}: ${press.title}`);
+    press.lastElementChild.textContent = label;
+    press.lastElementChild.dataset.level=P.competition??'';
+    press.title = fmtVsize(mem.vsize)+' · '+nf.format(mem.count)+' txs';
+    if (P.cut!=null) press.title += ' · '+(P.fallback?T`Tarifa rápida`:T`Corte estimado`)+' '+fmtRate(P.cut)+' sat/vB';
+    press.setAttribute('aria-label', T`Mempool ${label.toLowerCase()}: ${press.title}`);
   }
   // favicon vivo: el icono de la pestaña se calienta con el mempool (cuatro SVG estáticos del propio sitio)
   if (lvl !== pressLvl) $('icon').href = lvl ? `favicon-${lvl}.svg` : 'favicon.svg';
-  if (P && pressSeen && lvl !== pressLvl) ticker(T`mempool ` + (lvl ? PRESS[lvl][0].toLowerCase() : T`en calma`));
+  if (P && pressSeen && lvl !== pressLvl) ticker(T`mempool ` + fmtVsize(mem.vsize)+' · '+label.toLowerCase());
   pressSeen=!!P;
   pressLvl = lvl;
   const th = $('thermo');
@@ -2053,7 +2050,7 @@ function poolLabel() {
   if (P) {
     th.className = 'thermo l' + lvl;
     th.style.setProperty('--f', Math.max(3, Math.min(100, Math.log1p(P.q) / Math.log(61) * 100)).toFixed(1) + '%');
-    th.title = T`Congestión: ${nf.format(nq)} ${nq === 1 ? T`bloque` : T`bloques`} de cola · ${lvl ? PRESS[lvl][0].toLowerCase() : T`en calma`}`;
+    th.title = T`Congestión: ${nf.format(nq)} ${nq === 1 ? T`bloque` : T`bloques`} de cola · ${label.toLowerCase()}`;
     th.setAttribute('aria-label', th.title);
   }
   feedRate();
@@ -2088,7 +2085,7 @@ function poolLabel() {
       const metric = (label, value) => el('div', '', null, el('span', '', label), el('b', '', value));
       const rows = [metric(T`Mempool`, fmtVsize(mem.vsize)), metric(T`Transacciones`, nf.format(mem.count))];
       if (proj[0]?.nTx) rows.push(metric(T`Próximo bloque`, nf.format(proj[0].nTx) + T` txs`));
-      if (proj[0]?.feeRange?.[0] != null) rows.push(metric(T`Corte`, fmtRate(proj[0].feeRange[0]) + ' sat/vB'));
+      if (P?.competition != null) rows.push(metric(T`Corte`, fmtRate(P.cut) + ' sat/vB'));
       setKids(info, rows);
     }
     const arrow = scene.vertical ? '↑' : '←';

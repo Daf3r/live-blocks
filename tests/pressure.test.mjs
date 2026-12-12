@@ -26,3 +26,34 @@ test('Solo compara minutos del mismo tipo sin huecos y se reinicia al desconecta
   assert.equal(sample(null,72000),null);
   assert.equal(sample(congestion(2e6,2),60000),null);
 });
+
+test('Una cola larga y un corte bajo elevan el ritmo sin indicar competencia alta',()=>{
+  const cheap=congestion(31.9e6,.14,70);
+  assert.equal(cheap.lvl,2);
+  assert.equal(cheap.competition,0);
+  assert.equal(congestion(52e6,0).competition,0);
+  for (const [fee,competition] of [[7.99,0],[8,1],[19.99,1],[20,2],[49.99,2],[50,3]]) {
+    for(const q of [.5,31.9,52]) assert.equal(congestion(q*1e6,fee).competition,competition);
+  }
+});
+
+test('Sin proyección, ni la tarifa rápida ni la cola miden la competencia',()=>{
+  for (const missing of [undefined,null,-1,Infinity,NaN,'1']) {
+    assert.equal(congestion(51e6,missing).competition,null);
+    assert.equal(congestion(1e6,missing,67).competition,null);
+    assert.equal(congestion(1e6,missing,67).lvl,3);
+  }
+});
+
+test('El porcentaje de tarifa baja pesa vB, exige datos recientes y un volumen coherente',async()=>{
+  const {lowShare}=await import('../src/pressure-view.js');
+  const hist=[[35,1e6],[8,1e6],[.14,30e6]];
+  assert.equal(lowShare(hist,31.9,89999),94);
+  assert.equal(lowShare([[8,1e6]],1,0),0);
+  assert.equal(lowShare([[0,1e6]],1,0),100);
+  for(const age of [90000,Infinity,-1,NaN,undefined,null,'10']) assert.equal(lowShare(hist,32,age),null);
+  for(const q of [1,0,55,Infinity,NaN]) assert.equal(lowShare(hist,q,4000),null);
+  for(const bad of [undefined,[],[[2,Infinity]],[[NaN,1e6]],[[1,-2e6],[8,3e6]]]) {
+    assert.equal(lowShare(bad,1,0),null);
+  }
+});

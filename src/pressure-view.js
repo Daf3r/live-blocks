@@ -1,23 +1,34 @@
 import { T } from './i18n.js';
-import { nf, fix, fmtRate } from './format.js';
-import { depths, cuts, changes } from './pressure.js';
+import { nf, fix, fmtRate, fmtVsize } from './format.js';
+import { depths, cuts, changes, cutoffLabel } from './pressure.js';
 
-const names=()=>[T`En calma`,T`Con cola`,T`Saturada`,T`En llamas`];
-const labels=()=>[
-  T`La cola y la tarifa están por debajo del primer umbral.`,
-  T`Se acumulan transacciones o sube la tarifa para entrar.`,
-  T`La espera puede crecer para las transacciones con menor tarifa.`,
-  T`Hay mucha competencia por espacio o una cola muy grande.`,
-];
+const rhythms=()=>[T`En calma`,T`Medio`,T`Alto`,T`Máximo`];
+const queues=()=>[T`Cola corta`,T`Cola media`,T`Cola larga`,T`Cola muy larga`];
+const demand=()=>[T`Poca competencia`,T`Competencia moderada`,T`Competencia alta`,T`Competencia muy alta`];
 const rate=n=>n==null?'—':fmtRate(n)+' sat/vB';
-const volume=q=>fix(q,q<10?2:1)+' MvB';
-const delta=(n,unit)=>n==null?'—':(n>0?'+':'')+fix(n,2)+' '+unit;
+const volume=q=>q<1?fmtVsize(q*1e6):fix(q,q<10?2:1)+' MvB';
+const delta=(n,unit)=>n==null?'':(n>0?'+':'')+fix(n,2)+' '+unit+' / min';
+
+// El histograma y la cola no llegan a la vez. Descarta muestras parciales
+// o desfasadas más del 5 %. Se mide espacio, no número de transacciones.
+export function lowShare(hist,q,age) {
+  if (!hist?.length || !Number.isFinite(age) || age<0 || age>=90000 || !Number.isFinite(q) || q<=0) return null;
+  let low=0, total=0;
+  for (const [fee,vb] of hist) {
+    if (!Number.isFinite(fee) || fee<0 || !Number.isFinite(vb) || vb<=0) return null;
+    total+=vb;
+    if (fee<cuts[1]) low+=vb;
+  }
+  if (Math.abs(total/1e6-q)>q*.05) return null;
+  return Math.round(100*low/total);
+}
+
 export function meter({el,button,demo,simulate}) {
   const trend=changes(), icon=el('span','pressure-meter'), title=el('b'), size=el('span','num');
   icon.setAttribute('aria-hidden','true');
   icon.append(...depths.map(()=>el('i')));
   button.append(icon,title,size,el('i','a-chevron'));
-  let now, change, flow, panel, render, selected=null;
+  let now, change, flow, panel, render, selected=null, histogram, histAt;
   function open() {
     if (!now || panel || button.inert || document.querySelector('dialog[open]')) return;
     const heading=el('h2','',T`Presión del mempool`);
@@ -27,11 +38,30 @@ export function meter({el,button,demo,simulate}) {
     panel=el('dialog','pressure-panel');
     panel.id='pressure-panel';
     panel.setAttribute('aria-labelledby',heading.id);
-    const lead=el('strong'), cause=el('p','pressure-cause');
-    const row=(label)=>el('div','',null,el('span','',label),el('b','num'),el('small'));
-    const depth=row(T`En espera`), price=row(T`Tarifa de corte`), speed=row(T`Entrada`);
+    const lead=el('strong'), cause=el('p','pressure-cause'), share=el('span','pressure-share');
+    const summary=el('div','pressure-summary',null,lead,cause);
+    summary.id='pressure-summary';
+    panel.setAttribute('aria-describedby',summary.id);
+    const row=()=>{
+      const bar=el('div','pressure-scale',null,...depths.map(()=>el('i')));
+      bar.setAttribute('aria-hidden','true');
+      const label=el('span'), value=el('b','num'), diff=el('small','num');
+      const box=el('div','pressure-row',null,label,value,bar,diff);
+      return {box,update(name,text,level,change){
+        label.textContent=name;
+        value.textContent=text;
+        box.dataset.level=level??'';
+        diff.textContent=change;
+      }};
+    };
+    const depth=row(), price=row(), speed=el('b','num');
     const steps=el('div','pressure-steps'), detail=el('p','pressure-detail');
-    const controls=names().map((name,i)=>{
+    const guide=el('p','pressure-guide',demo?T`Demo · Elige el ritmo de la cola.`:T`Ritmo de la cola · Consulta cada nivel.`);
+    guide.id='pressure-guide';
+    steps.setAttribute('role','group');
+    steps.setAttribute('aria-labelledby',guide.id);
+    detail.setAttribute('role','status');
+    const controls=rhythms().map((name,i)=>{
       const rocks=el('span','pressure-rocks',null,...depths.slice(0,i+1).map(()=>el('i')));
       rocks.setAttribute('aria-hidden','true');
       const b=el('button','',null,rocks,el('b','',name));
@@ -44,37 +74,45 @@ export function meter({el,button,demo,simulate}) {
       return b;
     });
     steps.append(...controls);
+    steps.onkeydown=ev=>{
+      const i=controls.indexOf(ev.target);
+      if (i<0) return;
+      const next={ArrowRight:(i+1)%4,ArrowLeft:(i+3)%4,Home:0,End:3}[ev.key];
+      if (next!=null) { ev.preventDefault(); controls[next].focus(); }
+    };
+    const levels=el('div','pressure-levels',null,guide,steps,detail,
+      el('small','',T`El nivel más alto entre cola y tarifa marca el ritmo. Un bloque equivale a 1 MvB aproximadamente.`));
     panel.append(el('div','layer-head',null,heading,close),
-      el('div','pressure-summary',null,lead,cause),el('div','pressure-values',null,depth,price,speed),
-      el('p','',demo?T`Demo · Toca un nivel para simular la cola en la escena.`:T`Toca un nivel para ver qué lo activa.`),
-      steps,detail,el('small','',T`Un bloque equivale aproximadamente a 1 MvB. El nivel más alto de las dos medidas determina el ritmo de la cola.`));
+      el('div','pressure-signals',null,summary,el('div','pressure-values',null,depth.box,price.box),
+        el('div','pressure-flow',null,el('span','',T`Entrada`),speed),share),
+      levels);
     if (demo) {
       const view=el('button','pressure-show',T`Ver en la escena`);
       view.onclick=()=>panel.close();
-      panel.append(view);
+      levels.append(view);
     }
     render=()=>{
       const r=now;
       if (!r) { panel.close(); return; }
-      lead.textContent=names()[r.lvl];
       panel.dataset.level=r.lvl;
-      cause.textContent=!r.lvl?(r.cut==null?T`Solo hay datos de la cola.`:labels()[0]):
-        r.depth===r.price?T`Suben el nivel tanto la cola como la tarifa.`:
-        r.depth>r.price?T`El tamaño de la cola marca el nivel.`:T`La tarifa marca el nivel.`;
-      depth.children[1].textContent=volume(r.q);
-      price.children[0].textContent=r.fallback?T`Tarifa rápida`:T`Tarifa de corte`;
-      price.children[1].textContent=rate(r.cut);
-      speed.children[1].textContent=flow==null?'—':nf.format(Math.round(flow))+' vB/s';
-      depth.lastElementChild.textContent=change?delta(change.q,'MvB')+' / min':'';
-      price.lastElementChild.textContent=change && change.cut!=null?delta(change.cut,'sat/vB')+' / min':'';
+      lead.dataset.level=r.competition??'';
+      lead.textContent=r.competition==null?T`Sin corte reciente`:demand()[r.competition];
+      cause.textContent=r.fallback?T`La tarifa rápida es una referencia. Falta el corte para medir la competencia.`:
+        r.cut==null?T`Solo conocemos la cola. Falta el corte para medir la competencia.`:
+        T`Según la tarifa de corte estimada para el próximo bloque.`;
+      depth.update(queues()[r.depth],volume(r.q),r.depth,delta(change?.q,'MvB'));
+      price.update(r.fallback?T`Tarifa rápida`:cutoffLabel(r),rate(r.cut),r.cut==null?null:r.price,delta(change?.cut,'sat/vB'));
+      speed.textContent=flow==null?'—':nf.format(Math.round(flow))+' vB/s';
+      const pct=lowShare(histogram,r.q,performance.now()-histAt);
+      share.hidden=pct==null;
+      share.textContent=pct==null?'':T`≈ ${pct} % del volumen en espera paga menos de ${cuts[1]} sat/vB.`;
       const n=selected??r.lvl;
       controls.forEach((b,i)=>{
         b.setAttribute('aria-pressed',String(i===n));
         if (i===r.lvl) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current');
       });
-      const a=depths[n], b=cuts[n];
-      detail.textContent=n===0?T`Menos de 4 MvB y menos de 8 sat/vB.`:T`Desde ${a} MvB o ${b} sat/vB.`;
-      detail.append(' '+labels()[n]);
+      const text=n===0?T`Menos de 4 MvB y menos de 8 sat/vB.`:T`Desde ${depths[n]} MvB o ${cuts[n]} sat/vB.`;
+      if (detail.textContent!==text) detail.textContent=text;
     };
     close.onclick=()=>panel.close();
     panel.onkeydown=ev=>ev.stopPropagation();
@@ -86,19 +124,21 @@ export function meter({el,button,demo,simulate}) {
     document.body.append(panel); render(); panel.showModal();
   }
   button.onclick=open;
-  return (reading,inflow,locked,animate)=>{
-    now=reading; flow=inflow;
+  return (reading,inflow,locked,animate,hist,receivedAt)=>{
+    now=reading; flow=inflow; histogram=hist; histAt=receivedAt;
     change=trend(now,Date.now());
     button.hidden=!now;
     button.inert=locked;
     button.classList.toggle('running',animate);
     if (!now || locked) panel?.close();
     if (!now) return;
-    const name=names()[now.lvl], value=volume(now.q);
+    const name=cutoffLabel(now), value=volume(now.q);
     if (button.dataset.level!==String(now.lvl)) button.dataset.level=now.lvl;
+    title.dataset.level=now.competition??'';
     if (title.textContent!==name) title.textContent=name;
     if (size.textContent!==value) size.textContent=value;
-    button.setAttribute('aria-label',T`Presión del mempool`+' · '+name+' · '+value);
+    button.setAttribute('aria-label',T`Presión del mempool`+' · '+queues()[now.depth]+' · '+value+' · '+name+
+      (now.competition==null?'':' · '+rate(now.cut)));
     render?.();
   };
 }
