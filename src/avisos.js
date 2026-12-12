@@ -52,7 +52,7 @@ export function createAwake({ store, pending, onChange }) {
 }
 
 // sound (sound.js) · watch (watch.js) · awake (arriba) · demo · push (push.js)
-export function createAvisos({ sound, watch, awake, demo, push, masked = () => false }) {
+export function createAvisos({ sound, watch, awake, demo, push, blockId, masked = () => false }) {
   const p = here(), mobile = p === 'ios-app' || p === 'android' || p === 'mobile';
   const live = new Set();                                         // lo que hay pintado ahora: cada uno, con su paint()
   let busy = '', msg = null, asking = false;                      // nivel que se está aplicando · { text, kind } de lo último · consentimiento a la vista
@@ -225,6 +225,25 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
     u.tone = el('p','pf-n');
     u.tone.id = 'sound-style-help';
     u.sty.row.setAttribute('aria-describedby',u.tone.id);
+    // Se puede preparar cualquier combinación con el sonido apagado.
+    // Solo las muestras de «Escuchar» producen audio al ajustar estas opciones.
+    const choices = [
+      ['night', T`Modo noche`, T`Baja el volumen 12 dB y silencia la escena y los cometas.`],
+      ['paymentsOnly', T`Solo pagos`, T`Solo suenan las confirmaciones de las transacciones que sigues. Las notificaciones no cambian.`],
+      ['signature', T`Firma musical`, demo
+        ? T`Cada bloque simulado tiene cinco notas. Puedes repetirlas en su informe.`
+        : T`Al minar, cinco notas del hash sustituyen al sonido de bloque. Puedes repetirlas en su informe.`],
+      ['ambience', T`Ambiente dinámico`, T`Un acorde suave cambia con la actividad del candidato y se apaga si no hay cambios.`],
+      ['movements', T`Movimientos`, T`Distingue entradas, desplazamientos a la cola y salidas de la muestra. Los avisos tienen prioridad.`],
+    ].map(([key, label, help]) => {
+      const field = seg(label, [T`No`, T`Sí`].map((name, i) => ({
+        label: name, run: () => { sound.setOption(key, i === 1); update(); },
+      })));
+      const hint = el('p', 'pf-n', help);
+      hint.id = 'sound-' + key;
+      field.row.setAttribute('aria-describedby', hint.id);
+      return { key, field, hint };
+    });
     u.land = seg(T`Al encajar`, [
       { label:T`No`, run:()=>{ sound.setLandings(false); update(); } },
       { label:T`Sí`, run:()=>{ sound.setLandings(true); update(); listen('landing'); } },
@@ -241,10 +260,22 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
     ]) {
       const b = btn('fw-a', label, what); b.setAttribute('aria-label', name); b.onclick = () => listen(kind); u.ls.append(b);
     }
+    for (const [label, name, delta, sample] of [
+      [T`Ambiente`, T`Escuchar el ambiente`, { in: 8, out: 3 }, { ambience: true }],
+      [T`Entra`, T`Escuchar la entrada de una pieza`, { in: 1 }],
+      [T`Vuelve a la cola`, T`Escuchar un desplazamiento a la cola`, { out: 1 }],
+      [T`Sale`, T`Escuchar la salida de una pieza`, { gone: 1 }],
+    ]) {
+      const b = btn('fw-a', label, name);
+      b.setAttribute('aria-label', name);
+      b.onclick = () => listen('flow', { delta, sample: sample || { movements: true } });
+      u.ls.append(b);
+    }
     u.stest = btn('fw-a', T`Probar sonido`, T`Suena con el estilo y el volumen elegidos, y se mide si llega señal a la salida de audio`); u.stest.onclick = () => testSound(false);
     u.sr = el('p', 'av-r'); u.sr.setAttribute('role', 'status'); u.sr.hidden = true;
     // apagado, lo demás queda plegado a un toque (se puede escuchar sin encenderlo); encendido, a la vista
-    u.smore = el('details', 'av-sm', null, el('summary', '', T`Estilo, volumen y prueba`), u.sty.row, u.tone, u.vol.row, u.land.row, help, u.ls, el('div', 'fw-acts', null, u.stest), u.sr);
+    u.smore = el('details', 'av-sm', null, el('summary', '', T`Estilo, volumen y prueba`), u.sty.row, u.tone, u.vol.row,
+      ...choices.flatMap(c => [c.field.row, c.hint]), u.land.row, help, u.ls, el('div', 'fw-acts', null, u.stest), u.sr);
     u.root.append(u.snd.row, u.sst, u.smore);
     if (sound.canRing) {
       u.ring = seg(T`Con el iPhone en silencio`, [{ label: T`Calla`, run: () => { sound.setRing(false); update(); } }, { label: T`Suena`, run: () => { sound.setRing(true); testSound(false); } }]);
@@ -262,12 +293,13 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
     function failed(r) {
       if (r.why === 'blocked') say(u.sr, T`✗ El navegador no ha dejado sonar (estado: ${r.state}). Toca la página y vuelve a probar; si sigue así, recarga.`, 'ko');
       else if (r.why === 'silent') say(u.sr, T`✗ El audio está en marcha pero no llega señal a la salida. Recarga la página y vuelve a probar.`, 'ko');
+      else if (r.why === 'busy') say(u.sr, T`Está sonando un aviso. Prueba de nuevo en unos segundos.`, 'ko');
       else if (r.why === 'unsupported') say(u.sr, T`Este navegador no tiene audio web.`, 'ko');
       else say(u.sr, '');
     }
     // un sonido concreto («Escuchar» o al cambiar el volumen): solo dice algo si no ha podido sonar
-    async function listen(kind) {
-      const r = await sound.preview(kind);
+    async function listen(kind, options) {
+      const r = await sound.preview(kind, kind === 'block' ? { id: blockId?.(), demo } : options);
       if (r.ok) { if (u.sr.dataset.k === 'ko') say(u.sr, ''); } else failed(r);
       update();
     }
@@ -275,6 +307,7 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
       const st = sound.status();
       press(u.snd, sound.on ? 1 : 0);
       press(u.land, sound.landings ? 1 : 0);
+      for (const { key, field } of choices) press(field, sound.option(key) ? 1 : 0);
       // el interruptor ya dice si está encendido: aquí solo lo que pide hacer algo
       say(u.sst, { blocked: T`El navegador espera un toque: pulsa «Probar sonido».`, unsupported: T`Este navegador no tiene audio web.` }[st] || '', st === 'blocked' ? 'ko' : '');
       // apagado, estilo, volumen y pruebas se pliegan; al encenderlo se abren solos

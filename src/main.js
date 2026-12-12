@@ -2958,7 +2958,7 @@ function mountTools() {
             typeof MediaRecorder !== 'undefined' && { label: T`Vídeo 10 s`, act: true, run: () => { setPause(false); tools.close(false); needVideo().then(v => v.supported ? v.start() : v.photo(), loadFail); }, title: T`10 segundos de la escena en ${video?.ext?.toUpperCase() || 'MP4 / WebM'}. Se graba en tu equipo` }].filter(Boolean) }),
         !discrete && { label: T`Copiar enlace de esta vista`, run: copyLink }].filter(Boolean) },
       { title: T`Ajustes`, tab: 'aj', items: [
-        sound.supported && { label: T`Sonido`, note: avisos.soundNote, keep: true, kw: T`audio volumen estilo`, run: () => openCfg('snd') },
+        sound.supported && { label: T`Sonido`, note: avisos.soundNote, keep: true, kw: T`audio volumen estilo` + ' ' + T`firma musical ambiente movimientos noche solo pagos`, run: () => openCfg('snd') },
         { label: T`Servidor`, note: hostTxt(), kw: T`nodo mempool respaldo privacidad`, run: () => openServers() },
         ...prefItems(), ...lookItems(), ...sceneItems(),
         // «Carteras (xpub)», en pruebas y apagado por defecto (lb.xpubon; addrs.js y wallets.js)
@@ -3132,6 +3132,8 @@ const needReport = once(async () => {
   });
   report = r.createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: reportTx, compare, draw:drawThumb, canInspect:() => !demo && !discrete,
     recent: () => [...chain, ...vsMem.values()], historySource: demo ? null : src,
+    demo, playSignature: (window.AudioContext || window.webkitAudioContext)
+      ? id => whenUi(() => sound.preview('signature', { id, demo })) : null,
     onBand(lo,hi) {
       report.close();
       if (live) setLive(false);
@@ -3283,7 +3285,7 @@ function buildUi(mods) {
   push.refresh();
   // El control «Avisos» y Ajustes → Sonido (avisos.js), y «Pantalla encendida» mientras esperas
   awake = M.avisos.createAwake({ store, pending: () => watch.pending, onChange: () => avisos?.update() });
-  avisos = M.avisos.createAvisos({ sound, watch, awake, demo, push, masked: () => discrete });
+  avisos = M.avisos.createAvisos({ sound, watch, awake, demo, push, blockId: () => viewing?.id, masked: () => discrete });
   awake.sync();
   if (store.get('lb.learn') === '1') learn.set(true, false);     // el modo aprender, si lo dejaste encendido
   // «Siguiendo»: el panel con una tarjeta por tx seguida (follow.js); el CSV se queda en tu equipo

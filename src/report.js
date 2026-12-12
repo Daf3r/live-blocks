@@ -1,6 +1,7 @@
 // Informe del bloque que se mira: quién lo minó, cuánto se llevó, cómo de lleno va, la fee mediana
 // y sus tres transacciones más grandes. Solo se consultan el historial y la verificación
 // al pedirlos. Los textos del servidor entran por textContent.
+import { hasSignature } from './soundscape.js';
 import { difference } from './inspection.js';
 import { nf, fmtHM, fmtDate, numStr, fix, trim0, fmtRate, fmtBTC, fmtSize, fmtVsize, subsidy } from './format.js';
 import { legendRate, feeCss } from './color.js';
@@ -20,7 +21,7 @@ const short = id => id.slice(0, 6) + '…' + id.slice(-6);
 // verify(meta, onStep): pide el encabezado y los txids y devuelve las cuatro comprobaciones de
 // verify.js (o null si aquí no se puede: modo demo). Solo se llama al pulsar «Verificar este bloque».
 // replay(meta): arranca «Ver cómo se llenó» (la repetición del bloque en el cubo; la lleva main.js).
-export function createReport({ box, onBand, onTx, onPool, pools, onClose, compare, hitos, verify, replay, source, sourceLabel, candidate, inQueue, highlight, follow, draw, canInspect, failed, retry, recent = () => [], historySource }) {
+export function createReport({ box, onBand, onTx, onPool, pools, onClose, compare, hitos, verify, replay, source, sourceLabel, candidate, inQueue, highlight, follow, draw, canInspect, failed, retry, recent = () => [], historySource, demo, playSignature }) {
   const body = el('div', 'rep-b'), title = el('h2', '', T`Informe`), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', T`Cerrar el informe`); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
@@ -400,6 +401,30 @@ export function createReport({ box, onBand, onTx, onPool, pools, onClose, compar
         body.querySelector('[data-k="p"]:not(:disabled),[data-k="b"]')?.focus({ preventScroll: true });
       };
       actions.append(vs);
+    }
+    if (playSignature && hasSignature(meta.id, demo)) {
+      const label = demo ? T`Escuchar firma simulada` : T`Escuchar firma musical`;
+      const music = el('button', 'vs-go rp-signature', null, icon('music', 16), label);
+      music.type = 'button';
+      music.title = T`Suena una vez y no cambia tus ajustes de sonido.`;
+      music.setAttribute('aria-description', music.title);
+      const result = el('span', 'vf-h');
+      result.setAttribute('role', 'status');
+      result.hidden = true;
+      music.onclick = async () => {
+        if (music.hasAttribute('aria-busy')) return;
+        result.hidden = true;
+        music.setAttribute('aria-busy', 'true');
+        let played;
+        try { played = await playSignature(meta.id); } catch { /* reintento con otro toque */ }
+        music.removeAttribute('aria-busy');
+        if (!played?.ok) {
+          result.textContent = played?.why === 'busy' ? T`Está sonando un aviso. Prueba de nuevo en unos segundos.`
+            : T`No se pudo reproducir. Revisa el sonido en Ajustes.`;
+          result.hidden = false;
+        }
+      };
+      actions.append(music, result);
     }
     const rows = [];
     rows.push(row(T`Recompensa`, fees == null ? '—' : fmtBTC(sub + fees), fees != null ? el('small', '', T`subsidio ${fix(sub / 1e8, 3)} + fees ${fix(fees / 1e8, fees >= 1e7 ? 3 : 4)}`) : ''));
