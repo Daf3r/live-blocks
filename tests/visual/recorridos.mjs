@@ -18,7 +18,7 @@ async function open(width,height,every=120,motion='reduce') {
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if (m.type()==='error' || m.type()==='warning') errors.push(m.text());});
   p.on('request',r=>{if (!r.url().startsWith(base+'/') && !/^(blob|data):/.test(r.url())) errors.push(r.url());});
-  await p.goto(base+'/?demo=1&lang=es&every='+every);
+  await p.goto(base+'/?demo=1&view=explorer&lang=es&every='+every);
   assert.match(await p.title(),/live.blocks/i);
   await p.waitForSelector('#first-replay:enabled');
   assert.ok(await p.evaluate(()=>[document.body,document.querySelector('main')].every(n=>getComputedStyle(n).backgroundImage==='none')), 'Fondo liso');

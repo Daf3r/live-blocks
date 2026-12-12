@@ -49,7 +49,10 @@ export class DemoSource extends Emitter {
 
   emitTemplate(full = false) {
     const { next, sorted } = this.computeTemplate();
-    if (full) this.emit('projection', { full: [...next].map(id => this.pending.get(id)) });
+    if (full) {
+      this.emit('sample', [...this.pending.values()].filter(t => !next.has(t.txid)).slice(0,180));
+      this.emit('projection', { full: [...next].map(id => this.pending.get(id)) });
+    }
     else {
       const added = [...next].filter(id => !this.template.has(id)).map(id => this.pending.get(id));
       const removed = [...this.template].filter(id => !next.has(id));
@@ -162,10 +165,14 @@ export class DemoSource extends Emitter {
     setInterval(() => {                                     // un bloque cada `every` segundos
       this.height++;
       const { next } = this.computeTemplate();
-      const txs = [...next].map(id => this.pending.get(id));
-      next.forEach(id => this.pending.delete(id));
-      // unas pocas txs que nunca pasaron por el mempool visible (acuerdos privados, etc.)
-      for (let i = 0; i < 60; i++) txs.push(this.tx(30));
+      // Reservar sitio para txs que no pasaron por la cola visible sin exceder 4 MWU.
+      const txs = Array.from({ length: 36 }, () => this.tx(30));
+      let used = txs.reduce((n,t) => n + t.vsize, 0);
+      for (const id of next) {
+        const t = this.pending.get(id);
+        if (used + t.vsize > BLOCK_VB) continue;
+        used += t.vsize; txs.push(t); this.pending.delete(id);
+      }
       const m = this.meta(this.height, txs, Date.now() / 1000);
       this.mined.set(m.id, txs);
       if (this.mined.size > 30) this.mined.delete(this.mined.keys().next().value);

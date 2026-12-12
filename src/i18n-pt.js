@@ -5,6 +5,27 @@
 // SAME: lo que se escribe igual que en español (nombres propios, unidades, siglas y palabras idénticas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "entró": "entrou",
+  "salió": "saiu",
+
+  "Cerrar la lupa": "Fechar lupa",
+  "{} fuera de la plantilla · {} sin incluir": "{0} fora do modelo · {1} não incluídas",
+  "Cambios": "Alterações",
+  "Resaltar las transacciones minadas que no estaban en la plantilla": "Destacar transações mineradas que não estavam no modelo",
+
+  "Vistas": "Visualizações",
+  "Inmersivo": "Imersivo",
+  "Usa las flechas para recorrer las transacciones y Enter para abrirlas.": "Use as setas para percorrer as transações e Enter para abri-las.",
+  "Últimos cambios de la plantilla": "Últimas alterações no modelo",
+  "Ocupación estimada del bloque": "Ocupação estimada do bloco",
+  "Tarifa mínima estimada": "Taxa mínima estimada",
+  "entraron": "entraram",
+  "salieron": "saíram",
+  "Bloque candidato": "Bloco candidato",
+  "Último minado": "Último minerado",
+  "Sin transacciones": "Sem transações",
+  "Esperando transacciones…": "Aguardando transações…",
+
   // Exploración y seguimiento
   "Ampliar bloque": "Ampliar bloco",
   "Velocidad": "Velocidade",
@@ -2164,6 +2185,13 @@ export default {
   'Alejar': 'Afastar',
 };
 export const SAME = [
+
+
+  "Explorador",
+  "— txs",
+  "— kvB",
+  "— sat/vB",
+
   "Espera",
   "Todas",
   "Aplicar",

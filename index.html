@@ -39,14 +39,13 @@
 <link rel="modulepreload" href="src/color.js">
 <link rel="modulepreload" href="src/format.js">
 <link rel="modulepreload" href="src/pack.js">
+<link rel="modulepreload" href="src/assembly.js">
 <link rel="modulepreload" href="src/grid.js">
 <link rel="modulepreload" href="src/script.js">
 <link rel="modulepreload" href="src/calc.js">
 <link rel="modulepreload" href="src/icons.js">
 <link rel="modulepreload" href="src/notify.js">
 <link rel="modulepreload" href="src/swlang.js">
-<link rel="modulepreload" href="src/trend.js">
-<link rel="modulepreload" href="src/pip.js">
 <link rel="modulepreload" href="src/hitos.js">
 <link rel="modulepreload" href="src/flags.js">
 <link rel="modulepreload" href="src/servers.js">
@@ -54,7 +53,7 @@
 <script src="src/theme.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-i18n>
+<body data-i18n class="live">
 <header>
   <div class="brand">
     <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -66,6 +65,11 @@
     <span id="demo-badge" class="badge" hidden title="Modo demo: datos simulados, nada de lo que ves es real">DEMO</span>
   </div>
 
+  <nav id="modes" aria-label="Vistas">
+    <button id="view-live" type="button" aria-pressed="true" title="En vivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>En vivo</span></button>
+    <button id="view-immersive" type="button" title="Inmersivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span>Inmersivo</span></button>
+    <button id="view-explorer" type="button" title="Explorador"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/></svg><span>Explorador</span></button>
+  </nav>
   <dl class="stats">
     <div class="st hero" id="st-height" title="Altura de la cadena y tiempo desde el último bloque"><dt>Altura</dt><dd><span id="s-height" class="num"></span><small id="s-ago" class="num"></small></dd></div>
     <div class="st g" id="st-mem" title="Transacciones sin confirmar y lo que ocupan"><dt>Mempool</dt><dd><span id="s-count" class="num"></span> <u>txs</u><small id="s-vsize" class="num"></small></dd></div>
@@ -100,6 +104,34 @@
 
 <main>
   <canvas id="scene" tabindex="0" role="application" aria-label="Visualización: el mempool y, junto a él, el último bloque. Usa las flechas para recorrer transacciones y Enter para verlas por dentro."></canvas>
+  <section id="assembly" aria-label="En vivo">
+    <canvas id="assembly-canvas" tabindex="0" role="application" aria-label="Usa las flechas para recorrer las transacciones y Enter para abrirlas."></canvas>
+    <button id="a-lens" type="button" hidden title="Cerrar la lupa" aria-label="Cerrar la lupa"><canvas aria-hidden="true"></canvas><i aria-hidden="true">×</i></button>
+    <div class="a-pool">
+      <h2>Mempool</h2>
+      <b id="a-count">—</b><span class="a-wait">en espera</span>
+      <div id="a-flow"></div>
+      <div class="a-changes" title="Últimos cambios de la plantilla"><span><b id="a-in">—</b> <span id="a-arrivals">entraron</span></span><span><b id="a-out">—</b> <span id="a-departures">salieron</span></span></div>
+    </div>
+    <div class="a-center">
+      <div class="a-title">
+        <h2 id="a-label">Bloque candidato</h2><b class="num" id="a-height">#—</b>
+        <button id="a-pause" type="button" title="Pausar la escena" aria-label="Pausar la escena" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z"/><path d="m7 4 12 8-12 8z"/></svg></button>
+      </div>
+      <div id="a-square"><span id="a-empty">Conectando…</span></div>
+      <progress id="a-fill" max="1000000" value="0" aria-label="Ocupación estimada del bloque"></progress>
+      <div class="a-metrics num"><span id="a-txs">— txs</span><span id="a-size">— kvB</span><span id="a-rate" title="Tarifa mínima estimada">— sat/vB</span><span id="a-pct">— %</span></div>
+    </div>
+    <div class="a-mined">
+      <div class="a-previous"><h2>Último minado</h2><b id="a-last" class="num">#—</b></div>
+      <div id="a-cube"></div>
+      <div class="a-by"><b id="a-miner">—</b><span id="a-ago">—</span></div>
+      <div class="a-actions">
+        <button id="a-report" type="button" title="Informe" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zm9 0v6h5M9 12h6m-6 4h6"/></svg><span>Informe</span></button>
+        <button id="a-replay" type="button" title="Repetir" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 .5 6"/></svg><span>Repetir</span></button>
+      </div>
+    </div>
+  </section>
   <p id="sr" class="sr" aria-live="polite"></p>
 
   <div id="lbl-pool" class="plabel">
@@ -151,6 +183,7 @@
     <div id="txv-body" class="txv-b"></div>
     <footer class="txv-f">
       <button id="txv-back" type="button" hidden>Volver al informe</button>
+      <button type="button" id="txv-lens" hidden>Lupa</button>
       <button type="button" id="txv-locate" hidden>Ver en bloque</button>
       <button type="button" id="txv-route" hidden>Ver mi recorrido</button>
       <button id="txv-details" type="button" aria-controls="txv-body" aria-expanded="false">Detalles</button>

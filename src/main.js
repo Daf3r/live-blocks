@@ -1,10 +1,9 @@
 import { MempoolSource, parseApi, probeServer, normBlock, normProjected, TXID } from './api.js';
-import { Candidate, shouldHold, blockTransactions, chimeGate } from './inspection.js';
+import { Candidate, shouldHold, blockTransactions, chimeGate, difference } from './inspection.js';
+import { createAssembly } from './assembly.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
 import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks, setPalette } from './color.js';
-import { createTrend } from './trend.js';
-import { createPip } from './pip.js';
 import { milestones, pickHito, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { perm as notifyPerm, installWay, standalone, ios } from './notify.js';
@@ -55,6 +54,7 @@ const store = createStore({ locked: () => kLock, onFail: k => { if (!saveSaid &&
 const once = load => { let p = null; return () => (p ||= Promise.resolve().then(load).catch(e => { p = null; throw e; })); };
 const loadFail = () => note(T`No se pudo cargar. Reintenta.`, 6000);
 const UI = {
+  pip: () => import('./pip.js'), trend: () => import('./trend.js'),
   sound: () => import('./sound.js'), learn: () => import('./learn.js'), tools: () => import('./tools.js'),
   watch: () => import('./watch.js'), backup: () => import('./follow-calc.js'),
   push: () => import('./push.js'), pushcard: () => import('./pushcard.js'), avisos: () => import('./avisos.js'), follow: () => import('./follow.js'),
@@ -120,6 +120,8 @@ const fitZoom = () => {
 };
 fitZoom(); addEventListener('resize', fitZoom);            // antes que la escena: su resize ya ve el zoom nuevo
 const cssBox = n => { const r = n.getBoundingClientRect(), z = pageZoom; return z === 1 ? r : { left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z, width: r.width / z, height: r.height / z }; };
+let live = !overlay && !['block','vs','tx'].some(k => params.has(k)) && (params.get('view') === 'live' || !kiosk && params.get('view') !== 'explorer');
+document.body.classList.toggle('live', live);
 const scene = new Scene($('scene'));
 debugHook('__scene', scene); debugHook('__src', src);
 const chain = [];                                         // metadatos de bloques, el más nuevo primero
@@ -375,6 +377,8 @@ function autoColor() {
   for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) { rs.push(e); total += e.vsize || 0; }
   if (rs.length < 400 || !total) { if (rs.length && ++autoTries > 10) { colorChosen = true; renderBand(); } return; }   // un mempool casi vacío: unos segundos de margen y se queda en absoluto
   colorChosen = true;                                 // decidido, sea lo que sea
+  // En vivo conviene distinguir también tarifas próximas dentro de un solo bloque.
+  if (live) { setColorMode('auto', false); return; }
   rs.sort((a, b) => a.rate - b.rate);                 // por superficie (vsize), que es lo que se ve: no por número de txs
   // la ventana de una décima del degradé (un tono) que más superficie reúne
   let best = 0;
@@ -570,7 +574,7 @@ function showGuide(open, remember = !open, welcome = false) {
   guide.hidden = !open || card; first.hidden = !card;
   if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
 }
-showGuide(!kiosk && !store.get('lb.guide') && !params.has('tx'), false, true);   // nunca a la vez que una tx
+showGuide(!live && !kiosk && !store.get('lb.guide') && !params.has('tx'), false, true);   // nunca a la vez que una tx
 $('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
 $('first-ok').onclick = () => showGuide(false);
 $('first-replay').onclick = () => {
@@ -779,7 +783,8 @@ $('banner').addEventListener('click', ev => {
 // Cambio de servidor en caliente (principal ↔ respaldo): la escena sigue con lo que tiene; la
 // plantilla del servidor nuevo llega entera y la sustituye. Lo retenido del anterior se descarta.
 src.on('server', s => {
-  candidate.reset(); candidateAt = 0;
+  candidate.reset(); candidateAt = 0; latestChange = null;
+  if (scene.replay?.changes) { clearChanges(); rpSync(); }
   host = hostOf(s.base);
   if (report?.isOpen && viewing?.candidate) report.render(viewing, hlPool);
   daInfo = memInfo = null; purging = false;
@@ -822,14 +827,16 @@ setInterval(() => { if (src.returnReady && !holding && !scene.flight && !documen
 let lastTxAt = 0;                                          // cuándo llegó la última tanda de txs (el diagnóstico: ¿la escena está viva?)
 src.on('tx', txs => { if (txs.length) lastTxAt = Date.now(); if (paused) { if (pauseTx.length < 6000) pauseTx.push(...txs); } else txs.forEach(t => scene.addTx(t)); });
 const candidate = new Candidate();
+let latestChange = null;
+if (demo) src.on('sample', list => { for (const t of list) if (!scene.has(t.txid)) scene.spawn(t, false, 'bulk', true, false); });
 let candidateAt = 0;
-src.on('projection-gap', () => candidate.reset());
+src.on('projection-gap', () => { candidate.reset(); latestChange = null; });
 src.on('projection', p => {
   candidate.update(p); candidateAt = Date.now();
   if (holding || paused) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
 let mem = null, hist = null, histAt = 0, histAsk = performance.now() - 22000, qhSig = '';   // hist: la cola por tramos de fee (si el servidor la da)
 let feesAt = 0, feesSource = '', memAt = 0, memSource = '';
-src.on('mempool', m => { memAt = Date.now(); memSource = host; if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; trend?.sample(m, inflow); $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
+src.on('mempool', m => { memAt = Date.now(); memSource = host; if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; sampleHistory(m, inflow); $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
 // Lo que el WebSocket trae de paso: ajuste de dificultad estimado y límites del mempool del nodo.
 // Si el mínimo para entrar sube por encima del de siempre, el nodo está purgando: se dice una vez.
 let daInfo = null, memInfo = null, purging = false;
@@ -926,7 +933,8 @@ function ticker(msg, block) {
 }
 
 // Ventana flotante (solo donde existe Document Picture-in-Picture): las mismas cifras, siempre encima
-const pip = createPip({
+let pip = { sync() {}, close() {} };
+const pipOptions = {
   data: () => ({
     h: chain[0]?.height, height: chain[0] ? '#' + nf.format(chain[0].height) : '#—',
     ago: chain[0]?.timestamp ? clock(chain[0].timestamp) : '',
@@ -934,7 +942,7 @@ const pip = createPip({
     press: connState === 'error' ? T`SIN CONEXIÓN` : pressLvl ? PRESS[pressLvl][0] : '', lvl: connState === 'error' ? 0 : pressLvl,
   }),
   onChange: () => tools.refresh(),
-});
+};
 addEventListener('pagehide', () => pip.close());
 
 // Título vivo (pestañas fijadas o en segundo plano): altura y fee; con «⛏» si llegó un bloque sin que miraras.
@@ -1005,7 +1013,7 @@ function setCine(on) { cine = !!on; if (cine) store.set('lb.cine', '1'); else st
 let cineRun = null;
 function cineStop() { if (!cineRun) return; cineRun = null; if (scene.zoom?.quiet) scene.setZoom(null); }
 function cineShot() {
-  if (!cine || cineRun || reduce.matches || kLock || kiosk || paused || document.hidden || scene.zoom || rp || txv.isOpen || report?.isOpen || tools.isOpen || pinned) return;
+  if (live || !cine || cineRun || reduce.matches || kLock || kiosk || paused || document.hidden || scene.zoom || rp || txv.isOpen || report?.isOpen || tools.isOpen || pinned) return;
   const run = cineRun = { t0: performance.now() }, IN = 1100, HOLD = 1500, OUT = 1000, Z = 0.6;
   const ease = k => k * k * (3 - 2 * k);
   const tick = now => {
@@ -1236,6 +1244,7 @@ function feedRate() {
 const tplAcc = { in: 0, out: 0, gone: 0 };
 let tplOn = false, tplRest = false;
 scene.onTemplate = d => {
+  latestChange = d;
   tplAcc.in += d.in; tplAcc.out += d.out; tplAcc.gone += d.gone;
   if (tplOn) renderTpl();
   else if (!tplRest) showTpl();
@@ -1454,6 +1463,7 @@ function hitoSoon(b, live = false) {
   }, 7600);
 }
 function arrive(b) {
+  latestChange = null;
   hitoSoon(b, true);
   holding = true; holdToken = token + 1;           // la plantilla espera a que el bloque esté dibujado
   clearTimeout(holdTimer); holdTimer = setTimeout(release, 25000);
@@ -1482,7 +1492,7 @@ function setPause(on) {
   if (on === paused) return;
   if (on && (kLock || !viewing)) return;
   if (on && !$('rec').hidden) { note(T`Termina antes el vídeo`); return; }
-  paused = on; clearTimeout(pauseT);
+  paused = on; assembly.pause(on); clearTimeout(pauseT);
   if (on) {
     pauseN = 0; pauseCut = 0;
     pauseT = setTimeout(() => { setPause(false); note(T`10 min en pausa: de vuelta a lo vivo`); }, 600000);
@@ -1515,6 +1525,7 @@ function summary(meta) {
 }
 
 async function showBlock(meta, { animate = false, first = false } = {}) {
+  if (live && !first && !animate && meta.id !== chain[0]?.id) setLive(false);
   const my = ++token;
   viewing = meta;
   $('new-tip').hidden = true;
@@ -1719,7 +1730,9 @@ function rpSync(force = true) {
   const n = scene.setReplay(rp.p), N = rp.plan.order.length, end = rp.p >= 1, now = performance.now();
   if (!force && !end && now - (rp.shownAt || 0) < 100) return;      // la barra y la cuenta, 10 veces por segundo: el cubo, cada fotograma
   rp.shownAt = now;
-  const txt = T`${nf.format(n)} / ${nf.format(N)} txs · ${rp.plan.mode === 'time' ? T`×30, por hora de llegada` : T`orden por fee`}`;
+  const delta = scene.replay?.changes;
+  const txt = delta ? T`${nf.format(delta.extra.length)} fuera de la plantilla · ${nf.format(delta.waiting.length)} sin incluir`
+    : T`${nf.format(n)} / ${nf.format(N)} txs · ${rp.plan.mode === 'time' ? T`×30, por hora de llegada` : T`orden por fee`}`;
   rpBar.value = String(Math.round(rp.p * 1000)); rpBar.setAttribute('aria-valuetext', txt);
   $('rp-t').textContent = txt;
   const lbl = end ? T`Repetir desde el principio` : rp.playing ? T`Pausar la repetición` : rp.p ? T`Seguir la repetición` : T`Reproducir`;
@@ -1732,6 +1745,7 @@ function rpTick(now) {
 }
 async function startReplay() {
   if (kLock || rp) return;
+  if (live) assembly.release();
   const block = scene.block;
   const mod = await import('./replay.js').catch(loadFail);
   if (!mod || kLock || rp || block !== scene.block) return;
@@ -1754,11 +1768,26 @@ async function startReplay() {
     };
     return b;
   }));
+  const delta = live && difference(block.meta?.candidate, block.ents.map(e => e.id), host);
+  if (delta) {
+    const b = el('button','',T`Cambios`);
+    b.type = 'button';
+    b.title = T`Resaltar las transacciones minadas que no estaban en la plantilla`;
+    b.setAttribute('aria-pressed','false');
+    b.onclick = () => {
+      if (!rp || block.meta.candidate.source !== host) return;
+      rp.playing = false; rp.p = 1;
+      scene.replay.changes = scene.replay.changes ? null : delta;
+      b.setAttribute('aria-pressed', String(!!scene.replay.changes));
+      rpSync();
+    };
+    $('rp-chapters').append(b);
+  }
   scene.W = -1; scene.resize();
   placeReplay();
   rpSync(); requestAnimationFrame(rpTick);
   rpPlay.focus({ preventScroll: true });
-  if (plan.mode === 'fee') note(T`Este servidor no da horas de llegada fiables: orden por fee.`);
+  if (!live && plan.mode === 'fee') note(T`Este servidor no da horas de llegada fiables: orden por fee.`);
 }
 $('rp-speed').onclick = () => {
   if (!rp) return;
@@ -1768,6 +1797,12 @@ $('rp-speed').onclick = () => {
 $('first-replay').addEventListener('focus', () => import('./replay.js').catch(() => {}));
 function placeReplay() {
   if (!rp) return;
+  if (live) {
+    rpBox.hidden = false;
+    rpBox.classList.remove('wide');
+    rpBox.style.left = rpBox.style.width = rpBox.style.top = '';
+    rpSync(); return;
+  }
   const B = scene.box, wide = B.w >= 260 && !scene.vertical && !scene.rail;
   rpBox.classList.toggle('wide', wide);
   rpBox.style.left = (wide ? B.x + 8 : 12) + 'px'; rpBox.style.width = wide ? B.w - 16 + 'px' : 'calc(100% - 24px)';
@@ -1799,10 +1834,15 @@ scene.onReplay = () => {
   const had = rpBox.contains(document.activeElement);
   rp = null; rpBox.hidden = true;
   if (!scene.vertical && !scene.rail) { scene.W = -1; scene.resize(); }
-  if (had) $('blk-rep').focus({ preventScroll: true });
+  if (had) $(live ? 'a-replay' : 'blk-rep').focus({ preventScroll: true });
 };
-rpPlay.onclick = () => { if (!rp) return; if (rp.p >= 1) rp.p = 0; rp.playing = rp.p < 1 && !rp.playing; rp.last = 0; rpSync(); };
-rpBar.oninput = () => { if (!rp) return; rp.p = +rpBar.value / 1000; rp.playing = false; rpSync(); };
+function clearChanges() {
+  if (!scene.replay?.changes) return;
+  scene.replay.changes = null;
+  $('rp-chapters').querySelector('[aria-pressed]')?.setAttribute('aria-pressed','false');
+}
+rpPlay.onclick = () => { if (!rp) return; clearChanges(); if (rp.p >= 1) rp.p = 0; rp.playing = rp.p < 1 && !rp.playing; rp.last = 0; rpSync(); };
+rpBar.oninput = () => { if (!rp) return; clearChanges(); rp.p = +rpBar.value / 1000; rp.playing = false; rpSync(); };
 $('rp-x').onclick = () => scene.stopReplay();
 let repFrom = null, backReport = null;
 function dockReport(on) {
@@ -1878,16 +1918,16 @@ function celebrate(b) {
     $('sr').textContent = [`${b.reorg ? T`Reorganización: bloque` : demo ? T`Bloque simulado` : T`Bloque`} ${nf.format(b.height)}${b.reorg ? T` sustituye al anterior` : pool ? T` minado por ${pool}` : T` minado`}`,
       b.tx_count ? txsN(b.tx_count) : '', mf > 0 ? T`fee mediana ${fmtRate(mf)} sat/vB` : ''].filter(Boolean).join(', ') + '.';
   }
-  if (!scene.vertical) kFoot(9000);                 // en vertical el pie taparía el cubo justo cuando llega el bloque
+  if (!scene.vertical && !live) kFoot(9000);                 // en vertical el pie taparía el cubo justo cuando llega el bloque
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
-  scene.boom();
+  if (!live) scene.boom();
   clearTimeout(blockChime);
   // Si hay pagos pendientes, deja que la ronda de estado (a los 2,5 s) dé prioridad a su aviso.
   blockChime = setTimeout(() => {
     if (Date.now() >= personalUntil && firstChime(b.height)) sound?.play('block');
   }, watch?.pending ? 4500 : 650);
-  if (!reduce.matches) {
+  if (!live && !reduce.matches) {
     const lg = document.querySelector('.logo'); lg.classList.remove('tick'); void lg.offsetWidth; lg.classList.add('tick');
     const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
     const m = document.querySelector('main'); m.classList.remove('shake'); void m.offsetWidth; m.classList.add('shake');
@@ -2002,6 +2042,7 @@ function renderHistory() {
       cards.set(m.id, c);
     }
     const active = m.id === viewing?.id, mf = m.extras?.medianFee, pool = m.extras?.pool?.name, hs = hitosOf(m);
+    c.head.parentNode.dataset.miner = pool || '';
     c.el.classList.toggle('active', active);
     c.mark.hidden = !hs.length;
     c.el.classList.toggle('tip', i === 0);
@@ -2214,7 +2255,7 @@ function poolLabel() {
     const qh = !clean && !slim && (!scene.vertical || H >= 78) && renderQh(F.w, scene.projMode ? st.bandVsize : 0);
     if (!qh) $('qh').hidden = true;
     // con sitio de sobra (escritorio ancho): debajo, la cola en las últimas 2 h
-    $('trm').hidden = !(!scene.vertical && !slim && !clean && F.w >= 250 && H >= 320 && trend?.mini($('trm'), Math.min(300, Math.floor(F.w - 48))));
+    $('trm').hidden = !(!scene.vertical && !slim && !clean && F.w >= 250 && H >= 320 && !live && trend?.mini($('trm'), Math.min(300, Math.floor(F.w - 48))));
     deep.classList.toggle('one', scene.vertical && H < (qh ? 126 : 96));       // poco alto: una sola línea
     const info = $('queue-data');
     info.hidden = kiosk || scene.vertical || clean || F.w < 268 || H < ($('trm').hidden ? 288 : 430);
@@ -2533,6 +2574,7 @@ scene.onZoom = Z => {
 function zoomSet(which, z, ax, ay) {                 // la lupa de `which` a z× (≤ 1 la quita), con (ax, ay) quieto
   if (kLock || kiosk) return;
   cineStop();
+  if (live) setLive(false);
   if (scene.zoom && scene.zoom.which !== which) scene.setZoom(null);
   scene.setZoom(which, z, ax, ay);
   if (pinned && scene.zoom) scene.zoomReveal(pinned);
@@ -2899,6 +2941,7 @@ let fitQueued = false, fitW = -1;
 const EARLY = { es: 1140, pt: 1120 };                       // hasta qué ancho acaba en dos filas (en y fr: 1060)
 function fitHeader() {
   fitQueued = false;
+  if (live) { headerEl.classList.remove('wrap'); return; }
   // Con el mismo ancho de ventana, lo primero que se aprieta (márgenes y nombre del servidor) no se
   // vuelve a soltar: si no, la cabecera bailaba unos píxeles cada vez que una cifra ganaba un dígito.
   const W = headerEl.clientWidth, keep = W === fitW ? FOLD.slice(0, 2).filter(el => el.classList.contains('fold')) : [];
@@ -2977,6 +3020,7 @@ function viewUrl(tx = txv.txid) {
   if (viewing && chain[0] && viewing.id !== chain[0].id) q.set('block', viewing.height);
   if (tx && !demo) q.set('tx', tx);
   if (colorMode === 'auto') q.set('color', 'auto');
+  if (!live) q.set('view','explorer');
   const qs = q.toString();
   return location.origin + location.pathname + (qs ? '?' + qs : '');
 }
@@ -3226,8 +3270,20 @@ function backupLoad() {
   };
   inp.click();
 }
-// «Mempool en el tiempo» (trend.js): se queda aquí porque va apuntando lo que la página ve desde el principio
-trend = createTrend({ tools: { show: (...args) => tools.show(...args) }, src, demo });
+// La serie empieza con la conexión. El gráfico solo se descarga en el explorador o al abrir Herramientas.
+const own = [];
+function sampleHistory(m, rate) {
+  if (!(m.vsize >= 0)) return;
+  const t = Date.now()/1000;
+  if (own.length && t - own.at(-1).t < 30) return;
+  own.push({ t, vsize:m.vsize, count:m.count, rate:rate > 0 ? rate : null });
+  if (own.length > 2880) own.shift();       // 24 h
+  trend?.refresh();
+}
+function mountTrend(mod) {
+  trend ??= mod.createTrend({ tools:{ show:(...args) => tools.show(...args) }, src, demo, own });
+}
+if (!live) UI.trend().then(mountTrend, loadFail);
 // ---------- paneles que llegan al abrirlos ----------
 // Imagen para compartir (mempool, bloque o tx): se dibuja aquí, con el dominio público como único sello
 const needShot = once(async () => { const m = await import('./card.js'); shot = m.createCard({ scene, get: () => ({ mem, fees: lastFees, proj, tip: chain[0], chain, viewing, usd }), tx: () => txv.card() }); debugHook('__card', shot); return shot; });
@@ -3301,6 +3357,7 @@ $('thumb-tools').onclick = () => { quick(false); $('tools-btn').click(); };
 function locateInBlock(id) {
   if (!scene.blockIds.has(id)) { note(T`La transacción ya no está en la muestra.`); return; }
   closeTx?.();
+  if (live) setLive(false);
   scene.stopReplay();
   const e = scene.find(id, false)?.e;
   if (!e) return;
@@ -3309,10 +3366,17 @@ function locateInBlock(id) {
   scene.find(id);
   cv.focus({preventScroll:true});
 }
+$('txv-lens').onclick = () => {
+  if (!live || !txv.txid) return;
+  const id = txv.txid;
+  txv.close();
+  if (!assembly.follow(id)) note(T`La transacción ya no está en la muestra.`);
+};
 $('txv-locate').onclick = () => locateInBlock(txv.txid);
 $('txv-route').onclick = () => {
   const id = txv.txid, pos = viewing?.routes?.get(id);
   if (!id || !scene.blockIds.has(id)) return;
+  if (live) setLive(false);
   txv.close(); scene.stopReplay(); scene.setZoom(null);
   if (pos && !reduce.matches) scene.journey = {...pos,id,at:performance.now()};
   else scene.find(id);
@@ -3362,6 +3426,8 @@ const openBestHour = inTools(needBestHour);
 function buildUi(mods) {
   if (ui) return;
   M = mods;
+  pip = M.pip.createPip(pipOptions);
+  mountTrend(M.trend);
   mountTools(); mountWatch();
   ({ parseAddress, keyKind, secretIn } = M.addr); addrWhy = M.addrwatch.whyText;
   // Sonido (sound.js): apagado por defecto
@@ -3504,6 +3570,7 @@ function applyKiosk() {
   poolLabel();
   const q = new URLSearchParams(location.search);
   for (const k of ['kiosk', 'screen', 'lock']) q.delete(k);
+  if (live && kiosk) q.set('view','live'); else if (q.get('view') === 'live') q.delete('view');
   if (kiosk) { q.set(kAlias ? 'kiosk' : 'screen', '1'); if (kLock) q.set('lock', '1'); }
   history.replaceState(history.state, '', pageUrl(q));
 }
@@ -3574,6 +3641,7 @@ document.addEventListener('keydown', ev => {
     if (report?.isOpen) { report.close(); return; }
     if (compareA) { compareA = null; scene.labelsOn = null; scene.dirty = true; return; }
     if (scene.expanded && !scene.zoom) { $('blk-expand').click(); return; }
+    if (live && assembly.release()) return;
     if (rp) { scene.stopReplay(); return; }
     const some = pinned || guideOpen() || typing || band || pickK || hlPool || tools.isOpen || scene.zoom;
     if (scene.zoom) scene.setZoom(null); if (pinned) unpin(); if (guideOpen()) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (pickK) setPick(null); if (hlPool) setPool(null);
@@ -3625,6 +3693,44 @@ function linkStrip() {
   box.hidden = false;
 }
 linkStrip();
+
+// Cambiar de vista no reinicia la fuente, la plantilla ni el historial.
+const assembly = createAssembly(scene, {
+  state: () => ({ ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, delta:latestChange, estimate:proj[0] }),
+  reduce, box:cssBox, open:id => { if (!kLock) txv.open(id); },
+  tip:(e,x,y) => showTip(e,x/pageZoom,y/pageZoom), hide:hideTip,
+});
+function setLive(on) {
+  if (live === on || kLock || overlay) return;
+  closeTx?.();
+  scene.stopReplay();
+  if (on) {
+    scene.setZoom(null);
+    if (scene.expanded) $('blk-expand').click();
+    if (guideOpen()) showGuide(false);
+    report?.close(); unpin();
+    if (chain[0] && viewing?.id !== chain[0].id) showBlock(chain[0], { first:true });
+  }
+  live = on;
+  if (!live && !trend) UI.trend().then(mountTrend, loadFail);
+  assembly.reset(); scene.assembly = on ? assembly : null;
+  document.body.classList.toggle('live',on);
+  $('view-live').setAttribute('aria-pressed',String(on));
+  const q = new URLSearchParams(location.search);
+  if (on && !kiosk) q.delete('view'); else q.set('view',on ? 'live' : 'explorer');
+  history.replaceState(history.state,'',pageUrl(q));
+  scene.dirty = true;
+  dispatchEvent(new Event('resize'));
+  fitHeader(); scene.resize();
+}
+scene.assembly = live ? assembly : null;
+$('view-live').setAttribute('aria-pressed',String(live));
+$('view-live').onclick = () => { scene.stopReplay(); setLive(true); };
+$('view-explorer').onclick = () => setLive(false);
+$('view-immersive').onclick = () => { scene.stopReplay(); setKiosk(true); };
+$('a-pause').onclick = () => setPause(!paused);
+$('a-report').onclick = () => toggleReport();
+$('a-replay').onclick = startReplay;
 loadLast();
 src.start();
 // enlace directo a una transacción: ?tx=<txid>

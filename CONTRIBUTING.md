@@ -34,6 +34,15 @@ npm i -g playwright && npx playwright install chromium
 NODE_PATH=$(npm root -g) node tests/visual/capturas.mjs capturas/
 ```
 
+Para probar el montaje, la pausa, la repetición, los pagos y la navegación, sirve el proyecto
+en `localhost:3000` con `python3 -m http.server 3000` y ejecuta los recorridos en otra terminal.
+
+```sh
+NODE_PATH=$(npm root -g) node tests/visual/en-vivo.mjs
+NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs
+NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
+```
+
 Míralas una a una: 1920, 1440, 1024, 820, 390 y 320 px. Nada cortado, nada montado, 0 errores en consola.
 
 ## Antes de subir

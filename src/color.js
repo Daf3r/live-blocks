@@ -8,7 +8,7 @@ const FEES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
 // luminosidad de forma continua de principio a fin: azul → verde azulado → verde → amarillo. Se
 // distingue por claridad aunque no se distinga el tono (protanopia, deuteranopia, tritanopia).
 const PALETTES = {
-  std: ['#4a3fc6', '#6a3fd2', '#8f3fc9', '#b13cb0', '#d3438e', '#ef5466', '#f7793a', '#f99f1c', '#fcc832', '#fff0a6'],
+  std: ['#6336e1', '#9731ea', '#c927de', '#eb269d', '#f63368', '#fc5746', '#ff8026', '#ffa41d', '#ffd126', '#ffee65'],
   cb: ['#4551a6', '#3d659f', '#337a97', '#27908f', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725', '#fff8c2'],
 };
 let STOPS = FEES.map((v, i) => [v, PALETTES.std[i]]), paletteName = 'std';

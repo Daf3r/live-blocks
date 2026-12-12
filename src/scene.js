@@ -63,12 +63,12 @@ export function ctlSpot({ R, cut = [], avoid = [], vertical = true, w = 94, h = 
 // por luz evita crear gradientes o cambiar de estilo por cada transacción.
 function drawFacets(c, tiles) {
   for (const light of [true, false]) {
-    c.globalAlpha = light ? 0.29 : 0.24;
+    c.globalAlpha = light ? 0.14 : 0.16;
     c.fillStyle = light ? '#fff' : '#140b22';
     c.beginPath();
     for (let i = 0; i < tiles.length; i += 3) {
       const x = tiles[i], y = tiles[i + 1], w = tiles[i + 2];
-      const b = Math.max(1, Math.min(6, Math.round(w * 0.065)));
+      const b = Math.max(1, Math.min(3, Math.round(w * 0.04)));
       const a = light ? 0 : w, z = w - a, edge = light ? b : w - b;
       c.moveTo(x + a, y + z);
       c.lineTo(x + a, y + a);
@@ -80,15 +80,6 @@ function drawFacets(c, tiles) {
     }
     c.fill();
   }
-  c.globalAlpha = 0.055;
-  c.fillStyle = '#fff';
-  c.beginPath();
-  for (let i = 0; i < tiles.length; i += 3) {
-    const x = tiles[i], y = tiles[i + 1], w = tiles[i + 2];
-    if (w < 22) continue;
-    c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x, y + w); c.closePath();
-  }
-  c.fill();
 }
 
 export class Scene {
@@ -1308,7 +1299,11 @@ export class Scene {
     const busy = this.dirty || hMoving || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
       || fMoving || this.fGlow > 0 || this.fLight || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet || this.threads.length;
-    if (busy || this.journey) { this.draw(now); this.dirty = false; }
+    this.assembly?.frame(now);
+    if (busy || this.journey) {
+      if (!this.assembly || this.publicFrame) this.draw(now);
+      this.dirty = false;
+    }
   }
 
   step(e, dt, now) {

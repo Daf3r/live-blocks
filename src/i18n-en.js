@@ -4,6 +4,28 @@
 // SAME: lo que se escribe igual en los dos idiomas (nombres propios, unidades, siglas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "entró": "in",
+  "salió": "out",
+
+  "Cerrar la lupa": "Close magnifier",
+  "{} fuera de la plantilla · {} sin incluir": "{0} outside the template · {1} left out",
+  "Cambios": "Changes",
+  "Resaltar las transacciones minadas que no estaban en la plantilla": "Highlight mined transactions missing from the template",
+
+  "Vistas": "Views",
+  "Inmersivo": "Immersive",
+  "Explorador": "Explorer",
+  "Usa las flechas para recorrer las transacciones y Enter para abrirlas.": "Use the arrow keys to browse transactions and Enter to open them.",
+  "Últimos cambios de la plantilla": "Latest template changes",
+  "Ocupación estimada del bloque": "Estimated block fullness",
+  "Tarifa mínima estimada": "Estimated minimum fee rate",
+  "entraron": "in",
+  "salieron": "out",
+  "Bloque candidato": "Candidate block",
+  "Último minado": "Last mined",
+  "Sin transacciones": "No transactions",
+  "Esperando transacciones…": "Waiting for transactions…",
+
   // Exploración y seguimiento
   "Ampliar bloque": "Expand block",
   "Velocidad": "Speed",
@@ -2367,6 +2389,12 @@ export default {
   'Alejar': 'Zoom out',
 };
 export const SAME = [
+
+
+  "— txs",
+  "— kvB",
+  "— sat/vB",
+
   "Auto",
   "{} {}",
   "{} · {} / 3",

@@ -89,6 +89,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     $('txv-locate').hidden = !scene.blockIds.has(txid) || (!scene.discrete && watch?.has(txid));
     setPreview(!!scene.find(txid,false) && (sheet.matches || shortScreen.matches));
     cur.from = mark(true);                          // su cuadrado en la escena, si está a la vista
+    $('txv-lens').hidden = !scene.assembly || !cur.from;
     side(true);
     head();
     render();
@@ -138,9 +139,10 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // El cuadrado de la tx salta de la escena al panel: es el mismo cuadrado, visto de cerca.
   function fly(c, to) {
     const z = +document.documentElement.style.zoom || 1;       // con zoom de página (modo pantalla) las medidas llegan en px de pantalla
-    const e = c.from, cv = scene.cv.getBoundingClientRect(), s0 = Math.max(6, e.s);
+    const e = c.from, cv = scene.cv.getBoundingClientRect();
+    const p = scene.assembly?.position(e) || e, s0 = Math.max(6, p.s);
     to = { left: to.left / z, top: to.top / z, width: to.width / z, height: to.height / z };
-    const x0 = cv.left / z + e.x - s0 / 2, y0 = cv.top / z + e.y - s0 / 2;
+    const x0 = cv.left / z + p.x - s0 / 2, y0 = cv.top / z + p.y - s0 / 2;
     const g = h('i', { class: 'tx-ghost', 'aria-hidden': 'true' });
     g.style.left = x0 + 'px'; g.style.top = y0 + 'px'; g.style.width = g.style.height = s0 + 'px'; g.style.setProperty('--c', e.col);
     document.body.append(g);
@@ -168,13 +170,13 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // Si el cuadrado está a la vista se destaca, y el panel se pone en el lado contrario.
   function mark(attention = false) {
     const e = scene.find(cur.txid, attention)?.e;
-    const seen = e && !(e.where === 'pool' && !e.vis) ? e : null;
+    const seen = e && (scene.assembly ? scene.assembly.position(e) : !(e.where === 'pool' && !e.vis)) ? e : null;
     if (scene.mark?.e !== seen) scene.focus(seen);
     return seen;
   }
   function side(now = false) {
     const e = scene.mark?.e;
-    const want = !!e && !scene.vertical && e.x > scene.W / 2;         // la tx está a la derecha: panel a la izquierda
+    const want = !!e && !scene.vertical && (scene.assembly?.position(e) || e).x > scene.W / 2;         // la tx está a la derecha: panel a la izquierda
     if (root.classList.contains('preview')) reframe();
     if (want === root.classList.contains('left')) { sideVotes = 0; cover(); return; }
     if (!now && ++sideVotes < 2) return;                             // sin bailes: solo si se mantiene
@@ -959,7 +961,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   function reframe() {
     const e = scene.mark?.e;
     const shift = e && cur && sheet.matches && !shortScreen.matches && root.classList.contains('preview')
-      ? Math.max(0, stage.getBoundingClientRect().top + scene.screenOf(e).y + 28 - (innerHeight - root.offsetHeight)) : 0;
+      ? Math.max(0, stage.getBoundingClientRect().top + (scene.assembly?.position(e) || scene.screenOf(e)).y + 28 - (innerHeight - root.offsetHeight)) : 0;
     stage.style.setProperty('--lift', -Math.round(shift) + 'px');
   }
   function setPreview(on) {

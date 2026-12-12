@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Bitcoin en vivo: del mempool al bloque.</strong><br>
-  Cada cuadrado es una transacción. Mira cómo esperan, cómo saltan al bloque cuando se mina y qué significa cada cosa.
+  Cada cuadrado es una transacción. Mira cómo se arma el bloque candidato y descubre cuáles entran en el bloque minado.
 </p>
 
 <p align="center">
@@ -13,12 +13,13 @@
 </p>
 
 <p align="center">
-  <a href="docs/tour.mp4"><img src="docs/preview.gif" width="640" alt="Recorrido por live-blocks: pasar por el mempool, acercar con la lupa, la llegada de un bloque real y el informe del bloque"></a><br>
-  <sub>Grabado en producción con datos reales: en mitad del vídeo se minó un bloque de verdad.</sub>
+  <img src="docs/hero.webp" width="900" alt="Live Blocks en escritorio con la cola, el bloque candidato y el último bloque minado"><br>
+  <sub>Vista En vivo en modo demo. La plantilla estima qué podría incluir el próximo bloque.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/hero.webp" width="900" alt="live-blocks en escritorio: el mempool a la izquierda, el último bloque a la derecha y la cadena abajo">
+  <a href="docs/tour.mp4"><img src="docs/preview.gif" width="640" alt="Recorrido por el Explorador con el mempool, la lupa, la llegada de un bloque real y su informe"></a><br>
+  <sub>Recorrido por el Explorador grabado en producción durante el minado de un bloque.</sub>
 </p>
 
 Web estática: HTML + canvas 2D + módulos ES, **sin dependencias ni build**, con licencia MIT.
@@ -36,8 +37,8 @@ elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, 
 
 ## Por qué existe
 
-- **Se entiende de un vistazo.** Un mosaico en vez de una tabla: lo que va a entrar en el próximo
-  bloque está pegado a él, y lo que espera, detrás. El color dice cuánto se paga.
+- **El bloque se arma a la vista.** Cada cuadrado del candidato representa una transacción.
+  El tamaño refleja sus vbytes y el color indica su tarifa. La plantilla cambia con la red.
 - **Explica en vez de listar.** Frases cortas donde hacen falta, un modo *Aprender* con un «?» en cada
   rótulo y un glosario, y avisos con su porqué («Bloque casi vacío (12 % lleno): a veces el minero incluye pocas txs»).
 - **Es tuyo.** Pensada para funcionar con tu propio nodo (Umbrel, Start9, RaspiBlitz…): la guía está
@@ -59,13 +60,13 @@ elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, 
 | **Herramientas.** Fichas rápidas, Acciones · Ver y ⚙ Ajustes; `Ctrl+K` abre la paleta. | **Español, inglés, portugués y francés.** Sigue el idioma del navegador; se cambia sin recargar. |
 
 <p align="center">
-  <img src="docs/movil.webp" width="300" alt="live-blocks en el móvil: mempool arriba, bloque abajo">
+  <img src="docs/movil.webp" width="300" alt="El bloque candidato entre el mempool y el último minado en la vista móvil">
   &nbsp;&nbsp;
   <img src="docs/overlay.webp" width="560" alt="Modo fondo transparente (?overlay=1) sobre un degradado">
 </p>
-<p align="center"><sub>En el móvil el mempool va arriba y el bloque abajo · <code>?overlay=1</code>: solo la escena, con fondo transparente, para OBS, un proyector o un fondo de pantalla.</sub></p>
+<p align="center"><sub>En el móvil las transacciones caen desde el mempool hacia el centro. Con <code>?overlay=1</code> puedes usar la escena del Explorador con fondo transparente en OBS o en un proyector.</sub></p>
 
-<sub>Las capturas y el vídeo son de la web en producción, con datos reales (4 de diciembre de 2026).
+<sub>Las capturas de En vivo en escritorio y móvil usan datos simulados. El vídeo y las demás capturas se tomaron en producción el 4 de diciembre de 2026.
 Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican con el sitio (`.assetsignore`).</sub>
 
 ## Probarlo en 10 segundos
@@ -73,15 +74,18 @@ Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican c
 | | |
 |---|---|
 | `https://live-blocks.polarzero.dev` | en vivo, con la instancia del autor (y `mempool.space` de respaldo) |
-| `…/?demo=1` | sin servidor: un mempool y bloques simulados |
+| `…/?demo=1` | mempool y bloques simulados, sin servidor |
+| `…/?view=explorer` | Explorador con la cola, el corte y los datos de red |
+| `…/?view=live&screen=1` | montaje del candidato en modo inmersivo |
 | `…/?api=https://tu-nodo` | con tu propio servidor de mempool |
 | `…/?lang=en` | interfaz en inglés (`pt` portugués, `fr` francés, `es` español) |
 | `…/?overlay=1` | solo la escena, con fondo transparente |
 | `…/?tx=<txid>` · `…/?block=<altura>` | abre una tx o un bloque |
 
-Teclas útiles: `/` buscar · `i` informe del bloque · `←` `→` bloque anterior/siguiente · `+` `−` `0` lupa ·
-`Ctrl+K` herramientas · `?` ayuda. Con el dedo: arrastra el mosaico para moverte por él, pellizca
-para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de bloque. En local: `python3 -m http.server 8000` y abre `http://localhost:8000`.
+Usa `/` para buscar, `i` para abrir el informe del bloque, `Ctrl+K` para ver las herramientas y
+`?` para consultar la ayuda. En el Explorador, cambia de bloque con `←` y `→` o controla la lupa con
+`+`, `−` y `0`. También puedes arrastrar el mosaico, pellizcar para acercarte, tocar una tx para
+abrirla y deslizar sobre el cubo para cambiar de bloque.
 
 ## Qué hay en este README
 
@@ -117,7 +121,31 @@ para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de 
   tienen su propia configuración. Antes de compartir tu pantalla revisa también los permisos de
   notificación del navegador y del sistema.
 
-### La escena
+### En vivo
+
+Al abrir la página, la cola aparece a la izquierda o arriba en el móvil. El contador indica el total
+del mempool que comunica tu servidor. En pantalla se ve una muestra de la cola. Los signos **+** y
+**−** resumen las entradas y salidas de la última actualización de la plantilla.
+
+El **bloque candidato** estima qué podría minarse a continuación. La barra muestra los vbytes en
+pantalla respecto a 1 millón. Puede bajar cuando salen transacciones. La tarifa es la mínima entre
+las piezas representadas. Si falta la plantilla completa, la vista identifica la **muestra** o muestra
+las cifras agregadas disponibles mientras espera las transacciones. El tiempo hasta el próximo
+bloque es imprevisible.
+
+- **Pausa** congela la escena hasta que vuelvas o pasen diez minutos. También funciona la tecla `P`.
+- Toca un cuadrado y elige **Lupa** para seguirlo mientras esté visible. En PC también puedes usar
+  la rueda. Toca la lupa o pulsa `Esc` para cerrarla.
+- **Repetir** reconstruye el último bloque por hora de llegada si hay datos suficientes. En su defecto
+  ordena las transacciones por tarifa y lo indica en los controles. Usa la barra, los capítulos o la velocidad.
+- **Cambios** aparece en la repetición si la página observó la plantilla reciente del mismo servidor antes
+  de minarse el bloque. Resalta las transacciones minadas que faltaban en esa plantilla, excluyendo la
+  coinbase. El informe permite consultar también las que quedaron fuera.
+- **Inmersivo** aparta los controles al dejar la pantalla en reposo. Mueve el ratón o toca la pantalla para
+  recuperarlos. **Explorador** abre las herramientas de análisis sin perder la conexión ni la cadena.
+  Al elegir un bloque histórico también pasas al Explorador.
+
+### La escena del Explorador
 
 - **Mempool** (izquierda; arriba en móvil): el contenido estimado del **próximo bloque**, ordenado
   por fee y pegado al bloque. Una línea de corte lo separa de la **cola**, que queda detrás, más
@@ -1203,7 +1231,7 @@ Antes de desplegar tu propia copia:
 
 ### Qué se descarga al abrir
 
-La pantalla principal carga 20 módulos de JavaScript, unos 189 kB comprimidos con gzip.
+La pantalla principal carga 19 módulos de JavaScript, unos 190 kB comprimidos con gzip.
 `index.html` los adelanta con `modulepreload`. El resto se pide cuando se necesita.
 
 - **Al primer toque o tecla** llegan las herramientas, «Siguiendo», «Direcciones», «Tu actividad»,
@@ -1228,6 +1256,7 @@ Con Playwright y Chromium disponibles, sirve la copia local en el puerto 3000 co
 `python3 -m http.server 3000 --bind 127.0.0.1`. En otra terminal, desde este directorio, ejecuta
 
 ```sh
+NODE_PATH=$(npm root -g) node tests/visual/en-vivo.mjs /tmp/live-blocks-vivo
 NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs /tmp/live-blocks-recorridos
 NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
 NODE_PATH=$(npm root -g) node tests/visual/capturas.mjs /tmp/live-blocks-capturas '/?demo=1&lang=es'
@@ -1235,14 +1264,15 @@ NODE_PATH=$(npm root -g) node tests/visual/capturas.mjs /tmp/live-blocks-captura
 
 Si ya tienes Chromium instalado, puedes indicar su ejecutable con `CHROMIUM_PATH`.
 Los recorridos usan la demo local y emulación táctil. `servidor.mjs` usa respuestas locales de
-Esplora y WebSocket para reproducir una reorganización y un error de consulta sin conectarse
+Esplora y WebSocket para probar la plantilla, una actualización perdida, una reorganización y un error de consulta sin conectarse
 a un nodo externo. Requiere Playwright 1.48 o posterior. Para verificar el comportamiento de
 los gestos nativos se necesita además una prueba en dispositivos físicos.
 
 ## Estructura
 
 - `index.html`, `style.css` – página y estilos
-- `docs/` – capturas y vídeo del README (de la web en producción) y notas de investigación del panel «Privacidad» (`analisis-de-cadena.md`, `herramientas-privacidad.md`). No se publican con el sitio (`.assetsignore`)
+- `src/assembly.js` – disposición estable del candidato, cola, minado, lupa y repetición de la vista En vivo
+- `docs/` – capturas, vídeo del README y notas de investigación del panel «Privacidad» (`analisis-de-cadena.md`, `herramientas-privacidad.md`). No se publican con el sitio (`.assetsignore`)
 - `_headers` – cabeceras de seguridad y caché para Cloudflare Pages
 - `favicon.svg` (y `favicon-1…3.svg`, sus versiones según la congestión), `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app

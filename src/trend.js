@@ -7,24 +7,14 @@ import { T, getLang } from './i18n.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const RANGES = { '2h': 7200, '24h': 86400 };
-const STEP = 30, KEEP = 86400 / STEP, FRESH = 60000;         // muestra propia cada 30 s, 24 h como mucho
+const FRESH = 60000;
 const mvb = v => fix(v / 1e6, v >= 1e7 ? 1 : 2);
 const hhmm = t => fmtHM(new Date(t * 1000));
 
 // src.fetchStats(range) → [{ t, vsize, count, rate }] o null · demo: sin servidor, solo la sesión
-export function createTrend({ tools, src, demo }) {
-  const own = [], cache = {};
+export function createTrend({ tools, src, demo, own }) {
+  const cache = {};
   let range = '2h', ui = null, open = false, pts = [], mine = false, pick = -1, loading = false, ask = 0;
-
-  // lo que la página va viendo (evento «mempool»): la reserva si el servidor no tiene histórico
-  function sample(m, rate) {
-    if (!m || !(m.vsize >= 0)) return;
-    const t = Date.now() / 1000, last = own[own.length - 1];
-    if (last && t - last.t < STEP) return;
-    own.push({ t, vsize: m.vsize, count: m.count, rate: rate > 0 ? rate : null });
-    if (own.length > KEEP) own.shift();
-    if (open) { compose(); draw(); }
-  }
 
   async function load() {
     const r = range, hit = cache[r];
@@ -180,7 +170,7 @@ export function createTrend({ tools, src, demo }) {
 
   const onResize = () => { if (open) draw(); };
   return {
-    sample, mini,
+    refresh() { if (open) { compose(); draw(); } }, mini,
     open() {
       ui = build(); open = true; pick = -1;
       tools.show(T`Mempool en el tiempo`, ui.root, () => { open = false; ui = null; removeEventListener('resize', onResize); });

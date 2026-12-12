@@ -52,6 +52,31 @@ try {
     return reply([]);
   });
 
+  // La vista inicial sin una plantilla no genera cuadrados de relleno.
+  await page.goto(base+'/?lang=es');
+  await page.waitForSelector('#a-report:enabled');
+  const send = p => ws.send(JSON.stringify({'projected-block-transactions':p}));
+  const first = '33'.repeat(32), second = '44'.repeat(32);
+  ws.send(JSON.stringify({'mempool-blocks':[{blockVSize:350,nTx:2,feeRange:[2,5]}]}));
+  await page.waitForFunction(()=>document.querySelector('#a-size').textContent==='350 vB');
+  assert.ok(await page.isVisible('#a-empty'));
+  send({sequence:10,blockTransactions:[[first,800,150],[second,400,200]]});
+  await page.waitForFunction(()=>document.querySelector('#a-empty').hidden);
+  assert.equal(await page.innerText('#a-txs'),'2 txs');
+  assert.equal(await page.innerText('#a-rate'),'2,0 sat/vB');
+  await page.click('#a-pause');
+  send({sequence:11,delta:{removed:[first],changed:[[second,8]]}});
+  await page.waitForTimeout(1000);
+  assert.equal(await page.innerText('#a-txs'),'2 txs');
+  await page.click('#a-pause');
+  await page.waitForFunction(()=>document.querySelector('#a-txs').textContent==='1 tx');
+  assert.equal(await page.innerText('#a-rate'),'8,0 sat/vB');
+  send({sequence:16,delta:{added:[]}});
+  await page.waitForFunction(()=>document.querySelector('#a-label').textContent==='Muestra');
+  send({sequence:17,blockTransactions:[]});
+  await page.waitForFunction(()=>document.querySelector('#a-txs').textContent==='0 txs');
+  assert.equal(await page.innerText('#a-empty'),'Sin transacciones');
+  console.log('Resumen, plantilla, pausa, cambio de tarifa, resincronización y bloque vacío');
   await page.goto(base+'/?lang=es&tx='+id);
   const badge = page.locator('#txv-badge');
   await page.waitForSelector('#txv-watch[aria-pressed=true]:visible');
