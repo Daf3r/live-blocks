@@ -2718,8 +2718,8 @@ body.live>header #search:focus-within .q-i{left:21px}
 .a-title,.a-metrics{display:flex;align-items:center;gap:2cqw;white-space:nowrap}
 .a-title{font-size:min(6.15cqw,4.8cqh);line-height:1.1;margin-bottom:var(--gap)}
 #a-height{font-size:.96em;color:var(--or);letter-spacing:-.05em}
-#assembly :is(#a-pause,#a-rebuild,#a-steps){position:relative;margin-left:auto;flex:none;border:1px solid var(--line2);padding:0;width:clamp(32px,7cqw,52px);aspect-ratio:1;border-radius:7px;font-size:clamp(14px,3.25cqw,22px)}
-#assembly #a-rebuild:not([hidden])+#a-pause{margin-left:0}
+#assembly :is(#a-pause,#a-rebuild,#a-steps,#a-discover){position:relative;margin-left:auto;flex:none;border:1px solid var(--line2);padding:0;width:clamp(32px,7cqw,52px);aspect-ratio:1;border-radius:7px;font-size:clamp(14px,3.25cqw,22px)}
+#assembly #a-discover ~ :is(#a-rebuild,#a-pause){margin-left:0}
 #assembly #a-rebuild{color:var(--or)}
 #assembly #a-rebuild:disabled{color:var(--mute)}
 #assembly #a-rebuild.running svg:first-child,#assembly #a-rebuild:not(.running) svg:last-child{display:none}
@@ -2748,7 +2748,7 @@ body:not(.paused) #a-pause path+path,.paused #a-pause path:first-child{display:n
 #assembly .a-actions button:disabled{opacity:.5;cursor:default}
 .live.kiosk>header{display:flex}
 .live.kiosk .brand{margin-right:auto}
-.live.kiosk :is(.a-actions,#a-pause,#a-rebuild),.live.kiosk>footer{display:none!important}
+.live.kiosk :is(.a-actions,#a-pause,#a-rebuild,#a-discover),.live.kiosk>footer{display:none!important}
 .live.kiosk #assembly{--edge:min(47cqw,78cqh)}
 .live.kiosk.idle>header{background:none;border-color:transparent}
 /* En reposo siguen visibles el estado, la hora y el contexto de los tres mosaicos. */
@@ -2858,7 +2858,7 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   .a-title{font-size:5.8cqw}
   /* Las transacciones pasan por detrás de los rótulos durante la caída. */
   #a-label,#a-height,.a-pool>h2,#a-count,.a-changes{background:var(--bg);box-shadow:0 0 0 2px var(--bg)}
-  #assembly :is(#a-pause,#a-rebuild){width:36px;background-color:var(--bg)}
+  #assembly :is(#a-pause,#a-rebuild,#a-discover){width:36px;background-color:var(--bg)}
   .a-metrics{font-size:3.8cqw}
   .a-mined{display:grid;width:min(92cqw,110%);grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:1px 3%;margin-top:3cqh;padding-top:2cqh;border-top:1px solid var(--line);font-size:clamp(13px,2.5cqh,20px)}
   .a-previous{display:flex;flex-wrap:wrap;align-items:center;gap:.28em}
@@ -2928,7 +2928,7 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
 .live main:has(#rp:not([hidden],.instant)) #assembly :is(.a-pool,.a-mined,#a-pause){visibility:hidden}
 .live main:has(#rp:not([hidden],.instant)) #assembly{grid-template-columns:1fr var(--edge) 1fr}
 .live main:has(#rp:not([hidden])) .a-title{justify-content:center}
-.live main:has(#rp:not([hidden])) :is(#a-pause,#a-rebuild){display:none}
+.live main:has(#rp:not([hidden])) :is(#a-pause,#a-rebuild,#a-discover){display:none}
 #assembly.sealing .a-mined{visibility:hidden}
 #assembly.sealing #a-square{outline-color:transparent}
 @media(orientation:portrait){
@@ -2993,7 +2993,7 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
 #assembly #a-tracking:not([hidden]){display:flex;grid-row:1/3;align-items:center;justify-content:space-between;gap:1ch;
   padding:0 .5em;min-width:0;flex:1;min-height:32px;font:600 clamp(11px,3.4cqw,20px)/1.15 var(--sans);
   white-space:normal;text-align:left;color:var(--or2);background:var(--panel);border-radius:7px;border:1px solid var(--or4)}
-#a-tracking:not([hidden]) ~ #a-rebuild{display:none}
+#assembly #a-tracking:not([hidden]) ~ :is(#a-rebuild,#a-discover){display:none}
 #assembly #a-steps{color:var(--or2);margin-left:0;grid-area:1/2/3}
 #assembly #a-steps svg{width:1.13em;height:1.13em}
 #assembly #a-steps:not([hidden]) ~ #a-pause{margin-left:0}
@@ -3022,18 +3022,44 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   }
 }
 body.live .txv #txv-lens:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:36px;color:var(--or2)}
-@container (max-width:350px) {
-  body.live:not(.kiosk) main:not(:has(#rp:not([hidden]))) .a-title:has(#a-rebuild:not([hidden])){
-    display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:1fr 1fr;
+@container (max-width:420px) {
+  body.live:not(.kiosk) main:not(:has(#rp:not([hidden]))) .a-title:has(#a-tracking[hidden]){
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr;grid-auto-flow:column;
     gap:0 8px;font-size:clamp(12px,5.5cqw,16px)}
-  #a-label,#a-height{justify-self:start;grid-column:1}
-  #a-rebuild{grid-area:1/2/3}
-  #a-pause{grid-area:1/3/3}
+  #a-label{justify-self:start;grid-area:1/1}
+  #a-height{justify-self:start;grid-area:2/1}
+  #a-discover,#a-rebuild,#a-pause{grid-row:1/3}
 }
 @container (max-width:200px) {
   .a-title,.a-metrics{width:204px;min-width:0;margin-inline:calc(50% - 102px)}
   .a-metrics{font-size:9px}
 }
+/* Al elegir una pieza, el recorrido toma el lugar de la lupa y el armado. */
+@container (min-width:421px) {
+  body.live:not(.kiosk) .a-title:has(#a-tracking[hidden]){font-size:min(5.45cqw,4.8cqh)}
+}
+@container (max-width:239px) {
+  .a-title{width:234px;margin-inline:calc(50% - 117px)}
+}
+#assembly #a-steps{width:auto;height:clamp(34px,7cqw,52px);aspect-ratio:auto;padding-inline:.55em}
+#a-steps span{font-size:.82em}
+@container (max-width:319px) {
+  #a-steps span{display:none}
+}
+#a-discovery{width:min(400px,calc(100% - 24px));padding:18px}
+#a-discovery h2{line-height:1.4;letter-spacing:.055em}
+#a-discovery p{line-height:1.5}
+#a-discovery button{min-height:44px}
+#a-discovery .acts{margin-top:12px}
+.discover-list{display:grid}
+.discover-list button{display:grid;grid-template-columns:34px 1fr 18px;gap:10px;align-items:center;text-align:left;padding:10px 8px;background:none;border:0;font-size:14px;line-height:1.35}
+.discover-list button:enabled:is(:hover,:focus-visible){background:var(--panel2)}
+.discover-list i{aspect-ratio:1;justify-self:center;border-radius:3px;box-shadow:inset 0 2px 0 #fff3,inset 0 -2px 0 #0003}
+.discover-list small{display:block;font-size:12px;color:var(--dim);margin-top:3px}
+.discover-list button:disabled{color:var(--dim);cursor:default}
+.discover-list button:disabled i{width:16px;border:1px dashed var(--mute);box-shadow:none}
+.discover-list .ico{color:var(--or)}
+#a-journey .journey-choice{color:var(--fg)}
 #assembly #a-lens{position:absolute;top:0;left:0;z-index:1;display:block;aspect-ratio:1;border:2px solid var(--or);border-radius:10px;box-shadow:0 6px 25px #0006;background:var(--bg);padding:0;overflow:hidden}
 #assembly #a-lens{container-type:inline-size}
 @container (max-width:88px){#assembly #a-lens i{font-size:14px;line-height:16px;width:16px}}

@@ -11,7 +11,7 @@ function label(e) {
   return T`Fuera de la muestra`;
 }
 
-export function journey(el,entries,camera,setCamera,done) {
+export function journey(el,entries,camera,setCamera,done,choice) {
   const heading = el('h2','',T`Recorrido de la transacción`);
   heading.id = 'journey-title';
   const list = el('ol');
@@ -37,7 +37,7 @@ export function journey(el,entries,camera,setCamera,done) {
     group.append(button);
   }
   const exit = el('button','primary',T`Cerrar`);
-  const panel = el('dialog','',null,heading,el('p','',T`Últimos cambios que viste desde que empezaste a seguir la pieza. Se borran al dejar de seguirla.`),group,list,exit);
+  const panel = el('dialog','',null,heading,choice && el('p','journey-choice',choice),el('p','',T`Últimos cambios que viste desde que empezaste a seguir la pieza. Se borran al dejar de seguirla.`),group,list,exit);
   panel.id = 'a-journey';
   panel.setAttribute('aria-labelledby',heading.id);
   const close = () => panel.close();

@@ -244,21 +244,22 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   }
   const tracker = $('tracking'), lens = $('lens'), glass = lens.querySelector('canvas');
   const steps = $('steps');
-  let confirmed, diary, camera = true, entries = [], previous;
+  let confirmed, diary, choice, camera = true, entries = [], previous;
   steps.onclick = async () => {
     const run = entries;
     const view = await import('./journey.js').catch(loadFail);
     if (!view || !tracking || run !== entries || diary) return;
     diary = view.journey(el,run,camera,on => {
       camera = on; lensPos = null; moved = true;
-    },() => { if (run === entries) diary = null; });
+    },() => { if (run === entries) diary = null; },choice);
   };
   function release() {
     const was = !!tracking;
     lensPos = tracking = confirmed = null;
     tracker.hidden = lens.hidden = steps.hidden = true;
     diary?.close();
-    diary = previous = null; entries = [];
+    diary = previous = choice = null; entries = [];
+    $('discovery')?.close();
     if (was) moved = true;
     return was;
   }
@@ -268,10 +269,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const e = scene.pool.get(id);
     return !!e && !e.dead && !e.gone && !e.ghost && e.where === 'pool';
   }
-  function follow(id) {
+  function follow(id,reason) {
     if (!canFollow(id)) return false;
     if (tracking !== id) release();
-    clear(); camera = true; tracking = id; moved = true;
+    clear(); choice = reason; camera = true; tracking = id; moved = true;
     return true;
   }
   // La lupa recorta el mismo fotograma, incluso durante el viaje al bloque minado.
@@ -1139,6 +1140,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     return p && { x:p.x+p.s/2 + cv.parentNode.offsetLeft, y:p.y+p.s/2, s:p.s };
   }
   return { frame, pause, position, canFollow, follow, release,
+    candidates() { return !sealed && !scene.replay && board ? board.tiles.values() : null; },
     idle() { if (hovered && !key) clear(); },
     pan(e) {
       const t = block?.tiles.get(e?.id);

@@ -2918,6 +2918,7 @@ function mountTools() {
         { label: T`Cómo leerlo`, kbd: '?', kw: T`ayuda guía`, run: () => showGuide(true) },
         hasKeys.matches && { label: T`Atajos de teclado`, keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) }].filter(Boolean) },
       { title: T`Transacciones`, tab: 'acc', items: [
+        live && !kiosk && !scene.replay && { label:T`Descubre una transacción`, icon:'search', note:T`Lupa`, run:discover },
         { label:T`Explorar transacciones`, icon:'grid', note:T`Lista · filtros · A/B`, keep:true, run:()=>openExplore() },
         { label:T`Entender las tarifas`, icon:'fee', keep:true, run:openFees },
         !discrete && !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, kw: T`seguir estrella confirmación`, run: () => follow.open(), quick: { icon: 'star', m: 1 } },
@@ -3163,6 +3164,13 @@ $('thumb-menu').onclick = () => quick($('thumb-bar').hidden);
 $('thumb-search').onclick = () => { quick(false); $('q').focus(); };
 $('thumb-follow').onclick = () => { quick(false); if (demo || discrete) openExplore(); else whenUi(()=>follow.open()); };
 $('thumb-tools').onclick = () => { quick(false); $('tools-btn').click(); };
+async function discover() {
+  const mod = await import('./discover.js').catch(loadFail);
+  if (!mod || !live || kiosk || scene.replay || tools.isOpen || document.querySelector('dialog[open]')) return;
+  closeTx?.(); report?.close();
+  mod.discover(el,assembly,note);
+}
+$('a-discover').onclick = discover;
 function locateInBlock(id) {
   if (!scene.blockIds.has(id)) { note(T`La transacción ya no está en la muestra.`); return; }
   closeTx?.();
