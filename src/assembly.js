@@ -3,6 +3,7 @@
 import { pack, cellsFor } from './pack.js';
 import { nf, fix, ago, fmtRate } from './format.js';
 import { T, getLang } from './i18n.js';
+import { createMoments } from './moment.js';
 import { matchesFilter } from './inspection.js';
 
 const clamp = x => Math.min(1, Math.max(0, x));
@@ -90,7 +91,7 @@ function stream(list, r, portrait) {
       if (x < p.x+p.s+2 && p.x < x+s+2 && y < p.y+p.s+2 && p.y < y+s+2) { fit = false; break; }
     }
     if (fit) points.set(e.id,{ x,y,s,e, phase:u*2*Math.PI, lane:v,
-      speed:(.58+v*.47)*(portrait ? .88 : 1) / 1000 });
+      speed:(.58+v*.47)*(portrait ? .88 : 1)*(1-.22*clamp(side(e)/16)) / 1000 });
   }
   return points;
 }
@@ -128,7 +129,7 @@ function schedule(t,m,vertical) {
   return {
     vertical, across, bend, lead:.085+.095*u,
     delay:1250*(1-along) + 66*(1+bend) + 86*u,
-    duration:630+Math.min(115,t.s*6)
+    duration:550+Math.min(190,t.s*16)
   };
 }
 
@@ -156,6 +157,12 @@ export function flightLimit(width,portrait,lag) {
   return portrait ? 4 : 7;
 }
 
+// Los cambios grandes aceleran la entrada, sin que una pieza pesada
+// alcance a una ligera que salió con ella.
+export function flightDuration(cells,arrivals,seed) {
+  return 790+Math.min(260,cells*22)+130*seed-175*clamp(arrivals/80);
+}
+
 export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   const $ = id => document.getElementById('a-' + id);
   const stage = document.getElementById('assembly');
@@ -168,11 +175,16 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   let lensPos, tracking = null, buildAt = null, clock = 0, wall, queueStart = 0, pointer, pressed;
   const flights = new Map(), poolPositions = new Map();
   const rebuild = $('rebuild'), progress = $('progress');
-  let manual = false;
-  function buildAge(now) {
-    if (buildAt == null) return null;
-    const dt = now-buildAt;
-    if (!manual) return dt;
+  const moments = createMoments();
+  let manual = false, riverAt = 0, observing = false, immersive = false, lastMotion;
+  function record(data) {
+    moments.push(clock,{board,block,before,waiting,flights,flow,target,meta:last?.meta,
+      data,sealed,buildAt,changed,manual,partial,immersive},nextBuild+buildMs);
+  }
+  function buildAge(now,start=buildAt,reverse=manual) {
+    if (start == null) return null;
+    const dt = now-start;
+    if (!reverse) return dt;
     // Invertir el avance con las primeras piezas aún visibles en la entrada.
     return dt < 0 ? mix(turnAt,buildMs,ease(-dt/rewindMs)) : turnAt+dt/slow;
   }
@@ -187,6 +199,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     // Retrocede desde la plantilla visible. El segundo toque salta al presente.
     manual = !manual;
     buildAt = manual ? clock+rewindMs : null;
+    record(state());
     moved = true;
   };
   function rebuildState(motion) {
@@ -196,31 +209,46 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     const title = manual ? T`Mostrar el candidato completo` : T`Volver a armar el candidato`;
     rebuild.title = title; rebuild.setAttribute('aria-label',title);
   }
-  const lens = $('lens'), glass = lens.querySelector('canvas');
+  const tracker = $('tracking'), lens = $('lens'), glass = lens.querySelector('canvas');
+  let confirmed;
   function release() {
     const was = !!tracking;
-    lensPos = tracking = null; lens.hidden = true;
+    lensPos = tracking = confirmed = null;
+    tracker.hidden = lens.hidden = true;
     return was;
   }
   function follow(id) {
-    if (!hits.some(p => p.e.id === id)) return false;
-    clear(); lensPos = null; tracking = id; moved = true;
+    if (!board?.tiles.has(id) && !block?.tiles.has(id) && !queue.has(id) && !scene.pool.has(id)) return false;
+    clear(); lensPos = confirmed = null; tracking = id; moved = true;
     return true;
   }
   // La lupa recorta el mismo fotograma, incluso durante el viaje al bloque minado.
   function magnify(motion) {
+    if (block.tiles.has(tracking)) confirmed = last.meta.height;
+    else if (confirmed && (confirmed >= last.meta.height || last.meta.reorg)) confirmed = null;
+    const state = confirmed ? T`Confirmada en #${nf.format(confirmed)}`
+      : board.tiles.has(tracking) ? T`En el candidato` : queue.has(tracking) ? T`En espera` : T`Fuera de la muestra`;
+    const label = (scene.discrete ? '' : tracking.slice(0,6)+' · ')+state;
+    if (tracker.firstChild.textContent !== label) {
+      tracker.firstChild.textContent = label;
+      tracker.setAttribute('aria-label',label+' · '+T`Cerrar la lupa`);
+    }
+    tracker.hidden = false;
     const p = hits.find(h => h.e.id === tracking);
-    if (!p) { release(); return; }
+    if (!p) { lens.hidden = true; lensPos = null; return; }
     const inside = p.x >= target.x-1 && p.x <= target.x+target.w && p.y >= target.y-1 && p.y <= target.y+target.w;
-    const w = Math.min(138, .32*cv.clientWidth, .38*cv.clientHeight, target.w*.56);
-    const zoom = Math.max(1.25, Math.min(4, w*.56/p.s));
+    const landing = confirmed ? sealed ? ease((clock-sealed-1500)/820) : 1 : 0;
+    const full = Math.min(138, .32*cv.clientWidth, .38*cv.clientHeight, target.w*.56);
+    const w = mix(full, Math.min(full,cube.w),landing);
+    const zoom = Math.max(1.25, Math.min(4+10*landing,w*.56/p.s));
     const x = p.x+p.s/2, y = p.y+p.s/2, span = w/zoom, n = Math.round(w*dpi);
     if (glass.width !== n) { glass.width = glass.height = n; lens.style.width = w+'px'; }
-    const left = inside ? target.x : 3, top = inside ? target.y : 3;
-    const right = inside ? left+target.w : cv.clientWidth-3, bottom = inside ? top+target.w : cv.clientHeight-3;
+    const box = landing === 1 ? cube : inside ? target : null;
+    const left = box?.x ?? 3, top = box?.y ?? 3;
+    const right = box ? left+box.w : cv.clientWidth-3, bottom = box ? top+box.w : cv.clientHeight-3;
     const toX = Math.max(left,Math.min(right-w,x-w/2));
     const toY = Math.max(top,Math.min(bottom-w,y-w/2));
-    if (motion && lensPos) {
+    if (motion && lensPos && landing < 1) {
       const k = 1-Math.exp(-(clock-lensPos.time)/48);
       lensPos.x = mix(lensPos.x,toX,k); lensPos.y = mix(lensPos.y,toY,k);
     } else lensPos = { x:toX,y:toY };
@@ -235,7 +263,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     g.strokeRect((n-size)/2,(n-size)/2,size,size);
     lens.hidden = false;
   }
-  lens.onclick = release;
+  tracker.onclick = lens.onclick = release;
   cv.addEventListener('wheel',ev => {
     if (ev.ctrlKey || ev.metaKey) return;
     const p = hit(ev);
@@ -268,8 +296,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     }
     const newBlock = last !== scene.block;
     if (newBlock) {
-      if (motion && !scene.replay && last?.meta && scene.block.meta?.height === last.meta.height + 1 && board?.tiles.size) sealed = now;
-      else sealed = 0;
+      if (motion && !scene.replay && last?.meta && !scene.block.meta?.reorg &&
+          scene.block.meta?.height === last.meta.height + 1 && board?.tiles.size) sealed = now;
+      else { sealed = 0; moments.reset(); }
       last = scene.block; block = mosaic(last.ents, sealed ? board : null);
     }
     packAt = scene.lastPack;
@@ -286,15 +315,19 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       before = {tiles,edge:1,cols:1};
     }
     waiting = pool.slice(-300);
+    if (tracking) {
+      const i = pool.findIndex(e => e.id === tracking);
+      if (i >= 0) waiting = waiting.filter(e=>e.id !== tracking).concat(pool[i]);
+    }
     queue = stream(waiting, flow, portrait);
     board = mosaic(next, newBlock ? null : before);
     changed = now;
     if (newBlock || !board.tiles.size) { flights.clear(); pointer = null; buildAt = null; manual = false; }
-    plan(now,motion);
+    plan(now,motion,data.delta?.in || 0);
     for (const id of poolPositions.keys()) if (!queue.has(id)) poolPositions.delete(id);
   }
 
-  function plan(now, motion) {
+  function plan(now, motion, arrivals) {
     if (!motion || scene.replay || !board.tiles.size) return;
     if (sealed || !before?.tiles.size) {
       buildAt = now + (sealed ? nextBuild : 0);
@@ -319,7 +352,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       const turn = turns.get(e.id);
       const wait = turn ? 0 : n*(portrait ? 115 : 85)+u*52;
       flights.set(e.id,{ e,from:turn || from,gate,back,start:now+wait,
-        fade:!turn && !back && !prevQueue.has(e.id), ms:820+size*6+175*u });
+        fade:!turn && !back && !prevQueue.has(e.id), ms:flightDuration(side(e),arrivals,u) });
       n++;
     }
     // Prioridad a una pieza que ya se estaba siguiendo o estaba en el aire.
@@ -340,10 +373,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     }
   }
 
-  function metrics(data,closing) {
-    const R = scene.replay;
-    const view = closing || R ? block : board;
-    const sample = view === board && partial;
+  function metrics(data,closing,frame) {
+    const R = frame ? null : scene.replay;
+    const view = closing || R ? frame?.block || block : frame?.board || board;
+    const sample = !closing && !R && (frame ? frame.partial : partial);
     const est = sample && !view.tiles.size && data.estimate;
     const count = R?.n ?? view.tiles.size;
     if (facts === view && replayed === count && prior === est) return;
@@ -367,24 +400,26 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     if (!count) text('empty', !sample ? T`Sin transacciones` : T`Esperando transacciones…`);
   }
 
-  function labels(data, closing) {
-    const m = last?.meta, height = m?.height ?? data.height;
-    metrics(data,closing);
-    text('height', height == null ? '#—' : '#' + nf.format(height + (closing || scene.replay ? 0 : 1)));
+  function labels(data, closing, frame) {
+    const m = frame?.meta || last?.meta, height = m?.height ?? data.height;
+    metrics(data,closing,frame);
+    text('height', height == null ? '#—' : '#' + nf.format(height + (closing || !frame && scene.replay ? 0 : 1)));
     text('count', data.count == null ? '—' : nf.format(data.count));
     $('count').classList.toggle('many', data.count >= 1e6);
     text('last', m ? '#' + nf.format(m.height) : '#—');
-    text('miner', m?.extras?.pool?.name || '—');
+    text('miner', frame?.meta.miner || m?.extras?.pool?.name || '—');
     text('ago', m?.timestamp ? ago(m.timestamp) : '—');
     text('in', data.delta ? '+' + nf.format(data.delta.in) : '—');
     const out = data.delta && data.delta.out + data.delta.gone;
     text('out', data.delta ? '−' + nf.format(out) : '—');
     text('arrivals', data.delta?.in === 1 ? T`entró` : T`entraron`);
     text('departures', out === 1 ? T`salió` : T`salieron`);
+    if (frame) return;
     const btn = $('pause'), title = data.paused ? T`Volver a lo vivo` : T`Pausar la escena`;
     btn.setAttribute('aria-pressed', String(data.paused)); btn.title = title; btn.setAttribute('aria-label',title);
     btn.disabled = !data.height;
     $('report').disabled = !m || closing || data.holding;
+    $('replay').title = T`Repetir` + (moments.latest ? ' · '+Math.round(moments.latest.seconds)+' s' : '');
     $('replay').disabled = !m || closing || data.holding || !!scene.flight || last.ents.length < 2;
   }
 
@@ -429,7 +464,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     return [top,right];
   }
 
-  function depth(r,k) {
+  function depth(r,k,block) {
     if (!k || !block.tiles.size) return;
     const {x,y,w} = r, d = .06*w*k;
     const [top,right] = block.edges ||= edges(block);
@@ -464,7 +499,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     c.lineTo((b.x+b.s/2)*dpi,(b.y+b.s/2)*dpi);
     c.stroke();
   }
-  function river(now,motion,progress) {
+  function river(now,motion,progress,{queue,prevQueue,flights,poolPositions}) {
     queueStart = hits.length;
     for (const p of queue.values()) {
       const e = p.e, id = e.id;
@@ -513,7 +548,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     c.restore();
   }
 
-  function fly(now,blend) {
+  function fly(now,blend,{flights,board,before,poolPositions}) {
     for (const [id,f] of flights) {
       const t = (now-f.start)/f.ms;
       let end = f.back ? poolPositions.get(id) : at(board.tiles.get(id),board,target);
@@ -546,7 +581,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
 
   // La onda solo deforma las piezas cercanas a una llegada o al puntero.
   // La posición de cada pieza en la plantilla queda intacta.
-  function impulses(now) {
+  function impulses(now,{flights,board}) {
     const out = [];
     if (pointer && now-pointer.at < 500) out.push({...pointer,k:(now-pointer.at)/500});
     for (const [id,f] of flights) {
@@ -581,7 +616,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   // Al escalar el conjunto no parpadean los huecos de un píxel entre las piezas.
   const layer = document.createElement('canvas');
   let cached;
-  function snapshot(r,start,moving) {
+  function snapshot(r,start,moving,block) {
     const x = Math.floor(r.x*dpi)-1, y = Math.floor((r.y-.06*r.w)*dpi)-1;
     const side = Math.ceil(r.w*dpi*1.06)+3;
     if (layer.width !== side) layer.width = layer.height = side;
@@ -603,7 +638,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     }
   }
 
-  function mined(r,lift,seal,elapsed,settle) {
+  function mined(r,lift,seal,elapsed,settle,{block,before}) {
     const clean = !scene.band && !scene.pick && !scene.outline &&
       ![hovered?.id,key,scene.mark?.e?.id,scene.ring?.e?.id].some(id => id && block.tiles.has(id));
     const saved = clean && cached?.block === block;
@@ -613,15 +648,15 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       for (const p of cached.hits) hits.push(p);
       return;
     }
-    const fade = saved && seal ? 1-ease((elapsed-sealMs+180)/180) : 0;
+    const fade = saved && cached.moving && seal && elapsed >= 1210 ? 1-ease((elapsed-sealMs+180)/180) : 0;
     if (fade === 1) return moveLayer(r,1);
-    if (seal && cached && !scene.band && !scene.pick && elapsed < 820) {
+    if (seal && cached && !saved && !scene.band && !scene.pick && elapsed < 820) {
       const k = ease(elapsed/820), d = layer.width*k;
       c.globalAlpha = 1-k;
       c.drawImage(layer,cached.x+d*(portrait ? .25 : .08),cached.y+d*.77,layer.width-d*.64,layer.height-d*.64);
     }
     const start = hits.length;
-    depth(r,lift);
+    depth(r,lift,block);
     if (settle < 1) for (const t of before.tiles.values()) if (!block.tiles.has(t.e.id)) paint(t.e,at(t,before,target),1-settle);
     for (const t of block.tiles.values()) {
       const from = settle < 1 && before.tiles.get(t.e.id), p = at(t,block,r);
@@ -639,7 +674,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     }
     // Capturar tras el destello y antes de pintar el candidato siguiente.
     if (fade > 0) moveLayer(r,fade);
-    else if (clean && (!seal || elapsed >= 1210 && elapsed < nextBuild)) snapshot(r,start,seal);
+    else if (clean && (!seal || elapsed >= 1210 && elapsed < nextBuild)) snapshot(r,start,seal,block);
     else if (!seal || elapsed >= 820) cached = null;
   }
 
@@ -664,25 +699,38 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       c.globalAlpha = 1;
       return false;
     }
-    const elapsed = now-sealed, seal = !!sealed;
+    return animate(now,motion,{board,block,before,queue,prevQueue,flights,poolPositions,changed,sealed,buildAt,manual});
+  }
+
+  function animate(now,motion,view) {
+    const {board,before,flights,changed,sealed,buildAt,manual} = view;
+    const elapsed = now-sealed, seal = !!sealed && elapsed < sealMs;
     const transfer = seal ? ease((elapsed-990)/(sealMs-990)) : 1;
     stage.classList.toggle('sealing',seal);
     const settle = seal ? ease(elapsed/800) : 1;
-    const age = buildAge(now);
-    if (manual) {
+    let age = buildAge(now,buildAt,manual);
+    if (age >= buildMs) age = null;
+    if (manual && !observing) {
       const k = (now-buildAt+rewindMs)/manualMs;
       progress.setAttribute('stroke-dashoffset',(100*(1-k)).toFixed(1));
     }
     const a = motion ? ease((now-changed)/540) : 1;
     const lift = seal ? ease((elapsed-610)/480) : 1;
-    const arc = transfer*(1-transfer);
+    const cinema = view.immersive ?? immersive;
+    const arc = transfer*(1-transfer)*(cinema ? 1.25 : 1);
     const rise = Math.max(0,Math.min(target.w*.38,cube.y-.06*cube.w-target.y));
     const r = {
       x:mix(target.x,cube.x,transfer) + (portrait ? target.w*arc*.52 : 0),
       y:mix(target.y+target.w*.06*lift,cube.y,transfer) - (portrait ? 0 : arc*rise),
       w:mix(target.w/(1+.06*lift),cube.w,transfer)
     };
-    const waves = motion && !seal && age == null ? impulses(now) : [];
+    // En pantalla completa el bloque se acerca al tomar relieve y vuelve
+    // a su escala de destino antes de llegar al lateral.
+    if (cinema && seal) {
+      const zoom = r.w*.045*ease(elapsed/920)*(1-transfer);
+      r.x -= zoom*.53; r.y -= zoom*.47; r.w += zoom;
+    }
+    const waves = motion && !seal && age == null ? impulses(now,view) : [];
     const flying = flights.size > 0;
     if (!seal && a < 1 && before && age == null) {
       for (const t of before.tiles.values()) if (!board.tiles.has(t.e.id) && !flights.has(t.e.id)) paint(t.e,destination(t,before),1-a);
@@ -717,9 +765,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
         else paint(t.e,end,a);
       }
     }
-    mined(r,lift,seal,elapsed,settle);
-    river(now,motion,a);
-    fly(now,a);
+    mined(r,lift,seal,elapsed,settle,view);
+    river(now,motion,a,view);
+    fly(now,a,view);
     return seal || a < 1 || age != null || flying || waves.length > 0;
   }
 
@@ -733,11 +781,44 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   // La fuente de datos sí sigue al día y puede traer un bloque nuevo al volver.
   function frame(stamp) {
     const live = state(), data = frozen || live;
-    const replaySecs = live.replaySecs;
+    const replaySecs = live.replaySecs, replay = scene.replay;
+    immersive = live.kiosk;
+    if (replay?.moment) {
+      if (!observing) {
+        clear(); release(); cv.inert = true; observing = true;
+        cached = facts = pointer = null; status = '';
+      }
+      if (dirty) { layout(); cached = null; status = ''; }
+      if (replayP === replay.p && status && !moved && status[2] === getLang() &&
+          status[3] === scene.band && status[4] === scene.pick && status[5] === scene.outline) return;
+      replayP = replay.p; moved = false;
+      const v = replay.moment.at(replayP,flow,target,portrait);
+      const closing = !!v.sealed && v.now-v.sealed < nextLabel;
+      if (status[0] !== v.board || status[1] !== closing || status[2] !== getLang()) {
+        facts = null;
+        labels(v,closing,v);
+      }
+      status = [v.board,closing,getLang(),scene.band,scene.pick,scene.outline];
+      hits.length = 0;
+      c.clearRect(0,0,cv.width,cv.height);
+      if (v.outgoing && v.now-v.sealed < 820 && cached?.block !== v.outgoing) {
+        mined(cube,1,false,0,1,{block:v.outgoing});
+        hits.length = 0;
+        c.clearRect(0,0,cv.width,cv.height);
+      }
+      animate(v.now,true,v);
+      return;
+    }
+    if (observing) {
+      cv.inert = observing = false; cached = facts = wall = null; status = '';
+      dirty = true; moved = true;
+    }
     if (!frozen && wall != null) clock += Math.min(100, Math.max(0,stamp-wall));
     wall = stamp;
     const now = clock, motion = !reduce.matches && !scene.eco && !data.offline;
     const wasBuilding = buildAt != null, wasSealed = !!sealed;
+    if (lastMotion && !motion) moments.reset();
+    lastMotion = motion;
     if (!motion || scene.replay) {
       flights.clear(); pointer = null; buildAt = null; manual = false; sealed = 0;
     }
@@ -759,8 +840,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     const update = !status || next.some((v,i) => v !== status[i]);
     if (update) facts = null;
     status = next;
-    if (fresh) refresh(now,data,motion);
-    else if (resized) queue = stream(waiting,flow,portrait);
+    if (fresh) {
+      refresh(now,data,motion);
+      if (motion && !frozen && !replay) record(data);
+    } else if (resized) queue = stream(waiting,flow,portrait);
     if (fresh || update || now > nextTick || (scene.replay && replayed !== scene.replay.n && (now > nextTick-860 || Math.abs(replayed-scene.replay.n)>99))) {
       labels(data,!!sealed && now-sealed < nextLabel);
       nextTick = now+950;
@@ -772,11 +855,13 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       if (fresh || update || wasBuilding !== (buildAt != null) || wasSealed !== !!sealed || manual !== rebuild.classList.contains('running')) rebuildState(motion);
       moved = false;
     } else if (motion && !data.paused && queue.size && !scene.replay) {
-      // Entre actualizaciones solo se vuelve a pintar la cola.
+      // Reservar la frecuencia completa para los vuelos y la interacción.
+      if (!tracking && !hovered && stamp-riverAt < 32) return;
+      riverAt = stamp;
       hits.length = queueStart;
       c.clearRect(Math.floor(flow.x*dpi)-2, Math.floor(flow.y*dpi)-2,
         Math.ceil(flow.w*dpi)+4, Math.ceil(flow.h*dpi)+4);
-      river(now,true,1);
+      river(now,true,1,{queue,prevQueue,flights,poolPositions});
     } else return;
     if (tracking) magnify(motion);
   }
@@ -837,8 +922,14 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     return p && { x:p.x+p.s/2 + cv.parentNode.offsetLeft, y:p.y+p.s/2, s:p.s };
   }
   return { frame, pause, position, follow, release,
+    replay() {
+      const data = moments.latest;
+      return data && data.id === scene.block.meta?.id && !reduce.matches && !scene.eco ? {data,stream} : null;
+    },
+    forget() { moments.reset(); release(); },
     recolor() { if (cached?.block === block) cached = null; moved = true; },
     reset() {
+      moments.reset(); cv.inert = observing = false; status = '';
       release(); clear();
       dirty = true; board = last = before = facts = prevQueue = block = null;
       hits = []; waiting = []; cached = wall = pressed = null;

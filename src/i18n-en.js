@@ -4,6 +4,14 @@
 // SAME: lo que se escribe igual en los dos idiomas (nombres propios, unidades, siglas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Inicio": "Start",
+  "Ver armado": "Assembly",
+  "Ver minado": "Mining",
+  "Repetición instantánea · {} / {} s": "Instant replay · {0} / {1} s",
+  "En el candidato": "In candidate",
+  "En espera": "Waiting",
+  "Fuera de la muestra": "Outside sample",
+  "Vibrar al minar": "Vibrate when mined",
   "entró": "in",
   "salió": "out",
 

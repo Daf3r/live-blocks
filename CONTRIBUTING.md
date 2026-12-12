@@ -39,6 +39,7 @@ en `localhost:3000` con `python3 -m http.server 3000` y ejecuta los recorridos e
 
 ```sh
 NODE_PATH=$(npm root -g) node tests/visual/en-vivo.mjs
+NODE_PATH=$(npm root -g) node tests/visual/instantanea.mjs
 NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs
 NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
 ```

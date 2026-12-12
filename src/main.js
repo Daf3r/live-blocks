@@ -1,5 +1,5 @@
 import { MempoolSource, parseApi, probeServer, normBlock, normProjected, TXID } from './api.js';
-import { Candidate, shouldHold, blockTransactions, chimeGate, difference } from './inspection.js';
+import { Candidate, shouldHold, blockTransactions, chimeGate } from './inspection.js';
 import { createAssembly } from './assembly.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
@@ -783,7 +783,7 @@ $('banner').addEventListener('click', ev => {
 // plantilla del servidor nuevo llega entera y la sustituye. Lo retenido del anterior se descarta.
 src.on('server', s => {
   candidate.reset(); candidateAt = 0; latestChange = null;
-  if (scene.replay?.changes) { clearChanges(); rpSync(); }
+  scene.assembly?.forget(); rp?.resetSource();
   host = hostOf(s.base);
   if (report?.isOpen && viewing?.candidate) report.render(viewing, hlPool);
   daInfo = memInfo = null; purging = false;
@@ -989,6 +989,7 @@ function shield(on) {
   }
   if (txv.isOpen) txv.close();
   scene.discrete = on;
+  if (on) scene.assembly?.release();
   if (on) { scene.threads.length = 0; scene.journey = null; }
   serverLabel();
   scene.dirty = true;
@@ -997,7 +998,7 @@ function shield(on) {
 reading();
 let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') === '1', cine = store.get('lb.cine') === '1';
 setUtc(store.get('lb.utc') === '1');
-const applyPrefs = () => { scene.eco = eco; scene.setOutline(hc); document.documentElement.classList.toggle('hc', hc); };
+const applyPrefs = () => { if (eco && scene.replay?.moment) scene.stopReplay(); scene.eco = eco; scene.setOutline(hc); document.documentElement.classList.toggle('hc', hc); };
 function quality(mode) {
   maxDetail = !ecoAuto && mode === 'detail';
   if (maxDetail) store.set('lb.detail','1'); else store.del('lb.detail');
@@ -1158,7 +1159,14 @@ const lookItems = () => [
     { label: T`Normal`, on: pal === 'std', run: () => setPal('std'), title: T`Índigo → magenta → naranja → amarillo` },
     { label: T`Daltonismo`, on: pal === 'cb', run: () => setPal('cb'), title: T`Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde` }] },
 ];
+let haptic = store.get('lb.haptic') === '1';
+function setHaptic(on) {
+  haptic = on;
+  if (on) store.set('lb.haptic','1'); else store.del('lb.haptic');
+}
 const sceneItems = () => [
+  typeof navigator.vibrate === 'function' && { label:T`Vibrar al minar`,
+    options:[false,true].map(on=>({ label:on ? T`Sí` : T`No`, on:haptic === on, run:()=>setHaptic(on) })) },
   { label: T`Hitos`, options: [
     { label: T`No`, on: !hitos, run: () => setHitos(false) },
     { label: T`Sí`, on: hitos, run: () => setHitos(true), title: T`Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes` }] },
@@ -1404,6 +1412,10 @@ src.on('block', b => {
     return;
   }
   if (b.reorg) for (let i = chain.length - 1; i >= 0; i--) if (chain[i].height >= b.height) chain.splice(i, 1);
+  if (haptic && !b.reorg && previous?.height + 1 === b.height && !history && !rp &&
+      !kiosk && !discrete && !paused && !document.hidden && !reduce.matches && navigator.userActivation?.hasBeenActive) {
+    try { navigator.vibrate?.(35); } catch { /* sin vibración */ }
+  }
   mergeHistory([b]);
   b = chain.find(h => h.id === b.id) || b;
   renderHistory();
@@ -1455,6 +1467,7 @@ function hitoSoon(b, live = false) {
   if (!h && !odd) { if (!document.hidden) away = []; return; }
   hitoT = setTimeout(() => {
     if (kLock || !hitos) return;
+    if (rp) { if (h) missHito(b); return; }
     if (document.hidden || chain[0]?.id !== b.id) { if (h) missHito(b); return; }      // no lo has visto: se dirá al volver
     away = [];
     if (Date.now() < personalUntil) return;
@@ -1720,129 +1733,20 @@ const verifyMeta = demo ? null : async (meta, onStep) => {
   if (!lib) return null;
   return lib.verifyBlock({ id: meta.id, header, txids, prevId: chain.find(b => b.height === meta.height - 1)?.id ?? null, isGenesis: meta.height === 0, onStep });
 };
-// ---------- «Ver cómo se llenó»: la repetición del bloque que se mira ----------
-// Las txs entran en el cubo por su hora de primera vista (~30× más deprisa) o, si el servidor no da
-// horas de fiar, por fee (replay.js). Solo cambia qué se pinta en el cubo; nada se pide ni se mueve.
-let rp = null;                                       // { plan, p (0–1), playing, last }
-const rpBox = $('rp'), rpBar = $('rp-bar'), rpPlay = $('rp-play');
-function rpSync(force = true) {
-  const n = scene.setReplay(rp.p), N = rp.plan.order.length, end = rp.p >= 1, now = performance.now();
-  if (!force && !end && now - (rp.shownAt || 0) < 100) return;      // la barra y la cuenta, 10 veces por segundo: el cubo, cada fotograma
-  rp.shownAt = now;
-  const delta = scene.replay?.changes;
-  const txt = delta ? T`${nf.format(delta.extra.length)} fuera de la plantilla · ${nf.format(delta.waiting.length)} sin incluir`
-    : T`${nf.format(n)} / ${nf.format(N)} txs · ${rp.plan.mode === 'time' ? T`×30, por hora de llegada` : T`orden por fee`}`;
-  rpBar.value = String(Math.round(rp.p * 1000)); rpBar.setAttribute('aria-valuetext', txt);
-  $('rp-t').textContent = txt;
-  const lbl = end ? T`Repetir desde el principio` : rp.playing ? T`Pausar la repetición` : rp.p ? T`Seguir la repetición` : T`Reproducir`;
-  if (rpPlay.title !== lbl) { rpPlay.textContent = end ? '↻' : rp.playing ? '❚❚' : '▶'; rpPlay.title = lbl; rpPlay.setAttribute('aria-label', lbl); }
-}
-function rpTick(now) {
-  if (!rp) return;
-  if (rp.playing) { rp.p = Math.min(1, rp.p + (rp.last ? Math.min(0.1, (now - rp.last) / 1000) : 0) * rp.speed / rp.plan.secs); if (rp.p >= 1) rp.playing = false; rpSync(false); }
-  rp.last = now; requestAnimationFrame(rpTick);
-}
+// Los controles se descargan al pedir la primera repetición.
+let rp = null;
+const placeReplay = () => rp?.place();
 async function startReplay() {
   if (kLock || rp) return;
-  if (live) assembly.release();
   const block = scene.block;
-  const mod = await import('./replay.js').catch(loadFail);
+  const mod = await import('./replay-view.js').catch(loadFail);
   if (!mod || kLock || rp || block !== scene.block) return;
-  const { replayPlan, shownAt } = mod;
-  if (scene.block.ents.some(e => e.unknown) || !scene.block.ents.slice(1).some(e => e.vsize > 0)) { note(T`Este servidor no da el detalle del bloque: no hay qué repetir.`); return; }   // solo txids (instancia antigua)
-  const plan = replayPlan(scene.block.ents);
-  if (!plan || !scene.startReplay(plan, shownAt)) { note(T`Espera a que el bloque termine de llegar.`); return; }
-  report?.close();
-  unpin();
-  rp = { plan, speed: 1, p: 0, playing: !reduce.matches, last: 0 };      // con «reducir movimiento» no arranca sola: la barra o ▶
-  const a = plan.mode === 'time' ? [T`Ya esperaban`, T`Llegadas`] : [T`Tarifas altas`, T`Tarifas medias`];
-  $('rp-speed').textContent = '1×';
-  $('rp-chapters').replaceChildren(...[...a, T`Completo`].map((label, i) => {
-    const b = el('button', '', label);
-    b.type = 'button';
-    b.onclick = () => {
-      if (!rp) return;
-      rpBar.value = String([plan.mode === 'time' ? 40 : 250, 600, 1000][i]);
-      rpBar.oninput();
-    };
-    return b;
-  }));
-  const delta = live && difference(block.meta?.candidate, block.ents.map(e => e.id), host);
-  if (delta) {
-    const b = el('button','',T`Cambios`);
-    b.type = 'button';
-    b.title = T`Resaltar las transacciones minadas que no estaban en la plantilla`;
-    b.setAttribute('aria-pressed','false');
-    b.onclick = () => {
-      if (!rp || block.meta.candidate.source !== host) return;
-      rp.playing = false; rp.p = 1;
-      scene.replay.changes = scene.replay.changes ? null : delta;
-      b.setAttribute('aria-pressed', String(!!scene.replay.changes));
-      rpSync();
-    };
-    $('rp-chapters').append(b);
-  }
-  scene.W = -1; scene.resize();
-  placeReplay();
-  rpSync(); requestAnimationFrame(rpTick);
-  rpPlay.focus({ preventScroll: true });
-  if (!live && plan.mode === 'fee') note(T`Este servidor no da horas de llegada fiables: orden por fee.`);
+  rp = mod.openReplay({ scene, live, clip:live && assembly.replay(), host, reduce, note, el,
+    ready() { if (live) assembly.release(); report?.close(); unpin(); } });
 }
-$('rp-speed').onclick = () => {
-  if (!rp) return;
-  rp.speed = rp.speed === 2 ? 0.5 : rp.speed * 2;
-  $('rp-speed').textContent = numStr(rp.speed) + '×';
-};
-$('first-replay').addEventListener('focus', () => import('./replay.js').catch(() => {}));
-function placeReplay() {
-  if (!rp) return;
-  if (live) {
-    rpBox.hidden = false;
-    rpBox.classList.remove('wide');
-    rpBox.style.left = rpBox.style.width = rpBox.style.top = '';
-    rpSync(); return;
-  }
-  const B = scene.box, wide = B.w >= 260 && !scene.vertical && !scene.rail;
-  rpBox.classList.toggle('wide', wide);
-  rpBox.style.left = (wide ? B.x + 8 : 12) + 'px'; rpBox.style.width = wide ? B.w - 16 + 'px' : 'calc(100% - 24px)';
-  rpBox.style.top = (wide ? (scene.H - (B.y + B.h + scene.depth) >= 56 ? B.y + B.h + scene.depth + 8 : B.y + B.h - 46) : scene.poolRect.y + 4) + 'px';   // bajo el cubo si hay sitio; si no, sobre su última fila
-  rpBox.hidden = false; rpPlay.title = '';
-  rpSync();
-  if (wide) {                                         // con la altura real (el texto puede ir en otra fila): bajo el cubo si cabe; si no, sobre su última fila
-    const hh = rpBox.offsetHeight, below = B.y + B.h + 6;
-    if (scene.H - below >= hh + 4) rpBox.style.top = below + 'px';
-    else {
-      // En ventanas bajas la barra va en el mempool para no tapar los cuadrados de la repetición.
-      const P = scene.poolRect, w = Math.min(P.w, 390);
-      rpBox.style.left = P.x + (P.w - w) / 2 + 'px';
-      rpBox.style.width = w + 'px';
-      rpBox.style.top = Math.max(8, P.y + P.h - rpBox.offsetHeight) + 'px';
-    }
-  } else if (scene.rail) {
-    const P = scene.poolRect;
-    rpBox.style.left = P.x + 'px'; rpBox.style.width = P.w + 'px';
-    rpBox.style.top = Math.max(6, P.y + P.h - rpBox.offsetHeight) + 'px';
-  } else if (scene.vertical && B.x >= 278) {                          // móvil: junto al cubo (columna del autor y las cifras), no encima del mempool
-    rpBox.style.left = '12px'; rpBox.style.width = B.x - 24 + 'px';
-    rpBox.style.top = Math.max(scene.poolRect.y + scene.poolRect.h + 4, B.y + B.h + scene.depth - rpBox.offsetHeight) + 'px';
-  } else if (scene.vertical) {
-    rpBox.style.top = Math.max(2, scene.poolRect.y + scene.poolRect.h - rpBox.offsetHeight) + 'px';
-  }
-}
-scene.onReplay = () => {
-  const had = rpBox.contains(document.activeElement);
-  rp = null; rpBox.hidden = true;
-  if (!scene.vertical && !scene.rail) { scene.W = -1; scene.resize(); }
-  if (had) $(live ? 'a-replay' : 'blk-rep').focus({ preventScroll: true });
-};
-function clearChanges() {
-  if (!scene.replay?.changes) return;
-  scene.replay.changes = null;
-  $('rp-chapters').querySelector('[aria-pressed]')?.setAttribute('aria-pressed','false');
-}
-rpPlay.onclick = () => { if (!rp) return; clearChanges(); if (rp.p >= 1) rp.p = 0; rp.playing = rp.p < 1 && !rp.playing; rp.last = 0; rpSync(); };
-rpBar.oninput = () => { if (!rp) return; clearChanges(); rp.p = +rpBar.value / 1000; rp.playing = false; rpSync(); };
-$('rp-x').onclick = () => scene.stopReplay();
+$('first-replay').addEventListener('focus', () => import('./replay-view.js').catch(() => {}));
+scene.onReplay = () => { const prev = rp; rp = null; prev?.close(); };
+reduce.addEventListener('change', () => { if (reduce.matches && rp) scene.stopReplay(); });
 let repFrom = null, backReport = null;
 function dockReport(on) {
   if (!!scene.dock === on) return;
@@ -3245,7 +3149,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.haptic','lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
@@ -3575,7 +3479,7 @@ function applyKiosk() {
 }
 // Un fundido corto tapa el cambio de tamaño (≈ 70 ms de ida y 100 de vuelta); el fondo no cambia.
 function setKiosk(on, lock = false) {
-  if (on) scene.setZoom(null);                      // en modo pantalla no hay lupa
+  if (on) { scene.setZoom(null); scene.assembly?.release(); }
   if (overlay) return;                              // del fondo transparente no se sale: es la URL la que manda
   on = !!on; lock = on && !!lock;
   if (on === kiosk && lock === kLock) return;
@@ -3695,7 +3599,7 @@ linkStrip();
 
 // Cambiar de vista no reinicia la fuente, la plantilla ni el historial.
 const assembly = createAssembly(scene, {
-  state: () => ({ ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
+  state: () => ({ kiosk, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
     offline:!!offAt || connState === 'error', replaySecs:rp?.plan.secs || 0 }),
   reduce, box:cssBox, open:id => { if (!kLock) txv.open(id); },
   tip:(e,x,y) => showTip(e,x/pageZoom,y/pageZoom), hide:hideTip,

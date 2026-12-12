@@ -2868,8 +2868,8 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
 
 /* El bloque que se repite ocupa el mismo sitio que la plantilla, con el control fuera del lienzo. */
 .live main:has(.txv.preview:not([hidden])) #assembly{translate:0 var(--lift,0px)}
-.live main:has(#rp:not([hidden])) #assembly :is(.a-pool,.a-mined,#a-pause){visibility:hidden}
-.live main:has(#rp:not([hidden])) #assembly{grid-template-columns:1fr var(--edge) 1fr}
+.live main:has(#rp:not([hidden],.instant)) #assembly :is(.a-pool,.a-mined,#a-pause){visibility:hidden}
+.live main:has(#rp:not([hidden],.instant)) #assembly{grid-template-columns:1fr var(--edge) 1fr}
 .live main:has(#rp:not([hidden])) .a-title{justify-content:center}
 .live main:has(#rp:not([hidden])) :is(#a-pause,#a-rebuild){display:none}
 #assembly.sealing .a-mined{visibility:hidden}
@@ -2889,18 +2889,55 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
 .live #rp #rp-t{font-size:13px;line-height:1.45;white-space:normal}
 .live #rp #rp-chapters{width:100%}
 @media(orientation:portrait),(min-height:521px){
-  .live main:has(#rp:not([hidden])) #assembly{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr;inset:0 0 132px;align-items:center;justify-items:center;--edge:min(90cqw,calc(100cqh - 245px),66cqh);padding:0}
+  .live main:has(#rp:not([hidden],.instant)) #assembly{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr;inset:0 0 132px;align-items:center;justify-items:center;--edge:min(90cqw,calc(100cqh - 245px),66cqh);padding:0}
   .live main:has(#rp:not([hidden])) .a-center{width:var(--edge)}
-  .live main:has(#rp:not([hidden])) #assembly :is(.a-pool,.a-mined){display:none}
+  .live main:has(#rp:not([hidden],.instant)) #assembly :is(.a-pool,.a-mined){display:none}
   .live #rp{bottom:6px;top:auto;left:50%;transform:translateX(-50%);width:min(520px,96vw)}
   .live #rp #rp-t{font-size:12px}
 }
 @media(orientation:landscape) and (max-height:520px){
-  .live main:has(#rp:not([hidden])) #assembly{grid-template-columns:1fr 1fr;inset:0;--edge:min(44cqw,72cqh)}
+  .live main:has(#rp:not([hidden],.instant)) #assembly{grid-template-columns:1fr 1fr;inset:0;--edge:min(44cqw,72cqh)}
   .live main:has(#rp:not([hidden])) .a-center{width:var(--edge)}
   .live #rp{bottom:auto;left:auto;top:50%;right:4%;transform:translateY(-50%);width:43%}
-  .live main:has(#rp:not([hidden])) #assembly :is(.a-pool,.a-mined){display:none}
+  .live main:has(#rp:not([hidden],.instant)) #assembly :is(.a-pool,.a-mined){display:none}
 }
+
+/* La repetición instantánea conserva los tres planos de la escena. */
+.live main:has(#rp.instant) #assembly{bottom:138px;--edge:min(43cqw,calc(80cqh - 130px));--side:min(21cqw,calc(44cqh - 56px))}
+.live main:has(#rp.instant) .a-actions{display:none}
+.live #rp.instant{width:min(560px,96vw);top:auto;bottom:6px;left:50%;right:auto;transform:translateX(-50%)}
+.live #rp.instant #rp-t{color:var(--or2)}
+.live #rp.instant #rp-chapters button:nth-child(2){border-color:var(--or4);color:var(--or2)}
+@media(orientation:portrait),(max-width:700px) and (min-height:521px){
+  .live main:has(#rp.instant) #assembly{--edge:min(92cqw,max(110px,calc(100cqh - 334px)),53cqh);--gap:clamp(5px,1cqh,11px)}
+  .live main:has(#rp.instant) .a-mined{margin-top:1.8cqh;padding-top:1.4cqh;grid-template-columns:auto minmax(0,1fr);width:100%}
+  .live main:has(#rp.instant) .a-previous,.live main:has(#rp.instant) .a-by{grid-column:2;font-size:clamp(12px,4.7cqw,18px)}
+}
+@media(orientation:landscape) and (max-height:520px) {
+  .live main:has(#rp.instant) #assembly{bottom:95px;--edge:min(43cqw,calc(80cqh - 84px));--gap:1cqh}
+  .live #rp.instant{gap:3px 6px;padding:4px 6px;width:min(96vw,760px)}
+  .live #rp.instant>button{height:36px}
+  .live main:has(#rp.instant) .a-title{font-size:max(11px,5.6cqw)}
+  .live main:has(#rp.instant) .a-metrics{font-size:10px}
+  .live main:has(#rp.instant) .a-title,.live main:has(#rp.instant) .a-metrics{width:max(200px,100%);margin-inline:min(0px,calc(50% - 100px))}
+  .live main:has(#rp.instant) #a-flow{height:22cqh}
+  .live #rp.instant #rp-t{order:0;flex:0 1 auto;font-size:11px}
+  .live #rp.instant #rp-chapters{padding-top:3px}
+}
+@media(orientation:portrait) and (max-height:760px) {
+  .live main:has(#rp.instant) .a-mined{margin-top:1.2cqh;padding-top:1.2cqh;width:min(92cqw,300px)}
+  .live main:has(#rp.instant) .a-previous,.live main:has(#rp.instant) .a-by{font-size:12px}
+  .live main:has(#rp.instant) #assembly{--edge:min(90cqw,max(126px,calc(100cqh - 306px)))}
+  .live main:has(#rp.instant) #a-cube{width:7cqh}
+  .live main:has(#rp.instant) .a-title{font-size:clamp(12px,5.8cqw,18px)}
+}
+.live main:has(#rp:not([hidden])) #note{bottom:143px;top:auto}
+.live main:has(#rp.instant) #new-tip{top:4px}
+#assembly #a-tracking:not([hidden]){display:flex;grid-row:1/3;align-items:center;justify-content:space-between;gap:1ch;
+  padding:0 .5em;min-width:0;flex:1;min-height:32px;font:600 clamp(11px,3.4cqw,20px)/1.15 var(--sans);
+  white-space:normal;text-align:left;color:var(--or2);background:var(--panel);border-radius:7px;border:1px solid var(--or4)}
+#a-tracking i{font:500 20px var(--sans)}
+#a-tracking:not([hidden])~:is(#a-label,#a-height){display:none}
 
 @container (max-height:500px) and (max-width:740px){
   @media(orientation:portrait){
@@ -2922,6 +2959,8 @@ body.live .txv #txv-lens:not([hidden]){display:inline-flex;align-items:center;ju
   .a-metrics{font-size:9px}
 }
 #assembly #a-lens{position:absolute;top:0;left:0;z-index:1;display:block;aspect-ratio:1;border:2px solid var(--or);border-radius:10px;box-shadow:0 6px 25px #0006;background:var(--bg);padding:0;overflow:hidden}
+#assembly #a-lens{container-type:inline-size}
+@container (max-width:88px){#assembly #a-lens i{font-size:14px;line-height:16px;width:16px}}
 #a-lens canvas{width:100%;height:100%;display:block}
 #a-lens i{position:absolute;top:2px;right:2px;font:20px/24px var(--sans);width:24px;background:#101116d9;color:#fff;border-radius:6px}
 .live #rp-chapters [aria-pressed=true]{background:var(--or);color:var(--onor)}
@@ -3005,7 +3044,7 @@ body.live .txv #txv-lens:not([hidden]){display:inline-flex;align-items:center;ju
   /* avisos pasajeros, al pie del mosaico (no sobre la columna) */
   body:not(.kiosk) #note:not(.low){left:calc(50% - (var(--lp-rw) + var(--lp-r)) / 2 + var(--lp-l) / 2);bottom:max(14px,calc(var(--lp-b) + 20px));max-width:calc(100% - var(--lp-rw) - var(--lp-r) - var(--lp-l) - 24px)}
   body:not(.kiosk) .rec{right:calc(var(--lp-rw) + var(--lp-r) + 12px);left:auto;top:6px;bottom:auto}
-  body:not(.kiosk) .rp:not(.wide){left:calc(var(--lp-l) + 8px)!important;width:calc(100% - var(--lp-l) - var(--lp-rw) - var(--lp-r) - 24px)!important}      /* la repetición: arriba del mosaico, no a lo ancho de todo */
+  body:not(.kiosk):not(.live) .rp:not(.wide){left:calc(var(--lp-l) + 8px)!important;width:calc(100% - var(--lp-l) - var(--lp-rw) - var(--lp-r) - 24px)!important}      /* la repetición: arriba del mosaico, no a lo ancho de todo */
 
   /* ---- pie: la escala de fees y, debajo, la cadena (solo confirmados, tarjetas de dos líneas) ---- */
   body:not(.kiosk)>footer{align-self:end;display:flex;flex-direction:column;gap:4px;padding:6px calc(var(--lp-r) + 8px) max(6px,var(--lp-b)) 10px;border-top:1px solid var(--line)}

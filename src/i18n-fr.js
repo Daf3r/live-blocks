@@ -6,6 +6,14 @@
 // SAME: lo que se escribe igual que en español (nombres propios, unidades, siglas y palabras idénticas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Inicio": "Début",
+  "Ver armado": "Assemblage",
+  "Ver minado": "Minage",
+  "Repetición instantánea · {} / {} s": "Replay instantané · {0} / {1} s",
+  "En el candidato": "Dans le candidat",
+  "En espera": "En attente",
+  "Fuera de la muestra": "Hors échantillon",
+  "Vibrar al minar": "Vibrer au minage",
   "entró": "entrée",
   "salió": "sortie",
 

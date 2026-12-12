@@ -139,7 +139,9 @@ bloque es imprevisible.
   pendientes se aplican al terminar. Pulsa el mismo botón para saltar al presente en cualquier momento.
 - Si llegan muchas transacciones a la vez, unas pocas trazan el recorrido desde la cola y las demás
   aparecen en su celda. La vista reduce las estelas y los vuelos simultáneos cuando el navegador
-  tarda más en dibujar. Los totales incluyen todas las piezas representadas.
+  tarda más en dibujar. Las piezas de mayor tamaño tardan más en llegar y las entradas se aceleran
+  con el volumen de cambios. Entre movimientos solo se redibuja la cola, unas 30 veces por segundo.
+  Los totales incluyen todas las piezas representadas.
 - Al encajar una pieza se ilumina brevemente su entorno. Mueve el puntero sobre el mosaico para
   producir una onda local. El color de cada pieza vuelve a indicar su tarifa.
 - Cuando se mina el bloque, se incorporan las diferencias con la plantilla observada. El bloque
@@ -148,11 +150,25 @@ bloque es imprevisible.
   Al volver continúa el movimiento desde donde quedó. Si se minó un bloque, la escena pasa al nuevo.
   El ahorro de energía y la preferencia de movimiento reducido desactivan las animaciones automáticas
   y ocultan el botón de armado.
-- Toca un cuadrado y elige **Lupa** para seguirlo mientras esté visible. El toque abre la pieza que
-  había bajo el dedo al empezar a pulsar, incluso si se mueve. En PC también puedes usar la rueda.
-  Toca la lupa o pulsa `Esc` para cerrarla.
-- **Repetir** reconstruye el último bloque por hora de llegada si hay datos suficientes. En su defecto
-  ordena las transacciones por tarifa y lo indica en los controles. Usa la barra, los capítulos o la velocidad.
+- Toca un cuadrado y elige **Lupa**. El rótulo indica si la transacción está en espera, en el candidato
+  o fuera de la muestra. Solo indica **Confirmada** cuando aparece en el bloque minado. Si deja de
+  verse un momento, la lupa se recupera al reaparecer la pieza. También puedes usar la rueda en PC.
+  Cierra el seguimiento visual con `Esc` o tocando la lupa o el rótulo. Se mantiene en esta vista y es
+  independiente de los avisos de pagos.
+- **Repetir** permite volver a ver hasta 15 segundos de la escena observada, incluido el cierre y el
+  comienzo del siguiente bloque. **Minado** deja la reproducción justo antes del cierre. Arrastra la
+  barra o pulsa reproducir y toca la velocidad para alternar entre 1×, 2×, 0,25× y 0,5×.
+  La duración depende del tiempo de observación y del número de cambios. La app conserva en memoria
+  hasta 24 cambios y 72.000 piezas de candidatos por secuencia, con los tiempos y las posiciones que
+  necesita para dibujar. La repetición se ajusta a la pantalla actual. No guarda capturas, fichas ni
+  búsquedas. El registro se descarta al cambiar de servidor o salir de la vista.
+- **Ver armado** reconstruye el último bloque por hora de llegada si hay datos suficientes. En su
+  defecto ordena las transacciones por tarifa y lo indica en los controles. Esta es la opción que se
+  abre directamente si te perdiste el cierre, con movimiento reducido o con ahorro de energía.
+- **Vibrar al minar** está desactivado de inicio. Aparece en Ajustes si el navegador admite vibración.
+  Con la vista activa y después de interactuar con la página, emite un pulso corto al llegar un nuevo
+  bloque. Se omite en pausa, en una repetición, en el historial, en modo inmersivo o discreto y con
+  reducción de movimiento.
 - **Cambios** aparece en la repetición si la página observó la plantilla reciente del mismo servidor antes
   de minarse el bloque. Resalta las transacciones minadas que faltaban en esa plantilla, excluyendo la
   coinbase. El informe permite consultar también las que quedaron fuera.
@@ -1002,7 +1018,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.snd` (estilo del sonido, solo si no es el clásico), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.haptic` (vibración al minar activada), `lb.sound` (sonido encendido), `lb.snd` (estilo del sonido, solo si no es el clásico), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
   20, con tu nota, el grupo y su meta, desde cuándo los sigues, la última observación, los datos
   de confirmación disponibles y si ya se avisó de una salida del mempool), `lb.log` (el registro de «Tu actividad»: ver abajo), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
   nombre, cuándo la añadiste, si confirmaste consultarla en el mempool.space público, cuántos movimientos tenía
@@ -1364,6 +1380,8 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/store.js` – lo único que escribe en `localStorage` (claves `lb.*`): bloqueada no escribe, «Borrar mis datos» lo congela, y si no se puede guardar lo tiene en memoria y lo cuenta
 - `src/node.js` – ⚙: «Qué ve tu servidor» y el diagnóstico de «Probar conexión»
 - `src/report.js` – informe del bloque (pool, recompensa, lleno, mediana, las 3 txs más grandes) y «Verificar este bloque»
+- `src/moment.js` y `src/moment-player.js` – registro temporal y reproducción del cierre observado
+- `src/replay-view.js` – controles de repetición que se cargan al abrir el reproductor
 - `src/replay.js` – el plan de «Ver cómo se llenó» (orden por hora de llegada o por fee); puro, con tests
 - `src/verify.js` – las cuentas de la verificación (encabezado, objetivo de `bits`, raíz de Merkle, SHA-256 de reserva); puro, con tests sobre bloques reales
 - `src/sound.js` – avisos sonoros opcionales (Web Audio, sin archivos): las partituras de cada aviso
