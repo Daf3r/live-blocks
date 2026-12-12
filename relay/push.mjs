@@ -45,7 +45,13 @@ export function genVapid() {
 export function loadVapid({ publicKey, privateKey } = {}) {
   const pub = bytesOf(publicKey, 65), d = bytesOf(privateKey, 32);
   if (!pub || !d || !validPoint(pub)) throw new Error('claves VAPID no válidas');
-  const key = crypto.createPrivateKey({ key: { ...jwkPub(pub), d: b64u.enc(d) }, format: 'jwk' });
+  // Node 24 comprueba el par al importar el JWK. En versiones anteriores se verifica abajo.
+  let key;
+  try { key = crypto.createPrivateKey({ key: { ...jwkPub(pub), d: b64u.enc(d) }, format: 'jwk' }); }
+  catch (err) {
+    if (err.code !== 'ERR_CRYPTO_INVALID_JWK') throw err;
+    throw new Error('la clave privada VAPID no corresponde a la pública', { cause: err });
+  }
   const vk = { key, pub, publicKey: b64u.enc(pub) };
   if (!jwtVerify(jwtSign(vk, { aud: 'https://x.invalid', exp: 1 }), vk.publicKey)) throw new Error('la clave privada VAPID no corresponde a la pública');
   return vk;
