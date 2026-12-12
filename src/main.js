@@ -480,6 +480,7 @@ function cfgState() {
   if (ask && (performance.now() - peerAt > 30000 || !peerAt)) { peerAt = performance.now(); src.peer().then(v => { peerInfo = v; if (cfg.open) cfgState(); }); }
 }
 function openServers() {
+  if (privateScreen()) return note(T`Vista discreta`);
   nodeMod().catch(() => {});                          // el diálogo lo usa («qué ve tu servidor», el diagnóstico): que vaya llegando
   const shown = srv().hold ? saved : base;           // el de un enlace sin confirmar no se ofrece para guardar
   cfgUrl.value = demo || !shown || shown === DEFAULT_API ? '' : shown; bkTouched = false; cfgBad(false); cfgSync();
@@ -1384,7 +1385,7 @@ src.on('block', b => {
   // En pausa o con la pestaña oculta el último aviso sigue pendiente de pintar.
   const history = viewing && !lateBlock && viewing.id !== previous?.id && viewing.id !== b.id;
   fresh();
-  txv.onBlock(); watch?.onBlock(b); addrs?.onBlock();
+  watch?.onBlock(b); txv.onBlock(); addrs?.onBlock();
   if (histAsk < performance.now()) histAsk = Math.min(histAsk, performance.now() - 19000);   // la cola cambia con el bloque: se vuelve a pedir en unos segundos
   // al arrancar, la lista REST puede venir un bloque por detrás del WebSocket: no es un
   // bloque "recién minado" para quien acaba de abrir la página, así que sin fanfarria
@@ -2373,7 +2374,7 @@ const needTx = once(async () => {
     onClose: () => { unpin(); scene.setHover(null); queueMicrotask(() => { if (!txv.isOpen) backReport = null; }); },      // al cerrar no queda nada seleccionado en el lienzo
     keyboard: () => kbd,
     onImage: () => openShot('tx'),
-    watch: { has: id => !!watch?.has(id), toggle: (id, info) => watch.toggle(id, info) },
+    watch: { has: id => !!watch?.has(id), info: id => watch?.info(id), toggle: (id, info) => watch.toggle(id, info) },
     learn: () => !!learn?.on,
     // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
     shareUrl: txid => viewUrl(txid),
@@ -3134,7 +3135,7 @@ function mountTools() {
       { title: T`Ajustes`, tab: 'aj', items: [
         !demo && { label: T`Avisos`, note: avisos.levelName, keep: true, kw: T`notificaciones push campana privacidad`, run: () => openCfg('av') },
         sound.supported && { label: T`Sonido`, note: avisos.soundNote, keep: true, kw: T`audio volumen estilo`, run: () => openCfg('snd') },
-        { label: T`Servidor`, note: demo ? 'demo' : host, kw: T`nodo mempool respaldo privacidad`, run: () => openServers() },
+        { label: T`Servidor`, note: hostTxt(), kw: T`nodo mempool respaldo privacidad`, run: () => openServers() },
         ...prefItems(), ...lookItems(), ...sceneItems(),
         // «Carteras (xpub)», en pruebas y apagado por defecto (lb.xpubon; addrs.js y wallets.js)
         addrs && !kLock && { label: T`Carteras (xpub)`, note: addrs.flagNote, keep: true, kw: T`cartera wallet descriptor`, run: () => openCfg('xp') },

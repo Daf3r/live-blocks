@@ -2338,7 +2338,7 @@ main:has(#rp:not([hidden])) #block-data {visibility:hidden}
   .txv.preview {box-shadow:0 -12px 36px #0005,0 0 0 100vmax #03040b38}
 }
 @media (max-width:760px),(orientation:landscape) and (max-height:520px) and (max-width:1000px) {
-  .txv.preview .txv-b>:not(.tx-hero,.sk-hero,.problem),.txv.preview :is(.txv-id,.pv-chip,.txv-live,#txv-img,#txv-ext,#txv-share,#txv-bell) {display:none}
+  .txv.preview .txv-b>:not(.tx-hero,.sk,.prob),.txv.preview :is(.txv-id,.pv-chip,.txv-live,#txv-img,#txv-ext,#txv-share,#txv-bell) {display:none}
   .txv.preview .txv-b {padding:10px 16px;mask:none}
   .txv.preview .txv-h {padding:4px 7px 4px 16px}
   .txv.preview .tx-hero {grid-template-columns:64px minmax(0,1fr);gap:14px}
@@ -2537,7 +2537,7 @@ body:not(.kiosk) .seal:not(.old)::before {content:"";display:inline-block;width:
   @keyframes showSize {0%,100%{transform:scale(.55)}40%{transform:scale(1)}75%{background:#b14ce0}}
   :where(.tlp,.txv,.rep,.chain) button {transition:background-color .16s,color .16s,border-color .16s}
 }
-body.shield :is(.txv-id,#txv-img,#txv-ext,#txv-share,#txv-watch,#txv-bell,#watch,#blk-img,.tx-kv>div:nth-child(n+3),.txv-b>:not(.tx-hero),.txv .pv-chip,#q-rec,.feed .v,.big code,.forecast-row code,#txv-details){display:none!important}
+body.shield :is(.txv-id,#txv-img,#txv-ext,#txv-share,#txv-watch,#txv-bell,#watch,#blk-img,.tx-kv>div:nth-child(n+3),.txv-b>:not(.tx-hero,.sk,.prob),.txv .pv-chip,#q-rec,.feed .v,.big code,.forecast-row code,#txv-details){display:none!important}
 body.shield #q {color:transparent;text-shadow:0 0 7px var(--dim);caret-color:var(--or)}
 body.shield #tip {visibility:hidden}
 body.shield .big button {grid-template-columns:12px 1fr auto}
@@ -2549,7 +2549,6 @@ body:not(.kiosk) :is(.tl-l,.tx-kv dd b,.rep dd,.txv-b p,.txv-f button,.txv-f a,.
 body:not(.kiosk) .tl-i {height:auto;white-space:normal}
 body:not(.kiosk) .tl-i .tl-l {white-space:normal;line-height:1.35}
 #txv-body,#tools-body,#rep {touch-action:pan-y pinch-zoom}
-body.shield .txv .txv-b>.problem {display:block!important}
 
 /* La lección conserva el área relativa de los tres cuadrados, además de las cifras. */
 .lesson{padding:6px 8px 10px;font:13px/1.45 var(--sans)}

@@ -2,7 +2,7 @@
 // tamaño y dice cuánto pagar (sat/vB, sats y USD) con las fees que ya recomienda tu servidor;
 // una tx fantasma cae en el mempool donde caería la tuya. No pide nada nuevo a la red y nada
 // de lo que eliges sale del navegador.
-import { nf, fmtRate, fmtUSD } from './format.js';
+import { nf, fmtRate, fmtUSD, numStr } from './format.js';
 import { T, N, tr } from './i18n.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
@@ -84,7 +84,7 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
     URG.forEach(([k], i) => { const b = ui.urgB[i], okK = f[k] > 0; b.disabled = !okK; b.setAttribute('aria-pressed', String(manual == null && k === urg)); b.title = okK ? `${fmtRate(f[k])} sat/vB` : T`Tu servidor no da esta estimación`; });
     SIZES.forEach(([v], i) => ui.sizeB[i].setAttribute('aria-pressed', String(v === vb)));
     const rate = manual ?? f[urg], sats = manual == null ? Math.ceil(rate * vb) : Math.ceil(Math.round(rate * 100) * vb / 100), u = usd(), d = u ? sats / 1e8 * u : 0;
-    ui.rate.textContent = fmtRate(rate);
+    ui.rate.textContent = manual == null ? fmtRate(rate) : numStr(rate);
     ui.cost.textContent = `${nf.format(sats)} sats` + (u ? ` · ≈ ${d < 0.01 ? '< $0,01' : fmtUSD(d)}` : '');
     ui.where.textContent = whereText(rate);
     ui.stale.hidden = !off;

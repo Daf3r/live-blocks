@@ -93,7 +93,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     if (w.review) return { ...common, review: w.review, confs: null };
     if (w.c) {
       const confs = w.c > 1 && tip?.() >= w.c ? tip() - w.c + 1 : null;
-      return { ...common, took: took(w), confs, met: !!w.group && (confs ?? 1) >= w.goal };
+      return { ...common, hash: w.hash, time: w.time, took: took(w), confs, met: !!w.group && (confs ?? 1) >= w.goal };
     }
     const gone = w.st === 'gone', a = gone ? null : ahead(w), P = proj(), e = scene.pool.get(w.id), rate = e?.rate ?? w.rate, cut = P[0]?.feeRange?.[0] ?? null;
     const s = stuckInfo({ h0: w.h, tip: tip?.() ?? 0, i: a ? a.i : null, rate, cut });
@@ -178,7 +178,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   // quiet: ya estaba confirmada cuando se empezó a seguir (no hay nada que celebrar) · bt: hora del bloque (s), si se sabe
   function confirmed(w, height, quiet, bt, hash) {
     const reviewing = w.review;
-    w.c = heightOf(height) || 1; w.st = 'conf'; w.hash = hashOf(hash); w.review = 0; w.expected = null;
+    w.c = heightOf(height) || 1; w.st = 'conf'; w.hash = hashOf(hash); w.time = bt; w.review = 0; w.expected = null;
     if (quiet) { save(); return; }
     w.ct = Date.now(); w.just = !reviewing; save();
     log?.({ k: 'conf', id: w.id, h: height > 0 ? height : null, f: w.fee ?? null, fs: w.fs || 0, since: w.t || 0, bt: bt || 0 });
@@ -224,6 +224,8 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
 
   async function check(w) {
     if (hold?.()) return;                                        // ni una consulta al servidor de un enlace sin confirmar
+    // También una respuesta «pendiente» o un 404 pueden pertenecer a una rama ya sustituida.
+    const expected = w.expected, vigente = () => list.includes(w) && !w.c && expected === w.expected;
     // lo que la cola ya dice de ella (sin pedir nada): su fee y cuándo la vio el servidor, para «Resumen»
     const pe = scene.pool.get(w.id);
     if (pe) { if (pe.time > 0) w.fs = pe.time; if (w.fee == null && pe.fee >= 0) { w.fee = pe.fee; if (pe.vsize > 0) w.vs = pe.vsize; } }
@@ -234,7 +236,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
         w.rate = tx.weight > 0 ? tx.fee / (tx.weight / 4) : null; st = tx.status;
         if (tx.weight > 0 && tx.fee >= 0) { w.fee = tx.fee; w.vs = Math.ceil(tx.weight / 4); }
       } else st = await src.fetchTxStatus(w.id, { main: true });
-      if (!list.includes(w) || w.c) return;
+      if (!vigente()) return;
       // Contrastar con el bloque vigente al recibir la respuesta, también si cambió durante la consulta.
       if (w.review && st.confirmed) {
         if (!heightOf(st.height)) return;
@@ -255,8 +257,9 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
       }
       w.fresh = false;
     } catch (e) {
+      if (!vigente()) return;
       if (w.prev && e?.status !== 404) w.prev.gap = true;
-      if (list.includes(w) && !w.c && e?.status === 404) {                 // reemplazada, descartada o aún sin propagar; otros fallos: a la próxima
+      if (e?.status === 404) {                 // reemplazada, descartada o aún sin propagar; otros fallos: a la próxima
         if (!w.review) w.st = 'gone';
         w.fresh = false;
         // Se avisa (y se apunta en «Resumen») una vez, si antes se la vio esperando y el servidor principal

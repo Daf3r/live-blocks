@@ -83,7 +83,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!was) opener = document.activeElement;
     onOpen?.(); onRate?.(null);
     stopPoll();
-    cur = { txid, seq: ++seq, phase: 'loading', tx: null, cpfp: null, spends: null, boom: false };
+    const reviewState = watch?.info?.(txid)?.review ? 'review' : null;
+    cur = { txid, seq: ++seq, run: 0, reviewState, phase: reviewState || 'loading', tx: null, cpfp: null, spends: null, boom: false };
     if (push && !scene.discrete) url(txid, 'pushState');
     $('txv-locate').hidden = !scene.blockIds.has(txid) || (!scene.discrete && watch?.has(txid));
     setPreview(!!scene.find(txid,false) && (sheet.matches || shortScreen.matches));
@@ -92,7 +93,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     head();
     render();
     show(was);
-    load();
+    if (!reviewState) load();
     return true;
   }
 
@@ -196,8 +197,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // Primero la tx; si existe, sus consultas opcionales (familia CPFP solo si está sin confirmar,
   // y qué salidas se han gastado). Se pinta dándoles un instante para entrar en el primer dibujo.
   // Si el nodo no contesta (red, plazo o 5xx) se reintenta una vez sola antes de dar el error.
-  async function load() {
-    const c = cur, via = c.via, run = c.run = (c.run || 0) + 1, mine = () => c === cur && c.run === run;
+  async function load({ status, main = !!status } = {}) {
+    const c = cur, via = c.via, run = ++c.run, mine = () => c === cur && c.run === run;
     if (demo) { c.phase = 'ok'; head(); render(); return; }
     // Si la tx está en la escena (existe seguro), lo opcional no espera: sale a la vez que ella
     // (la familia, solo si está en el mempool). Si viene de un enlace o del buscador, después.
@@ -218,23 +219,23 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       if (!confirmed && !asked.cpfp && !c.cpfp) extra('cpfp', (id, o) => src.fetchCpfp(id, o));
     };
     const seen = scene.find(c.txid, false)?.e;
-    if (seen) extras(seen.where !== 'pool');
+    if (seen && !main) extras(seen.where !== 'pool');
     let tx = null, err = null;
     for (let n = 0; n < 2 && !tx; n++) {
       if (n) await new Promise(r => setTimeout(r, err.late ? 0 : 900));
       if (!mine()) return;
-      try { tx = await src.fetchTx(c.txid, { via }); }
+      try { tx = await src.fetchTx(c.txid, main ? { main: true } : { via }); }
       catch (e) { err = e; if (!(e.kind === 'network' || e.status >= 500)) break; }
-      if (!mine()) return;
     }
+    if (!mine()) return;
     if (!tx) {
       c.phase = err.status === 404 || err.status === 400 ? 'missing' : 'error';
       c.err = err;
       head(); render(!c.pre);
       return;
     }
-    c.tx = tx;
-    extras(tx.status.confirmed);                             // lo que no se pidió antes o falló a la primera
+    c.tx = status ? { ...tx, status } : tx;
+    if (!main) extras(tx.status.confirmed);                  // lo que no se pidió antes o falló a la primera
     await Promise.race([Promise.all(Object.values(asked)), new Promise(r => setTimeout(r, 400))]);
     if (!mine()) return;
     c.phase = 'ok';
@@ -243,33 +244,62 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!c.tx.status.confirmed) schedule();
   }
 
-  function schedule(ms = POLL_MS) { clearTimeout(cur.timer); cur.timer = setTimeout(check, ms); }
+  function schedule(ms = POLL_MS) {
+    clearTimeout(cur.timer);
+    if (!cur.reviewState) cur.timer = setTimeout(check, ms);
+  }
+
+  // Tras una reorganización manda «Siguiendo»: valida el hash vigente en el principal y
+  // espera dos ausencias antes de darla por perdida. La ficha no abre otro sondeo.
+  function onWatch() {
+    const c = cur;
+    if (!c) return;
+    const w = watch?.info?.(c.txid);
+    if (!w && c.reviewState) {
+      if (c.phase === 'review') return retry(c);
+      c.reviewState = null;
+      if (c.phase === 'ok' && !c.tx.status.confirmed) schedule();
+      return head();
+    }
+    if (!w || (!w.review && !c.reviewState) || c.reviewState === w.st) return head();
+    stopPoll(); c.run++; c.boom = false; c.reviewState = w.st;
+    if (w.review) { c.phase = 'review'; c.cpfp = c.spends = null; }
+    else if (w.gone) c.phase = 'gone';
+    else {
+      const status = w.c ? { confirmed: true, height: w.c, hash: w.hash, time: w.time } : { confirmed: false };
+      // Si se abrió durante la revisión solo falta el cuerpo de la tx, no su estado.
+      if (!c.tx) { c.phase = 'loading'; head(); render(false); return load({ status }); }
+      c.tx = { ...c.tx, status }; c.phase = 'ok';
+    }
+    head(); render(false);
+  }
 
   // Otra vez, sin cerrar ni volver a animar la vista. via = 'backup': se la pide al respaldo público.
   function retry(c, via = null) {
     if (c !== cur) return;
     stopPoll();
-    c.phase = 'loading'; c.err = null; c.via = via;
+    const main = !!c.reviewState && !via;
+    c.phase = 'loading'; c.err = null; c.via = via; c.reviewState = null;
     head(); render(false);
     if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
-    load();
+    load({ main });
   }
 
   // ¿Sigue sin confirmar? Se consulta el estado; si confirma, se celebra (con sobriedad).
   async function check() {
-    const c = cur;
+    const c = cur, run = c?.run;
     if (!c || c.phase !== 'ok' || demo || c.tx.status.confirmed) return;
     if (document.hidden) return schedule();
     try {
-      const st = await src.fetchTxStatus(c.txid, { via: c.via });
-      if (c !== cur) return;
+      const st = await src.fetchTxStatus(c.txid, watch?.has(c.txid) ? { main: true } : { via: c.via });
+      if (c !== cur || c.run !== run) return;
       if (st.confirmed) {
         c.tx.status = st; c.boom = true;          // el cuadrado recorre el último tramo de la línea de vida
         head(); hero_(c); life(c, view(c), false);
         return;
       }
     } catch (e) {
-      if (c !== cur) return;
+      if (c !== cur || c.run !== run) return;
       if (e.status === 404) { c.phase = 'gone'; head(); render(); return; }   // ya no está en el mempool
     }
     schedule();
@@ -282,6 +312,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (idEl.dataset.id !== c.txid) { idEl.dataset.id = c.txid; idEl.setAttribute('aria-expanded', 'false'); idEl.textContent = short(c.txid, 12, 12); }
     idEl.setAttribute('aria-label', T`txid ${c.txid}. Pulsa para verlo entero`);
     const [cls, txt] = pre ? (st.confirmed ? ['ok', T`✓ CONFIRMADA`] : ['pend', T`SIN CONFIRMAR`])
+      : c.phase === 'review' ? ['wait', T`Volviendo a comprobar`]
       : c.phase === 'loading' ? ['wait', T`BUSCANDO…`]
       : c.phase === 'missing' ? ['bad', T`NO ENCONTRADA`] : c.phase === 'gone' ? ['bad', T`FUERA DEL MEMPOOL`] : c.phase === 'error' ? ['bad', T`SIN RESPUESTA`]
       : st.confirmed ? ['ok', T`✓ CONFIRMADA`] : ['pend', T`SIN CONFIRMAR`];
@@ -321,6 +352,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       if (c.phase === 'error') body.scrollTop = body.scrollHeight;
       return;
     }
+    if (c.phase === 'review') return body.replaceChildren(h('div', { class: 'sk', role: 'status', 'aria-label': T`Volviendo a comprobar` }, h('i', { class: 'sk-b sk-life' })));
     if (c.phase === 'loading') return body.replaceChildren(skeleton());
     if (c.phase !== 'ok') return body.replaceChildren(problem(c));
     const keep = body.scrollTop, v = demo ? demoTx(c) : view(c);
@@ -410,6 +442,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // El avance: lo que la escena ya sabe de una tx real (su cuadrado), con la misma forma.
   // De la coinbase no hay avance (su reparto no está en la escena), ni de lo que llegó sin tamaño.
   function sceneTx(c) {
+    if (c.reviewState) return null;                  // la escena aún puede mostrar el bloque sustituido
     const e = scene.find(c.txid, false)?.e;
     if (!e || e.unknown || e.ghost || e.coinbase || !(e.vsize > 0) || !(e.rate >= 0)) return null;
     return { ...demoTx(c), sim: false, pre: true };
@@ -630,8 +663,9 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   }
 
   async function goBlock(st) {
+    const c = cur, run = c.run;
     const meta = findBlock(st.hash) || await src.fetchBlockMeta(st.hash) || { id: st.hash, height: st.height, timestamp: st.time || 0, tx_count: 0 };
-    if (cur) showBlock(meta);
+    if (c === cur && c.run === run) showBlock(meta);
   }
 
   // ---------- por dentro: lo que entra ↓ la tx ↓ lo que sale ----------
@@ -978,7 +1012,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
         confs: st.confirmed && st.height != null && t != null ? Math.max(1, t - st.height + 1) : 0, pos: st.confirmed ? null : position(v.eff) };
     },
     // la lista de seguidas ha cambiado (p. ej. desde el menú): el botón se pone al día
-    onWatch() { if (cur) head(); },
+    onWatch,
     // el aviso con la app cerrada ha cambiado (activándose, activo, un fallo, una prueba): la 🔔 y su tarjeta
     onPush() { if (cur && cur.phase === 'ok') head(); },
     onLearn() { if (cur) render(false); },                    // el modo aprender despliega (o recoge) los porqués
