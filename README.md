@@ -77,7 +77,8 @@ Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican c
 | `…/?demo=1` | mempool y bloques simulados, sin servidor |
 | `…/?view=explorer` | Explorador con la cola, el corte y los datos de red |
 | `…/?view=live&screen=1` | montaje del candidato en modo inmersivo |
-| `…/?demo=1&view=live&screen=1&pressure=3` | simulación de los cuatro niveles de presión, empieza en En llamas |
+| `…/?demo=1&view=live&screen=1&pressure=3` | simula la cola y el corte con ritmo máximo |
+| `…/?view=live&screen=1&ambient=1` | Inmersivo con luz, sonido y movimiento atenuados |
 | `…/?tv=1` | exhibición con datos públicos para una pantalla compartida |
 | `…/?api=https://tu-nodo` | con tu propio servidor de mempool |
 | `…/?lang=en` | interfaz en inglés (`pt` portugués, `fr` francés, `es` español) |
@@ -221,6 +222,11 @@ bloque es imprevisible.
   tarifas usa el bloque seleccionado durante la consulta histórica y la reconstrucción. El modo absoluto
   conserva sus límites fijos. Desde una barra de tarifas del informe, **Ver en el bloque** aplica su
   intervalo exacto al mosaico. `Esc` quita el filtro.
+- **Modo ambiental nocturno** en Ajustes → Escena reduce la luz y la velocidad de las
+  piezas, evita las estelas, los cometas y la vibración de minado y atenúa el audio en
+  12 dB. Respeta el alto contraste y el estado del sonido. Al desactivarlo vuelve el tema
+  anterior. La preferencia `lb.ambient` se incluye en la copia. Usa `?ambient=1` o
+  `?ambient=0` para cambiarlo solo en la visita actual.
 - **Calidad gráfica** se encuentra en Ajustes → Escena. **Auto** reduce los reflejos y estelas tras
   una ralentización sostenida, y los recupera gradualmente cuando mejora la fluidez. **Económica** limita
   la escena a 30 fps. **Equilibrada** conserva el relieve con menos reflejos y **Cinemática** mantiene el
@@ -387,7 +393,7 @@ bloque es imprevisible.
   niveles (siguiente punto), **Pantalla encendida** (`lb.wake`, apagado por defecto: mientras
   esperas una tx y la página está a la vista, la pantalla no se apaga; gasta batería), «Qué sale y
   quién lo ve» (tres líneas; a un toque, «Más detalle», «Qué guarda de mí» y «Borrar del relé») y «Tu
-  propio servidor de avisos». **Escena**: Hitos, Cometas, Cámara y Calidad gráfica. **Datos**:
+  propio servidor de avisos». **Escena** reúne Modo ambiental nocturno, Hitos, Cometas, Cámara y Calidad gráfica. **Datos**:
   copia de seguridad y «Borrar mis datos locales» (pide un segundo toque). **Carteras**: el
   interruptor de *Carteras (xpub)*, apagado por defecto. **App**: Cómo leerlo, Recargar, Copiar
   diagnóstico, Instalar app y la versión. Cada ajuste se encuentra también escribiendo su nombre en
@@ -411,7 +417,10 @@ bloque es imprevisible.
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
   los recientes («el más caro de los últimos 15 bloques»: solo se compara con los que hay en memoria,
   y así se dice). Sale de la altura y de cifras que ya se tienen: no pide ni guarda nada. Se apagan
-  en Herramientas → Ajustes → Hitos; con la pantalla bloqueada no salen.
+  en Herramientas → Ajustes → Escena → Hitos. La pantalla bloqueada los omite.
+  Al minarse, el halving, el ajuste de dificultad, los récords recientes y los bloques
+  excepcionales tienen un rótulo de siete segundos. El modo ambiental, el ahorro y
+  el movimiento reducido omiten la animación adicional.
   Con el mismo interruptor, y solo cuando el bloque llega **en vivo** (nunca al abrir la página ni en
   la demo), una nota si viene **casi vacío** (menos del 35 % del peso máximo), **muy tarde** (más de
   60 min tras el anterior) o **muy pronto** (menos de 60 s), con una frase que explica por qué es
@@ -435,8 +444,7 @@ bloque es imprevisible.
   baja), y el lema bajo el nombre cede unos segundos su sitio al último evento: bloque minado, salto
   de fee de un 25 % o más, cambio de nivel del mempool o media hora sin bloque.
 - **Pestaña viva**: el título lleva altura y fee («#978.742 · 3,5 sat/vB»), con «⛏» delante si llegó
-  un bloque mientras no mirabas, y el icono se calienta con el mempool (en calma, con cola, saturada,
-  en llamas: cuatro SVG del propio sitio).
+  un bloque mientras no mirabas. El icono usa cuatro colores según el ritmo del mempool.
 - **Tendencia de la fee**: una flecha ▲▼ junto a «Tarifa est.» si se ha movido un 10 % o más
   frente a hace ~10 min y, en pantallas anchas, la última hora en una línea y un anillo con lo que
   llevamos de la época de halving. Sale de lo que la página ya ha visto: no pide nada.
@@ -496,28 +504,33 @@ bloque es imprevisible.
 
 ### Congestión
 
-En **Inmersivo** pulsa el indicador bajo el recuento de la cola para ver qué determina
-el nivel, la tarifa de corte, el ritmo de entrada en vB/s y, al cabo de un minuto de observación
-continua, la variación de la cola y de la tarifa. Al tocar un nivel puedes leer sus umbrales.
+En **Inmersivo** pulsa el indicador de la cola para separar dos preguntas. El volumen en
+MvB dice cuánto espacio está en espera. La tarifa mínima estimada del próximo bloque
+indica cuánta competencia hay por entrar. Una cola de 31,9 MvB con un corte de
+0,14 sat/vB se describe como **cola larga** y **poca competencia**.
 
-| Nivel | Espacio en espera | Tarifa de corte |
+| Ritmo visual | Cola desde | Competencia desde |
 |---|---:|---:|
-| En calma | < 4 MvB | < 8 sat/vB |
-| Con cola | ≥ 4 MvB | ≥ 8 sat/vB |
-| Saturada | ≥ 12 MvB | ≥ 20 sat/vB |
-| En llamas | ≥ 40 MvB | ≥ 50 sat/vB |
+| En calma | 0 MvB | 0 sat/vB |
+| Medio | 4 MvB | 8 sat/vB |
+| Alto | 12 MvB | 20 sat/vB |
+| Máximo | 40 MvB | 50 sat/vB |
 
-Se usa el más alto de los dos niveles. Si falta el corte, se identifica la tarifa rápida cuando
-está disponible. El indicador se oculta si el dato de la cola lleva dos minutos sin actualizarse
-o se pierde la conexión. Los umbrales son orientativos. Una cola grande puede contener muchas
-transacciones de tarifa baja. El indicador no pronostica confirmaciones.
+Las barras y la velocidad de las piezas siguen el mayor de los dos niveles. Si falta
+un corte reciente, la tarifa rápida solo orienta el ritmo. El texto avisa de que falta el
+corte. Se descartan datos de hace dos minutos o más. Los umbrales son orientativos y
+el tiempo hasta una confirmación sigue siendo incierto.
 
-El movimiento se acelera gradualmente y una onda recorre las piezas al cambiar de nivel o si
-entran varias a la vez con presión elevada. Se respetan el ahorro de energía y el movimiento
-reducido. La lectura no añade consultas. Solo en la demo puedes cambiar la cola simulada
-pulsando los niveles. Vale `&pressure=0` a `&pressure=3` con `?demo=1`.
+El panel enseña el ritmo de entrada en vB/s y, tras un minuto de observación continua,
+el cambio en el volumen y en la tarifa. Si el histograma tiene menos de 90 segundos y
+su volumen coincide con el total dentro de un 5 %, muestra el porcentaje de espacio
+por debajo de 8 sat/vB. Se usa el histograma ya recibido. El Explorador identifica el
+corte con la misma escala.
 
-En el Explorador se usa la misma escala.
+En el panel puedes recorrer los niveles con las flechas, Inicio y Fin. En la demo también
+puedes cambiar la cola simulada con un toque o con `&pressure=0` a `&pressure=3`.
+Las ondas y la velocidad se adaptan al ahorro de energía y a la preferencia de movimiento
+reducido.
 
   **Paleta para daltonismo** (Herramientas → Ver → Paleta, o `?palette=cb`): el mismo degradé en azul → verde
   → amarillo, que no cruza rojo con verde y sube de claridad de principio a fin; cambia a la vez la
@@ -553,6 +566,20 @@ pestaña en `lb.tab`. El índice de **Ajustes** permite ir directamente a cada s
 El filtro admite varias palabras en cualquier orden, con o sin tildes. Prueba «transacciones explorar»
 o «relay avisos». Las flechas mueven el foco. `Esc` vuelve de una subvista, borra la búsqueda
 o cierra el menú según dónde estés. Al cerrar se recupera el foco de quien abrió el panel.
+«Animaciones», «movimiento» y «FPS» llevan a **Ajustes → Escena**. «Compartir» abre
+el editor de imagen con Entrar. Si la fila ofrece varias acciones como descargar o grabar,
+Entrar enfoca la coincidencia y una segunda pulsación la ejecuta. El botón **↑** vuelve
+al inicio de una lista larga. El glosario busca varias palabras dentro de la definición.
+
+Al escribir o desplazarte, la escena reduce brevemente el dibujo de fondo. El reloj,
+los datos de la red y la cronología siguen avanzando. La reproducción y la grabación
+mantienen su cadencia.
+
+En **Siguiendo**, filtra por confirmaciones y vuelve a **Todas** para exportar, quitar o
+vaciar la lista. **Direcciones** permite cargar un archivo desde la lista vacía y vuelve
+a pedir consentimiento si editas la dirección. **Tu actividad** separa las novedades
+por origen. En **Revisar mi tx** puedes desplegar las direcciones y los identificadores.
+Editar la entrada o salir de la revisión descarta el análisis de esa vista.
 
 - **Color**: Absoluto / Adaptativo.
 - **Resaltar…** (Ver): atenúa todo menos lo que elijas. Por **tipo** (RBF, CPFP, OP_RETURN) o por
@@ -778,21 +805,33 @@ o cierra el menú según dónde estés. Al cerrar se recupera el foco de quien a
 
 ### Imagen para compartir
 
-Una tarjeta PNG del **mempool**, del **bloque** que miras, de la **transacción** abierta (con su
-cuadrado señalado y «Ocultar el importe») o los **últimos bloques** cargados (cuántos,
-fee mediana, pool líder, relleno medio y una barra por bloque), en cuatro medidas: horizontal 1200×630, cuadrada
-1080×1080, vertical 1080×1350 e historia 1080×1920 (sale al doble de píxeles para que el mosaico
-se vea nítido; si así pasara de 1,5 MB, a su medida). El mosaico se dibuja como en la app: píxel a
-píxel, con el mismo empaquetado y relieve. Se abre desde
-Herramientas → Compartir → «Imagen…», desde «Imagen» en la cabecera del bloque o en el pie de la tx,
-y se puede descargar, copiar o compartir. Se dibuja en tu navegador, en un canvas: no es una captura
-ni se sube a ningún sitio (ver *Privacidad*).
+Abre **Herramientas → Imagen** o pulsa **Imagen** en el bloque o en la ficha de una
+transacción. Elige entre el mempool, el bloque actual, una transacción y el resumen
+de los bloques recientes. El mempool indica el tamaño de la muestra y el resumen
+muestra el llenado de cada bloque en orden cronológico. Los datos simulados llevan
+la marca **Demo**.
+
+Puedes ampliar la vista previa y alternar entre temas claro y oscuro. La hora, los datos
+y la escala de tarifas se fijan al elegir el contenido. Cambiar de medida conserva esos
+datos. Las medidas base son 1200 × 630, 1080 × 1080, 1080 × 1350 y 1080 × 1920 para
+historias. El archivo se genera al doble de resolución cuando la memoria y el peso lo
+permiten. Si supera 1,5 MB se vuelve a generar a la medida base.
+
+**Antes de compartir una transacción**, revisa los controles del importe y del txid.
+Ambos comienzan ocultos cada vez que abres el editor. Al ocultar el txid también se
+omite del nombre del archivo y de la descripción accesible. La comisión, el tamaño y
+la posición en el mosaico aún pueden identificar la transacción.
+
+El navegador dibuja el PNG localmente. Puedes descargarlo, copiarlo o usar el menú de
+compartir del dispositivo si está disponible. Cambiar de tema o formato no envía datos.
 
 ### Mempool en el tiempo
 
 Herramientas → **Mempool en el tiempo**: cuánto había en cola en las últimas 2 h o 24 h.
 Si tu servidor guarda histórico (`/api/v1/statistics`, como mempool) se dibuja el suyo; si no, lo que
-la página ha visto desde que la abriste, y lo dice. Solo se pide al abrir la gráfica.
+la página ha visto desde que la abriste, y lo dice. El gráfico y la miniatura comparten la
+consulta. Recorre la serie con las flechas, Inicio, Fin, RePág y AvPág. Puedes comparar
+cuatro plazos en **¿Cuánto pago?** y consultar el mapa por hora como tabla.
 
 ### Aviso de comisión
 
@@ -1352,8 +1391,9 @@ El archivo `_headers` (Cloudflare Pages) envía:
 su propio servidor mempool, así que no se puede limitar a un host. A cambio, el resto de la política
 es estricta: aunque un servidor hostil devolviera HTML, no hay forma de ejecutarlo.
 
-`script-src` es solo `'self'`: ni analítica ni scripts de terceros. Si activas Cloudflare Web Analytics
-en Pages, tendrías que permitir `static.cloudflareinsights.com` aquí (y dejaría de ser «sin rastreo»).
+La página usa `script-src 'self'` y envía `Cache-Control: public, max-age=0, must-revalidate, no-transform`
+en el HTML. Así pide a Cloudflare que omita la inserción automática de Web Analytics y
+mantiene la revalidación al volver a abrir la aplicación.
 
 **El servidor de avisos** (opcional) entra por ese mismo `connect-src https:`: la CSP no ha cambiado.
 La app le habla con `fetch` sin credenciales, sin `Referer`, sin caché y sin seguir redirecciones, y
@@ -1395,7 +1435,7 @@ Antes de desplegar tu propia copia:
 
 ### Qué se descarga al abrir
 
-La pantalla principal carga 22 módulos de JavaScript, unos 194 kB comprimidos con gzip.
+La pantalla principal carga 22 módulos de JavaScript, unos 192 kB comprimidos con gzip.
 `index.html` los adelanta con `modulepreload`. El resto se pide cuando se necesita.
 
 - **Al primer toque o tecla** llegan las herramientas, «Siguiendo», «Direcciones», «Tu actividad»,
@@ -1425,6 +1465,11 @@ NODE_PATH=$(npm root -g) node tests/visual/piezas.mjs /tmp/live-blocks-piezas
 NODE_PATH=$(npm root -g) node tests/visual/inmersivo.mjs /tmp/live-blocks-inmersivo
 NODE_PATH=$(npm root -g) node tests/visual/escena.mjs /tmp/live-blocks-escena
 NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs /tmp/live-blocks-recorridos
+NODE_PATH=$(npm root -g) node tests/visual/herramientas.mjs /tmp/live-blocks-herramientas
+NODE_PATH=$(npm root -g) node tests/visual/imagen.mjs /tmp/live-blocks-imagen
+NODE_PATH=$(npm root -g) node tests/visual/seguimiento.mjs /tmp/live-blocks-seguimiento
+NODE_PATH=$(npm root -g) node tests/visual/ambiente.mjs /tmp/live-blocks-ambiente
+NODE_PATH=$(npm root -g) node tests/visual/presion.mjs /tmp/live-blocks-presion
 NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
 NODE_PATH=$(npm root -g) node tests/visual/capturas.mjs /tmp/live-blocks-capturas '/?demo=1&lang=es'
 ```
@@ -1474,7 +1519,7 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/explore.js` – lista de transacciones, comparación A/B y guía de tarifas
 - `src/report.js` y `src/block-stats.js` – informe de bloque, distribución de tarifas y filtros locales
 - `src/settings.js` – índice y secciones de Ajustes
-- `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
+- `src/tools.js`, `src/tool-catalog.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – «Aviso de comisión»: avisos de fee locales (umbral, histéresis y notificación)
 - `src/platform.js` – detección de iOS, instalación y estado del permiso de notificaciones
