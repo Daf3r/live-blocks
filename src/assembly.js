@@ -2,7 +2,7 @@
 // a partir de los percentiles de un bloque o del tamaño agregado del mempool.
 import { pack, cellsFor } from './pack.js';
 import { legendRate } from './color.js';
-import { nf, fix, ago } from './format.js';
+import { nf, fix, ago, fmtHM } from './format.js';
 import { T, getLang } from './i18n.js';
 import { createLayers } from './block-layers.js';
 import { createMoments } from './moment.js';
@@ -186,6 +186,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   const flights = new Map(), poolPositions = new Map();
   const rebuild = $('rebuild'), progress = $('progress');
   const moments = createMoments();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) moments.interrupt(); });
   let manual = false, riverAt = 0, observing = false, immersive = false, lastMotion;
   // La carga actual regula las estelas en directo. En cámara lenta, volver
   // al mismo instante debe recuperar los mismos trazos y ondas.
@@ -210,9 +211,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     dissolve();
   }});
   const detailLag = () => observing ? replayLag : scene.lag;
-  function record(data) {
+  function record(data, timelineOnly = false) {
     moments.push(clock,{board,block,before,waiting,flights,flow,target,meta:last?.meta,
-      data,sealed,buildAt,changed,manual,partial,immersive},nextBuild+buildMs);
+      data,sealed,buildAt,changed,manual,partial,immersive},nextBuild+buildMs,timelineOnly);
   }
   function buildAge(now,start=buildAt,reverse=manual) {
     if (start == null) return null;
@@ -504,7 +505,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     text('pct', ready && v != null ? fix(Math.min(100,100*v/fund),1)+' %' : '— %');
     $('fill').value = v || 0;
     $('empty').hidden = !!count || !!R || closing;
-    if (!count) text('empty', !sample ? T`Sin transacciones` : T`Esperando transacciones…`);
+    if (!count) text('empty', frame?.gap ? T`Sin datos` : !sample ? T`Sin transacciones` : T`Esperando transacciones…`);
   }
 
   function labels(data, closing, frame) {
@@ -513,9 +514,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     text('height', height == null ? '#—' : '#' + nf.format(height + (closing || !frame && scene.replay ? 0 : 1)));
     text('count', data.count == null ? '—' : nf.format(data.count));
     $('count').classList.toggle('many', data.count >= 1e6);
-    text('last', m ? '#' + nf.format(m.height) : '#—');
+    text('last', m?.height != null ? '#' + nf.format(m.height) : '#—');
     text('miner', frame?.meta.miner || m?.extras?.pool?.name || '—');
-    text('ago', m?.timestamp ? ago(m.timestamp) : '—');
+    text('ago', m?.timestamp ? frame?.still ? fmtHM(m.timestamp*1000,true) : ago(m.timestamp) : '—');
     text('in', data.delta ? '+' + nf.format(data.delta.in) : '—');
     const out = data.delta && data.delta.out + data.delta.gone;
     text('out', data.delta ? '−' + nf.format(out) : '—');
@@ -988,28 +989,31 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       if (!observing) {
         layers.refresh(board,timeAt,getLang(),true);
         layers.spark(board,timeAt,true);
+        moments.interrupt();
         clear(); release(); cv.inert = true; observing = true; replayLag = scene.lag;
         cached = facts = pointer = null; status = '';
       }
       if (dirty) { layout(); cached = null; status = ''; }
-      if (replayP === replay.p && status && !moved && status[2] === getLang() &&
+      const point = replay.moment.key?.(replay.p) ?? replay.p;
+      if (replayP === point && status[6] === replay.moment && !moved && status[2] === getLang() &&
           status[3] === scene.band && status[4] === scene.pick && status[5] === scene.outline) return;
-      replayP = replay.p; moved = false;
-      const v = replay.moment.at(replayP,flow,target,portrait);
+      replayP = point; moved = false;
+      const v = replay.moment.at(replay.p,flow,target,portrait);
       const closing = !!v.sealed && v.now-v.sealed < nextLabel;
       if (status[0] !== v.board || status[1] !== closing || status[2] !== getLang()) {
         facts = null;
         labels(v,closing,v);
       }
-      status = [v.board,closing,getLang(),scene.band,scene.pick,scene.outline];
+      status = [v.board,closing,getLang(),scene.band,scene.pick,scene.outline,replay.moment];
       hits.length = 0;
       c.clearRect(0,0,cv.width,cv.height);
+      if (v.gap) { stage.classList.remove('sealing'); return; }
       if (v.outgoing && v.now-v.sealed < 820 && cached?.block !== v.outgoing) {
         mined(cube,1,false,0,1,{block:v.outgoing});
         hits.length = 0;
         c.clearRect(0,0,cv.width,cv.height);
       }
-      animate(v.now,true,v);
+      animate(v.now,!v.still,v);
       return;
     }
     if (observing) {
@@ -1020,7 +1024,8 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     wall = stamp;
     const now = clock, motion = !reduce.matches && !scene.eco && !data.offline;
     const wasBuilding = buildAt != null, wasSealed = !!sealed;
-    if (lastMotion && !motion) moments.reset();
+    if (lastMotion && !motion) moments.reset(reduce.matches || scene.eco);
+    const resume = moments.watch(performance.timeOrigin+stamp, motion && !frozen && !replay && !!live.recordable);
     if (glow && (!motion || frozen || replay || scene.outline || scene.quality < 2)) { glow.cancel(); glow = null; }
     lastMotion = motion;
     if (!motion || scene.replay) {
@@ -1044,10 +1049,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const update = !status || next.some((v,i) => v !== status[i]);
     if (update) facts = null;
     status = next;
-    if (fresh) {
-      refresh(now,data,motion);
-      if (motion && !frozen && !replay) record(data);
-    } else if (resized) queue = stream(waiting,flow,portrait);
+    if (fresh) refresh(now,data,motion);
+    else if (resized) queue = stream(waiting,flow,portrait);
+    if (motion && !frozen && !replay && (fresh || resume && projected)) record(data,!fresh);
     if (fresh || update || colorDirty || wasSealed !== !!sealed || now > nextTick) {
       if (!frozen && !data.offline) timeAt=Date.now();
       if (data.offline || replay) layers.log.reset();
@@ -1159,9 +1163,12 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     // Barra y cifras usan el mismo avance, incluso si la escena dibuja a 30 Hz.
     syncReplay() { if (block && last === scene.block) metrics(state(),false); },
     replay() {
-      const data = moments.latest;
-      return data && data.id === scene.block.meta?.id && !reduce.matches && !scene.eco ? {data,stream} : null;
+      if (reduce.matches || scene.eco) return null;
+      const data = moments.latest?.id === scene.block.meta?.id ? moments.latest : null;
+      const timeline = moments.timeline;
+      return data || timeline ? {data,stream,timeline} : null;
     },
+    interrupt() { moments.interrupt(); layers.log.reset(); colorDirty=true; },
     activity:id=>layers.log.get(id),
     layerInfo:e=>layers.info(e),
     forget() { verdict=null; $('verdict').hidden=true; moments.reset(); layers.reset(); colorDirty=true; release(); },

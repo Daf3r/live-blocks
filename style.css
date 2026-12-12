@@ -2988,6 +2988,25 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   .live main:has(#rp.instant) #a-cube{width:7cqh}
   .live main:has(#rp.instant) .a-title{font-size:clamp(12px,5.8cqw,18px)}
 }
+/* Cronología del candidato. Las rayas señalan intervalos sin observación.
+   La barra sigue siendo el control nativo de teclado y gestos. */
+.live #rp #rp-chapters .rp-browse{flex:1.35;color:var(--or2);border-color:var(--or4)}
+.live #rp.timeline #rp-chapters{display:grid;grid-template-columns:36px 36px minmax(0,1fr) minmax(74px,21%)}
+.live #rp.timeline #rp-chapters button{text-wrap:balance}
+.live #rp.timeline #rp-chapters button:nth-child(-n+2){font-size:18px;line-height:1;color:var(--fg);border-color:var(--line2)}
+.live #rp.timeline #rp-chapters button:nth-child(3):enabled{color:var(--or2);border-color:var(--or4)}
+.live #rp.timeline #rp-chapters button:disabled{background:none;color:var(--dim);cursor:default;border-color:transparent}
+.live #rp.timeline .rp-track{position:relative;flex:1;min-width:36px}
+.rp-track input{display:block;width:100%}
+.rp-marks{position:absolute;inset:0 8px;pointer-events:none}
+.rp-marks i{position:absolute;bottom:0;height:6px;min-width:2px;background:var(--or2)}
+.rp-marks .gap{height:6px;background:repeating-linear-gradient(120deg,var(--dim) 0 2px,transparent 2px 4px);border-block:1px solid var(--dim)}
+@media(max-width:380px){
+  .live #rp #rp-chapters button{font-size:10.5px;padding-inline:1px}
+  .live #rp.instant:not(.timeline) #rp-chapters button{flex:1 1 min-content;overflow-wrap:normal}
+  .live #rp.instant:not(.timeline) #rp-chapters .rp-browse{flex-grow:3}
+  .live #rp.timeline #rp-t{font-size:11px}
+}
 .live main:has(#rp:not([hidden])) #note{bottom:143px;top:auto}
 .live main:has(#rp.instant) #new-tip{top:4px}
 #assembly #a-tracking:not([hidden]){display:flex;grid-row:1/3;align-items:center;justify-content:space-between;gap:1ch;

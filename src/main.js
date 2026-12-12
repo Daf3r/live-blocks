@@ -780,7 +780,7 @@ const candidate = new Candidate();
 let latestChange = null;
 if (demo) src.on('sample', list => { for (const t of list) if (!scene.has(t.txid)) scene.spawn(t, false, 'bulk', true, false); });
 let candidateAt = 0;
-src.on('projection-gap', () => { candidate.reset(); latestChange = null; scene.assembly?.forget(); });
+src.on('projection-gap', () => { candidate.reset(); latestChange = null; scene.assembly?.interrupt(); });
 src.on('projection', p => {
   candidate.update(p); candidateAt = Date.now();
   if (holding || paused) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
@@ -3558,6 +3558,7 @@ function landed(e,position,count) {
 const assembly = createAssembly(scene, {
   el, loadFail, landed, milestone: m => hitosOf(m).length > 0,
   state: () => ({ kiosk, source:host, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
+    recordable:candidate.ids?.size && viewing?.id === chain[0]?.id && Date.now()-candidateAt < 120000,
     offline:!!offAt || connState === 'error', replaySecs:rp?.plan.secs || 0 }),
   reduce, box:cssBox, open:(id,near) => { if (!kLock) txv.open(id,{near}); },
   tip:(e,x,y) => showTip(e,x/pageZoom,y/pageZoom), hide:hideTip,
