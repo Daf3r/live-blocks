@@ -91,6 +91,34 @@ para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de 
 
 ## Qué ves
 
+### Explorar sin perder la posición
+
+- **En directo.** Al llegar un bloque, la altura se actualiza. Si estás leyendo un informe,
+  mirando un bloque anterior o en mitad de una repetición, «Nuevo bloque» permite saltar al
+  último cuando quieras. Con `P` puedes pausar la escena y volver al directo.
+- **En el teléfono.** Toca un cuadrado para ver el resumen y pulsa «Detalles» para abrir la
+  ficha completa. Una pulsación larga muestra la lupa sobre el dedo. Junto al número de bloque
+  puedes ampliarlo. El botón de la tira inferior da acceso a las acciones frecuentes.
+- **Explorar.** La lista toma una muestra al abrirse. Puedes ordenarla, combinar un tipo de
+  transacción con un intervalo de tarifas y elegir A y B para compararlas. Las filas conservan
+  su posición mientras avanza la red. Cierra y vuelve a abrir para renovar la muestra.
+  `Ctrl+K` o `⌘K` muestra acciones para la transacción o el bloque que tienes delante.
+- **Tarifas.** Pulsa la tarifa estimada para ver juntas la recomendación del servidor, el corte
+  del candidato y la mediana del bloque minado. En el simulador, 200 vB a 3 sat/vB cuestan
+  600 sats. El ejemplo permanece en tu navegador y se excluye del recuento del mempool.
+- **Informe.** Si antes de la llegada se recibió una plantilla completa y reciente del mismo
+  servidor, puedes examinar qué transacciones coincidieron, cuáles quedaron fuera y cuáles
+  se añadieron. El cálculo excluye la coinbase. Una ausencia de la lista local no indica rechazo.
+  La repetición tiene capítulos y control de velocidad. El reto de tres decisiones usa datos simulados.
+- **Siguiendo.** Agrupa pagos y elige cuántas confirmaciones necesitas. La última observación
+  permite ver qué cambió al volver. Si cambia el bloque donde se incluyó un pago, se revisa
+  su estado con el servidor principal antes de dar por válida la confirmación.
+- **Vista discreta.** Oculta datos personales en pantalla durante la sesión. Las alertas externas
+  tienen su propia configuración. Antes de compartir tu pantalla revisa también los permisos de
+  notificación del navegador y del sistema.
+
+### La escena
+
 - **Mempool** (izquierda; arriba en móvil): el contenido estimado del **próximo bloque**, ordenado
   por fee y pegado al bloque. Una línea de corte lo separa de la **cola**, que queda detrás, más
   tenue: lo que entra está siempre a un lado y lo que espera al otro. Al fondo, cuántas txs más
@@ -150,6 +178,11 @@ para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de 
   opción no sale), como mucho 30 fps y 1080p. Depende del navegador: está probado en Chromium; en
   Safari y Firefox el formato y la calidad pueden variar. Cuenta atrás a la vista y botón «Parar». Con la
   pantalla bloqueada no se graba.
+- **Grabar el próximo bloque.** Selecciona el formato vertical (9∶16) o panorámico (16∶9).
+  La app reserva la primera llegada aunque sigas leyendo otro bloque y dibuja una tarjeta
+  independiente con altura, leyenda, hora y la indicación de demo cuando corresponde.
+  No incluye los datos de los pagos seguidos. Si el navegador carece de grabación, ofrece
+  una imagen PNG. Mantén la pestaña visible para que termine la grabación.
 - **Copiar diagnóstico** (Herramientas → Ajustes): copia al portapapeles un texto para pedir ayuda
   —versión, tipo de servidor (por defecto, público o «propio», sin su dirección), estado y latencias,
   pantalla, opciones y navegador—, y seis líneas para depurar sin cable (`Touch`, `Touch ev`, `Page`,
@@ -696,13 +729,11 @@ Con el dedo, sobre la escena (`src/touch.js`):
 | Tirar hacia abajo | la cabecera (también desde la lupa del buscador) | recarga (ver arriba) |
 | Bajar con el dedo | una hoja del teléfono (la tx, Herramientas y sus paneles, el Informe, un diálogo), desde su cabecera o con su lista arriba del todo | la cierra, como en iOS (`src/sheet.js`) |
 
-En una pantalla táctil la app se porta como una app, no como una página: no se amplía con dos dedos ni
-con dos toques, no rebota y lo que no es texto (botones, cabeceras, rótulos) no se selecciona ni saca el
-menú de mantener pulsado. Lo que se amplía es el mosaico (la lupa); para leer más grande quedan el «aA»
-de Safari, el Zoom de iOS (Ajustes → Accesibilidad) y, con ratón, el zoom del navegador, que esto no toca.
-Si la página quedara ampliada igualmente (al entrar en un campo, por ejemplo), el pellizco vuelve para
-poder salir, y sin `touch.js` (no llegó o falló) la página se amplía con dos dedos como antes. Los campos
-miden 16 px para que iOS no amplíe al escribir.
+En una pantalla táctil el pellizco sobre el lienzo controla la lupa del mosaico. En las fichas,
+las herramientas y el informe se conserva el zoom del navegador. En Herramientas también
+puedes elegir el tamaño de lectura hasta el 200 % y cambiar la densidad. Si `touch.js`
+no se puede cargar, el lienzo conserva los gestos del navegador. Los campos miden al menos
+16 px en pantallas táctiles para que iOS no amplíe al escribir.
 
 Las hojas del teléfono (`src/sheet.js`, 4 kB, llega con el primer toque): bajarlas desde la cabecera, el
 tirador o con su lista arriba del todo las lleva con el dedo; se cierran si bajan más de un 30 % de su
@@ -929,14 +960,14 @@ reorgs, timeouts y errores en español.
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
   (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.sound` (sonido encendido), `lb.snd` (estilo del sonido, solo si no es el clásico), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
-  20, con tu nota, cuándo empezaste a seguirlos y, mientras esperan, si ya se vio en el mempool y si
-  ya se avisó de que salió de él), `lb.log` (el registro de «Tu actividad»: ver abajo), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
+  20, con tu nota, el grupo y su meta, desde cuándo los sigues, la última observación, los datos
+  de confirmación disponibles y si ya se avisó de una salida del mempool), `lb.log` (el registro de «Tu actividad»: ver abajo), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
   nombre, cuándo la añadiste, si confirmaste consultarla en el mempool.space público, cuántos movimientos tenía
   y el último —para decir qué pasó mientras no mirabas—; fuera de la copia de seguridad general), `lb.xpubon`
   (*Carteras (xpub)* encendido; fuera de la copia), `lb.xpub` (solo las carteras en las que marcas
   «Recordarla en este navegador», máx. 3: la clave o el descriptor tal cual, su nombre, el tipo si lo
   elegiste, cuándo la añadiste, con qué servidor confirmaste consultarla, si está en pausa, cuántos
-  movimientos tenía y el último; ni una dirección derivada; fuera de la copia de seguridad), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (Avisos encendidos: «Con la app abierta» o «También cerrada»), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales del aviso de comisión), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía encendido), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
+  movimientos tenía y el último; ni una dirección derivada; fuera de la copia de seguridad), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (Avisos encendidos: «Con la app abierta» o «También cerrada»), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales del aviso de comisión), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía), `lb.detail` (máximo detalle), `lb.comfy` (lectura cómoda), `lb.text` (tamaño del texto), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
   que da el servidor de avisos para poder borrar, a cuál, qué txs, cuándo caduca cada una y una huella
   corta de la suscripción; fuera de la copia de seguridad), `lb.pauto` (solo con Avisos en «También cerrada»: cada tx que sigas se activa sola en ese dispositivo; se apaga al bajar de nivel
   o con «Borrar todo»; fuera de la copia), `lb.pok` (una marca: ya activaste un aviso en este dispositivo, así que la 🔔 activa a la primera sin repetir qué sale; se borra con «Borrar todo» o al cambiar de relé; fuera de la copia), `lb.relay` (tu propio servidor de avisos, si lo pusiste; fuera de la
@@ -1172,25 +1203,38 @@ Antes de desplegar tu propia copia:
 
 ### Qué se descarga al abrir
 
-Al abrir solo se descarga lo que pinta la pantalla principal: 22 módulos, algo menos de 195 kB comprimidos
-(`index.html` los adelanta con `modulepreload`). Lo demás llega con `import()` cuando hace falta:
+La pantalla principal carga 20 módulos de JavaScript, unos 189 kB comprimidos con gzip.
+`index.html` los adelanta con `modulepreload`. El resto se pide cuando se necesita.
 
-- **Al primer toque o tecla** (o ya al arrancar, si usabas algo de eso —una tx seguida, sonido, avisos,
-  direcciones, alerta, modo aprender— o si el enlace trae `?tx=`): la vista de tx con su panel
-  «Privacidad», «Siguiendo», «Direcciones», «Tu actividad», sonido, avisos, vídeo y modo aprender.
-- **Al primer toque en una pantalla táctil**: el gesto de tirar hacia abajo para recargar (`src/pull.js`),
-  bajar las hojas para cerrarlas (`src/sheet.js`) y los gestos del lienzo (`src/touch.js`, 5 kB; si el
-  aparato dice tener pantalla táctil, este llega solo a los 2,5 s de abrir, para que el primer arrastre ya
-  responda, y `sheet.js` a los 1,5 s). Con ratón y teclado no se descargan.
-- **Al abrirlo**: la repetición del bloque, la imagen para compartir, el informe y el comparador de bloques, «Pulso de la red»,
-  «¿Cuánto pago?», la mejor hora, «Verificar», «Revisar mi tx», «Qué ve tu servidor» y la demo.
+- **Al primer toque o tecla** llegan las herramientas, «Siguiendo», «Direcciones», «Tu actividad»,
+  sonido, avisos y modo aprender. Las preferencias o los pagos guardados pueden adelantar esa carga.
+- **En dispositivos táctiles** se adelantan los gestos del lienzo. El manejo de las hojas llega al
+  primer toque o al cabo de 1,5 s en el teléfono. El gesto para recargar se pide al primer toque.
+- **Al tocar el lienzo o abrir una transacción** se cargan la ficha y el análisis de privacidad.
+- **Al abrir cada función** llegan la grabación, la imagen para compartir, el explorador, la guía de
+  tarifas, la repetición, los informes y la demo, entre otros paneles.
 
-Si algo no se puede descargar (se fue la red), se dice («No se pudo cargar. Reintenta.») y el siguiente
-intento lo vuelve a pedir. Con la pantalla bloqueada no se descarga nada de eso. El diccionario de
-en/pt/fr se pide a la vez que el resto (lo adelanta `src/theme.js`); en español no se pide ninguno.
+Si falla la red con la escena ya abierta, el menú básico permite consultar la guía, pausar y
+reintentar. Para volver a abrir la app desde cero hace falta conexión. En español no se pide
+ningún diccionario. El de inglés, portugués o francés se adelanta con `src/theme.js`.
+
 `node --test tests/startup.test.mjs` falla si un módulo diferido vuelve al arranque, si la lista de
 `modulepreload` deja de coincidir con lo que `src/main.js` importa de entrada o si el arranque pasa de
 195 kB comprimidos.
+
+### Probar los recorridos de interfaz
+
+Con Playwright y Chromium disponibles, sirve la copia local en el puerto 3000 con
+`python3 -m http.server 3000 --bind 127.0.0.1`. En otra terminal, desde este directorio, ejecuta
+
+```sh
+NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs /tmp/live-blocks-recorridos
+NODE_PATH=$(npm root -g) node tests/visual/capturas.mjs /tmp/live-blocks-capturas '/?demo=1&lang=es'
+```
+
+Si ya tienes Chromium instalado, puedes indicar su ejecutable con `CHROMIUM_PATH`.
+Los recorridos usan la demo local y emulación táctil. Para verificar el comportamiento de
+los gestos nativos se necesita además una prueba en dispositivos físicos.
 
 ## Estructura
 
@@ -1222,6 +1266,8 @@ en/pt/fr se pide a la vez que el resto (lo adelanta `src/theme.js`); en español
 - `src/privacy-more.js` – «Análisis completo» (se carga al abrirlo); `src/boltzmann.js` – entropía de Boltzmann, pura, con tests;
   `src/privacy-tools.js` – herramientas sugeridas y su fecha de comprobación; `src/privacy-sample.js` – la muestra del percentil
 - `src/review.js` – «Revisar mi tx antes de enviarla» (se carga al abrirla); `src/psbt.js` – lector de PSBT (BIP 174 y 370) y de txs en hex, con direcciones (base58check, bech32 y bech32m); puro, con límites y tests
+- `src/inspection.js` – plantilla previa, filtros, comparación y decisiones de lectura en directo
+- `src/explore.js` – lista de transacciones, comparación A/B y guía de tarifas
 - `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – «Aviso de comisión»: avisos de fee locales (umbral, histéresis y notificación)
@@ -1280,7 +1326,7 @@ en/pt/fr se pide a la vez que el resto (lo adelanta `src/theme.js`); en español
   clics y cola) está en la cabecera del archivo. `tests/sound.test.mjs` vigila el clásico y la salida;
   `tests/sound-styles.test.mjs`, cada aviso de cada estilo, sintetizado muestra a muestra con
   `tests/helpers/audio-render.mjs` (un Web Audio de bolsillo; comparado con Chromium, la diferencia queda 70 dB o más por debajo del pico, salvo un golpe de ruido en dos avisos)
-- `src/video.js` – vídeo local de la escena (MediaRecorder sobre el lienzo, con franja al pie)
+- `src/video.js` – vídeo local de la escena y tarjeta del próximo bloque en vídeo o PNG
 - `src/pulse.js` – «Pulso de la red»: ¿está barato?, ritmo, ajuste de dificultad, halving y mínimo del mempool
 - `src/besthour-view.js` – «¿Cuándo me conviene enviar?»: la petición, el mapa de calor (con teclado), su tabla, el resumen, las próximas 24 h y la fee de ahora
 - `src/besthour.js` – sus cuentas: leer `fee-rates`, día y hora en cualquier zona (cambios de hora incluidos), mediana de datos agrupados, patrón, mejor ventana y color; puro, con tests (y datos reales de un mes en `tests/fixtures/`)
