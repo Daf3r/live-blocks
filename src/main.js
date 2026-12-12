@@ -6,12 +6,12 @@ import { BLOCK_COLS } from './pack.js';
 import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks, setPalette, feeFocus, legendRate } from './color.js';
 import { milestones, pickHito, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
-import { perm as notifyPerm, installWay, standalone, ios } from './platform.js';
+import { installWay, standalone, ios } from './platform.js';
 import { syncSwLang, forgetSwLang } from './swlang.js';
 import { createStore, wipeBrowser } from './store.js';
 import { DEFAULT_API, PUBLIC_API, hostOf, serverInfo } from './servers.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
-import { VERSION, VER, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, isUtc, fmtDate, fmtHM } from './format.js';
+import { VERSION, VER, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, fmtDate, fmtHM } from './format.js';
 import { T, N, tr, getLang, setLang, autoLang, onLang } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -55,7 +55,7 @@ const store = createStore({ locked: () => kLock, onFail: k => { if (!saveSaid &&
 const once = load => { let p = null; return () => (p ||= Promise.resolve().then(load).catch(e => { p = null; throw e; })); };
 const loadFail = () => note(T`No se pudo cargar. Reintenta.`, 6000);
 const UI = {
-  settings: () => import('./settings.js'),
+  settings: () => import('./settings.js'), diagnostics: () => import('./diagnostics.js'),
   icons: () => import('./icons.js'), pip: () => import('./pip.js'), trend: () => import('./trend.js'),
   sound: () => import('./sound.js'), learn: () => import('./learn.js'), tools: () => import('./tools.js'),
   watch: () => import('./watch.js'), backup: () => import('./follow-calc.js'),
@@ -993,59 +993,22 @@ async function setLanguage(l) {
   syncSwLang(store.get('lb.lang')).catch(() => {});      // el idioma de los push de sw.js (solo en este navegador)
   if (params.has('lang')) { params.delete('lang'); const q = new URLSearchParams(location.search); q.delete('lang'); history.replaceState(history.state, '', pageUrl(q)); }
 }
-const prefItems = () => [
-  { label: T`Idioma`, options: [
-    { label: 'Español', lang: 'es', on: getLang() === 'es', run: () => setLanguage('es') },
-    { label: 'English', lang: 'en', on: getLang() === 'en', run: () => setLanguage('en') },
-    { label: 'Português', lang: 'pt', on: getLang() === 'pt', run: () => setLanguage('pt') },
-    { label: 'Français', lang: 'fr', on: getLang() === 'fr', run: () => setLanguage('fr') }] },
-  { label: T`Ahorro de energía`, options: [
-    { label: T`Auto`, on: !eco && !maxDetail, run: () => quality('auto') },
-    { label: T`Detalle`, on: maxDetail, run: () => quality('detail') },
-    { label: T`Sí`, on: eco, run: () => quality('eco'), title: T`30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '') }] },
-  { label: T`Hora`, options: [
-    { label: T`Local`, on: !isUtc(), run: () => setZone(false) },
-    { label: 'UTC', on: isUtc(), run: () => setZone(true), title: T`Las imágenes para compartir van siempre en UTC` }] },
-  { label: T`Contraste`, options: [
-    { label: T`Normal`, on: !hc, run: () => setHc(false) },
-    { label: T`Alto`, on: hc, run: () => setHc(true), title: T`Bordes más marcados y cada tx con su contorno` }] },
-  { label: T`Cámara`, options: [
-    { label: T`Quieta`, on: !cine, run: () => setCine(false) },
-    { label: T`Se acerca`, on: cine, run: () => setCine(true), title: T`Con cada bloque nuevo, la escena se acerca un momento. No con «reducir movimiento» ni en modo pantalla` }] },
-];
-const lookItems = () => [
-  { label: T`Vista discreta`, options: [false,true].map(on => ({ label:on ? T`Sí` : T`No`, on:discrete===on, run:()=>shield(on) })) },
-  { label: T`Densidad`, options: [false,true].map(on => ({label:on ? T`Cómoda` : T`Compacta`, on:comfy===on, run:()=>{
+const prefItems = () => M.settings.preferences({ setLanguage, eco, ecoAuto, maxDetail, quality, setZone, hc, setHc, cine, setCine });
+const lookItems = () => M.settings.appearance({
+  discrete, shield, comfy, textSize, theme, setTheme, colorMode, setColorMode, pal, setPal,
+  setComfy(on) {
     comfy=on; if (comfy) store.set('lb.comfy','1'); else store.del('lb.comfy'); reading(); queueFit();
-  }})) },
-  { label: T`Texto`, options: [100,125,150,200].map(n=>({label:n+'%', on:textSize===n, run:()=>{
+  },
+  setTextSize(n) {
     textSize=n; if (n===100) store.del('lb.text'); else store.set('lb.text',String(n)); reading();
-  }})) },
-  { label: T`Tema`, kw: T`modo noche apariencia`, options: [
-    { label: T`Oscuro`, on: theme === 'dark', run: () => setTheme('dark') },
-    { label: T`Claro`, on: theme === 'light', run: () => setTheme('light'), title: T`Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee` }] },
-  { label: T`Color`, options: [
-    { label: T`Absoluto`, on: colorMode === 'abs', run: () => setColorMode('abs'), title: T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo` },
-    { label: T`Adaptativo`, on: colorMode === 'auto', run: () => setColorMode('auto'), title: T`La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque candidato` }] },
-  { label: T`Paleta`, options: [
-    { label: T`Normal`, on: pal === 'std', run: () => setPal('std'), title: T`Índigo → magenta → naranja → amarillo` },
-    { label: T`Daltonismo`, on: pal === 'cb', run: () => setPal('cb'), title: T`Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde` }] },
-];
+  }
+});
 let haptic = store.get('lb.haptic') === '1';
 function setHaptic(on) {
   haptic = on;
   if (on) store.set('lb.haptic','1'); else store.del('lb.haptic');
 }
-const sceneItems = () => [
-  typeof navigator.vibrate === 'function' && { label:T`Vibrar al minar`,
-    options:[false,true].map(on=>({ label:on ? T`Sí` : T`No`, on:haptic === on, run:()=>setHaptic(on) })) },
-  { label: T`Hitos`, options: [
-    { label: T`No`, on: !hitos, run: () => setHitos(false) },
-    { label: T`Sí`, on: hitos, run: () => setHitos(true), title: T`Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes` }] },
-  !demo && { label: T`Cometas`, options: [
-    { label: T`No`, on: !comets, run: () => setComets(false) },
-    { label: T`Sí`, on: comets, run: () => setComets(true), title: T`Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto` }] },
-];
+const sceneItems = () => M.settings.effects({ haptic, setHaptic, hitos, setHitos, demo, comets, setComets });
 let comets = store.get('lb.comets') !== '0';
 const syncComets = () => { scene.comets = comets && !demo && !kLock && !eco; };
 function setComets(on) { comets = !!on; if (comets) store.del('lb.comets'); else store.set('lb.comets', '0'); syncComets(); }
@@ -2812,60 +2775,9 @@ function viewUrl(tx = txv.txid) {
   const qs = q.toString();
   return location.origin + location.pathname + (qs ? '?' + qs : '');
 }
-// Diagnóstico para pedir ayuda: versión, tipo de servidor, estado y latencias, navegador y pantalla.
-// Sin datos personales: la dirección de un servidor propio no se incluye (solo que es «propio»),
-// ni txs seguidas, ni búsquedas, ni idioma o zona horaria.
 function diagText() {
-  const h = src.health?.() || {}, ua = String(navigator.userAgent || '').replace(/[\u0000-\u001f]/g, '').slice(0, 200);
-  const server = demo ? T`demo (sin servidor)` : base === DEFAULT_API ? T`por defecto (${hostOf(base)})` : base === PUBLIC_API ? T`público (${hostOf(base)})` : T`propio (su dirección no se incluye)`;
-  const ms = v => (v == null ? '—' : Math.round(v) + ' ms');
-  return [
-    `live-blocks ${VER}`,
-    T`Servidor: ${server}${h.onBackup ? T` · ahora en el respaldo` : ''}`,
-    T`Estado: ${demo ? 'demo' : ({ ok: T`conectado`, degraded: T`con problemas`, error: T`sin conexión`, connecting: T`conectando` })[connState] || connState}${demo ? '' : T` · WebSocket ${h.ws ? T`sí` : 'no'}${h.wsMs != null ? ` (${ms(h.wsMs)})` : ''} · REST ${ms(h.restMs)}${h.slow ? ' (lento)' : ''} · respaldo ${h.auto ? T`activado` : T`apagado`}`}`,
-    T`Altura: ${chain[0] ? nf.format(chain[0].height) : '—'} · mempool en pantalla: ${nf.format(scene.pool.size)} txs`,
-    T`Pantalla: ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}x · ${Math.round(1000 / Math.max(1, scene.lag))} fps · tema ${theme === 'light' ? 'claro' : T`oscuro`} · paleta ${pal === 'cb' ? T`daltonismo` : 'normal'} · color ${colorMode === 'auto' ? T`adaptativo` : T`absoluto`}`,
-    T`Preferencias del sistema: movimiento reducido ${reduce.matches ? T`sí` : 'no'} · más contraste ${matchMedia('(prefers-contrast:more)').matches ? T`sí` : 'no'} · táctil ${matchMedia('(pointer:coarse)').matches ? T`sí` : 'no'}`,
-    T`Opciones: hitos ${hitos ? T`sí` : 'no'} · cometas ${comets ? T`sí` : 'no'} · sonido ${sound.on ? T`sí` : 'no'}${kiosk ? T` · modo pantalla` : ''}`,
-    ((i, n) => T`Sonido: ${i.status} (audio ${i.state}${i.rate ? ` · ${i.rate} Hz` : ''}${i.session ? ` · sesión ${i.session}` : ''}${(i.style && i.style !== 'classic' ? ` · ${i.style}` : '') + (i.vol && i.vol !== 'normal' ? ` · vol ${i.vol}` : '')}${i.missed ? T` · ${i.missed} sin sonar` : ''}${i.err ? ` · ${i.err}` : ''}) · notificaciones: permiso ${notifyPerm()}${n ? T` · avisar ${n.want ? T`sí` : 'no'}` : ''} · service worker ${navigator.serviceWorker?.controller ? T`activo` : navigator.serviceWorker ? T`sin activar` : 'no'} · pantalla encendida ${awake?.held ? T`sí` : 'no'} · con la app cerrada ${!push?.can ? 'no' : !push.supported ? T`sin servidor` : push.active ? T`${push.count} txs` : T`apagado`}${push?.own ? T` (servidor propio)` : ''}`)(sound.info(), watch?.notify),
-    T`Navegador: ${ua}`,
-    ...diagTouch(),
-  ].join('\n');
-}
-// El dedo y la escena, para saber sin cable por qué un gesto no hace nada o si la escena está viva. Es para quien
-// lo lee al otro lado (como un registro: claves cortas y cifras, igual en todos los idiomas); sin identificadores:
-// ni txids ni direcciones, solo cuentas, estados y el tipo de elemento tocado.
-function diagTouch() {
-  const i = touchInfo(), b = v => (v ? 1 : 0), s = ms => (ms == null ? '-' : ms < 1000 ? Math.round(ms) + 'ms' : Math.round(ms / 1000) + 's');
-  const cnt = o => Object.entries(o).map(([k, v]) => k + v).join(',') || '-';
-  return [
-    `Touch: mod=${i.mod}${i.err ? ` err="${i.err}"` : ''} pts=${i.pts} iter=${i.iter == null ? '-' : b(i.iter)} standalone=${b(i.standalone)} vv=${i.vv} inner=${i.inner}@${i.dpr} ta=${i.ta} own=${b(i.own)} proven=${b(i.proven)} ok=${i.ok}`,
-    `Touch ev: start=${i.start} move=${i.move} end=${i.end} cancel=${i.cancel} pcancel=${i.pcancel} prevented=${i.prevented} sync=${i.sync == null ? '-' : b(i.sync)} errs=${i.errs} last=${i.last || '-'}${i.last === 'dead' ? `(${i.lastWhy})` : ''} zoom=${i.zoom || '-'} can=${b(i.canPool)}${b(i.canBlock)} first=${i.at || '-'} cover=${i.cover}${i.cover ? `(${i.coverAt})` : ''}`,
-    `Page: start=${PG.start} last=${PG.at || '-'}>${PG.dec || '-'} ta=${getComputedStyle(document.documentElement).touchAction} pz=${b(pageZoomed())}/${PG.pz} gs=${PG.gs} mods=${Object.entries(PG.mods).map(([k, v]) => k + ':' + v).join(',') || '-'} sheet=${cnt(PG.sheet)} pull=${cnt(PG.pull)}`,
-    diagView(),
-    `Scene: frame=${s(performance.now() - scene.last)} fps=${Math.round(1000 / Math.max(1, scene.lag))} vis=${document.visibilityState} paused=${b(paused)} pool=${scene.pool.size} lastTx=${lastTxAt ? s(Date.now() - lastTxAt) : '-'} conn=${connState} data=${b(gotData)}${stale ? ' stale=1' : ''}`,
-    diagWs(),
-  ];
-}
-// La pantalla tal y como la ve la página (para la app instalada en un iPhone con isla, sin inspector): los márgenes
-// seguros (env(safe-area-inset-*), leídos de una sonda invisible que se quita al momento), la ventana, la pantalla,
-// el visualViewport, si es la app instalada y lo que mide la cabecera (su relleno de arriba y su alto), el lienzo y el pie.
-// El WebSocket sin nombres ni direcciones: intentos, aperturas, cierres y pérdidas, con el código del último cierre y hace
-// cuánto pasó cada cosa (para saber si es la red, iOS que suspende la app o el servidor).
-function diagWs() {
-  const d = src.health().wsd || {}, a = t => (t ? Math.round((d.now - t) / 1000) : '-');
-  return `WS: tries=${d.tries | 0} open=${d.opens | 0}/${a(d.openAt)}s close=${d.closes | 0}/${a(d.closeAt)}s code=${d.code ?? '-'} lost=${d.lost | 0}/${a(d.lostAt)}s msg=${a(d.alive)}s hid=${+document.hidden}`;
-}
-function diagView() {
-  const n = v => Math.round(+v || 0), r = v => +(+v || 0).toFixed(2), vv = window.visualViewport;
-  const p = document.createElement('div'); p.className = 'sa-probe'; document.body.append(p);
-  const cs = getComputedStyle(p), sa = ['Top', 'Right', 'Bottom', 'Left'].map(k => n(parseFloat(cs['padding' + k]))).join(',');
-  p.remove();
-  const hd = document.querySelector('body>header'), ft = document.querySelector('body>footer .chain'), h = e => (e ? n(e.getBoundingClientRect().height) : '-');
-  const nav = 'standalone' in navigator ? (navigator.standalone ? 1 : 0) : '-';
-  return `Viewport: sa=${sa} inner=${innerWidth}×${innerHeight} screen=${screen.width}×${screen.height} vv=${vv ? `${r(vv.width)}×${r(vv.height)}+${r(vv.offsetTop)}@${r(vv.scale)}` : '-'} dpr=${r(devicePixelRatio || 1)}`
-    + ` dm=${matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser'} nav=${nav} hdr=${hd ? n(parseFloat(getComputedStyle(hd).paddingTop)) : '-'}/${h(hd)} legend=${h(document.querySelector('.legend'))}`
-    + ` scene=${n(cv.clientWidth)}×${n(cv.clientHeight)} chain=${h(ft)}/${ft ? n(parseFloat(getComputedStyle(ft).paddingBottom)) : '-'} doc=${n(document.documentElement.getBoundingClientRect().height)}`;
+  return M.diagnostics.diagText({ src, demo, base, connState, chain, scene, theme, pal, colorMode, reduce, hitos, comets, sound,
+    kiosk, push, watch, awake, touchInfo, PG, pageZoomed, paused, lastTxAt, gotData, stale, cv });
 }
 async function copyDiag() {
   try { await navigator.clipboard.writeText(diagText()); note(T`Diagnóstico copiado ✓`); } catch { note(T`No se pudo copiar el diagnóstico.`); }

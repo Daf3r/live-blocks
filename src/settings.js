@@ -1,7 +1,7 @@
-import { T, N, tr } from './i18n.js';
+import { T, N, tr, getLang } from './i18n.js';
 import { icon } from './icons.js';
 import { relayPref } from './avisos.js';
-import { VER } from './format.js';
+import { VER, isUtc } from './format.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const IOS_ADD = N`Compartir → Añadir a pantalla de inicio`;
@@ -94,3 +94,48 @@ export function cfgView(context) {
   });
   return { box, go };
 }
+
+export const preferences = ({ setLanguage, eco, ecoAuto, maxDetail, quality, setZone, hc, setHc, cine, setCine }) => [
+  { label: T`Idioma`, options: [
+    { label: 'Español', lang: 'es', on: getLang() === 'es', run: () => setLanguage('es') },
+    { label: 'English', lang: 'en', on: getLang() === 'en', run: () => setLanguage('en') },
+    { label: 'Português', lang: 'pt', on: getLang() === 'pt', run: () => setLanguage('pt') },
+    { label: 'Français', lang: 'fr', on: getLang() === 'fr', run: () => setLanguage('fr') }] },
+  { label: T`Ahorro de energía`, options: [
+    { label: T`Auto`, on: !eco && !maxDetail, run: () => quality('auto') },
+    { label: T`Detalle`, on: maxDetail, run: () => quality('detail') },
+    { label: T`Sí`, on: eco, run: () => quality('eco'), title: T`30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '') }] },
+  { label: T`Hora`, options: [
+    { label: T`Local`, on: !isUtc(), run: () => setZone(false) },
+    { label: 'UTC', on: isUtc(), run: () => setZone(true), title: T`Las imágenes para compartir van siempre en UTC` }] },
+  { label: T`Contraste`, options: [
+    { label: T`Normal`, on: !hc, run: () => setHc(false) },
+    { label: T`Alto`, on: hc, run: () => setHc(true), title: T`Bordes más marcados y cada tx con su contorno` }] },
+  { label: T`Cámara`, options: [
+    { label: T`Quieta`, on: !cine, run: () => setCine(false) },
+    { label: T`Se acerca`, on: cine, run: () => setCine(true), title: T`Con cada bloque nuevo, la escena se acerca un momento. No con «reducir movimiento» ni en modo pantalla` }] },
+];
+export const appearance = ({ discrete, shield, comfy, setComfy, textSize, setTextSize, theme, setTheme, colorMode, setColorMode, pal, setPal }) => [
+  { label: T`Vista discreta`, options: [false,true].map(on => ({ label:on ? T`Sí` : T`No`, on:discrete===on, run:()=>shield(on) })) },
+  { label: T`Densidad`, options: [false,true].map(on => ({label:on ? T`Cómoda` : T`Compacta`, on:comfy===on, run:()=>setComfy(on) })) },
+  { label: T`Texto`, options: [100,125,150,200].map(n=>({label:n+'%', on:textSize===n, run:()=>setTextSize(n) })) },
+  { label: T`Tema`, kw: T`modo noche apariencia`, options: [
+    { label: T`Oscuro`, on: theme === 'dark', run: () => setTheme('dark') },
+    { label: T`Claro`, on: theme === 'light', run: () => setTheme('light'), title: T`Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee` }] },
+  { label: T`Color`, options: [
+    { label: T`Absoluto`, on: colorMode === 'abs', run: () => setColorMode('abs'), title: T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo` },
+    { label: T`Adaptativo`, on: colorMode === 'auto', run: () => setColorMode('auto'), title: T`La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque candidato` }] },
+  { label: T`Paleta`, options: [
+    { label: T`Normal`, on: pal === 'std', run: () => setPal('std'), title: T`Índigo → magenta → naranja → amarillo` },
+    { label: T`Daltonismo`, on: pal === 'cb', run: () => setPal('cb'), title: T`Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde` }] },
+];
+export const effects = ({ haptic, setHaptic, hitos, setHitos, demo, comets, setComets }) => [
+  typeof navigator.vibrate === 'function' && { label:T`Vibrar al minar`,
+    options:[false,true].map(on=>({ label:on ? T`Sí` : T`No`, on:haptic === on, run:()=>setHaptic(on) })) },
+  { label: T`Hitos`, options: [
+    { label: T`No`, on: !hitos, run: () => setHitos(false) },
+    { label: T`Sí`, on: hitos, run: () => setHitos(true), title: T`Una marca en la tira y una nota cuando un bloque tiene algo especial: altura redonda, ajuste de dificultad, halving o récord entre los recientes` }] },
+  !demo && { label: T`Cometas`, options: [
+    { label: T`No`, on: !comets, run: () => setComets(false) },
+    { label: T`Sí`, on: comets, run: () => setComets(true), title: T`Una estela breve cuando entra una tx que paga 20 veces la mediana del próximo bloque o pesa 100 kvB o más. Como mucho una por minuto` }] },
+];

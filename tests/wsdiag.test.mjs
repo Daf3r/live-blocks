@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const API = readFileSync(new URL('../src/api.js', import.meta.url), 'utf8');
-const MAIN = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+const DIAGNOSTICS = readFileSync(new URL('../src/diagnostics.js', import.meta.url), 'utf8');
 
 test('api.js cuenta intentos, aperturas, cierres y pérdidas del WebSocket', () => {
   assert.match(API, /this\.wsd = \{ tries: 0, opens: 0, closes: 0, lost: 0 \}/);
@@ -16,8 +16,8 @@ test('api.js cuenta intentos, aperturas, cierres y pérdidas del WebSocket', () 
 });
 
 test('el diagnóstico incluye la línea WS: sin datos del servidor', () => {
-  assert.match(MAIN, /`Scene: [^\n]*`,\s*diagWs\(\),/);
-  const fn = MAIN.slice(MAIN.indexOf('function diagWs()'), MAIN.indexOf('function diagView()'));
+  assert.match(DIAGNOSTICS, /`Scene: [^\n]*`,\s*diagWs\(\),/);
+  const fn = DIAGNOSTICS.slice(DIAGNOSTICS.indexOf('function diagWs()'), DIAGNOSTICS.indexOf('function diagView()'));
   assert.match(fn, /`WS: tries=/);
   assert.doesNotMatch(fn, /hostOf|base|wsUrl|location|http/);
 });

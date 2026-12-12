@@ -89,8 +89,9 @@ test('en reposo, «+ −» sin caja ni borde (solo el signo, tenue y con halo) y
 });
 
 test('«Copiar diagnóstico» lleva la línea Viewport: márgenes seguros (sonda), ventana, pantalla, visualViewport, app instalada y cabecera', () => {
-  assert.match(MAIN, /\n\s*diagView\(\),\n\s*`Scene: /, 'entre Page y Scene');
-  const fn = MAIN.slice(MAIN.indexOf('function diagView()'), MAIN.indexOf('async function copyDiag()'));
+  const diagnostics = read('src/diagnostics.js');
+  assert.match(diagnostics, /\n\s*diagView\(\),\n\s*`Scene: /, 'entre Page y Scene');
+  const fn = diagnostics.slice(diagnostics.indexOf('function diagView()'));
   for (const k of ['sa=', 'inner=${innerWidth}×${innerHeight}', 'screen=${screen.width}×${screen.height}', 'vv.offsetTop', 'vv.scale', 'dpr=', "matchMedia('(display-mode: standalone)')", 'navigator.standalone', 'hdr=', "getComputedStyle(hd).paddingTop", 'scene=', 'chain=', 'doc='])
     assert.ok(fn.includes(k), k);
   assert.match(fn, /p\.className = 'sa-probe'; document\.body\.append\(p\);/);

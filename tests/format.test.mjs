@@ -57,5 +57,5 @@ test('versión y marca de publicación: lo que enseñan Ajustes → App y el dia
   assert.match(BUILD, /^20\d\d-[01]\d-[0-3]\d[a-z]?$/, 'fecha de la publicación y, si hay más de una ese día, una letra');
   assert.equal(VER, `v${VERSION} · ${BUILD}`);
   const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /\$\('cfg-ver'\)\.textContent = VER;/); assert.match(main, /`live-blocks \$\{VER\}`/);
+  assert.match(main, /\$\('cfg-ver'\)\.textContent = VER;/); assert.match(fs.readFileSync(new URL('../src/diagnostics.js', import.meta.url), 'utf8'), /`live-blocks \$\{VER\}`/);
 });

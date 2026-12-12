@@ -447,10 +447,11 @@ test('main.js: los oyentes del lienzo, desde el arranque; touch.js al abrir en u
   assert.match(css, /\.zc button\{width:44px;height:44px;/);
   assert.match(MAIN, /\$\('zc-in'\)\.onclick = \(\) => \{ zoomBy\(1\.5, 'pool'\); zcWake\(\); \};/);
   assert.match(MAIN, /if \(zc\.style\.right !== x\) zc\.style\.right = x;/, 'anclados por la derecha: «+» no se mueve al aparecer «−»');
+  const diagnostic = read('src/diagnostics.js');
   // el diagnóstico lleva lo del dedo y si la escena está viva (sin identificadores)
-  assert.match(MAIN, /\.\.\.diagTouch\(\),/);
-  for (const k of ['Touch: mod=', 'Touch ev: start=', 'Scene: frame=']) assert.ok(MAIN.includes('`' + k), k);
-  for (const k of [' iter=', ' standalone=', ' ta=', ' prevented=', ' errs=', ' last=', ' cover=', ' vis=', ' paused=', ' lastTx=']) assert.ok(MAIN.includes(k + '${'), k);
+  assert.match(diagnostic, /\.\.\.diagTouch\(\),/);
+  for (const k of ['Touch: mod=', 'Touch ev: start=', 'Scene: frame=']) assert.ok(diagnostic.includes('`' + k), k);
+  for (const k of [' iter=', ' standalone=', ' ta=', ' prevented=', ' errs=', ' last=', ' cover=', ' vis=', ' paused=', ' lastTx=']) assert.ok(diagnostic.includes(k + '${'), k);
 });
 
 

@@ -58,7 +58,7 @@ test('la clave no va a ningún otro sitio: ni copia de seguridad, ni enlaces, ni
   assert.match(main, /server: \(\) => \(kLock \? null : /, 'con la pantalla bloqueada, sin servidor: en pausa');
   const keys = /const BACKUP_KEYS = \[([^\]]*)\]/.exec(main)[1];
   assert.ok(!/xpub/.test(keys), 'ni lb.xpub ni lb.xpubon en la copia de seguridad');
-  assert.ok(!/xpub|wallet/i.test(/function diagText\(\) \{[\s\S]*?\n\}/.exec(main)[0]), 'ni en el diagnóstico');
+  assert.ok(!/xpub|wallet/i.test(/function diagText\(\) \{[\s\S]*?\n\}/.exec(main)[0] + read('diagnostics.js')), 'ni en el diagnóstico');
   // ni el servidor de avisos ni el service worker saben nada de esto
   for (const f of ['push.js', 'pushcard.js']) assert.ok(!/xpub|wallet/i.test(read(f)), f);
   assert.ok(!/xpub|wallets?\.js/i.test(readFileSync(new URL('../sw.js', import.meta.url), 'utf8')));

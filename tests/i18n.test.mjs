@@ -71,10 +71,10 @@ test('hay un buen montón de frases y el extractor las ve', () => {
 
 test('cada idioma de la lista tiene su diccionario, su import perezoso y su botón en Preferencias', () => {
   assert.deepEqual(LANGS, ['es', ...Object.keys(DICTS)]);
-  const i18n = read('src/i18n.js'), main = read('src/main.js');
+  const i18n = read('src/i18n.js'), settings = read('src/settings.js');
   for (const l of Object.keys(DICTS)) {
     assert.ok(i18n.includes(`${l}: () => import('./i18n-${l}.js')`), `${l}: sin import perezoso en i18n.js`);
-    assert.ok(main.includes(`lang: '${l}', on: getLang() === '${l}'`), `${l}: sin botón en el selector de idioma`);
+    assert.ok(settings.includes(`lang: '${l}', on: getLang() === '${l}'`), `${l}: sin botón en el selector de idioma`);
   }
   for (const f of fs.readdirSync(new URL('src/', ROOT)).filter(f => /^i18n-\w+\.js$/.test(f)))
     assert.ok(LANGS.includes(f.slice(5, -3)), `${f} no está en LANGS`);

@@ -284,6 +284,6 @@ test('la página táctil permite zoom nativo en las hojas, sin rebote y con camp
 test('«Copiar diagnóstico»: la línea Page dice dónde fue el último toque fuera del lienzo y qué decidió cada gesto', () => {
   assert.match(MAIN, /const PG = \{ start: 0, at: '', dec: '', gs: 0, pz: 0, mods: \{\}, sheet: \{\}, pull: \{\} \};/);
   assert.match(MAIN, /const pgLog = k => \(d, name\) => \{ PG\.dec = `\$\{k\}:\$\{name \? name \+ '\.' : ''\}\$\{d\}`; PG\[k\]\[d\] = \(PG\[k\]\[d\] \|\| 0\) \+ 1; \};/);
-  assert.match(MAIN, /`Page: start=\$\{PG\.start\} last=\$\{PG\.at \|\| '-'\}>\$\{PG\.dec \|\| '-'\} ta=/);
-  assert.match(MAIN, /sheet=\$\{cnt\(PG\.sheet\)\} pull=\$\{cnt\(PG\.pull\)\}`/);
+  assert.match(read('src/diagnostics.js'), /`Page: start=\$\{PG\.start\} last=\$\{PG\.at \|\| '-'\}>\$\{PG\.dec \|\| '-'\} ta=/);
+  assert.match(read('src/diagnostics.js'), /sheet=\$\{cnt\(PG\.sheet\)\} pull=\$\{cnt\(PG\.pull\)\}`/);
 });
