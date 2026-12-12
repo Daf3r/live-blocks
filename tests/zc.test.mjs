@@ -13,7 +13,7 @@ globalThis.matchMedia ||= () => ({ matches: false, addEventListener() {} });
 const { Scene, ctlSpot } = await import('../src/scene.js');
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const GEO = JSON.parse(read('tests/fixtures/zc-geometria.json'));
-const MAIN = read('src/main.js'), SCENE = read('src/scene.js'), CSS = read('style.css');
+const MAIN = read('src/main.js'), SCENE = read('src/scene.js') + read('src/explorer-paint.js'), CSS = read('style.css');
 const PAIR = { w: 94, h: 44 };
 const ov = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const sceneOf = g => Object.assign(Object.create(Scene.prototype), { fRects: g.cut, vertical: g.vertical, dpr: g.dpr });

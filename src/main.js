@@ -125,6 +125,12 @@ const cssBox = n => { const r = n.getBoundingClientRect(), z = pageZoom; return 
 let live = !overlay && !['block','vs','tx'].some(k => params.has(k)) && (params.get('view') === 'live' || !kiosk && params.get('view') !== 'explorer');
 document.body.classList.toggle('live', live);
 const scene = new Scene($('scene'));
+const needPainter = once(async () => {
+  const { explorerPaint } = await import('./explorer-paint.js');
+  Object.assign(scene, explorerPaint);
+  scene.dirty = true;
+});
+if (!live) needPainter().catch(loadFail);
 debugHook('__scene', scene); debugHook('__src', src);
 const chain = [];                                         // metadatos de bloques, el más nuevo primero
 let viewing = null, token = 0, usd = null, inflow = null, lastFees = null, proj = [];
@@ -3097,7 +3103,7 @@ async function recordArrival(meta) {
   }
 }
 const needVideo = once(async () => {
-  const m = await import('./video.js');
+  const [m] = await Promise.all([import('./video.js'), needPainter()]);
   // Vídeo local de la escena (video.js): solo si el navegador sabe grabar; con la pantalla bloqueada, no.
   video = m.createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell: t => { $('sr').textContent = t; }, rest: () => $('tools-btn').focus({ preventScroll: true }), info: () => ({ replay: !!rp, height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
   return video;
@@ -3515,6 +3521,7 @@ const assembly = createAssembly(scene, {
   tip:(e,x,y) => showTip(e,x/pageZoom,y/pageZoom), hide:hideTip,
 });
 function setLive(on) {
+  if (!on && !kLock && !overlay) needPainter().catch(loadFail);
   if (live === on || kLock || overlay) return;
   closeTx?.();
   scene.stopReplay();
