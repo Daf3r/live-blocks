@@ -84,7 +84,9 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     onOpen?.(); onRate?.(null);
     stopPoll();
     cur = { txid, seq: ++seq, phase: 'loading', tx: null, cpfp: null, spends: null, boom: false };
-    if (push) url(txid, 'pushState');
+    if (push && !scene.discrete) url(txid, 'pushState');
+    $('txv-locate').hidden = !scene.blockIds.has(txid) || (!scene.discrete && watch?.has(txid));
+    setPreview(!!scene.find(txid,false) && (sheet.matches || shortScreen.matches));
     cur.from = mark(true);                          // su cuadrado en la escena, si está a la vista
     side(true);
     head();
@@ -98,6 +100,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!cur) return;
     stopPoll();
     cur = null;
+    stage.style.removeProperty('--lift');
     cover();
     scene.focus(null);
     if (history) url(null, 'replaceState');
@@ -171,6 +174,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   function side(now = false) {
     const e = scene.mark?.e;
     const want = !!e && !scene.vertical && e.x > scene.W / 2;         // la tx está a la derecha: panel a la izquierda
+    if (root.classList.contains('preview')) reframe();
     if (want === root.classList.contains('left')) { sideVotes = 0; cover(); return; }
     if (!now && ++sideVotes < 2) return;                             // sin bailes: solo si se mantiene
     sideVotes = 0;
@@ -283,6 +287,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       : st.confirmed ? ['ok', T`✓ CONFIRMADA`] : ['pend', T`SIN CONFIRMAR`];
     badge.className = 'txv-badge ' + cls + (c.boom ? ' stamp' : '');
     badge.textContent = txt;
+    if (cls === 'bad') setPreview(false);
     ext.hidden = shareBtn.hidden = demo;            // en la demo no hay enlace que valga fuera de aquí
     imgBtn.hidden = !onImage || c.phase !== 'ok';
     if (!demo) ext.href = `${src.explorer}/tx/${c.txid}`;      // servidor ya validado (http/https) + txid hexadecimal
@@ -901,7 +906,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   };
   function follow() {
     if (!cur?.tx) return;
-    const v = view(cur), r = watch.toggle(cur.txid, { rate: v.eff, fee: v.fee, vsize: v.vsize, confirmed: v.status.confirmed, height: v.status.height });
+    const v = view(cur), r = watch.toggle(cur.txid, { rate: v.eff, fee: v.fee, vsize: v.vsize, confirmed: v.status.confirmed, height: v.status.height, hash: v.status.hash });
     clearTimeout(watchBtn.t); watchBtn.t = 0;
     if (r === 'on') bell?.followed?.(cur.txid);              // con «avisar siempre así», se activa solo (el permiso, en este mismo gesto)
     if (r === 'full') { watchBtn.textContent = T`Máximo 20: quita alguna`; watchBtn.t = setTimeout(() => { watchBtn.t = 0; if (cur) head(); }, 2200); return; }
@@ -914,7 +919,32 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     idEl.setAttribute('aria-expanded', String(full));
     idEl.textContent = full ? cur.txid : short(cur.txid, 12, 12);
   };
-  $('txv-grab').onclick = () => close();
+  const shortScreen = matchMedia('(orientation:landscape) and (max-height:520px) and (max-width:1000px)');
+  const detail = $('txv-details');
+  function reframe() {
+    const e = scene.mark?.e;
+    const shift = e && cur && sheet.matches && !shortScreen.matches && root.classList.contains('preview')
+      ? Math.max(0, stage.getBoundingClientRect().top + scene.screenOf(e).y + 28 - (innerHeight - root.offsetHeight)) : 0;
+    stage.style.setProperty('--lift', -Math.round(shift) + 'px');
+  }
+  function setPreview(on) {
+    root.classList.toggle('preview', on);
+    $('txv-grab').setAttribute('aria-label', on ? T`Detalles` : T`Cerrar la transacción`);
+    detail.textContent = on ? T`Detalles` : T`Resumen`;
+    detail.setAttribute('aria-expanded', String(!on));
+    body.scrollTop = 0;
+    requestAnimationFrame(reframe);
+  }
+  detail.onclick = () => setPreview(!root.classList.contains('preview'));
+  new ResizeObserver(reframe).observe(root);
+  addEventListener('resize', () => { if (cur) requestAnimationFrame(() => side(true)); });
+  let grabY;
+  root.addEventListener('touchstart', ev => { grabY = ev.touches.length === 1 ? ev.touches[0].clientY : null; }, { passive:true });
+  root.addEventListener('touchend', ev => {
+    if (grabY != null && root.classList.contains('preview') && grabY - ev.changedTouches[0].clientY > 32) setPreview(false);
+    grabY = null;
+  }, { passive:true });
+  $('txv-grab').onclick = () => root.classList.contains('preview') ? setPreview(false) : close();
   // En móvil es una hoja con velo: tocar fuera la cierra, y ese toque no abre nada de debajo.
   const sheet = matchMedia('(max-width:760px)');
   document.addEventListener('pointerdown', ev => {

@@ -220,14 +220,38 @@ export function fingers(list, cv, xy) {
 // first: el touchstart que trajo este archivo (el gesto sigue desde donde empezó) · lo demás, el env de createGesture
 // → { g, handle(ev) → ¿se le quita al navegador? (quien llama hace preventDefault), last: el final del último gesto }
 // Los oyentes no se ponen aquí: los pone main.js al arrancar y llaman a handle.
-export function createTouch({ cv, xy, moved, over = null, first = null, now = () => performance.now(), ...env }) {
+export function createTouch({ cv, xy, moved, lens, over = null, first = null, now = () => performance.now(), ...env }) {
   const g = createGesture({ frame: fn => requestAnimationFrame(fn), ...env });
   // la hora del evento (la del toque, no la de cuando se atiende); si el navegador la da en otra escala, la de ahora
   const at = ev => (ev.timeStamp > 0 && ev.timeStamp < 1e11 ? ev.timeStamp : now());
   const on = e => e === cv || !!over?.(e);
   const pts = ev => fingers(ev.touches, on, xy);
-  let last = null;
+  let last = null, origin = null, timer, holding = false;
+  function endHold(pick = false) {
+    clearTimeout(timer); origin = null;
+    if (holding) { holding = false; lens(null,pick); }
+  }
   function handle(ev) {
+    if (lens) {
+      if (ev.type === 'touchstart') {
+        endHold();
+        const p = pts(ev);
+        if (p.length === 1 && ev.target === cv) {
+          origin = p[0];
+          timer = setTimeout(() => {
+            if (origin && lens(origin)) { holding = true; g.cancel(); }
+          }, 460);
+        }
+      } else if (ev.type === 'touchmove' && origin) {
+        const p = pts(ev)[0];
+        if (p && holding) { lens(p); return true; }
+        if (!p || Math.hypot(p.x-origin.x,p.y-origin.y) >= SLOP) endHold();
+      } else if (ev.type === 'touchend' || ev.type === 'touchcancel') {
+        const active = holding;
+        endHold(ev.type === 'touchend');
+        if (active) { last = 'lens'; moved(); return true; }
+      }
+    }
     switch (ev.type) {
       case 'touchstart': { const p = pts(ev); g.start(p, at(ev)); return p.length > 1 && g.state === 'pinch'; }
       case 'touchmove': return g.move(pts(ev), at(ev));

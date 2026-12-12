@@ -67,7 +67,7 @@ export function nextStepText(key, n = 0) {
     case 'conf': return T`Listo: ${n} ${n === 1 ? T`confirmación` : T`confirmaciones`}. Con 6 se suele dar por definitiva.`;
     case 'done': return T`Listo: ${nf.format(n)} confirmaciones. No hay nada más que hacer.`;
     case 'gone': return T`Mira en tu monedero: pudo ser reemplazada o descartada.`;
-    case 'next': return T`Espera: entra en el próximo bloque si nada se le adelanta.`;
+    case 'next': return T`Podría entrar en el próximo bloque. La tarifa de corte puede cambiar.`;
     case 'queue': return T`Espera: avanza en la cola con cada bloque.`;
     case 'rbf': return T`Si corre prisa, sube la fee desde tu monedero (RBF). Si no, espera.`;
     case 'cpfp': return T`No señaliza RBF. Si corre prisa, una hija puede pagar por ella (CPFP).`;
@@ -94,9 +94,12 @@ export function watchCsv(list) {
 
 // Copia de seguridad de los ajustes: de un JSON ajeno solo se aceptan las claves conocidas, con
 // valores de texto y de tamaño razonable. Devuelve { clave: valor } o null si no es una copia.
-export function pickBackup(obj, keys, max = 8000) {
+export function pickBackup(obj, keys, max = 8000, limits = {}) {
   if (!obj || typeof obj !== 'object' || obj.app !== 'live-blocks' || !obj.data || typeof obj.data !== 'object') return null;
   const out = {};
-  for (const k of keys) { const v = obj.data[k]; if (typeof v === 'string' && v.length <= max) out[k] = v; }
+  for (const k of keys) {
+    const v = obj.data[k];
+    if (typeof v === 'string' && v.length <= (limits[k] ?? max)) out[k] = v;
+  }
   return out;
 }

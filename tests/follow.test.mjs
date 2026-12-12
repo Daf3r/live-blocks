@@ -67,6 +67,12 @@ test('copia de seguridad: solo claves conocidas, texto y tamaño razonable', () 
   const keys = ['lb.theme', 'lb.watch'];
   assert.deepEqual(pickBackup({ app: 'live-blocks', data: { 'lb.theme': 'light', 'lb.api': 'http://mi-nodo.local', 'lb.watch': 7, otra: 'x' } }, keys), { 'lb.theme': 'light' });
   assert.deepEqual(pickBackup({ app: 'live-blocks', data: { 'lb.watch': 'x'.repeat(9000) } }, keys), {});
+  const maxList = 'x'.repeat(24000);
+  const data = { 'lb.watch': maxList, 'lb.theme': 'x'.repeat(8001), 'lb.log': 'actividad' };
+  const restore = () => pickBackup({ app: 'live-blocks', data }, keys, 8000, { 'lb.watch': 24000 });
+  assert.deepEqual(restore(), { 'lb.watch': maxList });
+  data['lb.watch'] += 'x';
+  assert.deepEqual(restore(), {});
   assert.equal(pickBackup({ app: 'otra', data: {} }, keys), null);
   assert.equal(pickBackup([], keys), null);
   assert.equal(pickBackup(null, keys), null);

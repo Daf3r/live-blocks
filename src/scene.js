@@ -79,7 +79,7 @@ function drawFacets(c, tiles) {
     }
     c.fill();
   }
-  c.globalAlpha = 0.095;
+  c.globalAlpha = 0.055;
   c.fillStyle = '#fff';
   c.beginPath();
   for (let i = 0; i < tiles.length; i += 3) {
@@ -168,10 +168,12 @@ export class Scene {
     const cut = this.endFlight();
     this.threads.length = 0;
     this.old = null;
-    this.setZoom(null); this.stopReplay();
+    const anchor = this.anchor();
+    this.setZoom(null);
     this.computeRects();
     this.applyBlockTargets('instant');
     this.relayoutPool('instant');
+    this.restoreAnchor(anchor);
     this.dirty = true;
     // girar o redimensionar en pleno aterrizaje lo da por terminado: que nadie se quede esperando
     // el final de una animación que ya no va a llegar (el sello del bloque, p. ej.)
@@ -215,7 +217,7 @@ export class Scene {
   }
 
   computeRects() {
-    const { W, H } = this;
+    let { W, H } = this;
     if (!W) return;
     // estrecho o más alto que ancho (tableta de pie, ventana a media pantalla) = en vertical (el mempool arriba)…
     // salvo un móvil apaisado, que es todo ancho y nada de alto
@@ -225,6 +227,8 @@ export class Scene {
     // pie; la escena va en horizontal aunque el lienzo mida menos de 700 de ancho (un iPhone SE). Ver «rail», abajo.
     const rail = this.rail = (this.railFn && this.railFn()) || null;
     const v = this.vertical = !rail && ((W < 700 && !flat) || W < H * 0.97);
+    const gutter = !v && !rail && W >= 980 && this.dock ? 326 : 0;
+    W -= gutter;
     const rows = Math.max(BLOCK_COLS, this.block.rows || 0);
     const D = this.depth = v || rail ? 7 : 15;    // profundidad del "cubo" del bloque
     // Vertical y bajo (un móvil pequeño, o con las barras del navegador): manda el mosaico. La fila de
@@ -251,7 +255,9 @@ export class Scene {
       // El bloque cede algo de ancho (como mucho un 12 %) para que, con el próximo bloque lleno, a la
       // izquierda quede hueco (~220 px) donde contar la cola: la franja ocupa ≈ lado²/alto y ~55 px
       // más de pasillo y muestra; lado² / alto + lado ≤ ancho − lo fijo.
-      const a0 = Math.min(maxW, availH), room = W - 2 * PAD - GAP - D - 275;
+      // Reserva sitio para la línea de tiempo de la repetición. El mempool conserva su altura.
+      const timeBar = this.replay && H >= 515 ? 135 : 0;
+      const a0 = Math.min(maxW, availH - timeBar), room = W - 2 * PAD - GAP - D - 275;
       const fit = room > 0 ? availH / 2 * (Math.sqrt(1 + 4 * room / availH) - 1) : 0;
       cell = Math.max(0.5, (flat ? a0 : Math.max(a0 * 0.88, Math.min(a0, fit))) / BLOCK_COLS);      // móvil apaisado: pequeño, pero entero
       const area = cell * BLOCK_COLS;
@@ -285,12 +291,16 @@ export class Scene {
         const d2 = 2 * this.dpr, q = Math.floor(area / BLOCK_COLS * d2 + 1e-6) / d2 * BLOCK_COLS;
         if (q * this.dpr >= 2 * BLOCK_COLS - 1e-6) area = q;
       }
-      const side = w - area - D - 12 >= 150;
+      if (this.expanded) area = Math.max(40, Math.min(w - D, avail - LABEL - 26));
+      const side = !this.expanded && w - area - D - 12 >= 150;
       cell = area / BLOCK_COLS;
       this.slot = { x: side ? W - PAD - D - area : (W - area - D) / 2, y: H - pad - area, w: area, h: area };
       this.poolRect = { x: PAD, y: top, w, h: Math.max(20, this.slot.y - D - gap - (side ? 0 : LABEL) - top) };
       this.labels = { pool: { x: PAD, y: 4, w }, feed: inline ? { x: PAD, y: 4, w, inline } : low ? null : { x: PAD, y: LABEL - 2, w },
         block: side ? { x: PAD, y: this.slot.y - D, w: this.slot.x - PAD - 12, side } : { x: PAD, y: this.slot.y - D - LABEL + 2, w } };
+    }
+    if (gutter) {
+      for (const r of [this.slot, this.poolRect, this.labels.pool, this.labels.block, this.labels.feed]) if (r) r.x += gutter;
     }
     // bloques con más filas que columnas se encogen para caber; en horizontal el mempool usa
     // la misma escala que el bloque para que las txs no cambien de tamaño al volar.
@@ -305,7 +315,7 @@ export class Scene {
     const pr = Math.min(3, Math.sqrt(P.w * P.h / (1.3 * BLOCK_COLS * BLOCK_COLS)));
     const pq = Math.floor(pr * d2) / d2;
     // (móvil apaisado: como en vertical, pero el próximo bloque llena el ancho del panel y sus carriles van a lo alto)
-    const pc = this.cell = rail ? Math.max(this.bcell, this.fitCell(P.h, P.w)) : !v ? this.bcell : Math.max(this.bcell, (narrow && this.fitCell(P.w, P.h)) || (pq >= pr * 0.85 ? pq : Math.floor(pr * 2 * d2) / (2 * d2)));
+    const pc = this.cell = v && this.expanded ? Math.max(0.5, pr) : rail ? Math.max(this.bcell, this.fitCell(P.h, P.w)) : !v ? this.bcell : Math.max(this.bcell, (narrow && this.fitCell(P.w, P.h)) || (pq >= pr * 0.85 ? pq : Math.floor(pr * 2 * d2) / (2 * d2)));
     this.M = Math.max(1, Math.min(8, Math.round(7 / pc)));               // pasillo entre la franja y la cola (~7 px)
     this.lanes = Math.max(4, Math.floor((v ? P.w : P.h) / pc));        // carriles a lo largo del borde que da al bloque
     this.laneOff = v ? (P.w - this.lanes * pc) / 2 : 0;
@@ -322,6 +332,7 @@ export class Scene {
     this.freeBand = fill && boxH - bh >= 24 ? { y: this.slot.y + bh, h: boxH - bh, pct: Math.round((1 - fill) * 100) } : null;
     this.sizeLayer(this.layers.pool, this.poolRect, 2);
     this.sizeLayer(this.layers.block, this.slot, 2);
+    this.free = null; // Se vuelve a medir con la nueva posición del mosaico.
     this.onLayout?.({ pool: this.poolRect, block: this.slot, labels: this.labels, vertical: v, depth: D, rail: !!rail });
   }
   // Móvil apaisado: la columna (railFn) cambió sin que cambie el lienzo (otra cabecera, otro rótulo): otro reparto
@@ -1078,8 +1089,9 @@ export class Scene {
   // con ella no se vuelve a ordenar ni a empaquetar.
   setBlock(meta, txs, { animate = false, first = false, layout = null } = {}) {
     const motion = !reduceMotion.matches;
+    const anchor = this.anchor();
     this.endFlight(); this.stopReplay();
-    if (this.zoom && (animate || this.zoom.which === 'block')) this.setZoom(null);      // otro bloque (o uno nuevo, con su vuelo): la lupa vuelve a 1×
+    if (this.zoom) this.setZoom(null);
     this.old = this.block.ents.length ? { img: this.snapshot(), r: { ...this.blockRect }, t0: null, kind: animate && motion ? 'drop' : 'fade', id: this.block.meta?.id } : null;
     for (const e of this.block.ents) this.active.delete(e);
     this.landed.length = 0; this.reveal = null; this.threads.length = 0;
@@ -1099,7 +1111,11 @@ export class Scene {
         e.fee = t.fee; e.vsize = t.vsize; e.value = t.value; e.rate = t.rate; e.col = feeCss(t.rate); if (t.flags != null) e.flags = t.flags;
         e.fromPool = true; fromPool++;
         // una tx que sigues entra en el bloque: un hilo une unos segundos su sitio en la cola con el del bloque
-        if (this.stars.includes(t.txid) && e.vis) this.threads.push({ e, x0: e.x, y0: e.y, t: performance.now(), pk: this.lastPack });
+        if (this.stars.includes(t.txid) && e.vis) {
+          const p = this.poolRect;
+          (meta.routes ||= new Map()).set(t.txid, { x: (e.x - p.x) / p.w, y: (e.y - p.y) / p.h });
+          if (!this.discrete) this.threads.push({ e, x0: e.x, y0: e.y, t: performance.now(), pk: this.lastPack });
+        }
       } else {
         // bloque que no se anima (arranque, historial, reintento): si alguna de sus txs seguía
         // dibujada en el mempool, ya está confirmada y se va de él
@@ -1129,6 +1145,7 @@ export class Scene {
     // más filas que columnas), si el bloque se ha llevado txs o si ha habido que retirar alguna
     if (animate || killed || scale !== this.cell + '|' + this.lanes + '|' + this.depthMax) this.poolDirty = true;
     if (animate) this.afterBlock = motion;
+    if (anchor?.which === 'pool') this.restoreAnchor(anchor);
     this.dirty = true;
     lay.fromPool = fromPool;
     return lay;
@@ -1151,7 +1168,7 @@ export class Scene {
         const dx = e.tx - e.x, dy = e.ty - e.y, len = Math.hypot(dx, dy) || 1;
         // Una onda por fila. Desfase fijo para que cada trayectoria sea reproducible.
         const phase = (i * 37 % 101) / 101;
-        const tracked = this.stars.includes(e.txid);
+        const tracked = !this.discrete && this.stars.includes(e.id ?? e.txid);
         const bend = Math.min(108, (0.08 + 0.1 * phase) * len);
         e.fl = { d: tracked ? 0.54 : 0.08 + 0.76 * rank + 0.08 * phase, dur: tracked ? 1.08 : 0.62 + 0.14 * phase,
                  x0: e.x, y0: e.y, s0: e.s || e.ts, mx: (e.x + e.tx) / 2 + (dy / len) * bend, my: (e.y + e.ty) / 2 - (dx / len) * bend };
@@ -1279,10 +1296,15 @@ export class Scene {
     if (this.hv !== hT) this.hv = reduceMotion.matches ? hT : hT ? Math.min(1, this.hv + dt * 7) : Math.max(0, this.hv - dt * 5);
     if (hE) this.hvIn = hE.where === 'block' ? 'block' : 'pool';
     const hMoving = this.hv !== hT || (hE && !this.hv && !this.flight);
+    const z = this.zoom, target = z?.follow;
+    if (target) {
+      if (!target.vis || target.dead || target.where !== z.which) { z.follow = null; this.onAnchorLost?.(null); }
+      else if (target.mov) { z.cx = target.x; z.cy = target.y; this.clampZoom(); }
+    }
     const busy = this.dirty || hMoving || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
       || fMoving || this.fGlow > 0 || this.fLight || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet || this.threads.length;
-    if (busy) { this.draw(now); this.dirty = false; }
+    if (busy || this.journey) { this.draw(now); this.dirty = false; }
   }
 
   step(e, dt, now) {
@@ -1351,7 +1373,7 @@ export class Scene {
       const h = e.s / 2, x0 = Math.round((e.x - h) * d), y0 = Math.round((e.y - h) * d);
       const w = Math.round((e.x + h) * d) - x0, g = e.s * d > 3.6 ? 1 : 0;
       c.fillRect(x0, y0, Math.max(1, w - g), Math.max(1, w - g));
-      if (w >= 12 && !off && a > 0.6) (bevels ||= []).push(x0, y0, w - g);
+      if (!this.eco && w >= (this.detail ? 12 : Math.max(14, 9 * d)) && !off && a > 0.6) (bevels ||= []).push(x0, y0, w - g);
       if (O && w >= 9 && !off && a > 0.6) (lines ||= []).push(x0, y0, w - g);        // (las apagadas de la cola, sin relieve)
       if (e.flash > 0.02 && !flat) (flashes ||= []).push(e);
     }
@@ -1469,6 +1491,27 @@ export class Scene {
     return null;
   }
   // z: aumento (1–12; ≤ 1 la quita). (ax, ay): el punto de la pantalla que se queda quieto (el del puntero).
+  anchor() {
+    const Z = this.zoom;
+    if (!Z || Z.quiet) return null;
+    const R = this.zoomRect(), chosen = this.mark?.e || this.selEnt;
+    const e = chosen && this.inZoom(chosen) ? chosen : this.hit(R.x + R.w / 2, R.y + R.h / 2, 8);
+    return { which: Z.which, z: Z.z, id: e?.id, x: (Z.cx - R.x) / R.w, y: (Z.cy - R.y) / R.h };
+  }
+  restoreAnchor(a) {
+    if (!a) return;
+    const e = a.id && this.find(a.id, false)?.e;
+    this.setZoom(a.which, a.z);
+    const Z = this.zoom;
+    if (!Z) return;
+    const R = this.zoomRect();
+    Z.cx = R.x + R.w * a.x; Z.cy = R.y + R.h * a.y;
+    if (e && this.inZoom(e)) {
+      Z.cx = e.tx ?? e.x; Z.cy = e.ty ?? e.y;
+      Z.follow = e;
+    } else if (a.id) this.onAnchorLost?.(e);
+    this.clampZoom(); this.onZoom?.(Z);
+  }
   setZoom(which, z = 1, ax = null, ay = null, quiet = false) {      // quiet: sin minimapa (la cámara que se acerca sola al bloque)
     const R = which ? this.zoomRect(which) : null, old = this.zoom;
     // (un panel diminuto, como el mempool de un móvil muy bajo, no se amplía: no habría dónde mirar)
@@ -1488,7 +1531,7 @@ export class Scene {
     const hw = R.w / (2 * Z.z), hh = R.h / (2 * Z.z), s = soft / Z.z;
     Z.cx = Math.max(R.x + hw - s, Math.min(R.x + R.w - hw + s, Z.cx)); Z.cy = Math.max(R.y + hh - s, Math.min(R.y + R.h - hh + s, Z.cy));
   }
-  panZoom(dx, dy, soft = 0) { const Z = this.zoom; if (!Z) return; Z.cx -= dx / Z.z; Z.cy -= dy / Z.z; this.clampZoom(soft); this.dirty = true; this.onZoom?.(Z); }
+  panZoom(dx, dy, soft = 0) { const Z = this.zoom; if (!Z) return; Z.follow = null; Z.cx -= dx / Z.z; Z.cy -= dy / Z.z; this.clampZoom(soft); this.dirty = true; this.onZoom?.(Z); }
   // cuánto se ha pasado del borde, en px de pantalla y con el signo del arrastre que lo llevó hasta ahí
   zoomOver() {
     const Z = this.zoom, R = this.zoomRect(); if (!Z || !R) return { x: 0, y: 0 };
@@ -1662,7 +1705,9 @@ export class Scene {
     if (this.wave) this.drawWave(c, now);
     if (this.fx.length) this.drawFx(c, now);
     if (this.comet) this.drawComet(c, now);
+    this.publicFrame?.(this.cv);
     if (zw) this.marksZoomed(c, now); else this.drawMarks(c, now);
+    if (this.labelsOn || this.journey) this.drawLabels(c, now);
   }
 
   // Hueco del bloque con forma de cubo: cara frontal + caras superior y lateral
@@ -1768,8 +1813,8 @@ export class Scene {
     const fr = this.fRects = [F.v ? { x: P.x, y: e - 4, w: P.w, h: 8 } : { x: e - 4, y: P.y - 4, w: 8, h: P.h + 8 }];
     if (!F.v) {           // etiquetas en el margen inferior, a ambos lados de la frontera
       const y = P.y + P.h + 9;
-      c.textAlign = 'left'; c.fillStyle = '#f5a84a'; c.fillText(T`PRÓXIMO BLOQUE ▸`, edge + 6, y);
-      fr.push({ x: edge + 6, y: y - 7, w: c.measureText(T`PRÓXIMO BLOQUE ▸`).width, h: 14 });
+      c.textAlign = 'left'; c.fillStyle = '#f5a84a'; c.fillText(T`CANDIDATO ▸`, edge + 6, y);
+      fr.push({ x: edge + 6, y: y - 7, w: c.measureText(T`CANDIDATO ▸`).width, h: 14 });
       if (edge - P.x > 90 && this.stats.out) { c.textAlign = 'right'; c.fillStyle = '#6b7491'; c.fillText(T`◂ EN ESPERA`, edge - 6, y); }
     } else {
       // las dos por encima de la línea, sobre la cola atenuada: ninguna pisa el mosaico del próximo bloque
@@ -1785,7 +1830,7 @@ export class Scene {
         fr.push({ x, y: y - 7, w, h: 14 });
       };
       const up = edge - 11 > P.y, note = up ? this.waitNote : '';
-      if (up || edge + 10 < P.y + P.h) pill(T`PRÓXIMO BLOQUE ▾`, up ? edge - 11 : edge + 10, '#f5a84a', false);
+      if (up || edge + 10 < P.y + P.h) pill(T`CANDIDATO ▾`, up ? edge - 11 : edge + 10, '#f5a84a', false);
       if (up && (this.stats.out || note)) pill(T`▴ EN ESPERA`, edge - 11, '#8a93ad', true, note, P.w - (fr.length > 1 ? fr[1].w : 0) - 10);
     }
     c.textAlign = 'start';
@@ -1939,6 +1984,36 @@ export class Scene {
     c.globalAlpha = 1;
   }
 
+  drawLabels(c, now) {
+    c.save();
+    for (const [id, label] of this.labelsOn || []) {
+      const e = this.find(id, false)?.e;
+      if (!e?.vis || e.dead) continue;
+      const p = this.screenOf(e), r = p.s / 2 + 3;
+      if (p.out) continue;
+      c.lineWidth = 2; c.strokeStyle = '#fff'; c.shadowBlur = 6; c.shadowColor = '#000';
+      c.strokeRect(p.x - r, p.y - r, r * 2, r * 2);
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(p.x,p.y,10,0,Math.PI*2); c.fill();
+      c.shadowBlur = 0; c.fillStyle = '#13131a'; c.textAlign = 'center'; c.font = 'bold 13px monospace'; c.fillText(label,p.x,p.y+4);
+    }
+    const j = this.journey;
+    if (j) {
+      const e = this.block.ents.find(t => t.id === j.id);
+      if (e) {
+        const p = this.screenOf(e), u = Math.max(0,Math.min(1,(now - j.at) / 1600)), k = u*u*(3-2*u);
+        const x = P => P.x + P.w*j.x, y = P => P.y + P.h*j.y, R = this.poolRect;
+        const px = x(R) + (p.x-x(R))*k, py = y(R)+(p.y-y(R))*k - Math.sin(k*Math.PI)*36;
+        const r = Math.max(6, p.s / 2);
+        c.fillStyle = e.col; c.strokeStyle = '#fff'; c.lineWidth = 2;
+        c.shadowColor = '#fff'; c.shadowBlur = 14;
+        c.fillRect(px-r,py-r,2*r,2*r); c.strokeRect(px-r,py-r,2*r,2*r);
+        if (u >= 1) this.find(j.id);
+      }
+      if (!e || now >= j.at + 1600) this.journey = null;
+    }
+    c.restore();
+  }
+
   drawMarks(c, now) {
     const box = (e, pad, col, w) => {
       if (!e.vis && this.zoom) return;                   // la lupa la deja fuera de lo visible
@@ -1991,6 +2066,7 @@ export class Scene {
       }
       c.restore();
     }
+    if (this.discrete) return;
     for (const th of this.threads) {                     // el hilo de una tx seguida que acaba de minarse
       const e = th.e, k = Math.min(1, (THREAD - (now - th.t)) / 1500);
       if (k <= 0 || e.dead || Math.hypot(e.x - th.x0, e.y - th.y0) < 6) continue;
@@ -2144,7 +2220,7 @@ export class Scene {
   }
   bandStats(lo, hi) {
     let n = 0, vs = 0;
-    for (const e of this.pool.values()) if (!e.dead && e.vis && !e.ghost && e.where === 'pool' && e.rate >= lo && e.rate < hi) { n++; vs += e.vsize || 0; }
+    for (const e of this.pool.values()) if (!e.dead && e.vis && !e.ghost && e.where === 'pool' && e.rate >= lo && e.rate < hi && (!this.pick || this.pick(e))) { n++; vs += e.vsize || 0; }
     return { n, vs };
   }
 

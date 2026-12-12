@@ -43,3 +43,18 @@ test('la repetición bajo demanda permite avanzar, retroceder y volver a la esce
   s.stopReplay();
   assert.equal(s.replay, null);
 });
+
+test('la vista discreta anima una tx seguida igual que una sin marcar', () => {
+  const normal = scene(), masked = scene(), untracked = scene();
+  for (const s of [normal, masked, untracked]) {
+    const e = s.block.ents[12];
+    e.id = e.txid;
+    delete e.txid;
+  }
+  masked.discrete = true;
+  untracked.stars = [];
+  for (const s of [normal, masked, untracked]) s.applyBlockTargets('fly');
+  const path = s => s.block.ents[12].fl;
+  assert.ok(path(normal).dur > path(untracked).dur);
+  assert.deepEqual(path(masked), path(untracked));
+});

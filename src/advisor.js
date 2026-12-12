@@ -13,10 +13,10 @@ const VB_MIN = 60, VB_MAX = 100000;
 // fees(): últimas fees recomendadas o null · usd(): precio o null · proj(): bloques estimados ·
 // offline(): ¿sin conexión? · retry(): volver a pedirlas · onRate(rate|null): avisa de la fee elegida
 export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, onRate }) {
-  let open = false, urg = 'fastestFee', vb = 140, ui = null, ghostKey = '', ghostT = 0, retryT = 0;
+  let manual = null, open = false, urg = 'fastestFee', vb = 140, ui = null, ghostKey = '', ghostT = 0, retryT = 0;
 
   function build() {
-    const urgB = URG.map(([k, label]) => { const b = el('button', '', tr(label)); b.type = 'button'; b.onclick = () => { urg = k; render(); }; return b; });
+    const urgB = URG.map(([k, label]) => { const b = el('button', '', tr(label)); b.type = 'button'; b.onclick = () => { manual = null; custom.value = ''; urg = k; render(); }; return b; });
     const sizeB = SIZES.map(([v, title]) => { const b = el('button', 'num', String(v)); b.type = 'button'; b.title = `${tr(title)}: ${v} vB`; b.onclick = () => { vb = v; inp.value = v; inp.removeAttribute('aria-invalid'); render(); }; return b; });
     const inp = el('input', 'num'); inp.type = 'number'; inp.id = 'adv-vb'; inp.min = VB_MIN; inp.max = VB_MAX; inp.step = 1; inp.value = vb; inp.inputMode = 'numeric';
     inp.setAttribute('aria-label', T`Tamaño de la transacción en vB`);
@@ -30,8 +30,20 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
     const sg = el('span', 'sgc', null, ...sizeB); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', T`Tamaños típicos`);
     const rate = el('b', 'num'), cost = el('p', 'adv-c num'), where = el('p', 'adv-w'), stale = el('p', 'adv-st', T`Sin conexión: son las últimas cifras conocidas.`);
     const res = el('div', 'adv-r', null, el('p', 'adv-f', null, rate, el('u', '', ' sat/vB')), cost, where, stale); res.setAttribute('aria-live', 'polite');
+    const custom = el('input','num');
+    custom.type = 'number'; custom.inputMode = 'decimal'; custom.id = 'adv-rate';
+    custom.min = '0.01'; custom.max = '100000'; custom.step = '0.01'; custom.placeholder = '—';
+    const label = el('label','',T`Simular tarifa`); label.htmlFor = custom.id;
+    custom.oninput = () => {
+      const ok = !custom.validity.badInput && custom.validity.valid;
+      custom.setAttribute('aria-invalid', String(!ok));
+      manual = custom.value && ok ? +custom.value : null;
+      render();
+    };
     const main = el('div', 'adv-m', null, ug, res,
       el('div', 'adv-s', null, el('label', '', T`Tamaño`), sg, el('span', 'adv-in', null, inp, el('u', '', 'vB'))),
+      el('div','adv-s',null,label,el('span','adv-in',null,custom,el('u','','sat/vB'))),
+      el('p','adv-n',T`Simulación local. No se envía ningún pago.`),
       el('p', 'adv-n', T`«TU TX» marca en el mempool dónde caería. Es una estimación, no una garantía.`));
     main.querySelector('label').htmlFor = 'adv-vb';
     const wait = el('div', 'adv-wait', null, el('i', 'sk-b'), el('i', 'sk-b'), el('i', 'sk-b')); wait.setAttribute('role', 'status'); wait.setAttribute('aria-label', T`Esperando las fees del servidor…`);
@@ -69,9 +81,9 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
     ui.main.hidden = !have; ui.wait.hidden = have || (off && !retryT); ui.err.hidden = have || !off || !!retryT;
     if (!have) { ghost(null); onRate(null); return; }
     if (!(f[urg] > 0)) urg = URG.find(([k]) => f[k] > 0)[0];          // un nodo que no da todas: la primera que haya
-    URG.forEach(([k], i) => { const b = ui.urgB[i], okK = f[k] > 0; b.disabled = !okK; b.setAttribute('aria-pressed', String(k === urg)); b.title = okK ? `${fmtRate(f[k])} sat/vB` : T`Tu servidor no da esta estimación`; });
+    URG.forEach(([k], i) => { const b = ui.urgB[i], okK = f[k] > 0; b.disabled = !okK; b.setAttribute('aria-pressed', String(manual == null && k === urg)); b.title = okK ? `${fmtRate(f[k])} sat/vB` : T`Tu servidor no da esta estimación`; });
     SIZES.forEach(([v], i) => ui.sizeB[i].setAttribute('aria-pressed', String(v === vb)));
-    const rate = f[urg], sats = Math.ceil(rate * vb), u = usd(), d = u ? sats / 1e8 * u : 0;
+    const rate = manual ?? f[urg], sats = manual == null ? Math.ceil(rate * vb) : Math.ceil(Math.round(rate * 100) * vb / 100), u = usd(), d = u ? sats / 1e8 * u : 0;
     ui.rate.textContent = fmtRate(rate);
     ui.cost.textContent = `${nf.format(sats)} sats` + (u ? ` · ≈ ${d < 0.01 ? '< $0,01' : fmtUSD(d)}` : '');
     ui.where.textContent = whereText(rate);
@@ -83,7 +95,7 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
     get isOpen() { return open; },
     update: render,
     open() {
-      ui = build(); open = true; ghostKey = '';
+      manual = null; ui = build(); open = true; ghostKey = '';
       render();                                           // antes de mostrarla: el foco va a algo que se ve
       tools.show(T`¿Cuánto pago?`, ui.root, () => { open = false; clearTimeout(ghostT); clearTimeout(retryT); retryT = 0; ghostKey = ''; scene.setGhost(null); onRate(null); });
       if (!ui.main.hidden) ui.urgB.find(b => b.getAttribute('aria-pressed') === 'true')?.focus();

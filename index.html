@@ -32,6 +32,7 @@
 <!-- Lo que pinta la pantalla principal, pedido de una vez (y no en cascada). Lo demás lo pide main.js cuando hace falta;
      tests/startup.test.mjs vigila que esta lista sea justo lo que main.js importa al abrir. -->
 <link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/inspection.js">
 <link rel="modulepreload" href="src/i18n.js">
 <link rel="modulepreload" href="src/api.js">
 <link rel="modulepreload" href="src/scene.js">
@@ -41,12 +42,9 @@
 <link rel="modulepreload" href="src/grid.js">
 <link rel="modulepreload" href="src/script.js">
 <link rel="modulepreload" href="src/calc.js">
-<link rel="modulepreload" href="src/tools.js">
 <link rel="modulepreload" href="src/icons.js">
-<link rel="modulepreload" href="src/watch.js">
 <link rel="modulepreload" href="src/notify.js">
 <link rel="modulepreload" href="src/swlang.js">
-<link rel="modulepreload" href="src/follow-calc.js">
 <link rel="modulepreload" href="src/trend.js">
 <link rel="modulepreload" href="src/pip.js">
 <link rel="modulepreload" href="src/hitos.js">
@@ -90,8 +88,8 @@
       <div id="q-act" class="q-act" hidden><span>txid</span><button id="q-see" type="submit">Ver</button><button id="q-follow" type="button">★ Seguir</button></div>
       <div id="q-rec" class="q-rec" hidden role="group" aria-label="Búsquedas recientes"></div>
     </form>
-    <button id="tools-btn" type="button" title="Herramientas (Ctrl+K)" aria-label="Herramientas" aria-haspopup="dialog" aria-controls="tools" aria-expanded="false"><span aria-hidden="true">☰</span><span class="lbl">Herramientas</span></button>
-    <button id="settings" type="button" title="Ajustes"><span aria-hidden="true">⚙</span><span id="api-label">mempool.polarzero.dev</span></button>
+    <button id="tools-btn" type="button" title="Herramientas (Ctrl+K)" aria-label="Herramientas" aria-haspopup="dialog" aria-controls="tools" aria-expanded="false"><svg class="menu-ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.5"/></svg><span class="lbl">Herramientas</span></button>
+    <button id="settings" type="button" title="Ajustes"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span id="api-label">mempool.polarzero.dev</span></button>
     <a id="donate" href="https://pay.polarzero.dev/apps/d52CNaGwNi7KVgW1wT95rUKV5mp/crowdfund" target="_blank" rel="noopener noreferrer" aria-label="Apóyame: donaciones en sats (se abre en otra pestaña)" title="Apoya live-blocks con sats: se abre la página de donaciones en otra pestaña"><span id="donate-l">Apóyame</span><span aria-hidden="true">⚡</span></a>
   </div>
 </header>
@@ -105,11 +103,11 @@
   <p id="sr" class="sr" aria-live="polite"></p>
 
   <div id="lbl-pool" class="plabel">
-    <h2>MEMPOOL <span id="press" class="press" hidden><i></i><i></i><i></i><b></b></span><span id="tpl" class="tpl"></span></h2>
+    <h2>MEMPOOL <span id="press" class="press" hidden><i></i><i></i><i></i><b></b></span><button id="explore" type="button" hidden aria-label="Explorar transacciones"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 5h10M7 10h10M7 15h10M2 5h1M2 10h1M2 15h1"/></svg>Explorar</button><span id="tpl" class="tpl"></span></h2>
     <p id="pool-sub" aria-live="off"></p>
   </div>
   <div id="lbl-block" class="plabel blockl">
-    <h2><span class="w">BLOQUE</span> <b id="blk-h" class="num">#—</b> <span class="acts"><span class="r"><span class="nav"><button id="blk-prev" type="button" title="Bloque más nuevo (←)" aria-label="Bloque más nuevo">‹</button><button id="blk-next" type="button" title="Bloque anterior (→)" aria-label="Bloque anterior">›</button></span> <span id="seal" class="seal" hidden>✓ SELLADO</span> <button id="back" type="button" title="Volver al último bloque" hidden>⟲<span> volver<span class="more"> al último</span></span></button></span> <span class="r"><button id="blk-rep" type="button" title="Informe del bloque: pool, recompensa, lleno, fee mediana y las txs más grandes (i)" aria-expanded="false" aria-controls="rep">Informe</button> <button id="blk-img" type="button" title="Imagen de este bloque para compartir" hidden>Imagen</button></span></span></h2>
+    <h2><span class="w">BLOQUE</span> <b id="blk-h" class="num">#—</b> <span class="acts"><span class="r"><span class="nav"><button id="blk-prev" type="button" title="Bloque más nuevo (←)" aria-label="Bloque más nuevo">‹</button><button id="blk-next" type="button" title="Bloque anterior (→)" aria-label="Bloque anterior">›</button></span> <span id="seal" class="seal" hidden>MINADO</span> <button id="back" type="button" title="Volver al último bloque" hidden>⟲<span> volver<span class="more"> al último</span></span></button></span> <span class="r"><button id="blk-expand" type="button" aria-label="Ampliar bloque" title="Ampliar bloque" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button> <button id="blk-rep" type="button" title="Informe del bloque: pool, recompensa, lleno, fee mediana y las txs más grandes (i)" aria-expanded="false" aria-controls="rep">Informe</button> <button id="blk-img" type="button" title="Imagen de este bloque para compartir" hidden>Imagen</button></span></span></h2>
     <p id="blk-sub"></p>
   </div>
 
@@ -122,7 +120,7 @@
   <div id="ghost-pool" class="ghost" aria-hidden="true"></div><div id="ghost-block" class="ghost" aria-hidden="true"></div>
   <div id="pool-empty" class="overlay" hidden><div></div></div>
   <dl id="block-data" hidden></dl>
-  <div id="deep" hidden aria-live="off"><div></div><div id="queue-data" class="queue-data" hidden></div><div id="qh" class="qh" role="img" hidden></div><div id="trm" class="trm" role="img" hidden></div></div>
+  <div id="deep" hidden aria-live="off"><div></div><div id="queue-data" class="queue-data" hidden></div><div id="qh" class="qh" role="group" hidden></div><div id="trm" class="trm" role="img" hidden></div></div>
   <div id="blk-msg" class="overlay" hidden><div></div></div>
   <div id="flash" aria-hidden="true"></div>
 
@@ -131,11 +129,12 @@
     <div id="toast-main" class="m num"></div>
     <div id="toast-sub" class="s"></div>
   </div>
+  <button type="button" id="new-tip" hidden aria-live="polite"></button>
   <div id="note" hidden role="status" aria-live="polite"></div>
   <div id="rec" class="rec" hidden role="status" aria-live="off" aria-label="Grabación de vídeo"></div>
   <div id="pz" class="rec pz" hidden role="group" aria-label="Escena en pausa"></div>
   <button id="snd" class="rec snd" type="button" hidden title="El sonido está encendido, pero el navegador no deja sonar a una página hasta que la tocas"><span aria-hidden="true">🔇</span> Toca para activar el sonido</button>
-  <div id="rp" class="rp" hidden role="group" aria-label="Repetición: cómo se llenó el bloque"><button id="rp-play" type="button"></button><input id="rp-bar" type="range" min="0" max="1000" step="1" value="0" aria-label="Avance de la repetición"><span id="rp-t" class="num"></span><button id="rp-x" type="button" title="Salir de la repetición (Esc)" aria-label="Salir de la repetición">×</button></div>
+  <div id="rp" class="rp" hidden role="group" aria-label="Repetición: cómo se llenó el bloque"><button id="rp-play" type="button"></button><input id="rp-bar" type="range" min="0" max="1000" step="1" value="0" aria-label="Avance de la repetición"><span id="rp-t" class="num"></span><button type="button" id="rp-speed" aria-label="Velocidad">1×</button><button id="rp-x" type="button" title="Salir de la repetición (Esc)" aria-label="Salir de la repetición">×</button><div id="rp-chapters"></div></div>
   <div id="zm" class="zm" hidden role="group" aria-label="Lupa"><span id="zm-z" class="num" aria-live="off"></span><button id="zm-1" type="button" title="Volver a 1× (tecla 0)" aria-label="Quitar la lupa: volver a 1×">1×</button></div>
   <div id="zc" class="zc" hidden role="group" aria-label="Lupa"><button id="zc-out" type="button" aria-label="Alejar" hidden>−</button><button id="zc-in" type="button" aria-label="Acercar">+</button></div>
   <div id="tip" hidden></div>
@@ -151,6 +150,10 @@
     </header>
     <div id="txv-body" class="txv-b"></div>
     <footer class="txv-f">
+      <button id="txv-back" type="button" hidden>Volver al informe</button>
+      <button type="button" id="txv-locate" hidden>Ver en bloque</button>
+      <button type="button" id="txv-route" hidden>Ver mi recorrido</button>
+      <button id="txv-details" type="button" aria-controls="txv-body" aria-expanded="false">Detalles</button>
       <span id="txv-live" class="txv-live" title="Se actualiza sola: al cambiar la cola y al confirmarse" hidden><i></i>en vivo</span>
       <button id="txv-watch" type="button" aria-pressed="false" hidden>☆ Seguir</button>
       <button id="txv-img" type="button" title="Imagen de esta transacción para compartir" hidden>Imagen</button>
@@ -180,7 +183,7 @@
   <aside id="rep" class="rep" hidden></aside>
 </main>
 <aside id="first" hidden aria-labelledby="first-t">
-  <p><b id="first-t">Cada cuadrado es una transacción.</b> <span>El área indica el tamaño en vB. El color indica la tarifa en sat/vB.</span></p>
+  <p><b id="first-t">Cada cuadrado es una transacción.</b><i class="first-demo" aria-hidden="true"></i> <span>El área indica el tamaño en vB. El color indica la tarifa en sat/vB.</span></p>
   <button type="button" id="first-replay" disabled>Ver cómo se llenó ▸</button>
   <button id="first-ok" type="button">Entendido</button>
 </aside>
@@ -192,6 +195,8 @@
     <div id="legend-ticks" class="ticks"></div>
   </div>
   <nav class="chain" aria-label="Cadena: próximos bloques estimados y bloques confirmados">
+    <button id="thumb-menu" type="button" aria-label="Accesos rápidos" aria-expanded="false" aria-controls="thumb-bar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h9M5 17h14"/></svg></button>
+    <div id="thumb-bar" hidden><button id="thumb-search" type="button">Buscar</button><button id="thumb-follow" type="button">Siguiendo</button><button id="thumb-tools" type="button">Herramientas</button></div>
     <div class="seg future"><h3 title="Próximos bloques estimados por el servidor">Próximos</h3><div class="frow"><div id="queue" class="queue" role="img" hidden></div><div id="projected" class="row"></div></div></div>
     <div class="now" aria-hidden="true"><span>⛏</span><b>AHORA</b></div>
     <div class="seg past"><h3>Confirmados</h3><div id="history" class="row"></div></div>

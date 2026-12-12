@@ -41,7 +41,7 @@ const took = w => { const m = w.t > 0 && w.ct > w.t ? Math.round((w.ct - w.t) / 
 // (con lo que ya se sabe: fee, cuándo la vio el servidor, cuándo la seguiste y la hora de su bloque) o
 // { k: 'gone', id, seen } cuando sale del mempool (seen: la última vez que se la vio esperando en esta sesión)
 // hold(): no preguntar nada todavía (el servidor de un enlace que aún no has confirmado: servers.js)
-export function createWatch({ src, scene, store, demo, proj, tip, blockMs, flight, openTx, openMenu, celebrate, hop, ping, onChange, log, hold }) {
+export function createWatch({ src, scene, store, demo, proj, tip, blockMs, flight, openTx, openMenu, celebrate, hop, ping, onChange, log, hold, masked = () => false }) {
   const band = $('watch'), text = $('watch-t'), sub = $('watch-n'), when = $('watch-e'), rail = $('watch-r');
   let list = load(), party = null, partyT = 0, blockT = 0, showT = 0, hopT = 0, busy = false, swept = 0;
   const dots = new Map();                                        // id → su punto en el raíl
@@ -188,7 +188,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     // La notificación es para cuando no la miras: pestaña oculta, o a la vista pero con otra app delante
     // (sin foco). Si la miras, basta lo de dentro (banda, nota, sonido). Se queda hasta que la quites.
     const away = document.hidden || !document.hasFocus();
-    const body = [w.n || short(w.id), height > 0 ? T`bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · ');
+    const body = [masked() ? '' : w.n || short(w.id), height > 0 ? T`bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · ');
     const sent = notifyOn() && away ? show(T`Transacción confirmada`, { body, tag: w.id, requireInteraction: true, vibrate: [200, 100, 200], data: { tx: w.id } }) : Promise.resolve({ ok: false });
     sent.then(r => ping?.(w.id, { away, shown: !!r.ok }), () => ping?.(w.id, { away, shown: false }));
   }

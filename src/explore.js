@@ -1,0 +1,162 @@
+// Exploración local. Congelamos filas y métricas al entrar para que ni el foco ni
+// una comparación salten de transacción cuando el servidor actualice la plantilla.
+import { T } from './i18n.js';
+import { nf, fmtRate, fmtHM, fmtSize, fmtVsize } from './format.js';
+import { KINDS, kindOf } from './flags.js';
+import { ranked } from './inspection.js';
+import { feeCss } from './color.js';
+
+const el = (tag, cls = '', text = null, ...kids) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  n.append(...kids.filter(Boolean));
+  return n;
+};
+function action(text, run, cls = '') {
+  const b = el('button', cls, text);
+  b.type = 'button'; b.onclick = run;
+  return b;
+}
+function select(label, options, value, onChange) {
+  const s = el('select');
+  s.setAttribute('aria-label', label);
+  for (const [v, t] of options) s.add(new Option(t, v));
+  s.value = value; s.onchange = () => onChange(s.value);
+  return s;
+}
+function number(label, value) {
+  const input = el('input', 'num');
+  input.type = 'number'; input.min = '0'; input.max = '1000000'; input.step = 'any';
+  input.inputMode = 'decimal'; input.placeholder = label;
+  input.setAttribute('aria-label',label + ' · sat/vB');
+  if (value != null && isFinite(value)) input.value = value;
+  return input;
+}
+const short = id => id.slice(0,6) + '…' + id.slice(-5);
+
+export function explore({ scene, tools, pick, apply, openTx, say, star, second, masked, time }) {
+  const root = el('div','explore'), head = el('div','xp-head'), compare = el('section','xp-compare');
+  const list = el('ol','xp-list'), count = el('p','xp-count'), pages = el('div','pages');
+  const selected = [], size = 10;
+  let scope = 'pool', sort = 'rate', offset = 0, rows, total, kind = pick || '';
+  count.setAttribute('role','status');
+  const label = e => masked ? T`Transacción` : short(e.id);
+  function copy(e) {
+    const {id, rate, fee, vsize, time, flags, where, vis, band, col} = e;
+    return {id, rate, fee, vsize, time, flags, where, vis, band, col, stamp:where === 'block' ? scene.block.meta?.timestamp : null};
+  }
+  const sources = {
+    pool:[...scene.pool.values()].filter(e=>e.vis && !e.dead && !e.ghost).map(copy),
+    block:scene.block.ents.slice(1).map(copy),
+  };
+  const range = scene.band, lo = number(T`Desde`,range?.lo), hi = number(T`Hasta`,range?.hi);
+  const panel = select(T`Muestra`,[['pool',T`Mempool`],['block',T`Bloque`]],scope,k=>{ scope=k; filter(); });
+  const order = select(T`Orden`,[['rate',T`Tarifa`],['vsize',T`Tamaño`],['time',T`Espera`]],sort,k=>{ sort=k; filter(); });
+  const kinds = select(T`Resaltar`,[['',T`Todas`],...KINDS.map(k=>[k.k,k.label])],kind,k=>{ kind=k; filter(); });
+  const clear = action(T`Limpiar`, () => { lo.value = hi.value = kind = kinds.value = ''; filter(); });
+  const applyRange = action(T`Aplicar`,filter,'xp-primary');
+  const bounds = el('div','xp-bounds',null,lo,hi,applyRange,clear);
+  bounds.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); filter(); } };
+  head.append(el('div','xp-select',null,panel,order,kinds), bounds, count);
+  const status = e => e.where === 'block' ? T`Minada` : e.band ? T`Candidata` : T`En cola`;
+  function badges(items) {
+    scene.labelsOn = items.map((e,i)=>[e.id, i ? 'B' : 'A']);
+    scene.dirty = true;
+  }
+  function paintComparison() {
+    compare.hidden = !selected.length;
+    compare.replaceChildren();
+    badges(selected);
+    for (const [i,e] of selected.entries()) {
+      const key = i ? 'B' : 'A';
+      const x = action('×',()=>{ selected.splice(i,1); paintComparison(); render(); list.querySelector('button')?.focus(); });
+      x.setAttribute('aria-label',T`Quitar ${key}`);
+      const cell = el('div','xp-cell',null,el('b','',key+' · '+label(e)),x,
+        el('strong','num',fmtRate(e.rate)+' sat/vB'), el('span','num',fmtSize(e.vsize)),
+        el('span','num',e.fee != null ? nf.format(e.fee)+' sats' : '—'),el('span','',status(e)));
+      cell.style.setProperty('--tile',e.col);
+      compare.append(cell);
+    }
+    if (selected.length === 1) compare.append(el('p','',T`Elige B para comparar.`));
+  }
+  function choose(e) {
+    const i = selected.findIndex(a=>a.id === e.id);
+    if (i >= 0) selected.splice(i,1);
+    else selected.splice(Math.min(1,selected.length),1,e);
+    paintComparison();
+    render(e.id);
+  }
+  function render(focusId) {
+    list.replaceChildren();
+    for (const [i,e] of rows.slice(offset,offset+size).entries()) {
+      const index = selected.findIndex(t=>t.id === e.id);
+      const btn = action('',()=>{
+        if (!scene.find(e.id,false)) { say(T`La transacción ya no está en la muestra.`); return; }
+        tools.close(false); openTx(e.id);
+      },'xp-open');
+      const tile = el('i');
+      tile.style.setProperty('--tile', feeCss(e.rate));
+      const age = e.time ? nf.format(Math.max(0,Math.floor(((e.stamp || time) - e.time)/60)))+' min' : '—';
+      btn.append(tile, el('code','',label(e)), el('span','num',sort==='time' ? age : fmtSize(e.vsize)),el('strong','num',fmtRate(e.rate)+' sat/vB'));
+      btn.onfocus = btn.onmouseenter = () => { scene.labelsOn = [[e.id, String(i+1)]]; scene.dirty = true; };
+      btn.onblur = btn.onmouseleave = () => badges(selected);
+      const letter = index >= 0 ? (index ? 'B':'A') : selected.length ? 'B':'A';
+      const pin = action(letter,()=>choose(e),'xp-pin');
+      pin.setAttribute('aria-pressed',String(index>=0));
+      pin.setAttribute('aria-label',T`Comparar ${label(e)} · ${letter}`);
+      list.append(el('li','',null,btn,pin));
+      if (e.id === focusId) pin.focus({preventScroll:true});
+    }
+    pages.replaceChildren();
+    if (rows.length > size) {
+      const page = step => { offset += step; render(); list.querySelector('button')?.focus(); };
+      const prev = action(T`Anterior`,()=>page(-size)), next = action(T`Siguiente`,()=>page(size));
+      prev.disabled = !offset; next.disabled = offset+size >= rows.length;
+      pages.append(prev,el('span','num',`${1+offset/size} / ${Math.ceil(rows.length/size)}`),next);
+    }
+  }
+  function filter() {
+    const low = +lo.value, high = hi.value ? +hi.value : Infinity;
+    if (!lo.checkValidity() || !hi.checkValidity() || low >= high) { count.textContent = T`Revisa el intervalo de tarifas.`; return; }
+    const band = low || isFinite(high) ? {lo:low,hi:high} : null;
+    const k = kindOf(kind), sample = sources[scope];
+    const test = k && (e=>k.test(e,e.stamp || time));
+    ({rows, total} = ranked(sample,band,test,sort));
+    offset = 0;
+    const missing = k && sample.length && !sample.some(e=>k.group==='flag' ? e.flags!=null : e.time);
+    count.textContent = missing ? T`Dato no disponible` : T`${nf.format(rows.length)} de ${nf.format(total)} · muestra de las ${fmtHM(new Date(time*1000),true)}`;
+    apply(kind,band);
+    render();
+  }
+  if (star) selected.push(copy(star));
+  if (second && second.id!==star?.id) selected.push(copy(second));
+  root.append(head,compare,list,pages);
+  paintComparison(); filter();
+  tools.show(T`Explorar transacciones`,root,()=>{ scene.labelsOn=null; scene.dirty=true; });
+}
+
+export function feesView({ fees, block, proj, mem, scene, source, feesAt, feesSource, memAt, lastCheck, backup, openAdvisor, reference, pin, fixed, isAuto, demo }) {
+  const box = el('div','fee-guide');
+  const line = (label, rate, desc) => {
+    const tile = el('i'); tile.style.setProperty('--tile', rate != null ? feeCss(rate) : 'var(--line2)');
+    return el('div','fg-line',null,tile,el('b','',label),el('strong','num',rate == null ? '—':fmtRate(rate)+' sat/vB'),el('p','',desc));
+  };
+  box.append(line(T`Recomendada`,fees?.fastestFee,T`Orientación del servidor para el próximo bloque.`),
+    line(T`Corte estimado`,proj[0]?.feeRange?.[0],T`Tarifa mínima de la plantilla candidata. Puede cambiar.`),
+    line(T`Mediana minada`,block?.extras?.medianFee,T`Mitad por encima y mitad por debajo en el bloque ${block ? '#'+nf.format(block.height):'—'}.`),
+    el('p','fg-note',T`Diez minutos es el promedio entre bloques. La espera real varía.`),
+    action(T`¿Cuánto pago?`,openAdvisor,'xp-primary'));
+  const input = number(T`Referencia`,reference);
+  const save = action(T`Fijar`,()=>{ if (input.value && input.reportValidity()) pin(+input.value); });
+  const reset = action(T`Quitar`,()=>{input.value=''; pin(null);});
+  box.append(el('h3','',T`Referencia · sat/vB`),el('div','fg-ref',null,input,save,reset));
+  if (isAuto) box.append(el('p','fg-note',T`El color se ajusta a la red. La marca conserva su valor.`),action(T`Escala fija`,fixed));
+  const stamp = t=>t ? fmtHM(new Date(t),true) : '—';
+  const row = (k,v)=>el('div','fg-status',null,el('span','',k),el('b','num',v));
+  box.append(el('h3','',demo ? T`Simulada` : T`Última actualización`),
+    row(T`Tarifas`,`${feesSource || '—'} · ${stamp(feesAt)}`),row(T`Mempool`,`${source} · ${stamp(memAt)}`));
+  if (lastCheck != null) box.append(row(T`Siguiendo`,backup ? T`En espera del servidor principal` : stamp(lastCheck)));
+  if (mem) box.append(el('p','fg-note', T`${nf.format(mem.count)} txs en el servidor (${fmtVsize(mem.vsize)}). El mosaico muestra una parte. La muestra del informe excluye la coinbase.`));
+  return box;
+}

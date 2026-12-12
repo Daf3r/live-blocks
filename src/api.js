@@ -613,6 +613,7 @@ export class MempoolSource extends Emitter {
     if (this.seq && p.sequence != null && p.sequence !== this.seq + 1) {
       // nos hemos perdido algún delta: pedimos de nuevo la lista completa (como hace mempool.space)
       this.seq = 0;
+      this.emit('projection-gap');
       if (Date.now() - this.lastResync > 20000 && this.sock?.readyState === 1) {
         this.lastResync = Date.now();
         this.sock.send(JSON.stringify({ 'track-mempool-block': 0 }));

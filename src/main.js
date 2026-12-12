@@ -1,12 +1,10 @@
 import { MempoolSource, parseApi, probeServer, normBlock, normProjected, TXID } from './api.js';
+import { Candidate, shouldHold } from './inspection.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
 import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks, setPalette } from './color.js';
-import { createTools } from './tools.js';
 import { createTrend } from './trend.js';
 import { createPip } from './pip.js';
-import { createWatch } from './watch.js';
-import { pickBackup } from './follow-calc.js';
 import { milestones, pickHito, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { perm as notifyPerm, installWay, standalone, ios } from './notify.js';
@@ -56,13 +54,14 @@ const store = createStore({ locked: () => kLock, onFail: k => { if (!saveSaid &&
 const once = load => { let p = null; return () => (p ||= Promise.resolve().then(load).catch(e => { p = null; throw e; })); };
 const loadFail = () => note(T`No se pudo cargar. Reintenta.`, 6000);
 const UI = {
-  tx: () => import('./tx.js'), sound: () => import('./sound.js'), learn: () => import('./learn.js'), video: () => import('./video.js'),
+  sound: () => import('./sound.js'), learn: () => import('./learn.js'), tools: () => import('./tools.js'),
+  watch: () => import('./watch.js'), backup: () => import('./follow-calc.js'),
   push: () => import('./push.js'), pushcard: () => import('./pushcard.js'), avisos: () => import('./avisos.js'), follow: () => import('./follow.js'),
   recap: () => import('./recap.js'), addrs: () => import('./addrs.js'), addr: () => import('./addr.js'), addrwatch: () => import('./addrwatch.js'), alerts: () => import('./alerts.js'),
 };
 // lo que esos importan a su vez: pedido ya, a la par, y no en cascada
-const UI_DEPS = [() => import('./privacy.js'), () => import('./txtype.js'), () => import('./seal.js'), () => import('./verify.js'), () => import('./journal.js'), () => import('./besthour.js'), () => import('./learn-text.js')];
-const NEEDS = ['lb.sound', 'lb.ring', 'lb.push', 'lb.wake', 'lb.addr', 'lb.xpub', 'lb.alert', 'lb.learn'];
+const UI_DEPS = [() => import('./seal.js'), () => import('./verify.js'), () => import('./journal.js'), () => import('./besthour.js'), () => import('./learn-text.js')];
+const NEEDS = ['lb.watch', 'lb.sound', 'lb.ring', 'lb.push', 'lb.wake', 'lb.addr', 'lb.xpub', 'lb.alert', 'lb.learn'];
 const uiMods = once(async () => {
   const names = Object.keys(UI), mods = await Promise.all([...names.map(k => UI[k]()), ...UI_DEPS.map(f => f())]);
   return Object.fromEntries(names.map((k, i) => [k, mods[i]]));
@@ -87,7 +86,7 @@ const badApi = !demo && !!askedApi && !parseApi(askedApi);
 const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
 const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
 let host = demo ? 'demo' : hostOf(base);
-const hostTxt = () => (kLock && !demo ? (src.onBackup ? T`el respaldo` : T`el servidor`) : host);   // con la pantalla bloqueada el nombre del servidor no sale
+const hostTxt = () => ((kLock || document.body.classList.contains('shield')) && !demo ? (src.onBackup ? T`el respaldo` : T`el servidor`) : host);   // con la pantalla bloqueada el nombre del servidor no sale
 // De quién se habla en los avisos: nunca «tu nodo», porque no se sabe si lo es (servers.js)
 const subject = () => T`El servidor`;
 // Color: ?color=auto|abs manda sobre lo guardado; cualquier otro valor se ignora (y sale de la URL).
@@ -155,10 +154,10 @@ function legendScale() {
   }));
 }
 legendScale();
-let markRate = null, advRate = null;                  // lo que se señala al pasar por una tx; si no, la fee del asesor
+let markRate = null, advRate = null, referenceRate = null;                  // lo que se señala al pasar por una tx; si no, la fee del asesor
 function legendMark(rate) {
   const m = $('legend-mark');
-  markRate = rate = rate ?? advRate;
+  markRate = rate = rate ?? advRate ?? referenceRate;
   if (rate == null) { m.hidden = true; return; }
   m.hidden = false; m.style.left = (feePos(rate) * 100).toFixed(1) + '%';
   m.dataset.v = fmtRate(rate);
@@ -192,12 +191,11 @@ function legendCut(rate) {
 // (o Esc). Con el teclado: flechas sobre la barra.
 const lbar = $('lbar'), bandEl = $('legend-band'), HALF = 0.07;
 let band = null, bandPinned = false, dragT = null, kbT = 0.5;
-function setBand(t0, t1, pin = false) {
+function setBand(t0, t1, pin = false, exact) {
   if (t0 == null) { band = null; bandPinned = false; }
   else {
-    if (pickK) setPick(null);                           // un resaltado cada vez: o tramo de fee o rasgo
     t0 = Math.max(0, t0); t1 = Math.min(1, t1);
-    band = { t0, t1, lo: t0 <= 0.001 ? 0 : posFee(t0), hi: t1 >= 0.999 ? Infinity : posFee(t1) };
+    band = { t0, t1, lo: t0 <= 0.001 ? 0 : posFee(t0), hi: t1 >= 0.999 ? Infinity : posFee(t1), ...exact };
     bandPinned = pin;
     bandEl.style.left = (t0 * 100).toFixed(1) + '%'; bandEl.style.width = ((t1 - t0) * 100).toFixed(1) + '%';
   }
@@ -213,7 +211,6 @@ function setPick(k) {
   pickK = kind ? kind.k : null;
   clearInterval(pickT);
   if (kind) {
-    if (band) { band = null; bandPinned = false; scene.setBand(null); bandEl.hidden = true; }
     pickNow = Date.now() / 1000;
     // en un bloque, la antigüedad es lo que esperó hasta confirmarse
     scene.setPick(e => kind.test(e, e.where === 'block' ? scene.block.meta?.timestamp || pickNow : pickNow));
@@ -278,7 +275,7 @@ function renderBand() {
   }
   const s = scene.bandStats(band.lo, band.hi);
   const range = band.lo === 0 ? `< ${fmtRate(band.hi)}` : band.hi === Infinity ? `≥ ${fmtRate(band.lo)}` : `${fmtRate(band.lo)}–${fmtRate(band.hi)}`;
-  const txt = T`${nf.format(s.n)} txs`;
+  const txt = (pickK ? kindOf(pickK).label + ' · ' : '') + T`${nf.format(s.n)} txs`;
   if (t.dataset.k !== range + txt) { t.dataset.k = range + txt; delete t.dataset.m; t.replaceChildren(el('b', 'num', range), ` sat/vB · ${txt}`); }
   t.title = T`${range} sat/vB: ${txt}, ${fmtVsize(s.vs)} en el mempool que ves`;
   lbar.setAttribute('aria-valuenow', Math.round((band.t0 + band.t1) * 50));
@@ -336,7 +333,11 @@ function applyColors() {
   renderHistory(); renderProjected(); queueSig = ''; renderQueue(); qhSig = '';
   for (const li of $('feed-list').children) if (li.dataset.r) li.style.setProperty('--c', feeCss(+li.dataset.r));
   txv.recolor();
-  if (band) setBand(band.lo === 0 ? 0 : feePos(band.lo), band.hi === Infinity ? 1 : feePos(band.hi), bandPinned);
+  if (band) {
+    // Mantener los valores, incluso fuera de los extremos de la escala adaptativa.
+    const {lo,hi} = band;
+    setBand(lo === 0 ? 0 : feePos(lo), hi === Infinity ? 1 : feePos(hi), bandPinned, {lo,hi});
+  }
 }
 function legendPos() {
   if (markRate != null) { $('legend-mark').style.left = (feePos(markRate) * 100).toFixed(1) + '%'; markLabel(); }
@@ -553,7 +554,7 @@ cfg.addEventListener('close', () => {
 
 // ---------- guía ----------
 const guide = $('guide');
-let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null, avisos = null, awake = null, push = null;                   // se enlazan al crear la vista de tx y el menú
+let closeTx = null, tools = { isOpen: false, close() {}, refresh() {} }, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null, avisos = null, awake = null, push = null;                   // se enlazan al crear la vista de tx y el menú
 // Primera visita y móvil: ayuda compacta con acceso directo a la repetición.
 const first = $('first'), guideOpen = () => !guide.hidden || !first.hidden;
 // Móvil apaisado (style.css, último bloque, con la misma consulta): el mosaico a la izquierda y a la derecha una columna
@@ -627,8 +628,15 @@ function placeFeed() {
   for (const c of ['nl', 'nw', 'nf']) { if (!feedOver(fd)) break; fd.classList.add(c); }
 }
 scene.onLayout = L => {
+  if (scene.replay) requestAnimationFrame(placeReplay);
+  $('deep').hidden = true;
+  requestAnimationFrame(poolLabel);
   const place = (el, r) => { el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; };
   place($('lbl-pool'), L.labels.pool);
+  $('explore').hidden = L.vertical || L.rail || L.labels.pool.w < 435 || kiosk;
+  // La novedad pertenece a la cola, sin cubrir el título del bloque que se lee.
+  $('new-tip').style.left = (L.pool.x + L.pool.w / 2) + 'px';
+  $('new-tip').style.top = (L.pool.y + 5) + 'px';
   place($('lbl-block'), L.labels.block);
   $('lbl-block').classList.toggle('side', !!L.labels.block.side);     // móvil: etiqueta junto al bloque
   fitLabels(L.labels.block.w);
@@ -711,7 +719,7 @@ const onStatus = s => {
 let offAt = 0, offT = 0, offN = 0;
 const offTick = () => {
   $('off-b').textContent = navigator.onLine === false ? T`Sin red` : T`Sin conexión`;
-  $('off-t').textContent = gotData && Date.now() - offAt >= 60000 ? `· ${ago(offAt / 1000)}` : '';
+  $('off-t').textContent = !kLock && feesAt ? T`Tarifas · ${fmtHM(new Date(feesAt), true)}` : gotData && Date.now() - offAt >= 60000 ? `· ${ago(offAt / 1000)}` : '';
   $('off-d').hidden = gotData || kLock;
   if (gotData || kLock) details(false);
   if (kLock && !gotData && ++offN % 4 === 0) src.retryNow();      // en modo pantalla nadie va a pulsar «Reintentar»: cada minuto
@@ -768,7 +776,9 @@ $('banner').addEventListener('click', ev => {
 // Cambio de servidor en caliente (principal ↔ respaldo): la escena sigue con lo que tiene; la
 // plantilla del servidor nuevo llega entera y la sustituye. Lo retenido del anterior se descarta.
 src.on('server', s => {
+  candidate.reset(); candidateAt = 0;
   host = hostOf(s.base);
+  if (report?.isOpen && viewing?.candidate) report.render(viewing, hlPool);
   daInfo = memInfo = null; purging = false;
   held = []; hist = null; histAsk = performance.now() - 22000;   // el servidor nuevo ya manda sus cifras; si no traen la cola, se pide en 3 s
   serverLabel();
@@ -808,9 +818,15 @@ setInterval(() => { if (src.returnReady && !holding && !scene.flight && !documen
 // ---------- datos en vivo ----------
 let lastTxAt = 0;                                          // cuándo llegó la última tanda de txs (el diagnóstico: ¿la escena está viva?)
 src.on('tx', txs => { if (txs.length) lastTxAt = Date.now(); if (paused) { if (pauseTx.length < 6000) pauseTx.push(...txs); } else txs.forEach(t => scene.addTx(t)); });
-src.on('projection', p => { if (holding || paused) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
+const candidate = new Candidate();
+let candidateAt = 0;
+src.on('projection-gap', () => candidate.reset());
+src.on('projection', p => {
+  candidate.update(p); candidateAt = Date.now();
+  if (holding || paused) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
 let mem = null, hist = null, histAt = 0, histAsk = performance.now() - 22000, qhSig = '';   // hist: la cola por tramos de fee (si el servidor la da)
-src.on('mempool', m => { if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; trend?.sample(m, inflow); $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
+let feesAt = 0, feesSource = '', memAt = 0, memSource = '';
+src.on('mempool', m => { memAt = Date.now(); memSource = host; if (m.hist) { hist = m.hist; histAt = performance.now(); histAsk = Math.max(histAsk, histAt); } mem = m; trend?.sample(m, inflow); $('s-count').textContent = nf.format(m.count); $('s-vsize').textContent = fmtVsize(m.vsize); poolLabel(); });
 // Lo que el WebSocket trae de paso: ajuste de dificultad estimado y límites del mempool del nodo.
 // Si el mínimo para entrar sube por encima del de siempre, el nodo está purgando: se dice una vez.
 let daInfo = null, memInfo = null, purging = false;
@@ -823,7 +839,7 @@ src.on('meminfo', m => {
 });
 src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; spikeFeed(v); $('s-inflow').textContent = nf.format(Math.round(v)); });
 src.on('fees', f => {
-  lastFees = f;
+  lastFees = f; feesAt = Date.now(); feesSource = host;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
   feeTrend(f.fastestFee);
   // ticker: un salto de fee de verdad (≥ 25 %), como mucho uno cada 20 s
@@ -943,9 +959,40 @@ let feedTimer = 0, grp = null;
 // · Contraste (lb.contrast): bordes y textos más marcados y cada tx con su contorno.
 // · Cámara (lb.cine): al sellarse un bloque nuevo, la escena se acerca a él un momento y vuelve (cineShot).
 const ecoAuto = navigator.connection?.saveData === true || matchMedia('(prefers-reduced-data: reduce)').matches;
+let discrete = false, maxDetail = store.get('lb.detail') === '1' && !ecoAuto, comfy = store.get('lb.comfy') === '1';
+let textSize = [125,150,200].includes(+store.get('lb.text')) ? +store.get('lb.text') : 100;
+function reading() {
+  document.body.classList.toggle('comfy',comfy);
+  document.body.classList.toggle('large-type',textSize >= 150);
+  document.documentElement.style.setProperty('--reading',String(textSize/100));
+  scene.detail = maxDetail;
+}
+function shield(on) {
+  discrete = on;
+  document.body.classList.toggle('shield',on);
+  $('q').value = ''; qAct.hidden = true; recShow();
+  $('tools-q').value = '';
+  if (on) {
+    const q = new URLSearchParams(location.search);
+    if (q.has('tx')) { q.delete('tx'); history.replaceState(history.state, '', pageUrl(q)); }
+    quick(false);
+  }
+  if (txv.isOpen) txv.close();
+  scene.discrete = on;
+  if (on) { scene.threads.length = 0; scene.journey = null; }
+  serverLabel();
+  scene.dirty = true;
+  if (on) note(T`Vista discreta. Las alertas externas conservan sus propios ajustes.`);
+}
+reading();
 let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') === '1', cine = store.get('lb.cine') === '1';
 setUtc(store.get('lb.utc') === '1');
 const applyPrefs = () => { scene.eco = eco; scene.setOutline(hc); document.documentElement.classList.toggle('hc', hc); };
+function quality(mode) {
+  maxDetail = !ecoAuto && mode === 'detail';
+  if (maxDetail) store.set('lb.detail','1'); else store.del('lb.detail');
+  reading(); setEco(mode === 'eco');
+}
 function setEco(on) { if (!on && ecoAuto) { note(T`Tu navegador pide ahorrar datos: se queda encendido.`); return; } eco = !!on; if (eco) store.set('lb.eco', '1'); else store.del('lb.eco'); applyPrefs(); syncComets(); }
 function setHc(on) { hc = !!on; if (hc) store.set('lb.contrast', '1'); else store.del('lb.contrast'); applyPrefs(); }
 function setCine(on) { cine = !!on; if (cine) store.set('lb.cine', '1'); else store.del('lb.cine'); if (!cine) cineStop(); }
@@ -1070,8 +1117,9 @@ const prefItems = () => [
     { label: 'Português', lang: 'pt', on: getLang() === 'pt', run: () => setLanguage('pt') },
     { label: 'Français', lang: 'fr', on: getLang() === 'fr', run: () => setLanguage('fr') }] },
   { label: T`Ahorro de energía`, options: [
-    { label: T`No`, on: !eco, run: () => setEco(false) },
-    { label: T`Sí`, on: eco, run: () => setEco(true), title: T`30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '') }] },
+    { label: T`Auto`, on: !eco && !maxDetail, run: () => quality('auto') },
+    { label: T`Detalle`, on: maxDetail, run: () => quality('detail') },
+    { label: T`Sí`, on: eco, run: () => quality('eco'), title: T`30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '') }] },
   { label: T`Hora`, options: [
     { label: T`Local`, on: !isUtc(), run: () => setZone(false) },
     { label: 'UTC', on: isUtc(), run: () => setZone(true), title: T`Las imágenes para compartir van siempre en UTC` }] },
@@ -1083,6 +1131,13 @@ const prefItems = () => [
     { label: T`Se acerca`, on: cine, run: () => setCine(true), title: T`Con cada bloque nuevo, la escena se acerca un momento. No con «reducir movimiento» ni en modo pantalla` }] },
 ];
 const lookItems = () => [
+  { label: T`Vista discreta`, options: [false,true].map(on => ({ label:on ? T`Sí` : T`No`, on:discrete===on, run:()=>shield(on) })) },
+  { label: T`Densidad`, options: [false,true].map(on => ({label:on ? T`Cómoda` : T`Compacta`, on:comfy===on, run:()=>{
+    comfy=on; if (comfy) store.set('lb.comfy','1'); else store.del('lb.comfy'); reading(); queueFit();
+  }})) },
+  { label: T`Texto`, options: [100,125,150,200].map(n=>({label:n+'%', on:textSize===n, run:()=>{
+    textSize=n; if (n===100) store.del('lb.text'); else store.set('lb.text',String(n)); reading();
+  }})) },
   { label: T`Tema`, kw: T`modo noche apariencia`, options: [
     { label: T`Oscuro`, on: theme === 'dark', run: () => setTheme('dark') },
     { label: T`Claro`, on: theme === 'light', run: () => setTheme('light'), title: T`Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee` }] },
@@ -1277,9 +1332,14 @@ document.addEventListener('visibilitychange', ev => { if (document.hidden) saveL
 
 let askedBlock = /^(\d{1,8}|[0-9a-f]{64})$/.test(params.get('block') || '') ? params.get('block') : null;
 let askedVs = /^\d{1,8}$/.test(params.get('vs') || '') ? +params.get('vs') : null;
+// REST entrega primero la lista ya actualizada y luego el evento de bloque.
+// Guardar la punta observada por separado distingue una lectura histórica de ese desfase.
+let observedTip = null;
 src.on('blocks', list => {
   fresh();
   mergeHistory(list);
+  observedTip ??= chain[0];
+  watch?.onBlocks?.(list);
   renderHistory();
   if (!viewing && chain.length) {
     showBlock(chain[0], { first: true });
@@ -1314,12 +1374,18 @@ function blockUrl(meta) {
 
 const bootUntil = performance.now() + 9000;
 src.on('block', b => {
+  if (video?.armed) recordArrival(b);
+  const previous = observedTip || chain[0];
+  observedTip = b;
+  const snap = candidate.take(candidateAt, host);
+  if (snap && !b.reorg && previous?.height + 1 === b.height && Date.now() - snap.at < 120000) b.candidate = snap;
+  const history = viewing && viewing.id !== previous?.id && viewing.id !== b.id;
   fresh();
-  txv.onBlock(); watch?.onBlock(); addrs?.onBlock();
+  txv.onBlock(); watch?.onBlock(b); addrs?.onBlock();
   if (histAsk < performance.now()) histAsk = Math.min(histAsk, performance.now() - 19000);   // la cola cambia con el bloque: se vuelve a pedir en unos segundos
   // al arrancar, la lista REST puede venir un bloque por detrás del WebSocket: no es un
   // bloque "recién minado" para quien acaba de abrir la página, así que sin fanfarria
-  if (!viewing || (performance.now() < bootUntil && !scene.projMode)) {
+  if (!viewing || (performance.now() < bootUntil && !scene.projMode && !history && !rp && !report?.isOpen && !scene.zoom)) {
     if (b.reorg) for (let i = chain.length - 1; i >= 0; i--) if (chain[i].height >= b.height) chain.splice(i, 1);
     mergeHistory([b]); renderHistory(); updateHeight(false);
     showBlock(chain.find(h => h.id === b.id) || b, { first: true });
@@ -1329,6 +1395,24 @@ src.on('block', b => {
   mergeHistory([b]);
   b = chain.find(h => h.id === b.id) || b;
   renderHistory();
+  if (shouldHold({ kiosk, history, report: report?.isOpen || backReport, replay: rp, expanded: scene.expanded,
+    detail: txv.isOpen && scene.blockIds.has(txv.txid), blockZoom: scene.zoom?.which === 'block' && !scene.zoom.quiet })) {
+    updateHeight(false); blockUrl(viewing);
+    $('new-tip').textContent = T`Nuevo bloque · Ver #${nf.format(b.height)}`;
+    $('new-tip').hidden = false;
+    $('back').hidden = false; $('blk-prev').disabled = false;
+    $('seal').textContent = T`HISTÓRICO`; $('seal').classList.add('old');
+    if (!document.hidden && !paused) {
+      // Retirar las confirmadas sin cambiar el bloque que se está estudiando.
+      summary(b).then(txs => {
+        if (!txs?.length || viewing?.id === b.id) return;
+        stash(b, txs);
+        for (const t of txs) { const e = scene.pool.get(t.txid); if (e) scene.kill(e); }
+        scene.poolDirty = true;
+      }).catch(() => {});
+    }
+    return;
+  }
   // Con la pestaña oculta solo se prepara el primer bloque que llega (su animación espera a que
   // vuelvas); los siguientes no se descargan (~1 MB cada uno): al volver se muestra el último.
   if (paused) { lateBlock = b; missHito(b); pauseCut = held.length; pauseN++; updateHeight(false); pauseUI(); return; }   // en pausa: espera a que vuelvas a lo vivo
@@ -1360,6 +1444,7 @@ function hitoSoon(b, live = false) {
     if (kLock || !hitos) return;
     if (document.hidden || chain[0]?.id !== b.id) { if (h) missHito(b); return; }      // no lo has visto: se dirá al volver
     away = [];
+    if (Date.now() < personalUntil) return;
     if (h) { note('◆ ' + h.text); sound?.play('hito'); } else note(oddText(odd), 7000);
   }, 7600);
 }
@@ -1424,9 +1509,21 @@ function summary(meta) {
   return p;
 }
 
+// Sin /summary solo hay txids. La escena y la grabación comparten la respuesta original.
+function blockTransactions(meta, txs) {
+  if (!txs[0].unknown) return txs;
+  return txs.map(t => {
+    const e = scene.pool.get(t.txid);
+    return e ? { ...t, fee: e.fee, vsize: e.vsize, value: e.value, rate: e.rate, unknown: false }
+      : { ...t, vsize: 200, rate: meta.extras?.medianFee ?? 1, unknown: false };
+  });
+}
+
 async function showBlock(meta, { animate = false, first = false } = {}) {
   const my = ++token;
   viewing = meta;
+  $('new-tip').hidden = true;
+  if (backReport && backReport.id !== meta.id) backReport = null;
   if (!askedBlock) blockUrl(meta);
   unpin();
   blockLabel(meta, { loading: true });
@@ -1440,19 +1537,13 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
     // un bloque ya maquetado (está en la cadena con su miniatura) ni se vuelve a pedir ni se
     // vuelve a ordenar y empaquetar: se monta con la maqueta guardada
     const lay = meta.thumb || kept.get(meta.id) || null;
-    const txs = lay ? lay.ordered : await summary(meta);
+    let txs = lay ? lay.ordered : await summary(meta);
     if (my !== token) {                                     // ya se mira otro bloque: esta respuesta no pinta nada…
       if (!lay && txs?.length) stash(meta, txs);              // …pero no se tira
       return;
     }
     if (!txs?.length) throw new Error(T`respuesta vacía`);
-    if (txs[0].unknown) {                                   // instancia sin /summary: solo sabemos txids
-      txs.forEach(t => {
-        const e = scene.pool.get(t.txid);
-        if (e) Object.assign(t, { fee: e.fee, vsize: e.vsize, value: e.value, rate: e.rate, unknown: false });
-        else Object.assign(t, { vsize: 200, rate: meta.extras?.medianFee ?? 1, unknown: false });
-      });
-    }
+    txs = blockTransactions(meta, txs);
     // Un bloque grande se monta en tres tiempos (leer la respuesta · ordenar y empaquetar · crear
     // sus cuadrados), cediendo el turno entre ellos: ningún fotograma carga con todo a la vez.
     // Con temporizador y no con requestAnimationFrame: también debe avanzar con la pestaña oculta.
@@ -1521,7 +1612,7 @@ function blockLabel(meta, o = {}) {
   if (report?.isOpen) report.render(meta, hlPool);
   const seal = $('seal');
   if (!o.keep) seal.hidden = !!(o.loading || o.error || o.flying);   // el sello se estampa al asentarse (onSettle)
-  seal.textContent = latest ? T`✓ SELLADO` : T`HISTÓRICO`;
+  seal.textContent = latest ? T`MINADO` : T`HISTÓRICO`;
   seal.classList.toggle('old', !latest);
   if (o.sealed) seal.classList.remove('stamp');
   const fees = meta.extras?.totalFees ?? meta.fees;
@@ -1553,7 +1644,13 @@ function blockLabel(meta, o = {}) {
     tick(t0);
   } else render(1);
 }
-$('back').onclick = () => chain[0] && showBlock(chain[0]);
+$('new-tip').onclick = $('back').onclick = () => {
+  if (!chain[0]) return;
+  scene.stopReplay(); report?.close(); closeTx?.();
+  if (paused) setPause(false);
+  if (viewing?.id !== chain[0].id) showBlock(chain[0]);
+  $('blk-rep').focus({ preventScroll: true });
+};
 
 // ---------- de bloque en bloque (←/→ y ‹ ›), informe y pool resaltado ----------
 // Como en la tira de «Confirmados»: a la derecha, el anterior; a la izquierda, el más nuevo. Varias
@@ -1576,6 +1673,16 @@ function stepBlock(d) {
 }
 $('blk-prev').onclick = () => stepBlock(1);
 $('blk-next').onclick = () => stepBlock(-1);
+$('blk-expand').onclick = () => {
+  if (kLock) return;
+  scene.expanded = !scene.expanded;
+  document.body.classList.toggle('block-focus', scene.expanded);
+  $('blk-expand').setAttribute('aria-pressed', String(scene.expanded));
+  $('blk-expand').title = scene.expanded ? T`Volver` : T`Ampliar bloque`;
+  $('blk-expand').setAttribute('aria-label', $('blk-expand').title);
+  if (guideOpen()) showGuide(false);
+  scene.W = -1; scene.resize();
+};
 
 // Pool resaltado: sus bloques entre los recientes de la tira; otro clic (o Esc) lo quita.
 let hlPool = null;
@@ -1625,7 +1732,7 @@ function rpSync(force = true) {
 }
 function rpTick(now) {
   if (!rp) return;
-  if (rp.playing) { rp.p = Math.min(1, rp.p + (rp.last ? Math.min(0.1, (now - rp.last) / 1000) : 0) / rp.plan.secs); if (rp.p >= 1) rp.playing = false; rpSync(false); }
+  if (rp.playing) { rp.p = Math.min(1, rp.p + (rp.last ? Math.min(0.1, (now - rp.last) / 1000) : 0) * rp.speed / rp.plan.secs); if (rp.p >= 1) rp.playing = false; rpSync(false); }
   rp.last = now; requestAnimationFrame(rpTick);
 }
 async function startReplay() {
@@ -1639,29 +1746,89 @@ async function startReplay() {
   if (!plan || !scene.startReplay(plan, shownAt)) { note(T`Espera a que el bloque termine de llegar.`); return; }
   report?.close();
   unpin();
-  rp = { plan, p: 0, playing: !reduce.matches, last: 0 };      // con «reducir movimiento» no arranca sola: la barra o ▶
-  const B = scene.box, wide = B.w >= 260;
+  rp = { plan, speed: 1, p: 0, playing: !reduce.matches, last: 0 };      // con «reducir movimiento» no arranca sola: la barra o ▶
+  const a = plan.mode === 'time' ? [T`Ya esperaban`, T`Llegadas`] : [T`Tarifas altas`, T`Tarifas medias`];
+  $('rp-speed').textContent = '1×';
+  $('rp-chapters').replaceChildren(...[...a, T`Completo`].map((label, i) => {
+    const b = el('button', '', label);
+    b.type = 'button';
+    b.onclick = () => {
+      if (!rp) return;
+      rpBar.value = String([plan.mode === 'time' ? 40 : 250, 600, 1000][i]);
+      rpBar.oninput();
+    };
+    return b;
+  }));
+  scene.W = -1; scene.resize();
+  placeReplay();
+  rpSync(); requestAnimationFrame(rpTick);
+  rpPlay.focus({ preventScroll: true });
+  if (plan.mode === 'fee') note(T`Este servidor no da horas de llegada fiables: orden por fee.`);
+}
+$('rp-speed').onclick = () => {
+  if (!rp) return;
+  rp.speed = rp.speed === 2 ? 0.5 : rp.speed * 2;
+  $('rp-speed').textContent = numStr(rp.speed) + '×';
+};
+$('first-replay').addEventListener('focus', () => import('./replay.js').catch(() => {}));
+function placeReplay() {
+  if (!rp) return;
+  const B = scene.box, wide = B.w >= 260 && !scene.vertical && !scene.rail;
   rpBox.classList.toggle('wide', wide);
   rpBox.style.left = (wide ? B.x + 8 : 12) + 'px'; rpBox.style.width = wide ? B.w - 16 + 'px' : 'calc(100% - 24px)';
   rpBox.style.top = (wide ? (scene.H - (B.y + B.h + scene.depth) >= 56 ? B.y + B.h + scene.depth + 8 : B.y + B.h - 46) : scene.poolRect.y + 4) + 'px';   // bajo el cubo si hay sitio; si no, sobre su última fila
   rpBox.hidden = false; rpPlay.title = '';
   rpSync();
   if (wide) {                                         // con la altura real (el texto puede ir en otra fila): bajo el cubo si cabe; si no, sobre su última fila
-    const hh = rpBox.offsetHeight, below = B.y + B.h + scene.depth + 8;
-    rpBox.style.top = (scene.H - below >= hh + 4 ? below : B.y + B.h - hh - 4) + 'px';
-  } else if (scene.vertical && B.x >= 190) {                          // móvil: junto al cubo (columna del autor y las cifras), no encima del mempool
+    const hh = rpBox.offsetHeight, below = B.y + B.h + 6;
+    if (scene.H - below >= hh + 4) rpBox.style.top = below + 'px';
+    else {
+      // En ventanas bajas la barra va en el mempool para no tapar los cuadrados de la repetición.
+      const P = scene.poolRect, w = Math.min(P.w, 390);
+      rpBox.style.left = P.x + (P.w - w) / 2 + 'px';
+      rpBox.style.width = w + 'px';
+      rpBox.style.top = Math.max(8, P.y + P.h - rpBox.offsetHeight) + 'px';
+    }
+  } else if (scene.rail) {
+    const P = scene.poolRect;
+    rpBox.style.left = P.x + 'px'; rpBox.style.width = P.w + 'px';
+    rpBox.style.top = Math.max(6, P.y + P.h - rpBox.offsetHeight) + 'px';
+  } else if (scene.vertical && B.x >= 278) {                          // móvil: junto al cubo (columna del autor y las cifras), no encima del mempool
     rpBox.style.left = '12px'; rpBox.style.width = B.x - 24 + 'px';
     rpBox.style.top = Math.max(scene.poolRect.y + scene.poolRect.h + 4, B.y + B.h + scene.depth - rpBox.offsetHeight) + 'px';
+  } else if (scene.vertical) {
+    rpBox.style.top = Math.max(2, scene.poolRect.y + scene.poolRect.h - rpBox.offsetHeight) + 'px';
   }
-  rpSync(); requestAnimationFrame(rpTick);
-  rpPlay.focus({ preventScroll: true });
-  if (plan.mode === 'fee') note(T`Este servidor no da horas de llegada fiables: orden por fee.`);
 }
-scene.onReplay = () => { const had = rpBox.contains(document.activeElement); rp = null; rpBox.hidden = true; if (had) $('blk-rep').focus({ preventScroll: true }); };
+scene.onReplay = () => {
+  const had = rpBox.contains(document.activeElement);
+  rp = null; rpBox.hidden = true;
+  if (!scene.vertical && !scene.rail) { scene.W = -1; scene.resize(); }
+  if (had) $('blk-rep').focus({ preventScroll: true });
+};
 rpPlay.onclick = () => { if (!rp) return; if (rp.p >= 1) rp.p = 0; rp.playing = rp.p < 1 && !rp.playing; rp.last = 0; rpSync(); };
 rpBar.oninput = () => { if (!rp) return; rp.p = +rpBar.value / 1000; rp.playing = false; rpSync(); };
 $('rp-x').onclick = () => scene.stopReplay();
-let repFrom = null;
+let repFrom = null, backReport = null;
+function dockReport(on) {
+  if (!!scene.dock === on) return;
+  scene.dock = on;
+  scene.W = -1; scene.resize();
+}
+function reportTx(id, forecast) {
+  backReport = { id: viewing.id, top: $('rep').scrollTop, tx: id, forecast };
+  txv.open(id);
+}
+function returnToReport() {
+  const back = backReport;
+  backReport = null;
+  if (!back || back.id !== viewing?.id) return;
+  toggleReport(true);
+  if (back.forecast) report.restore(back.forecast);
+  $('rep').scrollTop = back.top;
+  [...$('rep').querySelectorAll(back.forecast ? '.forecast-row' : '.big [data-tx]')].find(b => b.dataset.tx === back.tx)?.focus({ preventScroll:true });
+}
+$('txv-back').onclick = () => { txv.close(); returnToReport(); };
 function startCompare(h) {
   if (kLock || !viewing) return;
   if (!report) { needReport().then(() => startCompare(h), loadFail); return; }
@@ -1677,6 +1844,7 @@ function toggleReport(open = !report?.isOpen) {
   closeTx?.(); tools?.close(false);                 // el informe, la guía, una tx y el menú: nunca a la vez
   const was = report.isOpen, from = document.activeElement;
   report.open(viewing, hlPool);
+  dockReport(!kiosk);
   $('blk-rep').setAttribute('aria-expanded', 'true');
   if (!was && !kiosk) { repFrom = from && from !== document.body && !$('rep').contains(from) ? from : null; $('rep').focus({ preventScroll: true }); }
 }
@@ -1694,8 +1862,10 @@ scene.onSettle = kind => {
 };
 
 // ---------- el momento del bloque ----------
+let blockChime, personalUntil = 0;
 let toastTimer, pendingCelebrate = null, spoken = null;
 function celebrate(b) {
+  if (Date.now() < personalUntil) { updateHeight(true); return; }
   if (document.hidden) { pendingCelebrate = b; unseen = true; updateHeight(false); return; }   // la altura sí se actualiza (título de la pestaña)
   pendingCelebrate = null;
   const t = $('toast');
@@ -1716,7 +1886,8 @@ function celebrate(b) {
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
   scene.boom();
-  sound?.play('block');
+  clearTimeout(blockChime);
+  blockChime = setTimeout(() => { if (Date.now() >= personalUntil) sound?.play('block'); }, 650);
   if (!reduce.matches) {
     const lg = document.querySelector('.logo'); lg.classList.remove('tick'); void lg.offsetWidth; lg.classList.add('tick');
     const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
@@ -1942,6 +2113,11 @@ function everySecond() {
   if (!away) {
     document.querySelectorAll('.ago[data-ts]').forEach(el => { el.textContent = ago(+el.dataset.ts); });
     if (top?.timestamp) $('s-ago').textContent = clock(top.timestamp);
+    if (txv.isOpen) {
+      const here = scene.blockIds.has(txv.txid);
+      $('txv-route').hidden = !here || discrete || !watch?.has(txv.txid);
+      $('txv-locate').hidden = !here || !$('txv-route').hidden;
+    }
   }
   pip.sync();
   // media hora sin bloque: el ticker lo comenta (una vez por bloque)
@@ -2055,7 +2231,7 @@ function poolLabel() {
       ? [el('b', '', arrow + ' ', num(mem.count), T` txs`), el('span', '', T`el mempool entero · ${fmtVsize(mem.vsize)}`)]
       : rest < 50 || restVs < 50_000        // casi vacío: todo lo que espera cabe en el próximo bloque
       ? [el('b', '', T`✓ MEMPOOL LIMPIO`), el('span', '', T`todo cabe en el próximo bloque: fees de saldo`)]
-      : [el('b', '', arrow + ' +', num(rest), T` txs`), ...(!info.hidden ? [el('span', '', T`En cola`)] : [])]);       // cuántas no caben en pantalla; los bloques de cola los dice el rótulo, una vez
+      : [el('b', '', arrow + ' ', num(rest), F.w > 195 ? T` más en cola` : T` txs`)]);       // cuántas no caben en pantalla; los bloques de cola los dice el rótulo, una vez
   }
   if (!show) { $('qh').hidden = true; $('trm').hidden = true; }
   // Sin nada que enseñar: a quién se espera; y cuando ya se sabe que falló, lo dice la franja (#off), no «Conectando…»
@@ -2092,6 +2268,16 @@ function renderQh(w, skip) {
       const bit = el('i'), col = el('div', '', null, bit, el('b', '', i ? '≥' + cutLab(s.lo) : '<' + cutLab(s.hi)), el('span', '', fmtVsize(s.vs)));
       col.style.setProperty('--g', Math.max(1, Math.round(s.vs / 1e3)));
       bit.style.setProperty('--c', feeCss(s.mid));
+      col.tabIndex = 0; col.setAttribute('role','button');
+      const apply = () => {
+        if (kLock) return;
+        setBand(feePos(s.lo), s.hi === Infinity ? 1 : feePos(s.hi), true);
+        band.lo = s.lo; band.hi = s.hi;
+        renderBand();
+        note(T`${fmtVsize(s.vs)} en cola · ${nf.format(scene.bandStats(s.lo,s.hi).n)} txs visibles`);
+      };
+      col.onclick = apply;
+      col.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apply(); } };
       return col;
     }));
     box.replaceChildren(bar);
@@ -2166,18 +2352,60 @@ function queueSegs(skip, max) {
 }
 
 // ---------- vista de transacción (panel propio, ver tx.js) ----------
-// Hasta que llega (con «lo demás»), un sustituto: no hay nada abierto y abrir una tx la pide y espera.
+// Menú y ficha tienen cargas independientes. Abrir Herramientas no descarga el análisis
+// de privacidad. Si la conexión es lenta solo se abre la última selección.
+let requestedTx = 0;
+const needTx = once(async () => {
+  const [mod] = await Promise.all([import('./tx.js'), loadUi(), import('./privacy.js'), import('./txtype.js')]);
+  txv = mod.createTxView({
+    src, scene, demo,
+    // el aviso con la app cerrada de cada tx (push.js): la 🔔 junto a «Seguir» y su tarjeta en la vista (pushcard.js).
+    // En iPhone/iPad sin instalar (o con un iOS viejo) también: la tarjeta dice qué hacer.
+    bell: { state: id => (push && !demo && (push.supported || push.installFirst || push.iosOld) ? { on: push.has(id) } : null),
+      card: (id, o) => (push && !demo ? M.pushcard.createPushCard({ push, id, ...o }) : null), open: id => follow?.open(id),
+      // la 🔔 ya aceptada una vez: activa a la primera (con este clic, el permiso incluido); false si hay que enseñar la tarjeta
+      quick: id => { if (!push?.supported || !push.consented || push.has(id) || push.busy(id)) return false; push.on(id).then(r => note(r.ok ? T`🔔 Aviso activado` : push.whyText(r), r.ok ? 3500 : 8000)); return true; },
+      followed: id => { if (!push?.supported || !push.auto) return; push.on(id).then(r => note(r.ok ? T`🔔 Aviso activado` : push.whyText(r), r.ok ? 3500 : 8000)); } },
+    // a quién se le preguntaría en «Mirar más allá»: su nombre, si lo eligió quien mira, y si ahora responde el respaldo
+    locked: () => kLock,
+    // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor
+    onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
+    server: () => (demo || kLock ? null : (s => ({ ...s, pub: s.pub || s.backup }))(srv())),      // pub: ¿se consulta un servidor público? (ahora o por respaldo)
+    onOpen: () => { if (guideOpen()) showGuide(false); report?.close(); $('txv-back').hidden = !backReport; $('txv-route').hidden = true; $('txv-locate').hidden = true; },      // la guía y una tx nunca a la vez
+    onClose: () => { unpin(); scene.setHover(null); queueMicrotask(() => { if (!txv.isOpen) backReport = null; }); },      // al cerrar no queda nada seleccionado en el lienzo
+    keyboard: () => kbd,
+    onImage: () => openShot('tx'),
+    watch: { has: id => !!watch?.has(id), toggle: (id, info) => watch.toggle(id, info) },
+    learn: () => !!learn?.on,
+    // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
+    shareUrl: txid => viewUrl(txid),
+    usd: () => usd, proj: () => proj, tip: () => chain[0]?.height, viewing: () => viewing,
+    findBlock: hash => chain.find(b => b.id === hash),
+    showBlock: meta => { if (meta.id !== viewing?.id) showBlock(meta); },
+  });
+  return txv;
+});
+$('scene').addEventListener('pointerdown', () => {
+  if (!kLock && navigator.onLine !== false) needTx().catch(() => {});
+}, { passive:true });
 let txv = {
   isOpen: false, txid: null,
   // (la misma comprobación que hace tx.js: en la demo solo existen las txs dibujadas)
-  open(txid, o) { const id = String(txid || '').toLowerCase(); if (!(demo ? scene.find(id, false) : TXID.test(id))) return false; whenUi(() => txv.open(id, o)); return true; },
+  open(txid, o) {
+    const id = String(txid || '').toLowerCase();
+    if (!(demo ? scene.find(id, false) : TXID.test(id))) return false;
+    const request = ++requestedTx;
+    needTx().then(panel => { if (!kLock && request === requestedTx) panel.open(id, o); }, loadFail);
+    return true;
+  },
   close() {}, recolor() {}, card: () => null, onWatch() {}, onPush() {}, onLearn() {}, onProjected() {}, onBlock() {}, tick() {},
 };
 closeTx = () => { if (txv.isOpen) txv.close(); };
 addEventListener('popstate', () => {               // atrás/adelante del navegador: la URL manda
   const t = new URLSearchParams(location.search).get('tx');
   if (t && txv.open(t, { push: false })) return;
-  txv.close({ history: false });
+  const back = !!backReport; txv.close({ history: false });
+  if (back) returnToReport();
 });
 
 // ---------- tooltip (al pasar el ratón o al recorrer con el teclado) ----------
@@ -2251,7 +2479,7 @@ function pin(e) {
   $('sr').textContent = T`${e.coinbase ? T`Coinbase` : fmtRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}. Enter para abrirla.`;
 }
 function unpin() { pinned = null; scene.select(null); hideTip(); }
-let kbd = false, kbEnt = null;                      // ¿se maneja con el teclado? · la tx abierta desde él
+let kbd = false, kbEnt = null, compareA = null;                      // ¿se maneja con el teclado? · la tx abierta desde él
 function entAt(ev, tol) { const r = cv.getBoundingClientRect(), z = pageZoom; return scene.hit((ev.clientX - r.left) / z, (ev.clientY - r.top) / z, tol); }
 function openTx(e) { if (kLock) return; kbEnt = kbd ? e : null; unpin(); if (!e.ghost) txv.open(e.id); }
 
@@ -2285,6 +2513,12 @@ $('zc-in').onclick = () => { zoomBy(1.5, 'pool'); zcWake(); };
 $('zc-out').onclick = () => { zoomBy(1 / 1.5, 'pool'); zcWake(); };
 cv.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'mouse' && !zc.hidden) zcWake(); }, { passive: true });
 addEventListener('resize', () => requestAnimationFrame(() => placeZc()));      // (al girar: con la escena ya recolocada)
+scene.onAnchorLost = e => {
+  if (e?.where === 'block') {
+    note(T`Confirmada · Ver en el bloque`, 9000, () => locateInBlock(e.id));
+  }
+  else note(T`La transacción ya no está en la muestra.`);
+};
 scene.onZoom = Z => {
   placeZc();
   zm.hidden = !Z || !!Z.quiet; cv.classList.toggle('zoomed', !!Z && !Z.quiet);
@@ -2343,6 +2577,21 @@ cv.addEventListener('pointermove', ev => {
 cv.addEventListener('pointerleave', () => { scene.setHover(null); if (!pinned) hideTip(); });
 // clic o toque sobre un cuadrado: su vista de transacción
 cv.addEventListener('click', ev => {
+  if (!ev.shiftKey || zMoved || kLock) return;
+  const e = entAt(ev,0);
+  if (e && ev.shiftKey && !e.ghost && !e.coinbase && !kLock) {
+    const a = compareA && scene.find(compareA,false)?.e;
+    if (!a || a === e) {
+      compareA = e.id; scene.labelsOn = [[e.id,'A']]; scene.dirty = true;
+      note(T`A seleccionada · Mayús + clic para elegir B`);
+    } else {
+      compareA = null;
+      openExplore(a,e);
+    }
+    ev.stopImmediatePropagation();
+  }
+});
+cv.addEventListener('click', ev => {
   if (zMoved) { zMoved = false; return; }           // era el final de un arrastre de la lupa
   const e = entAt(ev, ev.pointerType === 'mouse' ? 0 : 12);
   if (e) openTx(e); else unpin();
@@ -2374,7 +2623,34 @@ let tmod = null, tFirst = null, tBroken = false, tProven = false, pulsed = false
 const SCENE_TOP = '.plabel, #note';                   // lo que hay encima del lienzo y también es «la escena» para el dedo
 {
   const near = (R, x, y, m) => !!R && x >= R.x - m && x <= R.x + R.w + m && y >= R.y - m && y <= R.y + R.h + m;
+  let lens, magnified;
+  function magnify(p, pick) {
+    if (!p) {
+      lens?.remove(); scene.setHover(null);
+      if (pick && magnified && scene.isLive(magnified)) openTx(magnified);
+      magnified = null; return;
+    }
+    if (kLock || pageZoomed()) return false;
+    const e = scene.hit(p.x,p.y,3);
+    if (!e && !lens?.isConnected) return false;
+    magnified = e;
+    scene.setHover(e);
+    lens ||= el('canvas','precision');
+    if (!lens.isConnected) { lens.width = lens.height = 224; lens.setAttribute('aria-hidden','true'); cv.after(lens); }
+    lens.style.left = Math.max(6,Math.min(scene.W-118,p.x-56))+'px';
+    lens.style.top = (p.y>148 ? p.y-146 : Math.min(scene.H-118,p.y+46))+'px';
+    const c = lens.getContext('2d'), d=scene.dpr;
+    c.fillStyle='#0c0c10'; c.fillRect(0,0,224,224);
+    c.drawImage(cv,(p.x-14)*d,(p.y-14)*d,28*d,28*d,0,0,224,224);
+    c.strokeStyle='#fff'; c.lineWidth=3;
+    c.beginPath(); c.arc(112,112,13,0,Math.PI*2); c.stroke();
+    c.fillStyle='#090a10ee'; c.fillRect(0,150,224,74);
+    c.fillStyle='#fff'; c.font='bold 21px monospace'; c.textAlign='center';
+    c.fillText(e ? fmtRate(e.rate)+' sat/vB':'—',112,181);
+    return true;
+  }
   const env = {
+    lens: magnify,
     cv, xy: cvXY, still: () => reduce.matches,
     step: d => { tProven = true; TD.ok++; stepBlock(d); },
     set: (w, z, ax, ay) => { zoomSet(w, z, ax, ay); if (scene.zoom && !scene.zoom.quiet) { tProven = true; TD.ok++; } },
@@ -2505,13 +2781,13 @@ $('search').addEventListener('submit', ev => {
 // Con un txid entero en la caja (p. ej. recién pegado) se ofrece «Ver» o «★ Seguir» de una vez.
 // Nada se consulta hasta que eliges.
 const qAct = $('q-act'), qTxid = () => { const v = $('q').value.trim().toLowerCase(); return /^[0-9a-f]{64}$/.test(v) && !/^0{8}/.test(v) ? v : null; };
-$('q').addEventListener('input', () => { qAct.hidden = demo || !qTxid(); recShow(); });
+$('q').addEventListener('input', () => { qAct.querySelector('span').textContent = 'txid'; $('q-follow').hidden = discrete; qAct.hidden = demo || !qTxid(); recShow(); });
 // Recientes (lb.recent): lo último que abriste desde el buscador, solo txids y alturas, como mucho 8.
 // Se quedan en este navegador (no van en la copia de seguridad) y se borran con un toque.
 // No se consulta nada hasta que eliges una.
 const qRec = $('q-rec'), REC_MAX = 8, recOk = v => typeof v === 'string' && (/^[0-9a-f]{64}$/.test(v) || /^\d{1,8}$/.test(v));
-function recList() { try { const a = JSON.parse(store.get('lb.recent') || '[]'); return Array.isArray(a) ? a.filter(recOk).slice(0, REC_MAX) : []; } catch { return []; } }
-function recAdd(v) { if (demo || !recOk(v)) return; store.set('lb.recent', JSON.stringify([v, ...recList().filter(x => x !== v)].slice(0, REC_MAX))); }
+function recList() { if (discrete) return []; try { const a = JSON.parse(store.get('lb.recent') || '[]'); return Array.isArray(a) ? a.filter(recOk).slice(0, REC_MAX) : []; } catch { return []; } }
+function recAdd(v) { if (discrete || demo || !recOk(v)) return; store.set('lb.recent', JSON.stringify([v, ...recList().filter(x => x !== v)].slice(0, REC_MAX))); }
 function recShow() {
   const list = $('q').value ? [] : recList();
   if (!list.length) { qRec.hidden = true; qRec.replaceChildren(); return; }      // sin recientes, nada: la caja ya dice qué se puede buscar
@@ -2535,7 +2811,8 @@ $('search').addEventListener('keydown', ev => {                        // ↓ �
 qAct.addEventListener('pointerdown', ev => ev.preventDefault());       // el foco sigue en la caja (y esto, a la vista)
 $('q-follow').onclick = () => {
   const id = qTxid();
-  if (!id || !watch) return;
+  if (!id) return;
+  if (!watch) return whenUi(() => $('q-follow').click());
   const r = watch.follow(id);
   if (r === 'full') { note(T`Máximo ${watch.max} txs seguidas: quita alguna.`); return; }
   if (r === 'off') return;
@@ -2573,9 +2850,14 @@ qPaste.onclick = async () => {
   if (qKind(t) === 'secret') { input.value = ''; qSay(addrWhy('xprv')); return; }     // una clave privada no llega ni a la caja
   input.value = t; input.classList.remove('bad');
   qAct.hidden = demo || !qTxid(); recShow();
-  // una dirección o una xpub van solas a «Direcciones» (sin red); un txid ofrece «Ver» o «★ Seguir»; lo demás
-  // se queda en la caja hasta que pulses Intro: pegar no pregunta nada a nadie
-  if (qKind(t) && addrs && !kLock) find(t);
+  const kind = qKind(t);
+  const label = kind === 'key' ? T`Carteras` : kind === 'addr' ? T`Dirección` :
+    /^\d{1,8}$/.test(t) ? T`Bloque` : /^[0-9a-f]{64}$/i.test(t) ? T`Tx o bloque` : null;
+  if (label && !demo) {
+    qAct.querySelector('span').textContent = label;
+    $('q-follow').hidden = !qTxid() || discrete;
+    qAct.hidden = false;
+  }
 };
 for (const ev of ['input', 'blur']) $('q').addEventListener(ev, () => $('q').classList.remove('bad'));   // el rojo del error no se queda puesto
 async function find(raw) {
@@ -2583,6 +2865,7 @@ async function find(raw) {
   // una dirección, una xpub o un descriptor: a «Direcciones», con lo pegado ya en su caja
   const kind = qKind(raw.trim());
   if (kind === 'secret') { $('q').value = ''; qAct.hidden = true; qSay(addrWhy('xprv')); return; }
+  if (kind && discrete) { $('q').value = ''; note(T`Vista discreta`); return; }
   if (kind && addrs && !kLock) { $('q').value = ''; qAct.hidden = true; qRec.hidden = true; $('q').blur(); addrs.open(raw.trim()); return; }
   // también un enlace de la app (…?tx=<txid>) o de un explorador (…/tx/<txid>): se queda con el txid
   const low = raw.trim().toLowerCase(), link = /(?:[?&#]tx=|\/tx\/)([0-9a-f]{64})(?![0-9a-z])/.exec(low);
@@ -2674,9 +2957,14 @@ function sheets() { return [$('rep'), $('txv'), $('tools')]; }
   const mo = new MutationObserver(() => { if (!$('note').hidden) { notePlace(); setTimeout(notePlace, 340); } });
   for (const sh of sheets()) mo.observe(sh, { attributes: true, attributeFilter: ['hidden'] });
 }
-function note(msg, ms = 4200) {
+function note(msg, ms = 4200, action) {
   const n = $('note');
-  n.textContent = msg; n.hidden = false;
+  if (action) {
+    const b = el('button', '', msg);
+    b.type = 'button'; b.onclick = () => { n.hidden = true; action(); };
+    n.replaceChildren(b);
+  } else n.textContent = msg;
+  n.hidden = false;
   notePlace();
   n.classList.remove('go'); void n.offsetWidth; n.classList.add('go');
   clearTimeout(noteTimer); noteTimer = setTimeout(() => { n.hidden = true; }, ms);
@@ -2757,101 +3045,146 @@ async function copyDiag() {
 async function copyLink() {
   try { await navigator.clipboard.writeText(viewUrl()); note(T`Enlace copiado ✓`); } catch { note(T`No se pudo copiar el enlace.`); }
 }
-tools = createTools({
-  btn: $('tools-btn'),
-  gate: whenUi,                                        // el menú enseña cosas de «lo demás»: se abre cuando está
-  miss: raw => {
-    const q = raw.trim().toLowerCase().replace(/^#/, '').replace(/(\d)[.,\s](?=\d{3}\b)/g, '$1');
-    if (/^[0-9a-f]{64}$/.test(q)) return { label: T`Buscar la tx o el bloque ${q.slice(0, 8)}…${q.slice(-6)}`, kbd: '↵', run: () => find(q) };
-    if (/^\d{1,8}$/.test(q)) return { label: T`Ir al bloque #${nf.format(+q)}`, kbd: '↵', run: () => find(q) };
-    return null;
-  },
-  onOpen: () => { if (guideOpen()) showGuide(false); report?.close(); },
-  tab: { get: () => store.get('lb.tab'), set: v => { if (v === 'acc') store.del('lb.tab'); else store.set('lb.tab', v); } },
-  settings: () => openCfg(),
-  // quick: la ficha de arriba; d = su puesto en escritorio, m = en el teléfono (las seis primeras de cada uno).
-  // kw: otras palabras con las que el filtro la encuentra. tab 'aj': solo en el filtro (viven en Ajustes).
-  groups: () => [
-    { title: T`Pantalla`, tab: 'ver', items: [
-      { label: kiosk ? T`Salir del modo pantalla` : T`Modo pantalla`, note: kiosk ? '' : T`inmersivo`, kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? T`Salir de pantalla` : T`Modo pantalla`, on: kiosk, d: 1 } },
-      canFull && { label: document.fullscreenElement ? T`Salir de pantalla completa` : T`Pantalla completa`, kbd: 'f', run: toggleFull },
-      pip.supported && !kLock && { label: pip.open ? T`Cerrar la ventana flotante` : T`Ventana flotante`, note: pip.open ? '' : T`siempre encima`, run: () => pip.toggle() },
-      kiosk && { label: T`Bloquear la pantalla`, note: T`solo mirar · Esc sale`, run: () => setKiosk(true, true) },
-      { label: T`Resaltar…`, note: pickK ? kindOf(pickK).label : band ? T`tramo de fee` : T`RBF · CPFP · espera`, keep: true, run: () => tools.show(T`Resaltar`, pickView()) },
-    ].filter(Boolean) },
-    { title: T`Aprender`, tab: 'ver', items: [
-      { label: T`Modo aprender`, options: [
-        { label: T`No`, on: !learn.on, run: () => learn.set(false) },
-        { label: T`Sí`, on: learn.on, run: () => learn.set(true), title: T`Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica` }] },
-      { label: T`Glosario`, note: T`${learn.count} términos`, keep: true, kw: T`ayuda palabras significado`, run: () => tools.show(T`Glosario`, learn.glossary()) },
-      { label: T`Cómo leerlo`, kbd: '?', kw: T`ayuda guía`, run: () => showGuide(true) },
-      hasKeys.matches && { label: T`Atajos de teclado`, keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) }].filter(Boolean) },
-    { title: T`Transacciones`, tab: 'acc', items: [
-      !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, kw: T`seguir estrella confirmación`, run: () => follow.open(), quick: { icon: 'star', m: 1 } },
-      { label: T`Buscar`, note: T`txid, bloque o dirección`, kbd: '/', run: () => $('q').focus() },
-      addrs && !kLock && { label: T`Direcciones`, note: addrs.note, keep: true, kw: T`cartera wallet saldo pagos xpub`, run: () => addrs.open() },
-      recap && !kLock && { label: T`Tu actividad`, note: recap.note, keep: true, kw: T`resumen registro historial`, run: () => recap.open() },
-      { label: T`Revisar mi tx antes de enviarla`, note: T`PSBT o hex`, keep: true, kw: T`privacidad`, run: openReview }].filter(Boolean) },
-    !kLock && { title: T`En vivo`, tab: 'acc', items: [
-      { label: paused ? T`Volver a lo vivo` : T`Pausar la escena`, note: paused ? T`en pausa` : '', kbd: 'p', run: () => setPause(!paused) }] },
-    { title: T`Bloque`, tab: 'acc', items: [
-      { label: T`Informe`, note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report', d: 2, m: 4 } },
-      { label: T`Comparar con otro bloque`, off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: T`Comparar`, d: 3, m: 7 } }] },
-    { title: T`Mempool y fee`, tab: 'acc', items: [
-      { label: T`Mempool en el tiempo`, note: '2 h · 24 h', keep: true, kw: T`gráfico historial`, run: () => trend.open(), quick: { icon: 'trend', label: T`Mempool 24 h`, d: 4, m: 5 } },
-      { label: T`¿Cuánto pago?`, note: lastFees?.fastestFee > 0 ? T`ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, kw: T`comisión fee tarifa`, run: openAdvisor, quick: { icon: 'fee', d: 5, m: 2 } },
-      { label: T`Pulso de la red`, note: T`ritmo · halving`, keep: true, run: openPulse, quick: { icon: 'pulse', label: T`Pulso`, m: 6 } },
-      { label: T`¿Cuándo me conviene enviar?`, note: T`por día y hora`, keep: true, run: openBestHour },
-      alerts && { label: T`Aviso de comisión`, note: [alerts.on && alerts.summary, spikeOn && T`pico`].filter(Boolean).join(' · ') || T`fee · pico de entrada`, keep: true, kw: T`alerta fee notificación`, run: () => alerts.open() }].filter(Boolean) },
-    { title: T`Compartir`, tab: 'acc', items: [
-      { label: T`Imagen…`, note: T`PNG para redes`, kw: T`captura foto compartir`, run: () => openShot(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen`, d: 6, m: 3 } },
-      video && !kLock && (video.isOn ? { label: T`Parar la grabación`, run: () => video.stop() }
-        : { label: T`La escena`, options: [
-          { label: T`Captura PNG`, act: true, run: () => { video.photo(); }, title: T`Una imagen de la escena entera, con sus rótulos y el dominio. Se guarda en tu equipo` },
-          video.supported && { label: T`Vídeo 10 s`, act: true, run: () => { setPause(false); tools.close(false); video.start(); }, title: T`10 segundos de la escena en ${video.ext.toUpperCase()}. Se graba en tu equipo` }].filter(Boolean) }),
-      { label: T`Copiar enlace de esta vista`, run: copyLink }].filter(Boolean) },
-    { title: T`Ajustes`, tab: 'aj', items: [
-      !demo && { label: T`Avisos`, note: avisos.levelName, keep: true, kw: T`notificaciones push campana privacidad`, run: () => openCfg('av') },
-      sound.supported && { label: T`Sonido`, note: avisos.soundNote, keep: true, kw: T`audio volumen estilo`, run: () => openCfg('snd') },
-      { label: T`Servidor`, note: demo ? 'demo' : host, kw: T`nodo mempool respaldo privacidad`, run: () => openServers() },
-      ...prefItems(), ...lookItems(), ...sceneItems(),
-      // «Carteras (xpub)», en pruebas y apagado por defecto (lb.xpubon; addrs.js y wallets.js)
-      addrs && !kLock && { label: T`Carteras (xpub)`, note: addrs.flagNote, keep: true, kw: T`cartera wallet descriptor`, run: () => openCfg('xp') },
-      !demo && !kLock && { label: T`Copia de seguridad`, options: [
-        { label: T`Guardar`, act: true, run: backupSave, title: T`Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)` },
-        { label: T`Restaurar…`, act: true, run: backupLoad, title: T`Elige un archivo de copia de live-blocks` }] },
-      !kLock && { label: T`Borrar mis datos locales`, keep: true, kw: T`privacidad`, run: () => openCfg('dat') },
-      { label: T`Recargar la app`, note: VER, kw: T`actualizar versión`, run: () => location.reload() },      // la PWA de iPhone no tiene gesto de recarga
-      { label: T`Copiar diagnóstico`, note: T`sin datos personales`, run: copyDiag },
-      ...(way => (way ? [{ label: T`Instalar app`, note: way === 'ios' ? '' : T`en tu equipo`, kw: T`añadir a inicio · añadir a pantalla de inicio · escritorio · pwa`, keep: way === 'ios', run: way === 'ios' ? () => openCfg('app') : installApp }] : []))(installNow()),
-    ].filter(Boolean) },
-  ].filter(Boolean),
-});
-// Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
-watch = createWatch({
-  src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,
-  tip: () => chain[0]?.height ?? 0, blockMs: () => (daInfo?.timeAvg > 0 ? daInfo.timeAvg : null),
-  openTx: id => txv.open(id), openMenu: () => whenUi(() => follow.open()),
-  celebrate: (id, h, took) => {
-    note(T`★ Tu tx: confirmada${h ? T` en #${nf.format(h)}` : ''}${took ? ` · ${took}` : ''}`);
-    const ring = () => { if (scene.flight) return setTimeout(ring, 800); if (scene.blockIds.has(id) && scene.find(id, true)) scene.burst(60); };
-    setTimeout(ring, 600);                            // si su bloque está en pantalla: un anillo sobre ella y chispas
-  },
-  hop: id => {                                        // acaba de entrar en el próximo bloque: se dice y se la señala
-    note(T`★ Tu tx entra en el próximo bloque`);
-    if (!reduce.matches && !document.hidden) scene.find(id, true);
-  },
-  // tras confirmarse: sin notificación, al menos el sonido (en el ordenador suena también con la pestaña
-  // detrás); a la vista, vibra (Android); sin mirar, el título de la pestaña y el número del icono lo dicen
-  ping: (id, { away, shown }) => {
-    if (!shown) sound?.play('conf', { hidden: true });
-    if (!away && (watch.notify.want || sound?.on) && navigator.userActivation?.hasBeenActive) { try { navigator.vibrate?.([200, 100, 200]); } catch { /* sin vibración */ } }
-    if (document.hidden) { confUnseen++; updateTitle(); try { navigator.setAppBadge?.(confUnseen)?.catch?.(() => {}); } catch { /* sin insignia */ } }
-  },
-  onChange: () => { tools.refresh(); txv.onWatch(); push?.sync(watch.list); follow?.update(); awake?.sync(); avisos?.update(); bootUi(); },
-  log: e => whenUi(() => recap?.log(e)),             // (si «lo demás» aún no está, se apunta en cuanto llegue)
-  hold: () => !demo && srv().hold,
-});
+// El botón y la paleta también funcionan antes de descargar el menú.
+function openMenu(palette = false) {
+  if (!ui && navigator.onLine === false) { basicTools(); return; }
+  if (ui) tools.open({palette});
+  else loadUi().then(() => tools.open({palette}), basicTools);
+}
+$('tools-btn').onclick = () => openMenu();
+function basicTools() {
+  const panel = el('dialog','basic'), title = el('h2','',T`Herramientas`);
+  const act = (label,fn) => { const b=el('button','',label); b.onclick=()=>{panel.close();fn();}; return b; };
+  panel.append(title,el('p','',T`Sin conexión. La escena conserva los últimos datos.`),
+    act(T`Cómo leerlo`,()=>showGuide(true)),act(paused ? T`Volver a lo vivo` : T`Pausar la escena`,()=>setPause(!paused)),
+    act(T`Reintentar`,()=> $('tools-btn').click()),act(T`Cerrar`,()=>{}));
+  panel.onclose=()=>panel.remove(); document.body.append(panel); panel.showModal();
+}
+function mountTools() {
+  tools = M.tools.createTools({
+    btn: $('tools-btn'),
+    gate: whenUi,                                        // el menú enseña cosas de «lo demás»: se abre cuando está
+    miss: raw => {
+      if (discrete) return null;
+      const q = raw.trim().toLowerCase().replace(/^#/, '').replace(/(\d)[.,\s](?=\d{3}\b)/g, '$1');
+      if (/^[0-9a-f]{64}$/.test(q)) return { label: T`Buscar la tx o el bloque ${q.slice(0, 8)}…${q.slice(-6)}`, kbd: '↵', run: () => find(q) };
+      if (/^\d{1,8}$/.test(q)) return { label: T`Ir al bloque #${nf.format(+q)}`, kbd: '↵', run: () => find(q) };
+      return null;
+    },
+    onOpen: () => { requestedTx++; if (guideOpen()) showGuide(false); report?.close(); },
+    tab: { get: () => store.get('lb.tab'), set: v => { if (v === 'acc') store.del('lb.tab'); else store.set('lb.tab', v); } },
+    settings: () => openCfg(),
+    // quick: la ficha de arriba; d = su puesto en escritorio, m = en el teléfono (las seis primeras de cada uno).
+    // kw: otras palabras con las que el filtro la encuentra. tab 'aj': solo en el filtro (viven en Ajustes).
+    context: () => {
+      const id = txv.txid || pinned?.id;
+      if (id && !discrete) return [
+        { label:T`Localizar`, run:()=>{ txv.close(); scene.find(id); } },
+        { label:T`Copiar ID`, run:async()=>{ try { await navigator.clipboard.writeText(id); note(T`Copiado`); } catch { note(T`No se pudo copiar.`); } } },
+        !demo && !watch.has(id) && {label:T`Seguir`,run:()=>watch.follow(id)}
+      ].filter(Boolean);
+      return viewing ? [
+        {label:T`Informe`,run:()=>toggleReport(true)},
+        {label:T`Repetir`,run:startReplay},
+        {label:T`Comparar`,run:()=>startCompare()},
+      ] : [];
+    },
+    groups: () => [
+      { title: T`Pantalla`, tab: 'ver', items: [
+        { label: kiosk ? T`Salir del modo pantalla` : T`Modo pantalla`, note: kiosk ? '' : T`inmersivo`, kbd: 'k', run: () => setKiosk(!kiosk), quick: { icon: 'screen', label: kiosk ? T`Salir de pantalla` : T`Modo pantalla`, on: kiosk, d: 1 } },
+        canFull && { label: document.fullscreenElement ? T`Salir de pantalla completa` : T`Pantalla completa`, kbd: 'f', run: toggleFull },
+        pip.supported && !kLock && { label: pip.open ? T`Cerrar la ventana flotante` : T`Ventana flotante`, note: pip.open ? '' : T`siempre encima`, run: () => pip.toggle() },
+        kiosk && { label: T`Bloquear la pantalla`, note: T`solo mirar · Esc sale`, run: () => setKiosk(true, true) },
+        { label: T`Resaltar…`, note: pickK ? kindOf(pickK).label : band ? T`tramo de fee` : T`RBF · CPFP · espera`, keep: true, run: () => tools.show(T`Resaltar`, pickView()) },
+      ].filter(Boolean) },
+      { title: T`Aprender`, tab: 'ver', items: [
+        { label: T`Modo aprender`, options: [
+          { label: T`No`, on: !learn.on, run: () => learn.set(false) },
+          { label: T`Sí`, on: learn.on, run: () => learn.set(true), title: T`Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica` }] },
+        { label:T`Reto de tres preguntas`, keep:true, run:()=>tools.show(T`Aprender`,learn.quiz()) },
+        { label: T`Glosario`, note: T`${learn.count} términos`, keep: true, kw: T`ayuda palabras significado`, run: () => tools.show(T`Glosario`, learn.glossary()) },
+        { label: T`Cómo leerlo`, kbd: '?', kw: T`ayuda guía`, run: () => showGuide(true) },
+        hasKeys.matches && { label: T`Atajos de teclado`, keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) }].filter(Boolean) },
+      { title: T`Transacciones`, tab: 'acc', items: [
+        { label:T`Explorar transacciones`, note:T`Lista · filtros · A/B`, keep:true, run:()=>openExplore() },
+        { label:T`Entender las tarifas`, keep:true, run:openFees },
+        !discrete && !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, kw: T`seguir estrella confirmación`, run: () => follow.open(), quick: { icon: 'star', m: 1 } },
+        { label: T`Buscar`, note: T`txid, bloque o dirección`, kbd: '/', run: () => $('q').focus() },
+        !discrete && addrs && !kLock && { label: T`Direcciones`, note: addrs.note, keep: true, kw: T`cartera wallet saldo pagos xpub`, run: () => addrs.open() },
+        !discrete && recap && !kLock && { label: T`Tu actividad`, note: recap.note, keep: true, kw: T`resumen registro historial`, run: () => recap.open() },
+        !discrete && { label: T`Revisar mi tx antes de enviarla`, note: T`PSBT o hex`, keep: true, kw: T`privacidad`, run: openReview }].filter(Boolean) },
+      !kLock && { title: T`En vivo`, tab: 'acc', items: [
+        { label: paused ? T`Volver a lo vivo` : T`Pausar la escena`, note: paused ? T`en pausa` : '', kbd: 'p', run: () => setPause(!paused) }] },
+      { title: T`Bloque`, tab: 'acc', items: [
+        { label: T`Informe`, note: viewing ? '#' + nf.format(viewing.height) : '', kbd: 'i', off: !viewing, run: () => toggleReport(true), quick: { icon: 'report', d: 2, m: 4 } },
+        { label: T`Comparar con otro bloque`, off: !viewing, run: () => startCompare(), quick: { icon: 'compare', label: T`Comparar`, d: 3, m: 7 } }] },
+      { title: T`Mempool y fee`, tab: 'acc', items: [
+        { label: T`Mempool en el tiempo`, note: '2 h · 24 h', keep: true, kw: T`gráfico historial`, run: () => trend.open(), quick: { icon: 'trend', label: T`Mempool 24 h`, d: 4, m: 5 } },
+        { label: T`¿Cuánto pago?`, note: lastFees?.fastestFee > 0 ? T`ya: ${fmtRate(lastFees.fastestFee)} sat/vB` : '', keep: true, kw: T`comisión fee tarifa`, run: openAdvisor, quick: { icon: 'fee', d: 5, m: 2 } },
+        { label: T`Pulso de la red`, note: T`ritmo · halving`, keep: true, run: openPulse, quick: { icon: 'pulse', label: T`Pulso`, m: 6 } },
+        { label: T`¿Cuándo me conviene enviar?`, note: T`por día y hora`, keep: true, run: openBestHour },
+        alerts && { label: T`Aviso de comisión`, note: [alerts.on && alerts.summary, spikeOn && T`pico`].filter(Boolean).join(' · ') || T`fee · pico de entrada`, keep: true, kw: T`alerta fee notificación`, run: () => alerts.open() }].filter(Boolean) },
+      { title: T`Compartir`, tab: 'acc', items: [
+        !kLock && !video?.isOn && (video?.armed ? {label:T`Cancelar grabación`, run:()=>video.stop()} :
+          {label:T`Grabar el próximo bloque`, options:['portrait','landscape'].map((format,i)=>({
+            label:i ? '16:9':'9:16',act:true,run:()=>{ tools.close(false); setPause(false); needVideo().then(v=>v.arm(format),loadFail); }
+          }))}),
+        !discrete && { label: T`Imagen…`, note: T`PNG para redes`, kw: T`captura foto compartir`, run: () => openShot(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen`, d: 6, m: 3 } },
+        !kLock && !video?.armed && (video?.isOn ? { label: T`Parar la grabación`, run: () => video.stop() }
+          : { label: T`La escena`, options: [
+            { label: T`Captura PNG`, act: true, run: () => { needVideo().then(v => v.photo(), loadFail); }, title: T`Una imagen de la escena entera, con sus rótulos y el dominio. Se guarda en tu equipo` },
+            typeof MediaRecorder !== 'undefined' && { label: T`Vídeo 10 s`, act: true, run: () => { setPause(false); tools.close(false); needVideo().then(v => v.supported ? v.start() : v.photo(), loadFail); }, title: T`10 segundos de la escena en ${video?.ext?.toUpperCase() || 'MP4 / WebM'}. Se graba en tu equipo` }].filter(Boolean) }),
+        !discrete && { label: T`Copiar enlace de esta vista`, run: copyLink }].filter(Boolean) },
+      { title: T`Ajustes`, tab: 'aj', items: [
+        !demo && { label: T`Avisos`, note: avisos.levelName, keep: true, kw: T`notificaciones push campana privacidad`, run: () => openCfg('av') },
+        sound.supported && { label: T`Sonido`, note: avisos.soundNote, keep: true, kw: T`audio volumen estilo`, run: () => openCfg('snd') },
+        { label: T`Servidor`, note: demo ? 'demo' : host, kw: T`nodo mempool respaldo privacidad`, run: () => openServers() },
+        ...prefItems(), ...lookItems(), ...sceneItems(),
+        // «Carteras (xpub)», en pruebas y apagado por defecto (lb.xpubon; addrs.js y wallets.js)
+        addrs && !kLock && { label: T`Carteras (xpub)`, note: addrs.flagNote, keep: true, kw: T`cartera wallet descriptor`, run: () => openCfg('xp') },
+        !demo && !kLock && { label: T`Copia de seguridad`, options: [
+          { label: T`Guardar`, act: true, run: backupSave, title: T`Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)` },
+          { label: T`Restaurar…`, act: true, run: backupLoad, title: T`Elige un archivo de copia de live-blocks` }] },
+        !kLock && { label: T`Borrar mis datos locales`, keep: true, kw: T`privacidad`, run: () => openCfg('dat') },
+        { label: T`Recargar la app`, note: VER, kw: T`actualizar versión`, run: () => location.reload() },      // la PWA de iPhone no tiene gesto de recarga
+        { label: T`Copiar diagnóstico`, note: T`sin datos personales`, run: copyDiag },
+        ...(way => (way ? [{ label: T`Instalar app`, note: way === 'ios' ? '' : T`en tu equipo`, kw: T`añadir a inicio · añadir a pantalla de inicio · escritorio · pwa`, keep: way === 'ios', run: way === 'ios' ? () => openCfg('app') : installApp }] : []))(installNow()),
+      ].filter(Boolean) },
+    ].filter(Boolean),
+  });
+}
+function mountWatch() {
+  // Txs seguidas: lista local, banda «faltan ~N bloques» y fiesta al confirmarse
+  watch = M.watch.createWatch({
+    src, scene, store, demo, proj: () => proj, flight: () => !!scene.flight,
+    tip: () => chain[0]?.height ?? 0, blockMs: () => (daInfo?.timeAvg > 0 ? daInfo.timeAvg : null),
+    openTx: id => txv.open(id), openMenu: () => whenUi(() => follow.open()),
+    celebrate: (id, h, took) => {
+      if (discrete) return;
+      personalUntil = Date.now() + 12500; clearTimeout(blockChime); clearTimeout(hitoT);
+      $('toast').hidden = true;
+      note(T`★ Tu tx: confirmada${h ? T` en #${nf.format(h)}` : ''}${took ? ` · ${took}` : ''}`);
+      const ring = () => { if (scene.flight) return setTimeout(ring, 800); if (scene.blockIds.has(id) && scene.find(id, true)) scene.burst(60); };
+      setTimeout(ring, 600);                            // si su bloque está en pantalla: un anillo sobre ella y chispas
+    },
+    hop: id => {                                        // acaba de entrar en el próximo bloque: se dice y se la señala
+      if (discrete) return;
+      note(T`★ Tu tx entra en el próximo bloque`);
+      if (!reduce.matches && !document.hidden) scene.find(id, true);
+    },
+    // tras confirmarse: sin notificación, al menos el sonido (en el ordenador suena también con la pestaña
+    // detrás); a la vista, vibra (Android); sin mirar, el título de la pestaña y el número del icono lo dicen
+    ping: (id, { away, shown }) => {
+      if (!shown) sound?.play('conf', { hidden: true });
+      if (!away && (watch.notify.want || sound?.on) && navigator.userActivation?.hasBeenActive) { try { navigator.vibrate?.([200, 100, 200]); } catch { /* sin vibración */ } }
+      if (document.hidden) { confUnseen++; updateTitle(); try { navigator.setAppBadge?.(confUnseen)?.catch?.(() => {}); } catch { /* sin insignia */ } }
+    },
+    onChange: () => { tools.refresh(); txv.onWatch(); push?.sync(watch.list); follow?.update(); awake?.sync(); avisos?.update(); bootUi(); },
+    log: e => whenUi(() => recap?.log(e)),             // (si «lo demás» aún no está, se apunta en cuanto llegue)
+    hold: () => !demo && srv().hold, masked: () => discrete,
+  });
+  watch.onBlocks?.(chain);
+}
 // tocar una notificación de tx (sw.js) con la página abierta: se enseña esa tx
 navigator.serviceWorker?.addEventListener('message', ev => { const id = ev.data?.tx; if (typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) && !kLock) txv.open(id); });
 // si ya tiene el service worker, su copia del idioma (swlang.js) queda como lb.lang (p. ej. tras restaurar una copia)
@@ -2872,7 +3205,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
@@ -2887,7 +3220,7 @@ function backupLoad() {
     if (!f) return;
     try {
       if (f.size > 200000) throw new Error('grande');
-      const got = pickBackup(JSON.parse(await f.text()), BACKUP_KEYS), n = got ? Object.keys(got).length : 0;
+      const got = M.backup.pickBackup(JSON.parse(await f.text()), BACKUP_KEYS, 8000, { 'lb.watch': 24000 }), n = got ? Object.keys(got).length : 0;
       if (!n) throw new Error(T`vacía`);
       for (const k of Object.keys(got)) store.set(k, got[k]);    // lo que la copia no trae se queda como está
       note(T`Copia restaurada ✓ (${n} ${n === 1 ? T`ajuste` : T`ajustes`}). Recargando…`);
@@ -2897,13 +3230,34 @@ function backupLoad() {
   inp.click();
 }
 // «Mempool en el tiempo» (trend.js): se queda aquí porque va apuntando lo que la página ve desde el principio
-trend = createTrend({ tools, src, demo });
+trend = createTrend({ tools: { show: (...args) => tools.show(...args) }, src, demo });
 // ---------- paneles que llegan al abrirlos ----------
 // Imagen para compartir (mempool, bloque o tx): se dibuja aquí, con el dominio público como único sello
 const needShot = once(async () => { const m = await import('./card.js'); shot = m.createCard({ scene, get: () => ({ mem, fees: lastFees, proj, tip: chain[0], chain, viewing, usd }), tx: () => txv.card() }); debugHook('__card', shot); return shot; });
-const openShot = k => { needShot().then(s => s.open(k), loadFail); };
+const openShot = k => { if (discrete) return note(T`Vista discreta`); needShot().then(s => s.open(k), loadFail); };
 $('blk-img').onclick = () => openShot('block');
 // Informe del bloque y comparador (report.js, compare.js)
+// La grabación usa el resumen de la llegada aunque la persona esté viendo otro bloque.
+async function recordArrival(meta) {
+  const request = video.reserveArrival(meta.height);
+  if (request == null) return;
+  try {
+    const txs = await summary(meta);
+    if (!video.armed || request !== video.armId) return;
+    if (!txs?.length) throw new Error();
+    const { ordered, pos, rows } = scene.layout(blockTransactions(meta, txs));
+    const ents = ordered.map((t,i)=>({gx:pos[3*i], gy:pos[3*i+1], cells:pos[3*i+2], col:i ? feeCss(t.rate) : '#fff'}));
+    video.nextBlock({ meta, rows, ents, estimated: !!txs[0].unknown });
+  } catch {
+    if (video.armed && request === video.armId) { video.stop(); note(T`No se pudo descargar el bloque`); }
+  }
+}
+const needVideo = once(async () => {
+  const m = await import('./video.js');
+  // Vídeo local de la escena (video.js): solo si el navegador sabe grabar; con la pantalla bloqueada, no.
+  video = m.createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell: t => { $('sr').textContent = t; }, rest: () => $('tools-btn').focus({ preventScroll: true }), info: () => ({ replay: !!rp, height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
+  return video;
+});
 const needReport = once(async () => {
   const [r, c] = await Promise.all([import('./report.js'), import('./compare.js')]);
   if (report) return;
@@ -2919,8 +3273,12 @@ const needReport = once(async () => {
     show: (b, a) => { vsMem.set(a.height, a); cap(vsMem, 4); compare.set(a.height); showBlock(chain.find(m => m.id === b.id) || b); },
     onChange: () => { if (viewing && !askedBlock) blockUrl(viewing); },
   });
-  report = r.createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: id => txv.open(id), compare, hitos: hitosOf, verify: verifyMeta, replay: startReplay,
+  report = r.createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: reportTx, compare, follow: demo ? null : reportTx, source: () => host, sourceLabel: hostTxt, candidate: () => candidate.fresh ? candidate.ids : null,
+    inQueue: id => candidate.fresh && !paused && !holding && scene.pool.has(id) && !scene.pool.get(id).gone, highlight: (id, label) => {
+      scene.labelsOn = id ? [[id,label]] : null; scene.dirty = true;
+    }, hitos: hitosOf, verify: verifyMeta, replay: startReplay,
     onClose: had => {
+      dockReport(false); scene.labelsOn = null; scene.dirty = true;
       $('blk-rep').setAttribute('aria-expanded', 'false');
       // el foco vuelve a donde estaba al abrir (o al botón Informe) si seguía dentro del panel
       if (had) { const to = repFrom?.isConnected && repFrom.getClientRects().length ? repFrom : $('blk-rep'); to.focus({ preventScroll: true }); }
@@ -2935,6 +3293,69 @@ const needAdvisor = once(async () => { const m = await import('./advisor.js'); r
     onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
 })); });
 const openAdvisor = inTools(needAdvisor);
+function quick(on) {
+  $('thumb-menu').setAttribute('aria-expanded',String(on)); $('thumb-bar').hidden = !on;
+  $('thumb-follow').textContent = demo || discrete ? T`Explorar` : T`Siguiendo`;
+}
+$('thumb-menu').onclick = () => quick($('thumb-bar').hidden);
+$('thumb-search').onclick = () => { quick(false); $('q').focus(); };
+$('thumb-follow').onclick = () => { quick(false); if (demo || discrete) openExplore(); else whenUi(()=>follow.open()); };
+$('thumb-tools').onclick = () => { quick(false); $('tools-btn').click(); };
+function locateInBlock(id) {
+  if (!scene.blockIds.has(id)) { note(T`La transacción ya no está en la muestra.`); return; }
+  closeTx?.();
+  scene.stopReplay();
+  const e = scene.find(id, false)?.e;
+  if (!e) return;
+  if (scene.zoom?.which !== 'block') scene.setZoom(null);
+  if (scene.canZoom('block')) scene.setZoom('block', Math.max(2, scene.zoom?.z || 1), e.x, e.y);
+  scene.find(id);
+  cv.focus({preventScroll:true});
+}
+$('txv-locate').onclick = () => locateInBlock(txv.txid);
+$('txv-route').onclick = () => {
+  const id = txv.txid, pos = viewing?.routes?.get(id);
+  if (!id || !scene.blockIds.has(id)) return;
+  txv.close(); scene.stopReplay(); scene.setZoom(null);
+  if (pos && !reduce.matches) scene.journey = {...pos,id,at:performance.now()};
+  else scene.find(id);
+  note(pos ? T`Última posición observada → bloque ${nf.format(viewing.height)}` : T`Solo se conoce el destino en el bloque.`);
+};
+const needExplore = once(() => import('./explore.js'));
+function subview(fn) {
+  if (kLock) return;
+  whenUi(() => {
+    if (!tools.isOpen) tools.open();
+    needExplore().then(m => { if (tools.isOpen && !kLock) fn(m); },loadFail);
+  });
+}
+function openExplore(star,second) {
+  subview(m => m.explore({scene,tools,star,second,masked:discrete,pick:pickK,say:note,time:Date.now()/1000,
+    openTx: id => txv.open(id), apply(k,b) {
+      setPick(k);
+      if (!b) setBand(null);
+      else setBand(feePos(b.lo), isFinite(b.hi) ? feePos(b.hi) : 1, true, b);
+    },
+  }));
+}
+function openFees() {
+  subview(m => {
+    const body = m.feesView({fees:lastFees,block:viewing,proj,mem,scene,feesAt,feesSource: discrete ? hostTxt() : feesSource,memAt,source:discrete ? hostTxt() : memSource||host,
+      lastCheck:watch?.list.length && !discrete ? watch.lastChecked : null,backup:src.onBackup,demo,openAdvisor,
+      reference:referenceRate,pin:r=>{ referenceRate=r; legendMark(null); },
+      isAuto:colorMode==='auto',fixed:()=>{ setColorMode('abs'); openFees(); }});
+    tools.show(T`Entender las tarifas`,body);
+  });
+}
+const feesControl = $('s-fast').closest('.st');
+feesControl.setAttribute('role','button'); feesControl.tabIndex = 0;
+feesControl.onclick = e => { if (!e.target.closest('button')) openFees(); };
+feesControl.onkeydown = e => { if (e.target === feesControl && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFees(); } };
+$('explore').onclick = () => openExplore();
+$('deep').firstElementChild.onclick = openFees;
+$('deep').firstElementChild.tabIndex = 0;
+$('deep').firstElementChild.setAttribute('role','button');
+$('deep').firstElementChild.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFees(); } };
 const needPulse = once(async () => { const m = await import('./pulse.js'); return (pulse ||= m.createPulse({ tools, src, demo, chain: () => chain, da: () => daInfo, meminfo: () => memInfo, fees: () => lastFees })); });
 const openPulse = inTools(needPulse);
 // «¿Cuándo me conviene enviar?» (besthour-view.js): patrón de fees por día y hora; una consulta al abrirla
@@ -2944,6 +3365,7 @@ const openBestHour = inTools(needBestHour);
 function buildUi(mods) {
   if (ui) return;
   M = mods;
+  mountTools(); mountWatch();
   ({ parseAddress, keyKind, secretIn } = M.addr); addrWhy = M.addrwatch.whyText;
   // Sonido (sound.js): apagado por defecto
   sound = M.sound.createSound({ store, locked: () => kLock });   // apagado por defecto (sound.js)
@@ -2966,35 +3388,6 @@ function buildUi(mods) {
     },
     onChange: on => { $('guide-learn').hidden = on; tools?.refresh(); txv?.onLearn?.(); },
   });
-  // La vista de una transacción (panel propio, ver tx.js)
-  txv = M.tx.createTxView({
-    src, scene, demo,
-    // el aviso con la app cerrada de cada tx (push.js): la 🔔 junto a «Seguir» y su tarjeta en la vista (pushcard.js).
-    // En iPhone/iPad sin instalar (o con un iOS viejo) también: la tarjeta dice qué hacer.
-    bell: { state: id => (push && !demo && (push.supported || push.installFirst || push.iosOld) ? { on: push.has(id) } : null),
-      card: (id, o) => (push && !demo ? M.pushcard.createPushCard({ push, id, ...o }) : null), open: id => follow?.open(id),
-      // la 🔔 ya aceptada una vez: activa a la primera (con este clic, el permiso incluido); false si hay que enseñar la tarjeta
-      quick: id => { if (!push?.supported || !push.consented || push.has(id) || push.busy(id)) return false; push.on(id).then(r => note(r.ok ? T`🔔 Aviso activado` : push.whyText(r), r.ok ? 3500 : 8000)); return true; },
-      followed: id => { if (!push?.supported || !push.auto) return; push.on(id).then(r => note(r.ok ? T`🔔 Aviso activado` : push.whyText(r), r.ok ? 3500 : 8000)); } },
-    // a quién se le preguntaría en «Mirar más allá»: su nombre, si lo eligió quien mira, y si ahora responde el respaldo
-    locked: () => kLock,
-    // la fee de «¿Y si sube la fee?» se señala en la leyenda, como la del asesor
-    onRate: r => { if (r !== advRate) { advRate = r; if (!pinned) legendMark(null); } },
-    server: () => (demo || kLock ? null : (s => ({ ...s, pub: s.pub || s.backup }))(srv())),      // pub: ¿se consulta un servidor público? (ahora o por respaldo)
-    onOpen: () => { if (guideOpen()) showGuide(false); report?.close(); },      // la guía y una tx nunca a la vez
-    onClose: () => { unpin(); scene.setHover(null); },      // al cerrar no queda nada seleccionado en el lienzo
-    keyboard: () => kbd,
-    onImage: () => openShot('tx'),
-    watch: { has: id => !!watch?.has(id), toggle: (id, info) => watch.toggle(id, info) },
-    learn: () => !!learn?.on,
-    // enlace para compartir: sin ?api= salvo que sea el servidor público; un nodo propio no se filtra
-    shareUrl: txid => viewUrl(txid),
-    usd: () => usd, proj: () => proj, tip: () => chain[0]?.height, viewing: () => viewing,
-    findBlock: hash => chain.find(b => b.id === hash),
-    showBlock: meta => { if (meta.id !== viewing?.id) showBlock(meta); },
-  });
-  // Vídeo local de la escena (video.js): solo si el navegador sabe grabar; con la pantalla bloqueada, no.
-  video = M.video.createVideo({ scene, box: $('rec'), locked: () => kLock, say: note, tell: t => { $('sr').textContent = t; }, rest: () => $('tools-btn').focus({ preventScroll: true }), info: () => ({ height: viewing?.height ?? chain[0]?.height ?? null, txs: mem?.count || scene.pool.size || 0, demo }) });
   // El aviso con la app cerrada (push.js): opcional; nada sale hasta que lo activas
   push = M.push.createPush({ store, demo, locked: lock0, onChange: () => { follow?.update(); avisos?.update(); tools?.refresh(); txv.onPush(); } });
   // «Tu actividad» (recap.js): lo que ya saben «Siguiendo» y «Direcciones», apuntado solo aquí (lb.log, fuera de la copia de seguridad); sin red
@@ -3126,7 +3519,7 @@ function setKiosk(on, lock = false) {
   if (lock && shot?.isOpen) return;
   const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
   if (!on) kAlias = false;
-  kiosk = on; kLock = lock; if (kLock) setPause(false); syncComets(); if (kLock) { video?.stop(); video?.discard(); }
+  kiosk = on; kLock = lock; if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
   B.classList.add('kswap');
@@ -3175,13 +3568,15 @@ document.addEventListener('keydown', ev => {
   if (cfg.open || shot?.isOpen) return;              // los diálogos gestionan sus teclas
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {   // paleta
     ev.preventDefault();
-    if (tools.isOpen) tools.close(); else whenUi(() => tools.open({ palette: true }));
+    if (tools.isOpen) tools.close(); else openMenu(true);
     return;
   }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.isContentEditable;
   if (ev.key === 'Escape') {
     if (txv.isOpen) { txv.close(); return; }
     if (report?.isOpen) { report.close(); return; }
+    if (compareA) { compareA = null; scene.labelsOn = null; scene.dirty = true; return; }
+    if (scene.expanded && !scene.zoom) { $('blk-expand').click(); return; }
     if (rp) { scene.stopReplay(); return; }
     const some = pinned || guideOpen() || typing || band || pickK || hlPool || tools.isOpen || scene.zoom;
     if (scene.zoom) scene.setZoom(null); if (pinned) unpin(); if (guideOpen()) showGuide(false); if (typing) ev.target.blur(); if (band) setBand(null); if (pickK) setPick(null); if (hlPool) setPool(null);
@@ -3245,7 +3640,7 @@ if (kLock) { /* pantalla bloqueada: no se abre nada, ni la tx de la URL */ } els
 bootUi();                                                // lo que guardaste lo necesita (sonido, avisos, direcciones, una tx seguida…): que llegue ya
 { // …y si no, con el primer gesto: quien toca algo va a querer el menú, una tx o el buscador
   const EVS = ['pointerdown', 'keydown'];
-  const warm = () => { if (kLock) return; for (const t of EVS) removeEventListener(t, warm, true); loadUi().catch(() => {}); };
+  const warm = () => { if (kLock || !navigator.onLine) return; for (const t of EVS) removeEventListener(t, warm, true); loadUi().catch(() => {}); };
   for (const t of EVS) addEventListener(t, warm, { capture: true, passive: true });
 }
 

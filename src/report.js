@@ -1,7 +1,8 @@
 // Informe del bloque que se mira: quién lo minó, cuánto se llevó, cómo de lleno va, la fee mediana
 // y sus tres transacciones más grandes. Todo sale de lo que la página ya tiene del bloque (sus
 // metadatos y su maqueta): no hace ninguna petición. Los textos del servidor entran por textContent.
-import { nf, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, subsidy } from './format.js';
+import { difference } from './inspection.js';
+import { nf, fmtHM, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, subsidy } from './format.js';
 import { feeCss } from './color.js';
 import { opReturnShare } from './flags.js';
 import { T, N, tr } from './i18n.js';
@@ -17,7 +18,7 @@ const short = id => id.slice(0, 6) + '…' + id.slice(-6);
 // verify(meta, onStep): pide el encabezado y los txids y devuelve las cuatro comprobaciones de
 // verify.js (o null si aquí no se puede: modo demo). Solo se llama al pulsar «Verificar este bloque».
 // replay(meta): arranca «Ver cómo se llenó» (la repetición del bloque en el cubo; la lleva main.js).
-export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos, verify, replay }) {
+export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos, verify, replay, source, sourceLabel, candidate, inQueue, highlight, follow }) {
   const body = el('div', 'rep-b'), title = el('h2', '', T`Informe`), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', T`Cerrar el informe`); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
@@ -58,6 +59,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
       say.className = 'vf-s' + (bad ? ' bad' : '');
       say.replaceChildren(el('b', '', bad ? T`Algo no cuadra con lo que da este servidor.` : part ? T`Lo que sale con ✓ lo has comprobado tú, no tu servidor.` : T`Lo has comprobado tú, no tu servidor.`),
         T` No valida las firmas ni los scripts: eso lo hace tu nodo.`);
+      say.prepend(el('strong','',T`${all.filter(Boolean).length} de 4 comprobaciones correctas`), el('br'));
       say.hidden = false;
       if (part && !bad) { go.disabled = false; go.textContent = T`Reintentar`; }
       else { const had = document.activeElement === go; go.hidden = true; if (had) { say.tabIndex = -1; say.focus({ preventScroll: true }); } }   // el foco no se pierde con el botón
@@ -65,6 +67,60 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     checks.set(meta.id, { node });
     if (checks.size > 6) checks.delete(checks.keys().next().value);
     return node;
+  }
+
+  let restoreForecast;
+  // El conjunto de la plantilla es independiente de la muestra visual y de su cobertura.
+  function comparison(meta, txs) {
+    const snap = meta.candidate;
+    restoreForecast = null;
+    const diff = snap && txs && difference(snap, txs.map(t => t.txid), source());
+    if (!diff) return el('p', 'vf-h', T`Sin plantilla previa para comparar.`);
+    const box = el('details', 'forecast'), tabs = el('div', 'forecast-tabs'), list = el('div', 'forecast-list');
+    const names = { matched: T`Coinciden`, waiting: T`Fuera`, extra: T`Adicionales` };
+    const captions = {
+      matched: T`Estaban en la plantilla y entraron en el bloque.`,
+      waiting: T`Estaban en la plantilla y quedaron fuera. La ausencia de datos no implica rechazo.`,
+      extra: T`Se minaron sin figurar en esa plantilla.`,
+    };
+    box.append(el('summary','',T`Candidato y bloque minado`),
+      el('p', 'vf-h', `${sourceLabel()} · ${fmtHM(new Date(snap.at), true)} · ${nf.format(snap.ids.size)} txs`),
+      tabs,list);
+    function select(k, offset = 0) {
+      const ids = diff[k], page = ids.slice(offset,offset + 5);
+      for (const b of tabs.children) b.setAttribute('aria-pressed',String(b.dataset.k === k));
+      list.replaceChildren(el('p','vf-h',captions[k]));
+      for (const id of page) {
+        const seen = candidate()?.has(id) || inQueue(id);
+        const text = k !== 'waiting' ? T`Localizar` : seen ? T`En cola` : T`Sin datos`;
+        const row = el('button','forecast-row',null,el('code','',short(id)),el('span','',text));
+        row.dataset.tx = id;
+        row.type = 'button'; row.disabled = k === 'waiting' && !seen && !follow;
+        row.onmouseenter = row.onfocus = () => highlight(id,'•');
+        row.onmouseleave = row.onblur = () => highlight(null);
+        // El toque de un botón en Safari no implica que reciba el foco.
+        const open = k === 'waiting' && !seen ? follow : onTx;
+        row.onclick = () => open?.(id, { k, offset });
+        list.append(row);
+      }
+      if (ids.length > 5) {
+        const bar = el('div','pages');
+        for (const step of [-5,5]) {
+          const b = el('button','',step < 0 ? T`Anterior` : T`Siguiente`);
+          b.type = 'button'; b.disabled = offset+step < 0 || offset+step >= ids.length;
+          b.onclick = () => { select(k,offset+step); list.querySelector('button:not(:disabled)')?.focus(); };
+          bar.append(b);
+        }
+        list.append(bar);
+      }
+    }
+    for (const [k,label] of Object.entries(names)) {
+      const b = el('button',k,null,el('b','num',nf.format(diff[k].length)),el('span','',label));
+      b.type = 'button'; b.dataset.k = k; b.onclick = () => select(k); tabs.append(b);
+    }
+    restoreForecast = ({k, offset}) => { box.open = true; select(k,offset); };
+    select('matched');
+    return box;
   }
 
   function render(meta, hl) {
@@ -107,6 +163,10 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
         const sq = el('i', 'sq'), b = el('button', '', null, sq, el('code', '', short(t.txid)), el('span', 'num', fmtSize(t.vsize)), el('span', 'num', `${fmtRate(t.rate)} sat/vB`));
         sq.style.setProperty('background', feeCss(t.rate));
         b.type = 'button'; b.title = T`Abrir la transacción`; b.onclick = () => onTx(t.txid);
+        const rank = String(list.children.length + 1);
+        b.dataset.tx = t.txid;
+        b.onmouseenter = b.onfocus = () => highlight(t.txid, rank);
+        b.onmouseleave = b.onblur = () => highlight(null);
         list.append(el('li', '', null, b));
       }
       if (!top.length) list.append(el('li', 'none', T`Este servidor no da el tamaño de las txs.`));
@@ -115,12 +175,13 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     if (vs) { vs.type = 'button'; vs.onclick = () => { compare.set(meta.height > 0 ? meta.height - 1 : 1); render(meta, hl); box.scrollTop = 0; body.querySelector('[data-k="p"]:not(:disabled),[data-k="b"]')?.focus({ preventScroll: true }); }; }
     const again = replay && txs?.length > 1 && el('button', 'vs-go', T`Ver cómo se llenó ▸`);
     if (again) { again.type = 'button'; again.title = T`Repite en el cubo la llegada de sus txs, unas 30 veces más deprisa`; again.onclick = () => replay(meta); }
-    body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', T`Las 3 más grandes`), list, again || '', verify ? verifyNode(meta) : '', vs || '');
+    body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', T`Las 3 más grandes`), list, again || '', comparison(meta, txs), verify ? verifyNode(meta) : '', vs || '');
   }
 
   const api = {
     get isOpen() { return !box.hidden; },
     render,
+    restore(state) { restoreForecast?.(state); },
     open(meta, hl) { box.hidden = false; render(meta, hl); },
     close() { if (box.hidden) return; const had = box.contains(document.activeElement); box.hidden = true; compare?.set(null); box.classList.remove('vs'); onClose?.(had); },
   };
