@@ -34,7 +34,7 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 await mkdir(OUT, { recursive: true });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 let bad = 0;
 for (const [width, height] of SIZES) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 500, isMobile: width < 500 });
