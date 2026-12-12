@@ -2251,6 +2251,8 @@ export default {
   "El porcentaje renovado mide el espacio de las piezas que entraron en el intervalo indicado y siguen en el candidato.": "A porcentagem renovada mede o espaço das peças que entraram no intervalo indicado e continuam no candidato.",
   "Minado · {} en común · +{} · −{}": "Minerado · {0} em comum · +{1} · −{2}",
   "{} añadidas y {} fuera del bloque respecto al último candidato observado.": "{0} adicionadas e {1} de fora do bloco em relação ao último candidato observado.",
+  "Pulsa Esc para salir de pantalla completa.": "Pressione Esc para sair da tela cheia.",
+  "El navegador sigue en pantalla completa. Pulsa F11 o usa su menú para salir.": "O navegador continua em tela cheia. Pressione F11 ou use o menu para sair.",
 };
 export const SAME = [
   "Candidato",

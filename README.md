@@ -182,7 +182,9 @@ bloque es imprevisible.
   último bloque se muestran la altura, quién lo minó y hace cuánto. Tras cuatro segundos sin actividad,
   se retiran los controles y la ficha al pasar el ratón. La cabecera muestra el caudal de entrada y
   la tarifa estimada para una hora. Si hay espacio, incluye el reloj y la tarifa para el próximo bloque.
-  Mueve el ratón o toca la pantalla para recuperar los controles. El atajo `F` alterna pantalla completa.
+  Mueve el ratón o toca la pantalla para recuperar los controles. El atajo `F` alterna la pantalla completa de la página.
+  «Salir» cierra tanto el modo inmersivo como la pantalla completa solicitada por la aplicación.
+  Si activaste la del navegador con `F11`, vuelve a pulsar esa tecla o usa el menú del navegador.
 - **Explorador** conserva la conexión al viajar a otra altura. En modo adaptativo, la escala de
   tarifas usa el bloque seleccionado durante la consulta histórica y la reconstrucción. El modo absoluto
   conserva sus límites fijos. Desde una barra de tarifas del informe, **Ver en el bloque** aplica su

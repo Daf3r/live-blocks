@@ -2471,6 +2471,8 @@ export default {
   "El porcentaje renovado mide el espacio de las piezas que entraron en el intervalo indicado y siguen en el candidato.": "Le pourcentage renouvelé mesure la place des pièces arrivées pendant la période indiquée et toujours dans le candidat.",
   "Minado · {} en común · +{} · −{}": "Miné · {0} en commun · +{1} · −{2}",
   "{} añadidas y {} fuera del bloque respecto al último candidato observado.": "{0} ajoutées et {1} hors du bloc par rapport au dernier candidat observé.",
+  "Pulsa Esc para salir de pantalla completa.": "Appuyez sur Échap pour quitter le plein écran.",
+  "El navegador sigue en pantalla completa. Pulsa F11 o usa su menú para salir.": "Le navigateur reste en plein écran. Appuyez sur F11 ou utilisez son menu pour en sortir.",
 };
 export const SAME = [
   "Ambient",

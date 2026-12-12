@@ -2462,6 +2462,8 @@ export default {
   "El porcentaje renovado mide el espacio de las piezas que entraron en el intervalo indicado y siguen en el candidato.": "The replaced share measures the space taken up by tiles that entered during the interval and remain in the candidate.",
   "Minado · {} en común · +{} · −{}": "Mined · {0} matched · +{1} · −{2}",
   "{} añadidas y {} fuera del bloque respecto al último candidato observado.": "{0} added and {1} left out compared with the last observed candidate.",
+  "Pulsa Esc para salir de pantalla completa.": "Press Esc to exit fullscreen.",
+  "El navegador sigue en pantalla completa. Pulsa F11 o usa su menú para salir.": "Your browser is still in fullscreen. Press F11 or use its menu to exit.",
 };
 export const SAME = [
   "Ambient",
