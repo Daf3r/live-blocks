@@ -6,6 +6,11 @@
 // SAME: lo que se escribe igual que en español (nombres propios, unidades, siglas y palabras idénticas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Recorrido de la transacción": "Parcours de la transaction",
+  "Cambió de posición en el mosaico": "Déplacée dans la mosaïque",
+  "Seguir con lupa": "Suivre à la loupe",
+  "Solo resaltar": "Surligner seulement",
+  "Últimos cambios que viste desde que empezaste a seguir la pieza. Se borran al dejar de seguirla.": "Derniers changements observés depuis le début du suivi. Ils sont effacés à la fin du suivi.",
   "Cristal estéreo. Las piezas grandes suenan más graves y cada una se oye donde encaja.": "Cristal en stéréo. Les grandes pièces sonnent plus grave et chaque note se place au point d’arrivée.",
   "Calidad gráfica": "Qualité graphique",
   "Económica": "Économique",

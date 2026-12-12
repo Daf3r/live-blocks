@@ -4,6 +4,11 @@
 // SAME: lo que se escribe igual en los dos idiomas (nombres propios, unidades, siglas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Recorrido de la transacción": "Transaction journey",
+  "Cambió de posición en el mosaico": "Moved in the mosaic",
+  "Seguir con lupa": "Follow with zoom",
+  "Solo resaltar": "Highlight only",
+  "Últimos cambios que viste desde que empezaste a seguir la pieza. Se borran al dejar de seguirla.": "Recent changes observed since you started following this tile. They clear when you stop following it.",
   "Cristal estéreo. Las piezas grandes suenan más graves y cada una se oye donde encaja.": "Stereo glass tones. Larger tiles sound lower and each plays where it lands.",
   "Calidad gráfica": "Graphics quality",
   "Económica": "Eco",

@@ -2963,6 +2963,8 @@ function openNotice(data) {
     backList = backReport = null;
     const q = new URLSearchParams(location.search);
     if (q.has('tx')) { q.delete('tx'); history.replaceState(null,'',pageUrl(q)); }
+    // Asociar la notificación con la pieza solo si está en la muestra local.
+    if (live && !paused && !scene.replay && !privateScreen()) assembly.follow(tx);
     txv.open(tx, { push: false, full: true });
   } else if (['alerts','fee','addresses'].includes(section)) whenUi(() => {
     if (kLock) return;
@@ -3384,7 +3386,7 @@ addEventListener('keydown', ev => {
 if (kiosk) applyKiosk();
 
 document.addEventListener('keydown', ev => {
-  if (cfg.open || shot?.isOpen) return;              // los diálogos gestionan sus teclas
+  if (cfg.open || shot?.isOpen || $('a-journey')?.open) return;  // los diálogos gestionan sus teclas
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {   // paleta
     ev.preventDefault();
     if (tools.isOpen) tools.close(); else openMenu(true);
@@ -3457,7 +3459,7 @@ function landed(e,position,count) {
   if (sound?.landings && !paused && !offAt && connState !== 'error' && !privateScreen() && !scene.eco && !reduce.matches) sound.play('landing',{tile:{vsize:e?.vsize,position,count}});
 }
 const assembly = createAssembly(scene, {
-  landed, milestone: m => hitosOf(m).length > 0,
+  el, loadFail, landed, milestone: m => hitosOf(m).length > 0,
   state: () => ({ kiosk, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
     offline:!!offAt || connState === 'error', replaySecs:rp?.plan.secs || 0 }),
   reduce, box:cssBox, open:id => { if (!kLock) txv.open(id); },

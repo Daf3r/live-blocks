@@ -94,7 +94,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     $('txv-locate').hidden = !scene.blockIds.has(txid) || (!scene.discrete && watch?.has(txid));
     setPreview(!full && !privacy && !!scene.find(txid,false) && (sheet.matches || shortScreen.matches));
     cur.from = mark(true);                          // su cuadrado en la escena, si está a la vista
-    $('txv-lens').hidden = !scene.assembly || !cur.from;
+    $('txv-lens').hidden = !scene.assembly?.canFollow(txid);
     side(true);
     head();
     render();
@@ -1064,6 +1064,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     tick() {
       if (!cur) return;
       if (!scene.mark || !scene.isLive(scene.mark.e)) mark();
+      $('txv-lens').hidden = !scene.assembly?.canFollow(cur.txid);
       side();
       if (demo && cur.phase === 'ok') { const e = scene.find(cur.txid, false)?.e; if (!e || scene.where(e) !== cur.where) { const v = demoTx(cur); if (v) { head(v); life(cur, v, false); } else render(false); } }
     },

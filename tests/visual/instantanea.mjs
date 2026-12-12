@@ -55,6 +55,15 @@ try {
     return lens.width>0 && lens.right<=label.x+1;
   }),'la lupa no tapa la altura ni el minero');
   await shot('confirmada');
+  await page.tap('#a-steps');
+  await page.waitForSelector('#a-journey li');
+  const observed = await page.innerText('#a-journey ol');
+  assert.match(observed,/Confirmada en #900.001[\s\S]*En el candidato[\s\S]*En el mempool/);
+  assert.ok(!observed.includes(id),'el recorrido no imprime el identificador');
+  await page.waitForTimeout(280);
+  await shot('recorrido');
+  await page.tap('#a-journey .primary');
+  await page.waitForSelector('#a-journey',{state:'detached'});
   await page.tap('#a-replay');
   await page.waitForSelector('#rp.instant');
   await page.getByRole('button',{name:'Minado',exact:true}).tap();

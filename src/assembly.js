@@ -165,7 +165,7 @@ export function flightDuration(cells,arrivals,seed) {
   return 790+Math.min(260,cells*22)+130*seed-175*clamp(arrivals/80);
 }
 
-export function createAssembly(scene, { state, box, reduce, open, tip, hide, landed, milestone }) {
+export function createAssembly(scene, { state, box, reduce, open, tip, hide, landed, milestone, el, loadFail }) {
   const $ = id => document.getElementById('a-' + id);
   const stage = document.getElementById('assembly');
   const cv = document.getElementById('assembly-canvas'), c = cv.getContext('2d');
@@ -223,22 +223,53 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     rebuild.title = title; rebuild.setAttribute('aria-label',title);
   }
   const tracker = $('tracking'), lens = $('lens'), glass = lens.querySelector('canvas');
-  let confirmed;
+  const steps = $('steps');
+  let confirmed, diary, camera = true, entries = [], previous;
+  steps.onclick = async () => {
+    const run = entries;
+    const view = await import('./journey.js').catch(loadFail);
+    if (!view || !tracking || run !== entries || diary) return;
+    diary = view.journey(el,run,camera,on => {
+      camera = on; lensPos = null; moved = true;
+    },() => { if (run === entries) diary = null; });
+  };
   function release() {
     const was = !!tracking;
     lensPos = tracking = confirmed = null;
-    tracker.hidden = lens.hidden = true;
+    tracker.hidden = lens.hidden = steps.hidden = true;
+    diary?.close();
+    diary = previous = null; entries = [];
+    if (was) moved = true;
     return was;
   }
+  // Una pieza en tránsito puede carecer de coordenadas durante varios fotogramas.
+  function canFollow(id) {
+    if (board?.tiles.has(id) || block?.tiles.has(id) || queue.has(id)) return true;
+    const e = scene.pool.get(id);
+    return !!e && !e.dead && !e.gone && !e.ghost && e.where === 'pool';
+  }
   function follow(id) {
-    if (!board?.tiles.has(id) && !block?.tiles.has(id) && !queue.has(id) && !scene.pool.has(id)) return false;
-    clear(); lensPos = confirmed = null; tracking = id; moved = true;
+    if (!canFollow(id)) return false;
+    if (tracking !== id) release();
+    clear(); camera = true; tracking = id; moved = true;
     return true;
   }
   // La lupa recorta el mismo fotograma, incluso durante el viaje al bloque minado.
   function magnify(motion) {
-    if (block.tiles.has(tracking)) confirmed = last.meta.height;
-    else if (confirmed && (confirmed >= last.meta.height || last.meta.reorg)) confirmed = null;
+    const meta = last.meta, t = board.tiles.get(tracking);
+    if (block.tiles.has(tracking)) confirmed = meta.height;
+    else if (confirmed && (confirmed >= meta.height || meta.reorg)) confirmed = null;
+    const conf = confirmed ? meta.height-confirmed+1 : 0;
+    const phase = conf ? 'mined' : t ? 'candidate' : queue.has(tracking) ? 'pool' : 'absent';
+    if (phase !== previous?.phase || previous.conf !== conf || previous.height !== confirmed ||
+        t && (previous.x !== t.x || previous.y !== t.y)) {
+      const move = phase === 'candidate' && phase === previous?.phase;
+      const change = {phase,move,x:t?.x,y:t?.y,conf,height:confirmed,time:Date.now()};
+      entries.unshift(change);
+      if (entries.length > 12) entries.pop();
+      previous = change;
+      diary?.update();
+    }
     const state = confirmed ? T`Confirmada en #${nf.format(confirmed)}`
       : board.tiles.has(tracking) ? T`En el candidato` : queue.has(tracking) ? T`En espera` : T`Fuera de la muestra`;
     const label = (scene.discrete ? '' : tracking.slice(0,6)+' · ')+state;
@@ -246,9 +277,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       tracker.firstChild.textContent = label;
       tracker.setAttribute('aria-label',label+' · '+T`Cerrar la lupa`);
     }
-    tracker.hidden = false;
+    steps.hidden = tracker.hidden = false;
     const p = hits.find(h => h.e.id === tracking);
-    if (!p) { lens.hidden = true; lensPos = null; return; }
+    if (!p || !camera) { lens.hidden = true; lensPos = null; return; }
     const inside = p.x >= target.x-1 && p.x <= target.x+target.w && p.y >= target.y-1 && p.y <= target.y+target.w;
     const landing = confirmed ? sealed ? ease((clock-sealed-1500)/820) : 1 : 0;
     const full = Math.min(138, .32*cv.clientWidth, .38*cv.clientHeight, target.w*.56);
@@ -518,7 +549,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     c.globalAlpha = muted ? .16*alpha : alpha;
     const detail = !muted && !e.unknown && !scene.outline && !!scene.quality;
     body(x,y,w,h,e.unknown ? '#737684' : e.col,detail && alpha === 1,!gap);
-    const outline = mark || e === hovered || e === scene.mark?.e || e === scene.ring?.e || key === e.id || scene.outline && !muted && Math.min(w,h) >= 7*dpi;
+    const outline = mark || e.id === tracking || e === hovered || e === scene.mark?.e || e === scene.ring?.e || key === e.id || scene.outline && !muted && Math.min(w,h) >= 7*dpi;
     if (detail && lighting && !outline && alpha === 1) {
       const gloss = p.s >= (scene.quality > 1 ? 15 : 32);
       const born = !observing && recent.size ? recent.get(e.id) : null;
@@ -735,7 +766,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
 
   function mined(r,lift,seal,elapsed,settle,{block,before}) {
     const clean = !scene.band && !scene.pick && !scene.outline &&
-      ![hovered?.id,key,scene.mark?.e?.id,scene.ring?.e?.id].some(id => id && block.tiles.has(id));
+      ![tracking,hovered?.id,key,scene.mark?.e?.id,scene.ring?.e?.id].some(id => id && block.tiles.has(id));
     const saved = clean && cached?.block === block && cached.quality === scene.quality;
     if (saved && !seal && !cached.moving) {
       c.globalAlpha = 1;
@@ -1033,7 +1064,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const p = hits.find(h => h.e === e);
     return p && { x:p.x+p.s/2 + cv.parentNode.offsetLeft, y:p.y+p.s/2, s:p.s };
   }
-  return { frame, pause, position, follow, release,
+  return { frame, pause, position, canFollow, follow, release,
     idle() { if (hovered && !key) clear(); },
     pan(e) {
       const t = block?.tiles.get(e?.id);
