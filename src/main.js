@@ -483,13 +483,18 @@ function setPal(name) {
   if (!same) { paintLegend(); scene.recolor(); applyColors(); }
 }
 
-// Tema: oscuro (por defecto) o claro. La clase la pone src/theme.js antes de pintar; aquí se cambia
-// y se recuerda. La escena y la imagen para compartir no cambian: siguen oscuras.
-let theme = document.documentElement.classList.contains('light') ? 'light' : 'dark';
-const themeMeta = () => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f3f0e9' : '#050505'); document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme); };
+// El ambiente nocturno prevalece sobre el tema mientras esté activo (primer pintado en theme.js).
+const root = document.documentElement;
+scene.ambient = root.classList.contains('ambient');
+let theme = store.get('lb.theme') === 'light' ? 'light' : 'dark';
+function themeMeta() {
+  const light = theme === 'light' && !scene.ambient;
+  root.classList.toggle('light', light);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#f3f0e9' : '#050505');
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', light ? 'light' : 'dark');
+}
 function setTheme(name) {
   theme = name === 'light' ? 'light' : 'dark';
-  document.documentElement.classList.toggle('light', theme === 'light');
   if (theme === 'light') store.set('lb.theme', 'light'); else store.del('lb.theme');
   themeMeta();
 }
@@ -949,7 +954,7 @@ let textSize = [125,150,200].includes(+store.get('lb.text')) ? +store.get('lb.te
 function reading() {
   document.body.classList.toggle('comfy',comfy);
   document.body.classList.toggle('large-type',textSize >= 150);
-  document.documentElement.style.setProperty('--reading',String(textSize/100));
+  root.style.setProperty('--reading',String(textSize/100));
   // En TV la escena adapta el detalle al rendimiento y conserva el ahorro de energía.
   scene.detail = !tv && maxDetail;
   scene.balanced = !tv && balanced;
@@ -985,7 +990,7 @@ function shield(on) {
 reading();
 let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') === '1', cine = store.get('lb.cine') === '1';
 setUtc(store.get('lb.utc') === '1');
-const applyPrefs = () => { if (eco && scene.replay?.moment) scene.stopReplay(); scene.eco = eco; scene.setOutline(hc); document.documentElement.classList.toggle('hc', hc); };
+const applyPrefs = () => { if (eco && scene.replay?.moment) scene.stopReplay(); scene.eco = eco; scene.setOutline(hc); root.classList.toggle('hc', hc); };
 function quality(mode) {
   if (ecoAuto) { if (mode !== 'eco') note(T`Tu navegador pide ahorrar datos: se queda encendido.`); return; }
   balanced = mode === 'balanced';
@@ -1002,7 +1007,7 @@ function setCine(on) { scene.cinema = cine = !!on; if (cine) store.set('lb.cine'
 let cineRun = null;
 function cineStop() { if (!cineRun) return; cineRun = null; if (scene.zoom?.quiet) scene.setZoom(null); }
 function cineShot() {
-  if (live || !cine || eco || cineRun || reduce.matches || kLock || kiosk || paused || document.hidden || scene.zoom || rp || txv.isOpen || report?.isOpen || tools.isOpen || pinned) return;
+  if (live || !cine || eco || scene.ambient || cineRun || reduce.matches || kLock || kiosk || paused || document.hidden || scene.zoom || rp || txv.isOpen || report?.isOpen || tools.isOpen || pinned) return;
   const run = cineRun = { t0: performance.now() }, IN = 1100, HOLD = 1500, OUT = 1000, Z = 0.6;
   const ease = k => k * k * (3 - 2 * k);
   const tick = now => {
@@ -1067,9 +1072,19 @@ function setHaptic(on) {
   haptic = on;
   if (on) store.set('lb.haptic','1'); else store.del('lb.haptic');
 }
-const sceneItems = () => M.settings.effects({ haptic, setHaptic, hitos, setHitos, demo, comets, setComets });
+function setAmbient(on) {
+  if (on) store.set('lb.ambient','1'); else store.del('lb.ambient');
+  const q = new URLSearchParams(location.search);
+  if (q.has('ambient')) { q.delete('ambient'); history.replaceState(history.state, '', pageUrl(q)); }
+  scene.ambient = on;
+  root.classList.toggle('ambient',on);
+  themeMeta(); syncComets(); sound?.setAmbient(on);
+  if (on) cineStop();
+  scene.dirty = true;
+}
+const sceneItems = () => M.settings.effects({ ambient:scene.ambient, setAmbient, haptic, setHaptic, hitos, setHitos, demo, comets, setComets });
 let comets = store.get('lb.comets') !== '0';
-const syncComets = () => { scene.comets = comets && !demo && !kLock && !eco; };
+const syncComets = () => { scene.comets = comets && !demo && !kLock && !eco && !scene.ambient; };
 function setComets(on) { comets = !!on; if (comets) store.del('lb.comets'); else store.set('lb.comets', '0'); syncComets(); }
 scene.cinema = cine; syncComets(); applyPrefs();
 scene.onComet = (e, why, med) => {
@@ -1307,7 +1322,7 @@ src.on('block', b => {
     return;
   }
   if (b.reorg) for (let i = chain.length - 1; i >= 0; i--) if (chain[i].height >= b.height) chain.splice(i, 1);
-  if (haptic && !M?.notices.isQuiet('network') && !b.reorg && previous?.height + 1 === b.height && !history && !rp &&
+  if (haptic && !scene.ambient && !M?.notices.isQuiet('network') && !b.reorg && previous?.height + 1 === b.height && !history && !rp &&
       !kiosk && !discrete && !paused && !document.hidden && !reduce.matches && navigator.userActivation?.hasBeenActive) {
     try { navigator.vibrate?.(35); } catch { /* sin vibración */ }
   }
@@ -1731,13 +1746,13 @@ function celebrate(b) {
   if (!scene.vertical && !live) kFoot(9000);                 // en vertical el pie taparía el cubo justo cuando llega el bloque
   t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
-  if (!live) scene.boom();
+  if (!live && !scene.ambient && !eco) scene.boom();
   clearTimeout(blockChime);
   // Si hay pagos pendientes, deja que la ronda de estado (a los 2,5 s) dé prioridad a su aviso.
   blockChime = setTimeout(() => {
     if (Date.now() >= personalUntil && sound?.allows('block') && firstChime(b.height)) sound.play('block', { id: b.reorg ? null : b.id, demo });
   }, watch?.pending ? 4500 : 650);
-  if (!live && !reduce.matches) {
+  if (!live && !scene.ambient && !eco && !reduce.matches) {
     const lg = document.querySelector('.logo'); lg.classList.remove('tick'); void lg.offsetWidth; lg.classList.add('tick');
     const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
     const m = document.querySelector('main'); m.classList.remove('shake'); void m.offsetWidth; m.classList.add('shake');
@@ -1767,7 +1782,7 @@ function updateHeight(fx) {
   $('halv-ring').style.setProperty('--p', ((1 - left / HALVING) * 100).toFixed(1));
   $('st-halving').title = T`Halving en el bloque ${nf.format(next)} (≈ ${nf.format(Math.round(left / 144))} días; llevamos el ${nf.format(Math.round((1 - left / HALVING) * 100))} % de la época): el subsidio pasa de ${btc(subsidy(h))} a ${btc(subsidy(next))} ₿`;
   updateTitle(); pulse?.update();
-  if (fx && !reduce.matches) {
+  if (fx && !scene.ambient && !reduce.matches) {
     n.classList.remove('roll'); void n.offsetWidth; n.classList.add('roll');
     n.onanimationend = () => n.classList.remove('roll');
   }
@@ -3037,7 +3052,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.notices','lb.haptic','lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.landings', 'lb.signature', 'lb.ambience', 'lb.movements', 'lb.night', 'lb.paymentsOnly', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.notices','lb.ambient','lb.haptic','lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.landings', 'lb.signature', 'lb.ambience', 'lb.movements', 'lb.night', 'lb.paymentsOnly', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) {
@@ -3247,7 +3262,7 @@ function buildUi(mods) {
   mountTools(); mountWatch();
   ({ parseAddress, keyKind, secretIn } = M.addr); addrWhy = M.addrwatch.whyText;
   // Sonido (sound.js): apagado por defecto
-  sound = M.sound.createSound({ store, locked: () => kLock, isQuiet: M.notices.isQuiet });   // apagado por defecto (sound.js)
+  sound = M.sound.createSound({ store, ambient:scene.ambient, locked: () => kLock, isQuiet: M.notices.isQuiet });   // apagado por defecto (sound.js)
   // Encendido pero el navegador aún no deja sonar (hace falta un toque): se dice, y tocar aquí lo arranca y lo prueba.
   // (se va medio segundo después: en el móvil el toque la arranca antes del clic, y el clic tiene que llegarle)
   let sndT = 0;

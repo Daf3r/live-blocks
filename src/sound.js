@@ -498,14 +498,16 @@ const detail = kind => kind === 'flow' || kind === 'landing' || kind === 'comet'
 
 // store: { get, set, del } sobre localStorage. locked(): pantalla bloqueada (no suena).
 // isQuiet(grupo, instante) solo filtra sonidos automáticos, nunca una prueba explícita.
-export function createSound({ store, locked, isQuiet = () => false }) {
+export function createSound({ store, locked, ambient = false, isQuiet = () => false }) {
   const AC = window.AudioContext || window.webkitAudioContext;
   const session = navigator.audioSession && 'type' in navigator.audioSession ? navigator.audioSession : null;
   let on = !!AC && store.get('lb.sound') === '1', ring = !!session && store.get('lb.ring') === '1', vol = readVol(store.get('lb.vol')), style = readStyle(store.get('lb.snd'));
   let ctx = null, bus = null, an = null, plugged = false, idleT = 0, stale = false, err = '', missed = 0, prev = '', comets = 0, closeT = 0;
   const mixer = createMixer();
   const opts = Object.fromEntries(Object.entries(OPTIONS).map(([k, key]) => [k, store.get(key) === '1']));
-  const muted = (kind, at = Date.now()) => (opts.paymentsOnly && kind !== 'conf') || (opts.night && detail(kind))
+  // El modo ambiental de pantalla usa la misma atenuación sin duplicarla ni escribir lb.night.
+  const night = () => ambient || opts.night;
+  const muted = (kind, at = Date.now()) => (opts.paymentsOnly && kind !== 'conf') || (night() && detail(kind))
     || isQuiet(kind === 'conf' ? 'personal' : 'network', at);
   function hush(match) {
     for (const v of [...mixer.live]) if (match(v.kind)) {
@@ -538,7 +540,7 @@ export function createSound({ store, locked, isQuiet = () => false }) {
   function build() {
     try { ctx = new AC({ latencyHint: 'interactive' }); } catch { try { ctx = new AC(); } catch (e) { fail('AudioContext', e); ctx = null; return false; } }
     plugged = false;
-    try { bus = createBus(ctx); bus.setVol(vol, true, opts.night); } catch (e) { fail('bus', e); bus = null; }
+    try { bus = createBus(ctx); bus.setVol(vol, true, night()); } catch (e) { fail('bus', e); bus = null; }
     try { an = ctx.createAnalyser(); an.fftSize = 2048; } catch { an = null; }   // para «Probar»: ¿llega señal a la salida?
     ctx.onstatechange = emit;                                       // también 'interrupted' (iOS)
     mixer.clear();                                                  // el reloj del contexto nuevo empieza en 0
@@ -606,7 +608,7 @@ export function createSound({ store, locked, isQuiet = () => false }) {
     for (const v of plan.duck) v.h?.duck(plan.at, PRIO[v.kind] < 0 ? .1 : kind === 'conf' ? .2 : .35);
     plug(true);
     const variant = kind === 'comet' ? comets++ : kind === 'landing' ? beat++ : 0;
-    const gain = plan.gain * (!bus && opts.night ? dbGain(-12) : 1);
+    const gain = plan.gain * (!bus && night() ? dbGain(-12) : 1);
     const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant, gain, style, tile, music });
     if (h) mixer.add(forced ? 'preview' : kind, plan.at, plan.at + h.dur, h);
     unplugLater();
@@ -635,19 +637,24 @@ export function createSound({ store, locked, isQuiet = () => false }) {
       while (measured && performance.now() - t0 < Math.min(900, h.dur * 1000 + 150)) { await sleep(25); a.getFloatTimeDomainData(buf); for (const v of buf) if (Math.abs(v) > peak) peak = Math.abs(v); }
       try { out.disconnect(a); } catch { /* ya suelto */ }
     }
-    const silent = measured && peak <= .003 * (opts.night ? dbGain(-12) : 1);
+    const silent = measured && peak <= .003 * (night() ? dbGain(-12) : 1);
     return { ok: !silent, why: silent ? 'silent' : '', peak, db: peak > 0 ? Math.round(20 * Math.log10(peak)) : null, state, ring, session: session?.type ?? null };
   }
 
   return {
     supported: !!AC,
     get on() { return on; },
+    setAmbient(value) {
+      ambient = !!value;
+      bus?.setVol(vol, false, night());
+      if (ambient) hush(detail);
+    },
     option(name) { return opts[name] === true; },
     setOption(name, value) {
       if (!Object.hasOwn(OPTIONS, name)) return;
       opts[name] = !!value;
       if (opts[name]) store.set(OPTIONS[name], '1'); else store.del(OPTIONS[name]);
-      if (name === 'night') bus?.setVol(vol, false, opts.night);
+      if (name === 'night') bus?.setVol(vol, false, night());
       if (name === 'paymentsOnly' && value) hush(k => k !== 'conf');
       if (name === 'night' && value) hush(detail);
       if ((name === 'movements' || name === 'ambience') && !value) hush(k => k === 'flow');
@@ -669,7 +676,7 @@ export function createSound({ store, locked, isQuiet = () => false }) {
     },
     // Volumen: 'low' | 'normal' | 'high' (lb.vol, solo si no es 'normal'); vale para todos los avisos
     get vol() { return vol; },
-    setVol(v) { vol = readVol(v); if (vol === 'normal') store.del('lb.vol'); else store.set('lb.vol', vol); bus?.setVol(vol, false, opts.night); },
+    setVol(v) { vol = readVol(v); if (vol === 'normal') store.del('lb.vol'); else store.set('lb.vol', vol); bus?.setVol(vol, false, night()); },
     // Estilo: uno de STYLES (lb.snd, solo si no es el de siempre); vale para todos los avisos desde el siguiente
     get style() { return style; },
     setStyle(v) { style = readStyle(v); if (style === DEF_STYLE) store.del('lb.snd'); else store.set('lb.snd', style); },

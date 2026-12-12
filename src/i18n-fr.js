@@ -149,6 +149,8 @@ export default {
   "En el candidato": "Dans le candidat",
   "En espera": "En attente",
   "Fuera de la muestra": "Hors échantillon",
+  "Modo ambiental nocturno": "Affichage nocturne",
+  "Oscurece la pantalla, suaviza el movimiento y baja el sonido si está activo. Al salir, recuperas tu tema y volumen.": "Assombrit l’écran, adoucit les mouvements et baisse le son s’il est activé. Votre thème et le volume reviennent à la désactivation.",
   "Vibrar al minar": "Vibrer au minage",
   "entró": "entrée",
   "salió": "sortie",

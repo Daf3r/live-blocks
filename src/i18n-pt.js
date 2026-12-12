@@ -144,6 +144,8 @@ export default {
   "En el candidato": "No candidato",
   "En espera": "Na fila",
   "Fuera de la muestra": "Fora da amostra",
+  "Modo ambiental nocturno": "Modo ambiente noturno",
+  "Oscurece la pantalla, suaviza el movimiento y baja el sonido si está activo. Al salir, recuperas tu tema y volumen.": "Escurece a tela, suaviza os movimentos e reduz o som se estiver ligado. Ao sair, você recupera o tema e o volume.",
   "Vibrar al minar": "Vibrar ao minerar",
   "entró": "entrou",
   "salió": "saiu",

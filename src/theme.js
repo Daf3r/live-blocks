@@ -2,7 +2,11 @@
 // con el otro. Script clásico y síncrono a propósito (los módulos llegan después del primer
 // pintado). No toca la red. El selector vive en Herramientas (main.js).
 (function () {
-  try { if (localStorage.getItem('lb.theme') === 'light') document.documentElement.classList.add('light'); } catch (e) { /* sin almacenamiento: tema por defecto */ }
+  var ambient = new URLSearchParams(location.search).get('ambient');
+  try {
+    if (ambient === '1' || (ambient !== '0' && localStorage.getItem('lb.ambient') === '1')) document.documentElement.classList.add('ambient');
+    else if (localStorage.getItem('lb.theme') === 'light') document.documentElement.classList.add('light');
+  } catch (e) { /* sin almacenamiento: tema por defecto */ }
 })();
 // Idioma: fuera del español, el diccionario (src/i18n-xx.js, de esta misma página) se pide ya, a la par
 // que el resto. Sin esta pista i18n.js lo pide cuando ya ha llegado todo lo demás, y la página espera

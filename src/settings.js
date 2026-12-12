@@ -48,9 +48,9 @@ export function cfgView(context) {
       seg.append(b); });
     row.append(el('span', 'tl-l', it.label), seg);
     if (it.hint) {
-      row.classList.add('quality');
+      if (it.options.length > 2) row.classList.add('quality');
       const hint = el('small', 'pf-n', it.hint);
-      hint.id = 'quality-help';
+      hint.id = 'cfg-help-' + tag + n;
       row.setAttribute('aria-describedby',hint.id);
       row.append(hint);
     }
@@ -154,7 +154,10 @@ export const appearance = ({ discrete, shield, comfy, setComfy, textSize, setTex
     { label: T`Normal`, on: pal === 'std', run: () => setPal('std'), title: T`Índigo → magenta → naranja → amarillo` },
     { label: T`Daltonismo`, on: pal === 'cb', run: () => setPal('cb'), title: T`Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde` }] },
 ];
-export const effects = ({ haptic, setHaptic, hitos, setHitos, demo, comets, setComets }) => [
+export const effects = ({ ambient, setAmbient, haptic, setHaptic, hitos, setHitos, demo, comets, setComets }) => [
+  { label:T`Modo ambiental nocturno`,
+    hint:T`Oscurece la pantalla, suaviza el movimiento y baja el sonido si está activo. Al salir, recuperas tu tema y volumen.`,
+    options:[false,true].map(on => ({ label:on ? T`Sí` : T`No`, on:ambient === on, run:() => setAmbient(on) })) },
   typeof navigator.vibrate === 'function' && { label:T`Vibrar al minar`,
     options:[false,true].map(on=>({ label:on ? T`Sí` : T`No`, on:haptic === on, run:()=>setHaptic(on) })) },
   { label: T`Hitos`, options: [

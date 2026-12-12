@@ -1714,7 +1714,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
 #tools :is(.quality,.av-sty) .sgc button:nth-child(odd) {border-left:none}
 #tools :is(.quality,.av-sty) .sgc button:nth-child(n+3) {border-top:1px solid var(--line2)}
 #tools .av-sty .sgc button:last-child {grid-column:1/-1}
-#tools .quality .pf-n {white-space:normal;max-width:none;flex:1 0 100%;line-height:1.45;text-align:left}
+#tools .cf-s .tl-seg .pf-n {white-space:normal;max-width:none;flex:1 0 100%;line-height:1.45;text-align:left}
 .tl-seg.av-sty{flex-wrap:wrap}.tl-seg.av-sty .tl-l{flex:1 0 auto}.tl-seg.av-sty .sgc{margin-left:auto;max-width:100%}
 @media (max-width:360px){
   .tl-seg.av-sty .sgc button{padding-left:8px;padding-right:8px}
@@ -3766,6 +3766,23 @@ html.light .pressure-show{color:white}
 body.live main:has(#rp:not([hidden])) #assembly :is(#a-activity,#a-color,.a-metrics small){display:none}
 body.live main:has(#rp:not([hidden])) #assembly .a-changes strong{display:none}
 body.live main:has(#rp:not([hidden])) #a-flow{grid-row:2/4}
+
+/* Modo ambiental nocturno. La luz baja solo en la escena. El foco, los
+   controles, los avisos y la deriva lenta de TV siguen disponibles. */
+html.ambient,html.ambient body.live{
+  --bg:#040407;--bg2:#09090e;--panel:#121319;--panel2:#1c1e26;--glow:none
+}
+@media (prefers-contrast:no-preference) and (forced-colors:none) {
+  html.ambient:not(.hc),html.ambient:not(.hc) body.live{
+    --fg:#c6bab1;--dim:#aba29d;--mute:#96939b;--or:#d99155;--or2:#e8ad7a;--or3:#eac49b
+  }
+  html.ambient:not(.hc) :is(#scene,#assembly-canvas,.a-wipe,.blk canvas,.brand .logo):not(:focus-visible){opacity:.72}
+  html.ambient:not(.hc) :is(#off,#watch,#note,#banner,#snd){--fg:#f7f5ef;color:var(--fg)}
+}
+html.ambient :is(.dot,.flow i,.press i,.feed li,.feed li b,.fdot,.seal,.tagline,#toast,#toast .m,#note,#a-pressure .pressure-meter i){animation:none!important}
+html.ambient #toast{box-shadow:0 8px 28px #000a}
+html.ambient #toast .m{filter:none;background:none;color:var(--or2)}
+html.ambient #a-fill::-webkit-progress-value{transition:none}
 
 @media (orientation:landscape) and (max-height:520px) and (max-width:1000px){
   body:not(.kiosk){--lp-rw:clamp(200px,25vw,232px);--lp-r:env(safe-area-inset-right,0px);--lp-l:env(safe-area-inset-left,0px);--lp-b:env(safe-area-inset-bottom,0px);

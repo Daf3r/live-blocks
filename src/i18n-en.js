@@ -147,6 +147,8 @@ export default {
   "En el candidato": "In candidate",
   "En espera": "Waiting",
   "Fuera de la muestra": "Outside sample",
+  "Modo ambiental nocturno": "Night display",
+  "Oscurece la pantalla, suaviza el movimiento y baja el sonido si está activo. Al salir, recuperas tu tema y volumen.": "Dims the screen, softens motion and lowers sound if enabled. Restores your theme and volume when you turn it off.",
   "Vibrar al minar": "Vibrate when mined",
   "entró": "in",
   "salió": "out",

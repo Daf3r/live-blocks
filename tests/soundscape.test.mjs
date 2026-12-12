@@ -247,3 +247,34 @@ test('ni el bloqueo ni el silencio son fallos. También se revisa la hora previs
   assert.equal(sound.info().missed,0);
   await sound.set(false);
 });
+
+test('la pantalla ambiental atenúa una sola vez, conserva los pagos y no modifica el modo noche', async () => {
+  const o = setup({'lb.ambience':'1','lb.landings':'1'}, {ambient:true});
+  const {sound,saved} = o;
+  assert.equal(sound.on,false);
+  assert.equal(o.ctx,undefined);
+  assert.equal(sound.option('night'),false);
+  const ctx = await o.enable();
+  const trim = ctx.made.find(n => n.outs.includes(ctx.made.find(v => v.curve)));
+  const quiet = trim.gain.value;
+  for (const kind of ['flow','landing','comet']) assert.equal(sound.allows(kind),false);
+  for (const kind of ['conf','block','hito']) assert.equal(sound.allows(kind),true);
+  assert.ok(sound.play('conf'));
+  sound.setOption('night',true);
+  sound.setAmbient(false);
+  assert.equal(trim.gain.ev.at(-1)[1],quiet);
+  assert.equal(saved['lb.night'],'1');
+  sound.setAmbient(true);
+  sound.setOption('night',false);
+  assert.equal(trim.gain.ev.at(-1)[1],quiet);
+  assert.equal(saved['lb.night'],undefined);
+  sound.setAmbient(false);
+  assert.ok(Math.abs(quiet / trim.gain.ev.at(-1)[1] - 10**(-12/20)) < 1e-8);
+  assert.ok(sound.allows('flow'));
+  assert.equal(saved['lb.ambience'],'1');
+  ctx.currentTime = 25;
+  assert.ok(sound.play('flow',flow));
+  sound.setAmbient(true);
+  assert.equal(sound.info().live,0);
+  await sound.set(false);
+});
