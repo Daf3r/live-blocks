@@ -14,10 +14,58 @@ const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag);
 const even = v => Math.max(2, Math.round(v / 2) * 2);
 const utc = d => `${d.getUTCDate()} ${tr(MONTHS[d.getUTCMonth()])} ${d.getUTCFullYear()} · ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
 
-// El formato que este navegador sabe grabar ([tipo MIME, extensión]) o null: sin él no hay botón.
+// El formato que este navegador sabe grabar ([tipo MIME, extensión]) o null para ofrecer la tarjeta PNG.
 export function videoType() {
-  if (typeof MediaRecorder !== 'function' || typeof HTMLCanvasElement.prototype.captureStream !== 'function') return null;
+  if (typeof MediaRecorder !== 'function' || typeof HTMLCanvasElement === 'undefined' || typeof HTMLCanvasElement.prototype.captureStream !== 'function') return null;
   return TYPES.find(([t]) => { try { return MediaRecorder.isTypeSupported(t); } catch { return false; } }) || null;
+}
+
+// El bloque de la llegada queda congelado en un lienzo independiente. Solo pasan la altura,
+// el modo y las celdas públicas del bloque. No hay etiquetas, direcciones ni txs seguidas.
+function blockCard(scene, portrait, height, mode) {
+  const canvas = document.createElement('canvas');
+  canvas.width = portrait ? 720 : 1280; canvas.height = portrait ? 1280 : 720;
+  const c = canvas.getContext('2d', { alpha: false }), block = scene.block;
+  const x = portrait ? 68 : 704, room = canvas.width - x - 60;
+  const text = (s, y, font, color) => { c.fillStyle = color; c.font = font; c.fillText(s, x, y, room); };
+  c.fillStyle = '#08080b'; c.fillRect(0, 0, canvas.width, canvas.height);
+  text('LIVE·BLOCKS', portrait ? 100 : 113, '800 27px ' + SANS, '#fff4da');
+  c.fillStyle = '#f7931a'; c.fillRect(x, portrait ? 125 : 138, 56, 4);
+  text([T`Bloque`, mode].filter(Boolean).join(' · '), portrait ? 202 : 221, '700 27px ' + SANS, '#ffb347');
+  text('#' + nf.format(height), portrait ? 282 : 313, '800 77px ' + MONO, '#f5f1e8');
+  text(T`${nf.format(block.ents.length)} txs`, portrait ? 990 : 385, '700 38px ' + MONO, '#ffb347');
+  text(T`Cada cuadrado es una transacción.`, portrait ? 1045 : 446, '500 25px ' + SANS, '#ddd9d1');
+  text(T`Más área, más bytes virtuales.`, portrait ? 1083 : 484, '500 25px ' + SANS, '#ddd9d1');
+  text(utc(new Date()), portrait ? 1173 : 589, '500 22px ' + MONO, '#aea89d');
+  text(SITE, portrait ? 1210 : 625, '600 23px ' + SANS, '#f5f1e8');
+
+  const left = 68, top = portrait ? 354 : 98, side = 560;
+  const cell = side / Math.max(block.rows, Math.round(scene.blockRect?.w / scene.bcell) || 200);
+  const tiles = block.ents.map(({ gx, gy, cells, col }) => ({
+    x: left + Math.round(gx * cell), y: top + Math.round(gy * cell),
+    s: Math.max(1, Math.round((gx + cells) * cell) - Math.round(gx * cell) - 1), col,
+  }));
+  const face = (points, color) => {
+    c.fillStyle = color; c.beginPath();
+    for (const [u, v] of points) c.lineTo(left + u, top + v);
+    c.closePath(); c.fill();
+  };
+  face([[0, 0], [22, -22], [side + 22, -22], [side, 0]], '#db8734');
+  face([[side, 0], [side + 22, -22], [side + 22, side - 22], [side, side]], '#783714');
+  c.strokeStyle = '#ffb347'; c.strokeRect(left - 2, top - 2, side + 4, side + 4);
+  // La misma llegada en cualquier pantalla. La onda de cuadrados avanza por orden de tarifa.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function paint(p) {
+    c.fillStyle = '#101015'; c.fillRect(left, top, side, side);
+    const end = still ? tiles.length : Math.ceil(Math.min(1, 0.03 + p * 1.55) * tiles.length);
+    const active = still ? 0 : Math.max(0, (1 - p * 1.55) * 0.15);
+    for (let i = 0; i < end; i++) {
+      const t = tiles[i], rise = active && Math.max(0, 1 - (end - i) / (active * tiles.length));
+      c.fillStyle = t.col;
+      c.fillRect(t.x, t.y + Math.min(top + side - t.y - t.s, Math.round(42 * rise * rise)), t.s, t.s);
+    }
+  }
+  return { canvas, paint };
 }
 
 // scene: la escena (su lienzo, .cv). box: el aviso de grabación. info(): { height, txs, demo }.
@@ -27,22 +75,32 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
   const type = videoType();
   const dot = el('i', 'rec-d'), txt = el('span', 'rec-t'), bStop = el('button', '', T`Parar`), bSave = el('button', 'primary', T`Descargar`), bX = el('button', 'x', '×');
   for (const b of [bStop, bSave, bX]) b.type = 'button';
-  bX.setAttribute('aria-label', T`Descartar el vídeo`); bX.title = T`Descartar`;
+  bX.title = T`Descartar`;
   box.replaceChildren(dot, txt, bStop, bSave, bX);
-  let rec = null, stream = null, raf = 0, tick = 0, t0 = 0, chunks = [], blob = null, name = '';
+  let rec = null, stream = null, raf = 0, tick = 0, t0 = 0, blob = null, name = '', armed = null, version = 0;
+  const mode = I => [I.demo && T`Demo`, (I.replay || scene.replay) && T`Repetición`].filter(Boolean).join(' · ');
 
   function ui() {
-    box.hidden = !rec && !blob;
+    box.hidden = !rec && !blob && !armed;
     box.classList.toggle('on', !!rec);
-    bStop.hidden = !rec; bSave.hidden = bX.hidden = !blob || !!rec;
-    if (rec) txt.replaceChildren(el('span', 'rec-w', T`Grabando · `), `${Math.max(0, Math.ceil(seconds - (performance.now() - t0) / 1000))} s`);   // en móvil, solo la cuenta
-    else if (blob) txt.replaceChildren(el('span', 'rec-w', T`Listo · `), blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB');   // en móvil, solo el tamaño
+    bStop.hidden = !rec && !armed; bSave.hidden = bX.hidden = !blob || !!rec;
+    bStop.textContent = armed ? T`Cancelar` : T`Parar`;
+    bSave.textContent = blob?.type === 'image/png' ? T`Descargar PNG` : T`Descargar`;
+    bX.setAttribute('aria-label', blob?.type === 'image/png' ? T`Descartar` : T`Descartar el vídeo`);
+    if (armed) txt.replaceChildren(el('span', 'rec-w', T`Próximo bloque` + ' · '), (type ? '' : 'PNG ') + (armed === 'portrait' ? '9:16' : '16:9'));
+    else if (rec) txt.replaceChildren(el('span', 'rec-w', T`Grabando · `), `${Math.max(0, Math.ceil(seconds - (performance.now() - t0) / 1000))} s`);
+    else if (blob) txt.replaceChildren(el('span', 'rec-w', T`Listo · `), blob.size >= 1e6 ? fix(blob.size / 1e6, 1) + ' MB' : Math.max(1, Math.round(blob.size / 1e3)) + ' kB');
   }
-  function discard() { const had = box.contains(document.activeElement); blob = null; chunks = []; ui(); if (had) rest?.(); }
+  function discard() {
+    const had = box.contains(document.activeElement);
+    version++; armed = null; blob = null;
+    if (rec) { stop(); rec = null; }
+    ui(); if (had) rest?.();
+  }
 
   // La franja: el logo, qué se ve (en el orden en que está en pantalla), la fecha y el dominio.
   function strip(c, W, y, h, u) {
-    const I = info(), pad = 14 * u, mid = y + h / 2, narrow = W < 900 * u;
+    const I = info(), badge = mode(I), pad = 14 * u, mid = y + h / 2, narrow = W < 900 * u;
     c.fillStyle = '#0a0a0b'; c.fillRect(0, y, W, h);
     c.fillStyle = '#2b2b31'; c.fillRect(0, y, W, Math.max(1, Math.round(u)));
     const q = 6 * u, g = 2 * u, lx = pad, ly = mid - q - g / 2;                       // el logo: cuatro cuadrados
@@ -51,9 +109,9 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
     let x = lx + 2 * q + g + 10 * u;
     c.font = `800 ${13 * u}px ${SANS}`; c.fillStyle = '#f5f1e8';
     if (!narrow) { c.fillText('LIVE·BLOCKS', x, mid); x += c.measureText('LIVE·BLOCKS').width + 16 * u; }
-    const what = T`Mempool${I.txs ? ' ' + nf.format(I.txs) + T` txs` : ''} ${scene.vertical ? '↓' : '→'} bloque ${I.height != null ? '#' + nf.format(I.height) : ''}${I.demo ? ' · demo' : ''}`;
+    const what = T`Mempool${I.txs ? ' ' + nf.format(I.txs) + T` txs` : ''} ${scene.vertical ? '↓' : '→'} bloque ${I.height != null ? '#' + nf.format(I.height) : ''}${badge ? ' · ' + badge : ''}`;
     c.font = `600 ${12 * u}px ${MONO}`; c.fillStyle = '#ffb347';
-    c.fillText(what, x, narrow ? mid - 8 * u : mid);
+    c.fillText(what, x, narrow ? mid - 8 * u : mid, W - x - pad - (narrow ? 0 : 340 * u));
     c.font = `500 ${11 * u}px ${SANS}`; c.fillStyle = '#aea89d';
     if (narrow) c.fillText(`${utc(new Date())} · ${SITE}`, x, mid + 9 * u);
     else { c.textAlign = 'right'; c.fillText(`${utc(new Date())}   ·   ${SITE}`, W - pad, mid); c.textAlign = 'left'; }
@@ -81,85 +139,152 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
     }
   }
 
-  function start() {
-    if (!type || rec || locked?.()) return false;
-    discard();
-    try {
-      const src = scene.cv, dpr = scene.dpr || 1, sh0 = Math.round(46 * dpr);
-      // el margen de arriba del lienzo es el sitio de los rótulos de la página (que no se graban): se recorta
-      const y0 = Math.round(Math.max(0, Math.min(scene.poolRect?.y ?? 0, scene.blockRect?.y ?? scene.slot?.y ?? 0) - 44) * dpr), sh = src.height - y0;
-      const long = Math.max(src.width, sh + sh0), short = Math.min(src.width, sh + sh0), k = Math.min(1, 1920 / long, 1080 / short);
-      const aux = document.createElement('canvas'), W = aux.width = even(src.width * k), H = aux.height = even((sh + sh0) * k), hs = Math.round(sh0 * k), c = aux.getContext('2d', { alpha: false });
-      let last = -1e9;
-      const frame = now => {
-        raf = requestAnimationFrame(frame);
-        if (now - last < (scene.lag > 26 ? 64 : 31)) return;   // 30 fps; si el equipo ya va justo pintando la escena, 15
-        last = now;
-        c.fillStyle = '#050505'; c.fillRect(0, 0, W, H - hs);
-        c.drawImage(src, 0, y0, src.width, sh, 0, 0, W, H - hs);
-        captions(c, y0 / dpr, dpr * k);
-        strip(c, W, H - hs, hs, dpr * k);
-      };
-      frame(performance.now());
-      stream = aux.captureStream(30);
-      rec = new MediaRecorder(stream, { mimeType: type[0], videoBitsPerSecond: 6e6 });
-      const I = info(), d = new Date();
-      name = `live-blocks-${I.height ?? 'mempool'}-${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}-${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}.${type[1]}`;
-      rec.ondataavailable = ev => { if (ev.data?.size) chunks.push(ev.data); };
-      rec.onerror = () => { stop(); say?.(T`No se pudo grabar el vídeo.`); };
-      rec.onstop = () => {
-        blob = chunks.length ? new Blob(chunks, { type: type[0].split(';')[0] }) : null;
-        chunks = []; rec = null; ui();
-        if (!blob) { say?.(T`No se pudo grabar el vídeo.`); return; }
-        tell?.(T`Vídeo listo. Puedes descargarlo.`);
-        const a = document.activeElement;                    // el foco pasa a «Descargar» solo si estaba aquí o en ningún sitio
-        if (!a || a === document.body || box.contains(a) || !a.isConnected || a.hidden) bSave.focus({ preventScroll: true });
-      };
-      t0 = performance.now(); rec.start();
-      tick = setInterval(() => { if (performance.now() - t0 >= seconds * 1000) stop(); else ui(); }, 250);
-      ui();
-      tell?.(T`Grabando ${seconds} segundos de vídeo.`);
-      bStop.focus({ preventScroll: true });                  // con teclado: Enter para parar
-      return true;
-    } catch { halt(); rec = null; ui(); say?.(T`Este navegador no pudo empezar la grabación.`); return false; }
+  // La escena avisa justo antes de pintar las marcas personales, incluso en una repetición.
+  // Para la foto basta un fotograma. Para el vídeo se escucha solo mientras dura la grabación.
+  function sceneShot(photo) {
+    const src = scene.cv, dpr = scene.dpr || 1, sh0 = Math.round(46 * dpr);
+    const y0 = Math.round(Math.max(0, Math.min(scene.poolRect?.y ?? 0, scene.blockRect?.y ?? scene.slot?.y ?? 0) - 44) * dpr), sh = src.height - y0;
+    const long = Math.max(src.width, sh + sh0), short = Math.min(src.width, sh + sh0);
+    const k = photo ? Math.min(1, 4096 / long) : Math.min(1, 1920 / long, 1080 / short), round = photo ? Math.round : even;
+    const canvas = document.createElement('canvas'), W = canvas.width = round(src.width * k), H = canvas.height = round((sh + sh0) * k);
+    const hs = Math.round(sh0 * k), c = canvas.getContext('2d', { alpha: false });
+    const before = scene.publicFrame;
+    let last = -1e9;
+    scene.publicFrame = source => {
+      const now = performance.now();
+      if (now - last < (scene.lag > 26 ? 64 : 31)) return;
+      last = now;
+      c.fillStyle = '#050505'; c.fillRect(0, 0, W, H - hs);
+      c.drawImage(source, 0, y0, source.width, sh, 0, 0, W, H - hs);
+      captions(c, y0 / dpr, dpr * k);
+      strip(c, W, H - hs, hs, dpr * k);
+    };
+    try { scene.draw(performance.now()); }
+    finally { if (photo) scene.publicFrame = before; }
+    return { canvas };
   }
-  // Captura PNG de la escena entera, con los mismos rótulos y la misma franja que el vídeo. Local:
-  // se dibuja en un lienzo aparte y se descarga; nada sale del equipo.
+
+  function arm(format) {
+    if (locked?.() || rec || !['portrait', 'landscape'].includes(format)) return false;
+    discard(); armed = format; ui();
+    const message = type ? T`Esperando el próximo bloque. Mantén visible esta pestaña.`
+      : T`Sin vídeo en este navegador. El próximo bloque se guardará como tarjeta PNG.`;
+    say?.(message); tell?.(message);
+    bStop.focus({ preventScroll: true });
+    return true;
+  }
+
+  function ready(data, filename, id) {
+    if (id !== version || locked?.()) return;
+    blob = data; name = filename; ui();
+    if (!blob) { say?.(T`No se pudo crear la imagen.`); return; }
+    tell?.(blob.type === 'image/png' ? T`Tarjeta PNG lista para descargar.` : T`Vídeo listo. Puedes descargarlo.`);
+    const a = document.activeElement;
+    if (!a || a === document.body || box.contains(a) || !a.isConnected || a.hidden) bSave.focus({ preventScroll: true });
+  }
+
+  function nextBlock() {
+    if (!armed || locked?.() || rec) return false;
+    const height = scene.block?.meta?.height ?? info().height;
+    if (!Number.isSafeInteger(height) || height < 0 || !scene.block?.ents?.length) return false;
+    const portrait = armed === 'portrait';
+    armed = null;
+    try { return record(blockCard(scene, portrait, height, mode(info())), height); }
+    catch { ui(); say?.(T`No se pudo crear la imagen.`); return false; }
+  }
+
+  function start() {
+    if (!type || rec || armed || document.hidden || locked?.()) return false;
+    discard();
+    try { return record(sceneShot(false), info().height); }
+    catch { halt(); ui(); say?.(T`Este navegador no pudo empezar la grabación.`); return false; }
+  }
+
+  function record({ canvas, paint }, height) {
+    const id = version, d = new Date(), stamp = d.toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+    const base = `live-blocks-${height ?? 'mempool'}-${stamp}`;
+    const png = () => {
+      ui(); paint(1);
+      canvas.toBlob(b => ready(b, base + '.png', id), 'image/png');
+      return true;
+    };
+    if (paint && (!type || document.hidden)) return png();
+    try {
+      t0 = performance.now();
+      if (paint) {
+        let last = -1e9;
+        const frame = now => {
+          raf = requestAnimationFrame(frame);
+          if (now - last < (scene.lag > 26 ? 64 : 31)) return;
+          last = now; paint(Math.max(0, (now - t0) / (seconds * 1000)));
+        };
+        frame(t0);
+      }
+      stream = canvas.captureStream(30);
+      rec = new MediaRecorder(stream, { mimeType: type[0], videoBitsPerSecond: 6e6 });
+      const chunks = [];
+      let failed = false;
+      rec.ondataavailable = ev => { if (ev.data?.size) chunks.push(ev.data); };
+      rec.onerror = () => { if (id === version) { failed = true; stop(); } };
+      rec.onstop = () => {
+        if (id !== version) return;
+        halt(); rec = null;
+        if (failed || !chunks.length) {
+          if (paint) png(); else { ui(); say?.(T`No se pudo grabar el vídeo.`); }
+          return;
+        }
+        ready(new Blob(chunks, { type: type[0].split(';')[0] }), base + '.' + type[1], id);
+      };
+      rec.start();
+      tick = setInterval(() => {
+        if (performance.now() - t0 >= seconds * 1000) stop();
+        else { if (!paint) scene.dirty = true; ui(); }
+      }, 250);
+      ui(); tell?.(T`Grabando ${seconds} segundos de vídeo.`);
+      if (!paint) bStop.focus({ preventScroll: true });
+      return true;
+    } catch {
+      halt(); rec = null;
+      if (paint) return png();
+      ui(); say?.(T`Este navegador no pudo empezar la grabación.`); return false;
+    }
+  }
+
   function photo() {
     if (locked?.()) return false;
     try {
-      const src = scene.cv, dpr = scene.dpr || 1, sh0 = Math.round(46 * dpr);
-      const y0 = Math.round(Math.max(0, Math.min(scene.poolRect?.y ?? 0, scene.blockRect?.y ?? scene.slot?.y ?? 0) - 44) * dpr), sh = src.height - y0;
-      const k = Math.min(1, 4096 / Math.max(src.width, sh + sh0));
-      const aux = document.createElement('canvas'), W = aux.width = Math.round(src.width * k), H = aux.height = Math.round((sh + sh0) * k), hs = Math.round(sh0 * k), c = aux.getContext('2d', { alpha: false });
-      c.fillStyle = '#050505'; c.fillRect(0, 0, W, H - hs);
-      c.drawImage(src, 0, y0, src.width, sh, 0, 0, W, H - hs);
-      captions(c, y0 / dpr, dpr * k);
-      strip(c, W, H - hs, hs, dpr * k);
-      const I = info();
-      aux.toBlob(b => {
-        if (!b) { say?.(T`No se pudo crear la imagen.`); return; }
-        const url = URL.createObjectURL(b), a = document.createElement('a');
-        a.href = url; a.download = `live-blocks-escena-${I.height ?? 'mempool'}.png`; document.body.append(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-        say?.(T`Captura guardada ✓`); lastPhoto = { w: W, h: H, size: b.size };
+      const { canvas } = sceneShot(true), I = info();
+      canvas.toBlob(b => {
+        if (!b || locked?.()) { say?.(T`No se pudo crear la imagen.`); return; }
+        download(b, `live-blocks-escena-${I.height ?? 'mempool'}.png`);
+        say?.(T`Captura guardada ✓`); lastPhoto = { w: canvas.width, h: canvas.height, size: b.size };
       }, 'image/png');
       return true;
     } catch { say?.(T`No se pudo crear la imagen.`); return false; }
   }
   let lastPhoto = null;
-  function halt() { cancelAnimationFrame(raf); clearInterval(tick); stream?.getTracks().forEach(t => t.stop()); stream = null; }
-  function stop() { if (!rec) return; const r = rec; halt(); try { if (r.state !== 'inactive') r.stop(); } catch { rec = null; ui(); } }
+  function halt() {
+    scene.publicFrame = null;
+    cancelAnimationFrame(raf); clearInterval(tick);
+    stream?.getTracks().forEach(t => t.stop()); stream = null;
+  }
+  function stop() {
+    if (armed) { discard(); return; }
+    if (!rec) return;
+    const r = rec; halt();
+    try { if (r.state !== 'inactive') r.stop(); } catch { rec = null; ui(); }
+  }
+  function download(data, filename) {
+    const url = URL.createObjectURL(data), a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
 
   bStop.onclick = stop;
   bX.onclick = discard;
-  bSave.onclick = () => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });   // sin nadie mirando la escena no se pinta: se cierra con lo grabado
+  bSave.onclick = () => { if (blob && !locked?.()) download(blob, name); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && rec) stop(); });
   ui();
-  return { supported: !!type, ext: type?.[1] || '', get isOn() { return !!rec; }, get blob() { return blob; }, get lastPhoto() { return lastPhoto; }, start, stop, discard, photo };
+  return { supported: !!type, ext: type?.[1] || '', get isOn() { return !!rec; }, get armed() { return armed; },
+    get blob() { return blob; }, get lastPhoto() { return lastPhoto; }, start, stop, discard, photo, arm, nextBlock };
 }
