@@ -63,7 +63,7 @@ const UI = {
   recap: () => import('./recap.js'), addrs: () => import('./addrs.js'), addr: () => import('./addr.js'), addrwatch: () => import('./addrwatch.js'), alerts: () => import('./alerts.js'),
 };
 // lo que esos importan a su vez: pedido ya, a la par, y no en cascada
-const UI_DEPS = [() => import('./notify.js'), () => import('./seal.js'), () => import('./verify.js'), () => import('./journal.js'), () => import('./besthour.js'), () => import('./learn-text.js')];
+const UI_DEPS = [() => import('./soundscape.js'), () => import('./notify.js'), () => import('./seal.js'), () => import('./verify.js'), () => import('./journal.js'), () => import('./besthour.js'), () => import('./learn-text.js')];
 const NEEDS = ['lb.watch', 'lb.sound', 'lb.ring', 'lb.push', 'lb.wake', 'lb.addr', 'lb.xpub', 'lb.alert', 'lb.learn'];
 const uiMods = once(async () => {
   const names = Object.keys(UI), mods = await Promise.all([...names.map(k => UI[k]()), ...UI_DEPS.map(f => f())]);
@@ -683,6 +683,7 @@ const offTick = () => {
 };
 function setOff(on) {
   if (on === !!offAt || (on && demo)) return;
+  if (on) sound?.hushScene();
   offAt = on ? Date.now() : 0; offN = 0; clearInterval(offT);
   document.body.classList.toggle('offline', on);
   $('off').hidden = !on;
@@ -932,6 +933,7 @@ function reading() {
 }
 function shield(on) {
   discrete = on;
+  if (on) sound?.hushScene();
   document.body.classList.toggle('shield',on);
   $('q').value = ''; qAct.hidden = true; recShow();
   $('tools-q').value = '';
@@ -1114,6 +1116,7 @@ const tplAcc = { in: 0, out: 0, gone: 0 };
 let tplOn = false, tplRest = false;
 scene.onTemplate = d => {
   latestChange = d;
+  if (sound?.on && candidate.fresh && !holding && !rp && !scene.replay && sceneAudible()) sound.play('flow', { delta: d });
   tplAcc.in += d.in; tplAcc.out += d.out; tplAcc.gone += d.gone;
   if (tplOn) renderTpl();
   else if (!tplRest) showTpl();
@@ -1333,7 +1336,7 @@ function hitoSoon(b, live = false) {
     if (document.hidden || chain[0]?.id !== b.id) { if (h) missHito(b); return; }      // no lo has visto: se dirá al volver
     away = [];
     if (Date.now() < personalUntil) return;
-    if (h) { note('◆ ' + h.text); if (firstChime(b.height)) sound?.play('hito'); } else note(oddText(odd), 7000);
+    if (h) { note('◆ ' + h.text); if (sound?.allows('hito') && firstChime(b.height)) sound.play('hito'); } else note(oddText(odd), 7000);
   }, 7600);
 }
 function arrive(b) {
@@ -1368,6 +1371,7 @@ function setPause(on) {
   if (on && !$('rec').hidden) { note(T`Termina antes el vídeo`); return; }
   paused = on; assembly.pause(on); clearTimeout(pauseT);
   if (on) {
+    sound?.hushScene();
     pauseN = 0; pauseCut = 0;
     pauseT = setTimeout(() => { setPause(false); note(T`10 min en pausa: de vuelta a lo vivo`); }, 600000);
     pauseUI(); $('sr').textContent = T`Escena en pausa. Pulsa P para volver a lo vivo.`;
@@ -1701,7 +1705,7 @@ function celebrate(b) {
   clearTimeout(blockChime);
   // Si hay pagos pendientes, deja que la ronda de estado (a los 2,5 s) dé prioridad a su aviso.
   blockChime = setTimeout(() => {
-    if (Date.now() >= personalUntil && firstChime(b.height)) sound?.play('block');
+    if (Date.now() >= personalUntil && sound?.allows('block') && firstChime(b.height)) sound.play('block', { id: b.reorg ? null : b.id, demo });
   }, watch?.pending ? 4500 : 650);
   if (!live && !reduce.matches) {
     const lg = document.querySelector('.logo'); lg.classList.remove('tick'); void lg.offsetWidth; lg.classList.add('tick');
@@ -3046,7 +3050,7 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.haptic','lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.landings', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.haptic','lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.landings', 'lb.signature', 'lb.ambience', 'lb.movements', 'lb.night', 'lb.paymentsOnly', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
   for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
@@ -3553,8 +3557,11 @@ function linkStrip() {
 linkStrip();
 
 // Cambiar de vista no reinicia la fuente, la plantilla ni el historial.
+function sceneAudible() {
+  return !paused && !offAt && connState !== 'error' && !privateScreen() && !scene.eco && !reduce.matches;
+}
 function landed(e,position,count) {
-  if (sound?.landings && !paused && !offAt && connState !== 'error' && !privateScreen() && !scene.eco && !reduce.matches) sound.play('landing',{tile:{vsize:e?.vsize,position,count}});
+  if (sound?.landings && sceneAudible()) sound.play('landing',{tile:{vsize:e?.vsize,position,count}});
 }
 const assembly = createAssembly(scene, {
   el, loadFail, landed, milestone: m => hitosOf(m).length > 0,

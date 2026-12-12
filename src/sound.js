@@ -49,6 +49,8 @@
 // estilo × aviso × volumen: nada pasa de −1 dBTP, todo empieza y acaba en cero, sin continua, y en Normal
 // ninguno llega al limitador); tests/sound-styles.test.mjs sintetiza cada aviso y vigila lo esencial.
 
+import { activityScore, signatureScore, hasSignature } from './soundscape.js';
+
 // ---- afinación: re mayor pentatónico
 const ST = n => 293.6648 * 2 ** (n / 12);                        // n semitonos sobre re4
 const D5 = ST(12), E5 = ST(14), Fs5 = ST(16), A5 = ST(19), B5 = ST(21), D6 = ST(24), E6 = ST(26), Fs6 = ST(28), A6 = ST(31), B6 = ST(33), D7 = ST(36);
@@ -333,8 +335,9 @@ export function createBus(ctx) {
         o.start(ctx.currentTime); bait = o;
       } catch { /* sin cebo: como antes */ }
     },
-    setVol(v, now = false) {
-      const d = VOLS[readVol(v)], a = dbGain(Math.max(0, d)), b = TRIM * dbGain(Math.min(0, d));
+    setVol(v, now = false, night = false) {
+      // El modo noche afecta también a la cola de la sala, sin cambiar el volumen guardado.
+      const d = VOLS[readVol(v)], a = dbGain(Math.max(0, d)), b = TRIM * dbGain(Math.min(0, d) - (night ? 12 : 0));
       if (now) { pre.gain.value = a; trim.gain.value = b; } else { pre.gain.setTargetAtTime(a, ctx.currentTime, 0.03); trim.gain.setTargetAtTime(b, ctx.currentTime, 0.03); }
     },
     close() { this.prime(false); for (const n of [dry, wet, rev, pre, comp, trim, out]) try { n?.disconnect(); } catch { /* ya suelto */ } },
@@ -358,8 +361,8 @@ function landing(style,variant,tile) {
 
 // Programa un aviso en un contexto de audio (el real o un OfflineAudioContext, para medirlo).
 // dest: un bus de createBus() o un nodo cualquiera (sin sala). Devuelve { dur (s), duck(t), stop(t) } o null.
-export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, gain = 1, style = DEF_STYLE, tile } = {}) {
-  const v = kind === 'landing' ? landing(style,variant,tile) : score(kind, variant, style);
+export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, gain = 1, style = DEF_STYLE, tile, music } = {}) {
+  const v = music || (kind === 'landing' ? landing(style,variant,tile) : score(kind, variant, style));
   if (!v) return null;
   const nodes = [], srcs = [], mk = n => { nodes.push(n); return n; };
   const base = v.gain * gain, bus = mk(ctx.createGain());
@@ -442,7 +445,7 @@ export function offline(ctx, kind, { vol = 'normal', variant = 0, at = WARM * 2,
 }
 
 // ---- quién suena cuando coinciden varios
-export const PRIO = { landing: -1, comet: 0, hito: 1, block: 2, test: 2, conf: 3 };
+export const PRIO = { preview: -1, flow: -1, landing: -1, comet: 0, hito: 1, block: 2, test: 2, conf: 3 };
 const GAP = { landing: 3, comet: 4, hito: 2, block: 1.5, conf: 1, test: 0 };
 export const MAX_VOICES = 3;
 const HOLD = 1.5;                                                // lo que dura la parte fuerte de un aviso
@@ -452,27 +455,31 @@ export function createMixer() {
   let since;
   return {
     live,
-    admit(kind, now) {
+    admit(kind, now, allow) {
       for (let i = live.length - 1; i >= 0; i--) if (live[i].end <= now || live[i].h?.done) live.splice(i, 1);
       const p = PRIO[kind] ?? 0;
-      let gap = GAP[kind] ?? 0;
-      if (kind === 'landing') {
+      // Ambiente, movimientos y encajes comparten la misma pausa. Nunca se
+      // encolan lotes mientras suena un aviso ni al volver de segundo plano.
+      const group = kind === 'flow' ? 'landing' : kind;
+      let gap = GAP[group] ?? 0;
+      if (group === 'landing') {
         if (last.landing == null || now-last.landing > 75) since = now;
         if (now-since >= 180) gap = now-since >= 600 ? 8 : 5;
       }
-      if (now - (last[kind] ?? -Infinity) < gap) return null;
+      if (now - (last[group] ?? -Infinity) < gap) return null;
       const louder = live.filter(v => PRIO[v.kind] > p && now < v.t0 + HOLD);
-      if ((louder.length && p === 0) || (kind === 'landing' && live.length)) return null;
+      if ((louder.length && p === 0) || (group === 'landing' && live.length)) return null;
       let at = now;
       const blk = live.find(v => v.kind === 'block' && now - v.t0 < 0.6);
       if (kind === 'conf' && blk) at = blk.t0 + 0.6;               // tu tx, cuando ya se ha oído la campana del bloque
+      if (allow && !allow(at)) return null;
       let kill = [];
       if (live.length >= MAX_VOICES) {
         const low = [...live].sort((a, b) => PRIO[a.kind] - PRIO[b.kind] || a.t0 - b.t0)[0];
         if (PRIO[low.kind] >= p) return null;
         kill = [low];
       }
-      last[kind] = now;
+      last[group] = now;
       return { at, gain: louder.length ? 0.5 : 1, duck: live.filter(v => PRIO[v.kind] < p && !kill.includes(v)), kill };
     },
     add(kind, t0, end, h) { live.push({ kind, t0, end, h }); },
@@ -485,13 +492,27 @@ const GECKO = typeof navigator !== 'undefined' && /\bGecko\/\d/.test(navigator.u
 const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'];   // los que cuentan como gesto (pointerdown con el dedo, no)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+const OPTIONS = { signature: 'lb.signature', ambience: 'lb.ambience', movements: 'lb.movements',
+  night: 'lb.night', paymentsOnly: 'lb.paymentsOnly' };
+const detail = kind => kind === 'flow' || kind === 'landing' || kind === 'comet';
+
 // store: { get, set, del } sobre localStorage. locked(): pantalla bloqueada (no suena).
-export function createSound({ store, locked }) {
+// isQuiet(grupo, instante) solo filtra sonidos automáticos, nunca una prueba explícita.
+export function createSound({ store, locked, isQuiet = () => false }) {
   const AC = window.AudioContext || window.webkitAudioContext;
   const session = navigator.audioSession && 'type' in navigator.audioSession ? navigator.audioSession : null;
   let on = !!AC && store.get('lb.sound') === '1', ring = !!session && store.get('lb.ring') === '1', vol = readVol(store.get('lb.vol')), style = readStyle(store.get('lb.snd'));
   let ctx = null, bus = null, an = null, plugged = false, idleT = 0, stale = false, err = '', missed = 0, prev = '', comets = 0, closeT = 0;
   const mixer = createMixer();
+  const opts = Object.fromEntries(Object.entries(OPTIONS).map(([k, key]) => [k, store.get(key) === '1']));
+  const muted = (kind, at = Date.now()) => (opts.paymentsOnly && kind !== 'conf') || (opts.night && detail(kind))
+    || isQuiet(kind === 'conf' ? 'personal' : 'network', at);
+  function hush(match) {
+    for (const v of [...mixer.live]) if (match(v.kind)) {
+      v.h?.stop();
+      mixer.live.splice(mixer.live.indexOf(v), 1);
+    }
+  }
   let landings = store.get('lb.landings') === '1', beat = 0;
   const subs = new Set();
   const status = () => (!AC ? 'unsupported' : !on ? 'off' : ctx && ctx.state === 'running' ? 'ready' : 'blocked');
@@ -517,7 +538,7 @@ export function createSound({ store, locked }) {
   function build() {
     try { ctx = new AC({ latencyHint: 'interactive' }); } catch { try { ctx = new AC(); } catch (e) { fail('AudioContext', e); ctx = null; return false; } }
     plugged = false;
-    try { bus = createBus(ctx); bus.setVol(vol, true); } catch (e) { fail('bus', e); bus = null; }
+    try { bus = createBus(ctx); bus.setVol(vol, true, opts.night); } catch (e) { fail('bus', e); bus = null; }
     try { an = ctx.createAnalyser(); an.fftSize = 2048; } catch { an = null; }   // para «Probar»: ¿llega señal a la salida?
     ctx.onstatechange = emit;                                       // también 'interrupted' (iOS)
     mixer.clear();                                                  // el reloj del contexto nuevo empieza en 0
@@ -550,36 +571,58 @@ export function createSound({ store, locked }) {
   const onGesture = () => { if (on && (!ctx || ctx.state !== 'running' || stale)) wake(); };
   for (const ev of GESTURES) addEventListener(ev, onGesture, { capture: true, passive: true });
   // al volver a la página: iOS lo deja «interrupted»; Chrome lo reanuda sin gesto si ya hubo uno
-  const back = () => { if (!document.hidden && on && ctx && ctx.state !== 'running') resume(); };
+  const back = () => {
+    if (document.hidden) hush(k => detail(k) || k === 'preview');
+    else if (on && ctx && ctx.state !== 'running') resume();
+  };
   document.addEventListener('visibilitychange', back);
   addEventListener('pageshow', back);
 
   // que suene un aviso ya admitido (o forzado: la prueba y «Escuchar» cortan lo que suene)
-  function start(kind, forced, tile) {
+  function start(kind, forced, { tile, id, demo, delta, sample } = {}) {
     // en Firefox, si la salida estaba en reposo, el aviso espera 0,13 s: lo que tarda su compresor la
     // primera vez que le llega el cebo (ver prime() en createBus)
     const now = Math.max(ctx.currentTime + (GECKO && bus && !plugged ? 0.13 : 0.03), WARM);
+    let music;
+    if (kind === 'flow') {
+      music = activityScore(delta, forced ? sample : opts);
+      if (!music) return null;
+    } else if (kind === 'signature' || (kind === 'block' && opts.signature)) {
+      music = signatureScore(id, style, demo);
+    }
     let plan;
-    if (forced) { for (const v of mixer.live) v.h?.stop(now); mixer.live.length = 0; plan = { at: now, gain: 1, duck: [], kill: [] }; }
-    else plan = mixer.admit(kind, now);
+    if (forced) {
+      hush(() => true);
+      plan = { at: now, gain: 1, duck: [], kill: [] };
+    } else {
+      // También al programar: el compresor o una campana pueden retrasar el inicio.
+      plan = mixer.admit(kind, now, at => !muted(kind, Date.now() + (at - ctx.currentTime) * 1000));
+    }
     if (!plan) return null;
-    for (const v of plan.kill) v.h?.stop(now);
-    for (const v of plan.duck) v.h?.duck(plan.at);
+    for (const v of plan.kill) {
+      v.h?.stop(now);
+      mixer.live.splice(mixer.live.indexOf(v), 1);
+    }
+    for (const v of plan.duck) v.h?.duck(plan.at, PRIO[v.kind] < 0 ? .1 : kind === 'conf' ? .2 : .35);
     plug(true);
     const variant = kind === 'comet' ? comets++ : kind === 'landing' ? beat++ : 0;
-    const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant, gain: plan.gain, style, tile });
-    if (h) mixer.add(kind, plan.at, plan.at + h.dur, h);
+    const gain = plan.gain * (!bus && opts.night ? dbGain(-12) : 1);
+    const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant, gain, style, tile, music });
+    if (h) mixer.add(forced ? 'preview' : kind, plan.at, plan.at + h.dur, h);
     unplugLater();
     return h;
   }
   // Suena con tu gesto y se mide la señal que llega a la salida. No sabe si el volumen del equipo está
   // a cero, si hay auriculares o si el iPhone está en silencio: eso lo dice la interfaz.
-  async function audition(kind, force) {
+  async function audition(kind, force, options) {
+    if (locked?.() || document.hidden) return { ok: false, why: 'hidden' };
     wake(force);
     if (ctx && ctx.state !== 'running') await Promise.race([resume(), sleep(1500)]);
     if (!ctx || ctx.state !== 'running') { emit(); return { ok: false, why: 'blocked', state: ctx?.state || 'none', err }; }
-    if (document.hidden) return { ok: false, why: 'hidden' };
-    let h; try { h = start(kind, true); } catch (e) { fail('play', e); }
+    if (locked?.() || document.hidden) return { ok: false, why: 'hidden' };
+    // Una prueba manual no puede interrumpir una confirmación real, incluso si suena con retraso.
+    if (mixer.live.some(v => v.kind === 'conf' && !v.h.done && v.end > ctx.currentTime)) return { ok: false, why: 'busy' };
+    let h; try { h = start(kind, true, options); } catch (e) { fail('play', e); }
     if (!h) return { ok: false, why: 'blocked', state: ctx.state, err };
     clearTimeout(closeT);
     if (!on) { const c = ctx; closeT = later(() => { if (!on && ctx === c) drop(); }, (h.dur + 2) * 1000); }   // «Escuchar» con el sonido apagado
@@ -592,16 +635,27 @@ export function createSound({ store, locked }) {
       while (measured && performance.now() - t0 < Math.min(900, h.dur * 1000 + 150)) { await sleep(25); a.getFloatTimeDomainData(buf); for (const v of buf) if (Math.abs(v) > peak) peak = Math.abs(v); }
       try { out.disconnect(a); } catch { /* ya suelto */ }
     }
-    return { ok: !measured || peak > 0.003, why: measured && peak <= 0.003 ? 'silent' : '', peak, db: peak > 0 ? Math.round(20 * Math.log10(peak)) : null, state, ring, session: session?.type ?? null };
+    const silent = measured && peak <= .003 * (opts.night ? dbGain(-12) : 1);
+    return { ok: !silent, why: silent ? 'silent' : '', peak, db: peak > 0 ? Math.round(20 * Math.log10(peak)) : null, state, ring, session: session?.type ?? null };
   }
 
   return {
     supported: !!AC,
     get on() { return on; },
+    option(name) { return opts[name] === true; },
+    setOption(name, value) {
+      if (!Object.hasOwn(OPTIONS, name)) return;
+      opts[name] = !!value;
+      if (opts[name]) store.set(OPTIONS[name], '1'); else store.del(OPTIONS[name]);
+      if (name === 'night') bus?.setVol(vol, false, opts.night);
+      if (name === 'paymentsOnly' && value) hush(k => k !== 'conf');
+      if (name === 'night' && value) hush(detail);
+      if ((name === 'movements' || name === 'ambience') && !value) hush(k => k === 'flow');
+    },
     get landings() { return landings; },
     setLandings(v) {
       landings = !!v;
-      if (landings) store.set('lb.landings','1'); else store.del('lb.landings');
+      if (landings) store.set('lb.landings','1'); else { store.del('lb.landings'); hush(k => k === 'landing'); }
     },
     status,
     // fn(estado) ahora y cada vez que cambie
@@ -615,7 +669,7 @@ export function createSound({ store, locked }) {
     },
     // Volumen: 'low' | 'normal' | 'high' (lb.vol, solo si no es 'normal'); vale para todos los avisos
     get vol() { return vol; },
-    setVol(v) { vol = readVol(v); if (vol === 'normal') store.del('lb.vol'); else store.set('lb.vol', vol); bus?.setVol(vol); },
+    setVol(v) { vol = readVol(v); if (vol === 'normal') store.del('lb.vol'); else store.set('lb.vol', vol); bus?.setVol(vol, false, opts.night); },
     // Estilo: uno de STYLES (lb.snd, solo si no es el de siempre); vale para todos los avisos desde el siguiente
     get style() { return style; },
     setStyle(v) { style = readStyle(v); if (style === DEF_STYLE) store.del('lb.snd'); else store.set('lb.snd', style); },
@@ -623,12 +677,16 @@ export function createSound({ store, locked }) {
     canRing: !!session,
     get ring() { return ring; },
     setRing(v) { ring = !!v && !!session; if (ring) store.set('lb.ring', '1'); else store.del('lb.ring'); applySession(); },
+    hushScene() { hush(detail); },
+    allows(kind) { return on && !locked?.() && !muted(kind); },
     // hidden: también con la pestaña oculta (el aviso de tu tx cuando no se pudo mostrar una notificación)
-    play(kind, { hidden = false, tile } = {}) {
-      if (kind === 'landing' && (!landings || document.hidden)) return false;
-      if (!on || locked?.() || (document.hidden && !hidden)) return false;
+    play(kind, options = {}) {
+      if (!KINDS.includes(kind) && kind !== 'flow' && kind !== 'landing') return false;
+      if (kind === 'landing' && !landings) return false;
+      if (kind === 'flow' && !(opts.movements || opts.ambience)) return false;
+      if (!this.allows(kind) || (document.hidden && (!options.hidden || detail(kind)))) return false;
       if (!ctx || ctx.state !== 'running') { missed++; if (ctx && !stale) resume(); emit(); return false; }   // 'blocked': lo dice la interfaz
-      try { return !!start(kind, false, tile); } catch (e) { fail('play', e); return false; }
+      try { return !!start(kind, false, options); } catch (e) { fail('play', e); return false; }
     },
     // «Probar sonido»: con tu gesto, la prueba (o el aviso que digas) suena y se mide
     async test(kind = 'test') {
@@ -637,10 +695,12 @@ export function createSound({ store, locked }) {
       return audition(kind, false);
     },
     // «Escuchar»: un aviso concreto, con tu gesto, aunque el sonido esté apagado
-    async preview(kind) {
+    async preview(kind, options = {}) {
       if (!AC) return { ok: false, why: 'unsupported' };
-      if (kind !== 'landing' && !KINDS.includes(kind)) return { ok: false, why: 'kind' };
-      return audition(kind, true);
+      const signature = kind === 'signature' && hasSignature(options.id, options.demo);
+      const flow = kind === 'flow' && options.sample && options.delta;
+      if (!signature && !flow && kind !== 'landing' && !KINDS.includes(kind)) return { ok: false, why: 'kind' };
+      return audition(kind, true, options);
     },
     // para «Copiar diagnóstico»
     info() { return { status: status(), state: ctx?.state || 'none', rate: ctx?.sampleRate || null, missed, err, session: session?.type ?? null, vol, style, live: mixer.live.length }; },
