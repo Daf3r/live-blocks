@@ -310,14 +310,52 @@
 </dialog>
 
 <dialog id="card" aria-labelledby="card-t">
-  <div class="card-h"><h2 id="card-t">Imagen para compartir</h2><button id="card-x" class="x" type="button" aria-label="Cerrar" title="Cerrar">×</button></div>
-  <div class="card-o">
-    <div id="card-kind" class="sgc" role="group" aria-label="Qué se ve"><button type="button" data-k="pool">Mempool</button><button type="button" data-k="block">Bloque</button><button type="button" data-k="tx" aria-label="Transacción">Tx</button><button type="button" data-k="sum">Últimos bloques</button></div>
-    <div id="card-fmt" class="sgc" role="group" aria-label="Medida"><button type="button" data-f="h" title="1200×630 · X, LinkedIn, vista previa de enlaces">Horizontal</button><button type="button" data-f="sq" title="1080×1080 · feed">Cuadrado</button><button type="button" data-f="v" title="1080×1350 · Instagram, X en el móvil">Vertical</button><button type="button" data-f="st" title="1080×1920 · historias">Historia</button></div>
+  <div class="card-h">
+    <h2 id="card-t">Imagen para compartir</h2>
+    <button id="card-zoom" type="button" aria-pressed="false" aria-label="Ampliar imagen" title="Ampliar imagen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4m16 0h-5V4M9 20v-5H4m16 0h-5v5"/></svg>
+    </button>
+    <button id="card-x" class="x" type="button" aria-label="Cerrar" title="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
   </div>
   <div id="card-pv" class="card-pv wait"><canvas id="card-cv" role="img" width="0" height="0"></canvas></div>
-  <label class="sw" hidden><input id="card-hide" type="checkbox" role="switch"><i aria-hidden="true"></i><span>Ocultar el importe</span></label>
-  <div class="acts"><output id="card-st" aria-live="polite"></output><button id="card-share" type="button" hidden>Compartir</button><button id="card-copy" type="button">Copiar</button><button id="card-save" type="button" class="primary">Descargar</button></div>
+  <div class="card-o">
+    <div>
+      <span id="card-about" class="fld">Qué se ve</span>
+      <div id="card-kind" role="group" aria-labelledby="card-about">
+        <button type="button" data-k="pool">Mempool</button>
+        <button type="button" data-k="block">Bloque</button>
+        <button type="button" data-k="tx" aria-label="Transacción">Tx</button>
+        <button type="button" data-k="sum" title="Últimos bloques">Resumen</button>
+      </div>
+    </div>
+    <div>
+      <span id="card-size" class="fld">Medida</span>
+      <div id="card-fmt" role="group" aria-labelledby="card-size">
+        <button type="button" data-f="h" title="1200×630 · X, LinkedIn, vista previa de enlaces"><i aria-hidden="true"></i>Horizontal</button>
+        <button type="button" data-f="sq" title="1080×1080 · feed"><i aria-hidden="true"></i>Cuadrado</button>
+        <button type="button" data-f="v" title="1080×1350 · Instagram, X en el móvil"><i aria-hidden="true"></i>Vertical</button>
+        <button type="button" data-f="st" title="1080×1920 · historias"><i aria-hidden="true"></i>Historia</button>
+      </div>
+    </div>
+    <div>
+      <span id="card-theme" class="fld">Tema</span>
+      <div id="card-look" role="group" aria-labelledby="card-theme">
+        <button type="button" data-look="dark"><i aria-hidden="true"></i>Oscuro</button>
+        <button type="button" data-look="light"><i aria-hidden="true"></i>Claro</button>
+      </div>
+    </div>
+    <div id="card-privacy" hidden>
+      <label class="sw"><input id="card-hide" type="checkbox" role="switch" checked><i aria-hidden="true"></i><span>Ocultar el importe</span></label>
+      <label class="sw"><input id="card-hide-id" type="checkbox" role="switch" checked><i aria-hidden="true"></i><span>Ocultar txid</span></label>
+    </div>
+  </div>
+  <div class="acts">
+    <output id="card-st" aria-live="polite"></output>
+    <button id="card-share" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 12v8h14v-8"/></svg>Compartir</button>
+    <button id="card-copy" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 5V3H3v12h2"/></svg>Copiar</button>
+    <button id="card-save" type="button" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Descargar</button>
+  </div>
 </dialog>
 
 <noscript><p class="nojs">live-blocks necesita JavaScript para dibujar el mempool. · live-blocks needs JavaScript to draw the mempool.</p></noscript>

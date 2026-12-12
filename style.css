@@ -1191,20 +1191,93 @@ dialog .priv button:hover{color:var(--or)}
 dialog .about{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:10px 0 0;font-size:11.5px;color:var(--mute)}
 dialog .about a{color:var(--dim);text-decoration:underline;text-underline-offset:2px}dialog .about a:hover{color:var(--or)}
 #cfg-ver{font:10.5px var(--mono);color:var(--faint)}
-/* imagen para compartir: vista previa, qué y en qué medida */
-#card{width:min(720px,calc(100% - 24px))}
-.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.card-h .x{background:none;border:0;color:var(--dim);font-size:22px;line-height:1;width:32px;height:32px;padding:0;border-radius:8px}
-.card-h .x:hover{color:var(--or);background:rgba(247,147,26,.1)}
-.card-o{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:14px}
-.card-pv{display:grid;place-items:center;margin:12px 0 4px;padding:8px;background:#000;border:1px solid var(--line);border-radius:8px;min-height:180px}
-#card-cv{display:block;max-width:100%;max-height:min(50dvh,460px);width:auto;height:auto;border-radius:3px}
-.card-pv.wait{background:linear-gradient(90deg,rgba(var(--hi),.035) 25%,rgba(247,147,26,.13) 50%,rgba(var(--hi),.035) 75%) 0 0/220% 100%;animation:shim 1.25s linear infinite}
+/* Imagen para compartir. El canvas conserva las proporciones de la descarga. */
+#card{width:min(1120px,calc(100% - 32px));max-width:calc(100vw - 16px);padding:16px 22px 20px;border:1px solid var(--line2);border-radius:18px;background:var(--bg2)}
+#card[open]{display:grid;grid-template-columns:minmax(0,1fr) clamp(302px,33%,360px);gap:16px 22px}
+.card-h,#card .acts{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+#card h2{margin-right:auto;color:var(--fg);font-size:20px;letter-spacing:-.025em;font-weight:740;text-transform:none}
+#card svg{width:19px;height:19px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card-h button{display:grid;place-items:center;flex:none;padding:0;width:44px;height:44px;border-radius:10px;background:transparent;color:var(--dim)}
+.card-h button:hover{color:var(--or);background:var(--panel)}
+#card-zoom[aria-pressed=false] svg+svg,#card-zoom[aria-pressed=true] svg:first-child{display:none}
+.card-pv{display:grid;place-items:center;isolation:isolate;position:relative;min-height:clamp(365px,46dvh,480px);background:var(--bg);border:1px solid var(--line);border-radius:12px}
+#card-cv{position:absolute;max-width:calc(100% - 24px);max-height:calc(100% - 24px);width:auto;height:auto;box-shadow:0 0 0 1px var(--line),0 6px 20px #0002;border-radius:3px}
 .card-pv.wait canvas{visibility:hidden}
-#card .sw[hidden]{display:none}#card .sw{margin-top:10px}
-#card .acts{align-items:center;margin-top:14px}
-#card-st{margin-right:auto}#card-st.ok{color:var(--ok)}#card-st.ko{color:var(--err2)}
-#card button:disabled{opacity:.45;cursor:default}#card button[hidden]{display:none}
+.card-o{display:flex;flex-direction:column;justify-content:center;gap:22px;min-width:0}
+#card .fld{margin-bottom:8px;color:var(--dim);font-size:12px;letter-spacing:.02em;text-transform:none}
+.card-o [role=group]{display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#card-kind{grid-template-columns:1.18fr 1fr minmax(46px,.6fr) 1.21fr}
+#card-look{grid-template-columns:1fr 1fr}
+.card-o button,#card .acts button{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:44px;padding:5px 2px;border-radius:9px;font-size:12px;background:var(--panel);color:var(--dim)}
+.card-o button[aria-pressed=true]{background:rgba(255,154,41,.10);border-color:var(--or);box-shadow:inset 0 0 0 .5px var(--or);color:var(--or2);font-weight:750}
+.card-o button:hover:not(:disabled,[aria-pressed=true]){color:var(--fg)}
+#card button:disabled{opacity:.48;cursor:default;border-color:var(--line2)}
+#card-fmt button{display:grid;grid-template-rows:30px auto;justify-items:center;padding:11px 0 10px;gap:6px;font-size:11.5px}
+#card-fmt i{width:30px;height:16px;border:1.75px solid currentColor;border-radius:3px}
+#card-fmt [data-f=sq] i{width:23px;height:23px}
+#card-fmt [data-f=v] i{width:22px;height:27px}
+#card-fmt [data-f=st] i{width:16px;height:29px}
+#card-fmt [aria-pressed=true] i{background:rgba(255,154,41,.22)}
+#card-look i{display:flex;align-items:center;justify-content:flex-end;width:33px;height:23px;padding-right:3px;background:#0b0d13;border:1px solid #8888;border-radius:4px}
+#card-look [data-look=light] i{background:#faf8f1}
+#card-look i::before{content:"";width:12px;height:14px;background:linear-gradient(#ffb448,#f96084,#a35df9)}
+#card-privacy{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+#card .sw{gap:7px;margin:0;font-size:12px;min-height:44px}
+#card .acts{margin:0;border-top:1px solid var(--line);padding-top:15px}
+#card .acts button{padding:8px 17px;color:var(--fg);font-size:13px}
+#card .acts .primary{background:var(--or);border-color:var(--or);color:var(--onor)}
+#card .acts .primary:hover{background:var(--or2);border-color:var(--or2)}
+#card-st{margin-right:auto;font-size:12px;line-height:1.4}#card-st.ok{color:var(--ok)}#card-st.ko{color:var(--err2)}
+#card.expanded{width:min(1600px,calc(100% - 24px));grid-template-columns:minmax(0,1fr)}
+#card.expanded .card-o{display:none}
+#card.expanded .card-pv{min-height:calc(100dvh - 204px)}
+@media(min-width:761px) and (min-height:640px){
+  #card:not(.expanded):has(#card-fmt [aria-pressed=true]:not([data-f=h])) .card-pv{min-height:min(66dvh,720px)}
+}
+@media(max-width:760px) and (min-height:521px),(max-width:660px){
+  #card[open]{grid-template-columns:minmax(0,1fr);gap:13px;width:min(610px,calc(100% - 16px));padding:10px 12px 13px;border-radius:14px}
+  #card h2{font-size:17px}
+  .card-h{gap:6px}
+  .card-pv{min-height:min(33dvh,52vw)}
+  #card:has(#card-privacy:not([hidden])){--card-controls:518px}
+  #card:not(.expanded):has(#card-fmt [aria-pressed=true]:not([data-f=h])) .card-pv{min-height:clamp(145px,100dvh - var(--card-controls,496px),44dvh)}
+  #card-cv{max-width:100%;max-height:100%;box-shadow:none}
+  .card-o{gap:12px}
+  #card .fld{margin-bottom:5px}
+  #card-fmt button{padding:6px 0;gap:4px}
+  #card .acts{padding-top:10px;gap:7px}
+  #card .acts button{flex:auto;padding:7px 6px;font-size:12px;gap:6px}
+  #card-st{flex:1 0 100%;text-align:center;font-size:11.5px}
+  #card.expanded .card-pv{display:block;min-height:0;height:calc(100dvh - 210px);overflow:auto;overscroll-behavior:contain}
+  #card.expanded #card-cv{position:static;display:block;width:max(100%,640px);max-width:none;max-height:none}
+}
+@media(max-width:370px),(max-height:710px) and (max-width:760px){
+  #card[open]{padding:8px 9px 11px;gap:9px}
+  #card h2{font-size:15px}
+  .card-o{gap:7px}
+  .card-o [role=group]{gap:4px}
+  .card-o button,#card-fmt button{font-size:10.5px}
+  #card-fmt button{grid-template-rows:23px auto;padding:4px 0}
+  #card-fmt i{transform:scale(.76)}
+  #card .sw{font-size:11px;gap:4px}
+  #card .fld{display:none}
+  #card .acts button{padding:6px 4px}
+  #card .acts svg{display:none}
+  #card:not(.expanded):has(#card-privacy:not([hidden])) .card-pv{min-height:clamp(118px,100dvh - 450px,34dvh)}
+}
+@media(min-width:661px) and (max-height:580px){
+  #card[open]{gap:9px 13px;padding:8px 13px}
+  .card-o{gap:8px}
+  #card .fld{display:none}
+  #card-fmt button{padding:4px 0;gap:2px}
+  .card-pv{min-height:max(145px,100dvh - 164px)}
+  #card .acts{padding-top:8px}
+  #card.expanded .card-pv{min-height:calc(100dvh - 164px)}
+}
+
+@media(forced-colors:active){
+  #card [aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px;text-decoration:underline}
+}
 
 /* ---------- vista de transacción (tx.js) ---------- */
 /* Panel propio: la tx como su cuadrado, su línea de vida y sus sats por dentro.
@@ -1672,7 +1745,6 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   #search:focus-within input::placeholder{color:var(--mute)}
   #search:focus-within .q-i{inset:0 auto 0 11px;color:var(--or)}
   dialog{padding:18px 16px}dialog .acts{gap:6px}dialog button{padding:7px 10px}
-  .card-o .sgc{display:flex;width:100%}.card-o .sgc button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:11px;min-height:36px}#card .acts button{min-height:40px}
   #search kbd{display:none}
   #settings{width:31px;padding:6px 0}
   #donate{width:31px;padding:6px 0;justify-content:center}#donate-l{display:none}
