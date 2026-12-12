@@ -64,7 +64,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
         if (group && !goals.has(group)) goals.set(group, x.goal);
         const num = (v, max) => (Number.isFinite(v) && v > 0 && v < max ? Math.floor(v) : 0);
         seen.add(x.id); out.push({ id: x.id, c, n: cleanNote(x.n), t: num(x.t, 1e14), h: num(x.h, 1e8), ct: num(x.ct, 1e14), s: !c && x.s === 1 ? 1 : 0, g: !c && x.g === 1 ? 1 : 0, rate: null,
-          hash: (c || review) ? hashOf(x.hash) : null, review, st: c ? 'conf' : review ? 'review' : 'new',
+          hash: (c || review) ? hashOf(x.hash) : null, expected: review ? hashOf(x.expected) : null, review, st: c ? 'conf' : review ? 'review' : 'new',
           group, goal: goals.get(group), prev: prev && { ...prev, gap: true } });
       }
       return out;
@@ -72,7 +72,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   }
   const save = () => { if (list.length) store.set(KEY, JSON.stringify(list.map(w => ({ id: w.id, c: w.c, ...(w.n && { n: w.n }), ...(w.t && { t: w.t }), ...(w.h && { h: w.h }), ...(w.ct && { ct: w.ct }),
     ...(w.s && !w.c && { s: 1 }), ...(w.g && !w.c && { g: 1 }), ...(w.group && { group: w.group, goal: w.goal }),
-    ...(w.prev && { prev: observation(w.prev) }), ...(w.hash && { hash: w.hash }), ...(w.review && { review: w.review }) })))); else store.del(KEY); scene.setStars(list.map(w => w.id)); };
+    ...(w.prev && { prev: observation(w.prev) }), ...(w.hash && { hash: w.hash }), ...(w.review && { review: w.review, ...(w.expected && { expected: w.expected }) }) })))); else store.del(KEY); scene.setStars(list.map(w => w.id)); };
   scene.setStars(list.map(w => w.id));
 
   // ¿Cuántos bloques tiene por delante? { i: 0 } = entra en el próximo; null = aún no se sabe.
@@ -178,7 +178,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   // quiet: ya estaba confirmada cuando se empezó a seguir (no hay nada que celebrar) · bt: hora del bloque (s), si se sabe
   function confirmed(w, height, quiet, bt, hash) {
     const reviewing = w.review;
-    w.c = heightOf(height) || 1; w.st = 'conf'; w.hash = hashOf(hash); w.review = 0;
+    w.c = heightOf(height) || 1; w.st = 'conf'; w.hash = hashOf(hash); w.review = 0; w.expected = null;
     if (quiet) { save(); return; }
     w.ct = Date.now(); w.just = !reviewing; save();
     log?.({ k: 'conf', id: w.id, h: height > 0 ? height : null, f: w.fee ?? null, fs: w.fs || 0, since: w.t || 0, bt: bt || 0 });
@@ -202,11 +202,18 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
   function reviewBlocks(blocks, fork = 0) {
     let changed = false;
     for (const w of list) {
-      if (!w.c) continue;
-      const block = blocks.find(b => !b.stale && b.height === w.c);
-      if (block && w.hash && block.id === w.hash) continue;
-      if (!(fork && w.c >= fork) && !(w.hash && hashOf(block?.id))) continue;
-      w.review = w.c; w.c = 0; w.ct = 0; w.just = false; w.st = 'review';
+      const height = w.review || w.c;
+      if (!height) continue;
+      const current = hashOf(blocks.find(b => !b.stale && b.height === height)?.id);
+      const affected = fork && height >= fork;
+      if (w.review) {
+        // El bloque puede cambiar otra vez mientras el servidor contesta, incluso volver al original.
+        if ((current || affected) && current !== w.expected) { w.expected = current; changed = true; }
+        continue;
+      }
+      if (current && current === w.hash) continue;
+      if (!affected && !(w.hash && current)) continue;
+      w.expected = current; w.review = w.c; w.c = 0; w.ct = 0; w.just = false; w.st = 'review';
       w.miss = 0; w.g = 0; w.s = 1; changed = true;
       if (party === w) { party = null; clearTimeout(partyT); }
       log?.({ k: 'review', id: w.id, h: w.review });
@@ -228,8 +235,13 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
         if (tx.weight > 0 && tx.fee >= 0) { w.fee = tx.fee; w.vs = Math.ceil(tx.weight / 4); }
       } else st = await src.fetchTxStatus(w.id, { main: true });
       if (!list.includes(w) || w.c) return;
-      // Una respuesta aún anclada al hash sustituido no resuelve la revisión.
-      if (w.review && st.confirmed && (!heightOf(st.height) || (w.hash && st.hash === w.hash))) return;
+      // Contrastar con el bloque vigente al recibir la respuesta, también si cambió durante la consulta.
+      if (w.review && st.confirmed) {
+        if (!heightOf(st.height)) return;
+        if (st.height === w.review && w.expected) {
+          if (st.hash !== w.expected) return;
+        } else if (w.hash && st.hash === w.hash) return;
+      }
       if (w.prev && Date.now() - Math.max(w.checked || 0, w.prev.at) > POLL * 3) w.prev.gap = true;
       w.checked = Date.now();
       if (st.confirmed) confirmed(w, st.height, w.fresh, st.time, st.hash);
@@ -237,7 +249,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
         w.st = 'pend'; w.miss = 0; w.ok = Date.now();
         if (w.review) {
           log?.({ k: 'pending', id: w.id, h: w.review });
-          w.hash = null; w.review = 0; save();
+          w.hash = null; w.review = 0; w.expected = null; save();
         }
         if (!w.s || w.g) { w.s = 1; w.g = 0; save(); }             // existe (o ha vuelto): si sale del mempool, se avisará
       }
@@ -254,7 +266,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
         // principal puede estar a medias.)
         if (w.s && !w.g && !src.onBackup) {
           if (!w.miss) w.miss = Date.now();
-          else if (Date.now() - w.miss >= 20000) { w.st = 'gone'; w.review = 0; w.hash = null; w.g = 1; save(); log?.({ k: 'gone', id: w.id, seen: w.ok || 0 }); }
+          else if (Date.now() - w.miss >= 20000) { w.st = 'gone'; w.review = 0; w.expected = null; w.hash = null; w.g = 1; save(); log?.({ k: 'gone', id: w.id, seen: w.ok || 0 }); }
         }
       }
     }

@@ -159,3 +159,46 @@ test('las etiquetas y la lectura guardada se validan y no viajan al servidor ni 
   assert.deepEqual(f.calls, [[id, { main: true }]]);
   assert.equal(JSON.stringify(f.log).includes('Pago privado'), false);
 });
+
+test('A → B → C en la misma altura: una respuesta tardía de B no restaura la confirmación', async t => {
+  const f = setup(t, [{ id, c: 102, hash, group: 'Pagos', goal: 3 }]), w = f.watch;
+  const current = '33'.repeat(32);
+  let answer;
+  f.status = new Promise(resolve => { answer = resolve; });
+  w.onBlock({ height: 102, id: replacement, reorg: true });
+  await f.run(2500);
+  assert.equal(f.calls.length, 1, 'la consulta salió mientras B era el bloque vigente');
+  w.onBlocks([{ height: 102, id: current }]);
+  answer({ confirmed: true, height: 102, hash: replacement });
+  await f.run(0);
+  assert.equal(w.info(id).review, 102);
+  assert.equal(w.info(id).confs, null);
+  assert.equal(stats(f.log).conf, 0);
+  assert.equal(paymentGroups(w.cards())[0].met, 0);
+  f.status = { confirmed: true, height: 102, hash: current };
+  await f.run(2500);
+  assert.equal(w.info(id).confs, 3);
+  assert.equal(stats(f.log).conf, 1);
+  assert.equal(paymentGroups(w.cards())[0].met, 1);
+});
+
+test('A → B → A antes de consultar: la confirmación original vuelve a ser válida', async t => {
+  const f = setup(t, [{ id, c: 102, hash, group: 'Pagos', goal: 3 }]), w = f.watch;
+  w.onBlock({ height: 102, id: replacement, reorg: true });
+  w.onBlock({ height: 102, id: hash, reorg: true });
+  f.status = { confirmed: true, height: 102, hash };
+  await f.run(2500);
+  assert.equal(w.info(id).c, 102);
+  assert.equal(w.info(id).met, true);
+  assert.equal(stats(f.log).conf, 1);
+  assert.equal(f.parties.length, 0);
+});
+
+test('la recarga conserva el hash esperado y una respuesta sin hash no resuelve la revisión', async t => {
+  const f = setup(t, [{ id, c: 102, hash }]);
+  f.watch.onBlock({ height: 102, id: replacement, reorg: true });
+  const reloaded = f.load();
+  f.status = { confirmed: true, height: 102 };
+  await f.run(1500);
+  assert.equal(reloaded.info(id).review, 102);
+});
