@@ -34,7 +34,7 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
     // con la pestaña delante basta el aviso de dentro (y el sonido, si está encendido); la notificación es para cuando no la miras
     const away = document.hidden || !document.hasFocus();
     if (perm() !== 'granted' || !away) { chime?.(away); return; }
-    show(title, { body, tag }).then(r => { if (r.ok) return; chime?.(true); if (!failed) { failed = true; render(); } });      // si el navegador no la deja, se dice en el panel
+    show(title, { body, tag }).then(r => { if (r.ok || r.why === 'quiet') return; chime?.(true); if (!failed) { failed = true; render(); } });      // si el navegador no la deja, se dice en el panel
   }
 
   // Una alerta por cruce: salta al llegar al umbral y no vuelve a armarse hasta que la fee se

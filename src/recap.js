@@ -67,11 +67,11 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
   function flush() {
     if (document.hidden || !queue.length) return;            // al volver
     const q = queue, n = q.length; queue = [];
+    if (quiet?.()) return;
     say?.(q.some(x => x.late)
       ? (n === 1 ? T`Mientras no mirabas, una tx que sigues salió del mempool: reemplazada (RBF) o descartada. Mira tu monedero.` : T`Mientras no mirabas, ${n} txs que sigues salieron del mempool: reemplazadas (RBF) o descartadas. Mira tu monedero.`)
       : n > 1 ? T`${n} txs que sigues ya no están en el mempool: reemplazadas (RBF) o descartadas. Mira tu monedero.`
-        : quiet?.() ? T`Una tx que seguías ya no está en el mempool: reemplazada (RBF) o descartada.`   // modo pantalla: sin el txid
-          : T`La tx ${brief(q[0].id)} ya no está en el mempool: reemplazada (RBF) o descartada. Mira tu monedero.`, 10000);
+        : T`La tx ${brief(q[0].id)} ya no está en el mempool: reemplazada (RBF) o descartada. Mira tu monedero.`, 10000);
   }
 
   // ---------- la vista ----------

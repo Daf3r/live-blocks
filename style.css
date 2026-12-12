@@ -2137,6 +2137,36 @@ html.hc .bh-r>[role=gridcell].bh-win::after{width:7px;height:7px;margin:-3.5px 0
 .ad-nv{display:block;margin:10px 2px 0}
 @media (pointer:coarse){.nv-t,.ad-nv,.nv-c .fw-a{min-height:44px;padding-left:14px;padding-right:14px;font-size:13px}}
 @media (forced-colors:active){.nv-s button[aria-pressed="true"]{background:Highlight;color:HighlightText}.nv-th{display:none}}
+/* Pantalla bloqueada, silencio, historial de avisos y conexiones */
+#tools .nc-group {font:450 calc(13px * var(--reading,1))/1.45 var(--sans);overflow-wrap:anywhere;margin-bottom:0}
+#tools .nc-group[open] {padding-bottom:12px}
+#tools .nc-group>summary {width:100%;color:var(--fg)}
+#tools .nc-group[open]>summary,#tools .nc-group>summary:hover {color:var(--or2)}
+#tools .nc-group .sgc {display:flex}
+#tools .nc-group .sgc button {flex:1 0 7em;border-radius:0;max-width:100%}
+#tools .nc-group .fw-a {font-size:inherit;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#tools .nc-group b {color:var(--fg);font-weight:620}
+.nc-example {display:grid;padding:10px 12px;gap:2px;margin-top:10px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2)}
+.nc-example small {color:var(--dim);font-size:.93em}
+.nc-warn {color:var(--amb)}
+.nc-range {display:flex;gap:8px;flex-wrap:wrap;margin-block:5px}
+.nc-range[hidden] {display:none}
+.nc-range label {display:grid;gap:3px;flex:1 1 8em;min-width:0}
+.nc-range input {width:100%;min-width:0;border-radius:8px;border:1px solid var(--line2);padding:7px;background:var(--bg2);color:var(--fg);font:inherit;font-size:max(16px,1em);min-height:44px}
+.nc-slot {margin-block:8px}
+.nc-now {color:var(--or2)}
+#tools .nc input:focus-visible {outline:2px solid var(--or2);outline-offset:2px}
+.nc-log {list-style:none;margin:0;padding:0}
+.nc-log li {border-top:1px solid var(--line);padding:8px 0;display:flex;flex-wrap:wrap;column-gap:8px;justify-content:space-between;align-items:baseline}
+.nc-log time {font-size:.95em}
+.nc-log span {flex:1 0 100%}
+#tools .nc .fw-acts {padding-inline:0;margin-top:8px}
+#notice-connections>button {margin:8px 0 14px}
+#notice-connections>button:last-child {margin-bottom:0}
+.nc-host {font:540 calc(12px * var(--reading,1))/1.4 var(--mono);color:var(--or2)}
+.fw-delta {margin:0 0 10px;padding:8px 10px;border-left:2px solid var(--or);color:var(--fg);font:500 calc(13px * var(--reading,1))/1.45 var(--sans);overflow-wrap:anywhere}
+body.shield :is(#lnk,.nc,.fw-delta){display:none!important}
+
 /* ---------- Ajustes: una sola pantalla, por secciones (main.js: cfgView) ---------- */
 .cf{padding:0 0 6px}
 .cf-s{outline:none;scroll-margin-top:2px}

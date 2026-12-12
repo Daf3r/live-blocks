@@ -19,6 +19,7 @@ export function fakeIdb(mode = 'ok') {
         const s = d.stores.get(n), t = {};
         t.objectStore = () => ({
           get(k) { const g = {}; later(() => { g.result = s.get(k); g.onsuccess?.(); }); return g; },
+          delete(k) { if (m !== 'readwrite') throw new Error('ReadOnlyError'); later(() => { s.delete(k); later(() => t.oncomplete?.()); }); },
           put(v, k) { if (m !== 'readwrite') throw new Error('ReadOnlyError'); later(() => { s.set(k, v); later(() => t.oncomplete?.()); }); },
         });
         return t;

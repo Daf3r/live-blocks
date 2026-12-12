@@ -89,7 +89,7 @@ test('P1: el servidor de un enlace no recibe tus txs seguidas, direcciones ni ca
   assert.match(strip, /q\.delete\('api'\); location\.assign/, '«Ignorar» recarga sin ?api=');
   assert.match(strip, /watch\?\.resume\(\); addrs\?\.resume\(\)/);
   // Siguiendo: sin consultas mientras tanto (watch.js mira hold() antes de cada una)
-  assert.match(main, /hold: \(\) => !demo && srv\(\)\.hold,/);
+  assert.match(main, /hold: \(\) => kLock \|\| !demo && srv\(\)\.hold,/);
   assert.match(watch, /async function check\(w\) \{\n\s+if \(hold\?\.\(\)\) return;/);
   assert.match(watch, /if \(busy \|\| demo \|\| hold\?\.\(\) \|\|/);
   // ni lb.last con ese servidor, ni ⚙ lo ofrece para guardar sin confirmarlo

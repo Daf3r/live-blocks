@@ -1,6 +1,7 @@
 import { T, N, tr, getLang } from './i18n.js';
 import { icon } from './icons.js';
 import { relayPref } from './avisos.js';
+import { noticeView } from './notice-view.js';
 import { VER, isUtc } from './format.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
@@ -80,10 +81,11 @@ export function cfgView(context) {
   const inst = way === 'prompt' ? act(T`Instalar app`, async () => { await installApp(); inst.remove(); }, T`Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)`)
     : way === 'ios' ? el('p', 'cf-inst', null, el('b', '', T`Instalar app`), icon('share', 18), el('span', '', tr(IOS_ADD))) : null;
   const own = push?.can && !demo ? relayPref(push) : null;          // «Tu propio servidor de avisos» (se construye una vez: lo escrito no se pierde)
+  const notices = !demo && noticeView({ src, srv:context.srv, push, openServers:srvB.onclick, go:id => go(id) });
   box.append(...[
     sec('gen', T`General`, srvB, gen),
     sound.supported && sec('snd', T`Sonido`, avisos.soundSection()),
-    !demo && sec('av', T`Avisos`, avisos.section(own)),
+    !demo && sec('av', T`Avisos`, avisos.section(own, notices)),
     sec('esc', T`Escena`, esc),
     sec('dat', T`Datos`, !demo && bk, el('div', 'fw-acts', null, wipeB), wipeR, store.unsaved > 0 && saveKo()),
     addrs && sec('xp', T`Carteras`, addrs.flagView()),
@@ -103,11 +105,11 @@ export function cfgView(context) {
   box.prepend(nav);
   // En las secciones largas el encabezado es el primer destino de lectura.
   const go = id => requestAnimationFrame(() => {
-    const target = id === 'relay' && own ? own : secs[id === 'relay' ? 'av' : id];
+    const target = id === 'connections' ? notices?.connections : id === 'relay' && own ? own : secs[id === 'relay' ? 'av' : id];
     if (!target?.isConnected) return;
-    if (target === own) own.open = true;
+    if (target.matches('details')) target.open = true;
     target.scrollIntoView({ block: 'start' });
-    (target === own ? own.querySelector('summary') : target).focus({ preventScroll: true });
+    (target.matches('details') ? target.querySelector('summary') : target).focus({ preventScroll: true });
   });
   return { box, go };
 }
@@ -139,7 +141,7 @@ export const preferences = ({ setLanguage, eco, ecoAuto, balanced, maxDetail, qu
     { label: T`Se acerca`, on: cine, run: () => setCine(true), title: T`Con cada bloque nuevo, la escena se acerca un momento. No con «reducir movimiento» ni en modo pantalla` }] },
 ];
 export const appearance = ({ discrete, shield, comfy, setComfy, textSize, setTextSize, theme, setTheme, colorMode, setColorMode, pal, setPal }) => [
-  { label: T`Vista discreta`, options: [false,true].map(on => ({ label:on ? T`Sí` : T`No`, on:discrete===on, run:()=>shield(on) })) },
+  { label: T`Vista discreta`, kw:T`Modo presentación`, options: [false,true].map(on => ({ label:on ? T`Sí` : T`No`, title:on ? T`Modo presentación` : undefined, on:discrete===on, run:()=>shield(on) })) },
   { label: T`Densidad`, options: [false,true].map(on => ({label:on ? T`Cómoda` : T`Compacta`, on:comfy===on, run:()=>setComfy(on) })) },
   { label: T`Texto`, options: [100,125,150,200].map(n=>({label:n+'%', on:textSize===n, run:()=>setTextSize(n) })) },
   { label: T`Tema`, kw: T`modo noche apariencia`, options: [

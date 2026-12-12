@@ -30,13 +30,17 @@ test('sync: igual que lb.lang, y SOLO si este navegador tiene el service worker'
   assert.equal(stored(idb), 'pt');
   assert.equal(await syncSwLang('fr', { idb, has: yes }), true);
   assert.equal(stored(idb), 'fr');
-  // vuelves al idioma del navegador (lb.lang se borra): la base se borra entera
+  // Volver al idioma del navegador no borra el ajuste privado de los avisos.
+  const kv = idb.dbs.get(DB).stores.get(STORE);
+  kv.set('notices', { details:false });
   assert.equal(await syncSwLang(null, { idb, has: yes }), true);
-  assert.equal(idb.dbs.size, 0);
+  assert.equal(stored(idb), undefined);
+  assert.deepEqual(kv.get('notices'), { details:false });
   // un lb.lang raro (editado a mano) cuenta como «sin elegir»
   await syncSwLang('pt', { idb, has: yes });
   await syncSwLang('klingon', { idb, has: yes });
-  assert.equal(idb.dbs.size, 0);
+  assert.equal(stored(idb), undefined);
+  assert.deepEqual(kv.get('notices'), { details:false });
   assert.equal(await syncSwLang('pt', { idb: null, has: yes }), false);
 });
 

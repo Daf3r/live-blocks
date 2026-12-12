@@ -2,7 +2,8 @@
 // puede esperar en cada sistema. Sin push: una notificación solo sale mientras el navegador mantiene
 // viva la página (en el móvil, poco: al bloquear la pantalla la congela).
 import { T } from './i18n.js';
-import { syncSwLang } from './swlang.js';
+import { content, isQuiet, kindOfNotice, record } from './notice-policy.js';
+import { syncSwLang, anyPublicView } from './swlang.js';
 import { ua, can, ios, standalone, perm, installWay } from './platform.js';
 export { ios, standalone, perm, installWay };
 
@@ -33,13 +34,23 @@ async function existing() {
 // también vale. Si no hay service worker, `new Notification`, esperando a que diga «show».
 // Devuelve { ok, via: 'sw' | 'page', listed, why }: listed = el navegador dice tenerla en la bandeja.
 export async function show(title, opts = {}) {
+  const kind = kindOfNotice(opts.tag);
+  const result = await send(title, opts, kind);
+  if (result.why !== 'presentation') record(kind, result).catch(() => {});
+  return result;
+}
+
+async function send(original, opts, kind) {
+  if (isQuiet(kind)) return { ok:false, why:'quiet' };
   if (!can()) return { ok: false, why: 'unsupported' };
   if (Notification.permission !== 'granted') return { ok: false, why: Notification.permission };
-  const o = { lang: document.documentElement.lang || 'es', icon: 'icon-192.png', ...opts };
+  const reg = await existing();
+  if (kind === 'personal' && await anyPublicView()) return { ok:false, why:'presentation' };
+  if (isQuiet(kind)) return { ok:false, why:'quiet' };    // pudo cambiar mientras se registraba
+  const { title, options:o } = content(original, { lang: document.documentElement.lang || 'es', icon: 'icon-192.png', ...opts });
   // Destinos cerrados, sin direcciones ni nombres de carteras en la ruta.
   const section = { 'lb-fee-lo': 'fee', 'lb-fee-hi': 'fee', 'lb-addr': 'addresses', 'lb-addr-more': 'addresses', 'lb-w-more': 'addresses', 'lb-test': 'alerts' }[o.tag];
   if (section) o.data = { section };
-  const reg = await existing();
   if (reg) {
     try {
       await reg.showNotification(title, o);
@@ -49,10 +60,14 @@ export async function show(title, opts = {}) {
     } catch { /* el service worker no pudo: se prueba la otra vía */ }
   }
   try {
-    const n = new Notification(title, o);
+    if (isQuiet(kind)) return { ok:false, why:'quiet' };
+    if (kind === 'personal' && await anyPublicView()) return { ok:false, why:'presentation' };
+    const fallback = content(original, { lang:o.lang, icon:o.icon, ...opts });
+    if (section) fallback.options.data = { section };
+    const n = new Notification(fallback.title, fallback.options);
     n.onclick = () => {
       n.close(); window.focus();
-      if (o.data) window.dispatchEvent(new CustomEvent('lb-notification', { detail: o.data }));
+      if (fallback.options.data) window.dispatchEvent(new CustomEvent('lb-notification', { detail: fallback.options.data }));
     };
     const r = await Promise.race([new Promise(res => { n.onshow = () => res('show'); n.onerror = () => res('error'); }), sleep(3000).then(() => 'quiet')]);
     return r === 'error' ? { ok: false, via: 'page', why: 'error' } : { ok: true, via: 'page', listed: r === 'show' ? true : null };
@@ -112,7 +127,7 @@ export async function askPermission(store) {
 export function firstTest(store) {
   if (store.get(TESTED) || perm() !== 'granted') return;
   store.set(TESTED, '1');
-  show(T`Avisos activados`, { body: T`Así llegará cuando se confirme tu transacción.`, tag: 'lb-test' });
+  show(T`Avisos activados`, { body: T`Prueba local de notificaciones en este dispositivo.`, tag: 'lb-test' });
 }
 // Si el permiso cambia fuera (el candado, la campana de la barra de direcciones), fn(estado).
 export function onPermChange(fn) {

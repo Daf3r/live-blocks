@@ -7,7 +7,7 @@ import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, set
 import { milestones, pickHito, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { installWay, standalone, ios } from './platform.js';
-import { syncSwLang, forgetSwLang } from './swlang.js';
+import { syncSwLang, forgetSwLang, setPublicView, anyPublicView } from './swlang.js';
 import { createStore, wipeBrowser } from './store.js';
 import { DEFAULT_API, PUBLIC_API, hostOf, serverInfo } from './servers.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
@@ -20,7 +20,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const params = new URLSearchParams(location.search);
 const demo = params.has('demo');
-const notice = /^#notice=([0-9a-f]{64}|alerts|fee|addresses)$/.exec(location.hash)?.[1];
+const notice = /^#notice=([0-9a-f]{64}|alerts|fee|addresses|following)$/.exec(location.hash)?.[1];
 if (notice) history.replaceState(history.state, '', location.pathname + location.search);
 // Ganchos de depuración (window.__scene, __src, __alerts…): solo con ?debug=1 o en local (localhost, 127.0.0.1 y
 // live.test, el nombre con el que se prueba la página). En producción no se cuelga nada de window: ni la fuente
@@ -60,6 +60,7 @@ const once = load => { let p = null; return () => (p ||= Promise.resolve().then(
 const loadFail = () => note(T`No se pudo cargar. Reintenta.`, 6000);
 const UI = {
   settings: () => import('./settings.js'), diagnostics: () => import('./diagnostics.js'),
+  notices: () => import('./notice-policy.js'),
   icons: () => import('./icons.js'), pip: () => import('./pip.js'), trend: () => import('./trend.js'),
   sound: () => import('./sound.js'), learn: () => import('./learn.js'), tools: () => import('./tools.js'),
   watch: () => import('./watch.js'), backup: () => import('./follow-calc.js'),
@@ -67,8 +68,8 @@ const UI = {
   recap: () => import('./recap.js'), addrs: () => import('./addrs.js'), addr: () => import('./addr.js'), addrwatch: () => import('./addrwatch.js'), alerts: () => import('./alerts.js'),
 };
 // lo que esos importan a su vez: pedido ya, a la par, y no en cascada
-const UI_DEPS = [() => import('./soundscape.js'), () => import('./notify.js'), () => import('./seal.js'), () => import('./verify.js'), () => import('./journal.js'), () => import('./besthour.js'), () => import('./learn-text.js')];
-const NEEDS = ['lb.watch', 'lb.sound', 'lb.ring', 'lb.push', 'lb.wake', 'lb.addr', 'lb.xpub', 'lb.alert', 'lb.learn'];
+const UI_DEPS = [() => import('./soundscape.js'), () => import('./notify.js'), () => import('./seal.js'), () => import('./verify.js'), () => import('./journal.js'), () => import('./besthour.js'), () => import('./learn-text.js'), () => import('./notice-view.js')];
+const NEEDS = ['lb.notices', 'lb.watch', 'lb.sound', 'lb.ring', 'lb.push', 'lb.wake', 'lb.addr', 'lb.xpub', 'lb.alert', 'lb.learn'];
 const uiMods = once(async () => {
   const names = Object.keys(UI), mods = await Promise.all([...names.map(k => UI[k]()), ...UI_DEPS.map(f => f())]);
   return Object.fromEntries(names.map((k, i) => [k, mods[i]]));
@@ -94,6 +95,9 @@ const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
 const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
 let host = demo ? 'demo' : hostOf(base);
 const privateScreen = () => kLock || document.body.classList.contains('shield');
+setPublicView(privateScreen());
+addEventListener('pagehide', () => setPublicView(false));
+addEventListener('pageshow', () => setPublicView(privateScreen()));
 const hostTxt = () => (privateScreen() && !demo ? (src.onBackup ? T`el respaldo` : T`el servidor`) : host);   // con la pantalla bloqueada el nombre del servidor no sale
 // De quién se habla en los avisos: nunca «tu nodo», porque no se sabe si lo es (servers.js)
 const subject = () => T`El servidor`;
@@ -661,6 +665,7 @@ scene.historyTarget = id => {
 let errTimer, connState = 'connecting', gotData = false, lastStatus = null, lag = false, lagSaid = 0;
 const onStatus = s => {
   connState = s.state; advisor?.update(); serverStatus();
+  if ($('notice-connections')?.open) avisos?.update();
   const dot = $('dot');
   // verde solo con conexión viva Y algún dato real en pantalla; hasta entonces, a la espera
   dot.className = 'dot ' + ({ ok: gotData ? (lag ? 'lag' : 'on') : 'wait', degraded: 'warn', error: 'err' }[s.state] || 'wait') + (src.onBackup ? ' bk' : '');
@@ -905,7 +910,7 @@ addEventListener('pagehide', () => pip.close());
 let unseen = false, confUnseen = 0;
 function updateTitle() {
   const h = chain[0]?.height;
-  document.title = `${confUnseen ? T`★ Confirmada · ` : ''}${unseen ? '⛏ ' : ''}${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
+  document.title = `${!privateScreen() && confUnseen ? T`★ Confirmada · ` : ''}${unseen ? '⛏ ' : ''}${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
   pip.sync();
 }
 
@@ -936,14 +941,21 @@ function reading() {
   scene.detail = !tv && maxDetail;
   scene.balanced = !tv && balanced;
 }
+function clearPersonalBadge() {
+  confUnseen = 0; updateTitle();
+  try { navigator.clearAppBadge?.()?.catch?.(() => {}); } catch { /* sin insignia */ }
+}
 function shield(on) {
   discrete = on;
   if (on) sound?.hushScene();
   document.body.classList.toggle('shield',on);
+  setPublicView(privateScreen());
   $('q').value = ''; qAct.hidden = true; recShow();
   $('tools-q').value = '';
   backList = null;
   if (on) {
+    clearPersonalBadge();
+    $('sr').textContent = '';
     const q = new URLSearchParams(location.search);
     if (q.has('tx')) { q.delete('tx'); history.replaceState(history.state, '', pageUrl(q)); }
     quick(false);
@@ -955,7 +967,7 @@ function shield(on) {
   if (on) { scene.threads.length = 0; scene.journey = null; }
   serverLabel();
   scene.dirty = true;
-  if (on) note(T`Vista discreta. Las alertas externas conservan sus propios ajustes.`);
+  if (on) note(T`Vista discreta. Avisos de pago sin detalles y sonidos personales en pausa.`);
 }
 reading();
 let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') === '1', cine = store.get('lb.cine') === '1';
@@ -1014,7 +1026,7 @@ function openCfg(to) {
   if (kLock) return;
   whenUi(() => {
     if (!tools.isOpen) tools.open();
-    const v = M.settings.cfgView({ tools, openServers, prefItems, lookItems, sceneItems, demo, src, hostTxt, backupSave, backupLoad, wipeLocal, installNow, installApp, push, sound, avisos, store, addrs, showGuide, copyDiag, SAVE_KO });
+    const v = M.settings.cfgView({ tools, srv, openServers, prefItems, lookItems, sceneItems, demo, src, hostTxt, backupSave, backupLoad, wipeLocal, installNow, installApp, push, sound, avisos, store, addrs, showGuide, copyDiag, SAVE_KO });
     tools.show(T`Ajustes`, v.box);
     if (to) v.go(to);
   });
@@ -1282,7 +1294,7 @@ src.on('block', b => {
     return;
   }
   if (b.reorg) for (let i = chain.length - 1; i >= 0; i--) if (chain[i].height >= b.height) chain.splice(i, 1);
-  if (haptic && !b.reorg && previous?.height + 1 === b.height && !history && !rp &&
+  if (haptic && !M?.notices.isQuiet('network') && !b.reorg && previous?.height + 1 === b.height && !history && !rp &&
       !kiosk && !discrete && !paused && !document.hidden && !reduce.matches && navigator.userActivation?.hasBeenActive) {
     try { navigator.vibrate?.(35); } catch { /* sin vibración */ }
   }
@@ -1721,7 +1733,7 @@ function celebrate(b) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  if (confUnseen) { confUnseen = 0; updateTitle(); try { navigator.clearAppBadge?.()?.catch?.(() => {}); } catch { /* sin insignia */ } }
+  if (confUnseen) clearPersonalBadge();
   awayBlock = false;
   if (unseen) { unseen = false; updateTitle(); }
   if (paused) return;
@@ -2937,7 +2949,8 @@ function mountTools() {
         !discrete && recap && !kLock && { label: T`Tu actividad`, icon:'history', note: recap.note, keep: true, kw: T`resumen registro historial`, run: () => recap.open() },
         !discrete && { label: T`Revisar mi tx antes de enviarla`, icon:'shield', note: T`Privacidad` + ' · PSBT / hex', keep: true, kw: T`privacidad`, run: openReview }].filter(Boolean) },
       !demo && !kLock && { title: T`Notificaciones`, tab: 'acc', items: [
-        { label: T`Avisos`, note: avisos.levelName, keep: true, kw: T`notificaciones push campana privacidad`, run: () => openCfg('av'), quick: { icon:'bell', d:1, m:1 } },
+        { label: T`Avisos`, note: avisos.levelName, keep: true, kw: T`notificaciones push campana privacidad` + ' ' + T`Horario silencioso` + ' ' + T`Historial de avisos`, run: () => openCfg('av'), quick: { icon:'bell', d:1, m:1 } },
+        !discrete && { label:T`Conexiones`, icon:'relay', note:T`Servidor de datos y relé`, keep:true, run:()=>openCfg('connections') },
         push?.can && !discrete && { label:T`Relé de avisos`, icon:'relay', note:T`Tu propio servidor de avisos`, keep:true, kw:'relay push', run:()=>openCfg('relay') },
       ].filter(Boolean) },
       !kLock && { title: T`En vivo`, tab: 'acc', items: [
@@ -2987,37 +3000,37 @@ function mountWatch() {
     tip: () => chain[0]?.height ?? 0, blockMs: () => (daInfo?.timeAvg > 0 ? daInfo.timeAvg : null),
     openTx: id => txv.open(id), openMenu: () => whenUi(() => follow.open()),
     celebrate: (id, h, took) => {
-      if (discrete) return;
+      if (M.notices.isQuiet('personal')) return;
       personalUntil = Date.now() + 12500; clearTimeout(blockChime); clearTimeout(hitoT);
       $('toast').hidden = true;
       note(T`★ Tu tx: confirmada${h ? T` en #${nf.format(h)}` : ''}${took ? ` · ${took}` : ''}`);
-      const ring = () => { if (discrete) return; if (scene.flight) return setTimeout(ring, 800); if (scene.blockIds.has(id) && scene.find(id, true)) scene.burst(60); };
+      const ring = () => { if (M.notices.isQuiet('personal')) return; if (scene.flight) return setTimeout(ring, 800); if (scene.blockIds.has(id) && scene.find(id, true)) scene.burst(60); };
       setTimeout(ring, 600);                            // si su bloque está en pantalla: un anillo sobre ella y chispas
     },
     hop: id => {                                        // acaba de entrar en el próximo bloque: se dice y se la señala
-      if (discrete) return;
+      if (M.notices.isQuiet('personal')) return;
       note(T`★ Tu tx entra en el próximo bloque`);
       if (!reduce.matches && !document.hidden) scene.find(id, true);
     },
     // tras confirmarse: sin notificación, al menos el sonido (en el ordenador suena también con la pestaña
     // detrás); a la vista, vibra (Android); sin mirar, el título de la pestaña y el número del icono lo dicen
-    ping: (id, { away, shown, height }) => {
+    ping: async (id, { away, shown, height }) => {
+      if (await anyPublicView() || M.notices.isQuiet('personal')) return;
       if (firstChime(height) && !shown) sound?.play('conf', { hidden: true });
       if (!away && (watch.notify.want || sound?.on) && navigator.userActivation?.hasBeenActive) { try { navigator.vibrate?.([200, 100, 200]); } catch { /* sin vibración */ } }
       if (document.hidden) { confUnseen++; updateTitle(); try { navigator.setAppBadge?.(confUnseen)?.catch?.(() => {}); } catch { /* sin insignia */ } }
     },
     onChange: () => { tools.refresh(); txv.onWatch(); push?.sync(watch.list); follow?.update(); awake?.sync(); avisos?.update(); bootUi(); },
     log: e => whenUi(() => recap?.log(e)),             // (si «lo demás» aún no está, se apunta en cuanto llegue)
-    hold: () => !demo && srv().hold, masked: () => discrete,
+    hold: () => kLock || !demo && srv().hold, masked: privateScreen,
   });
   watch.onBlocks?.(chain);
 }
 // Los mismos destinos para una pestaña abierta, una notificación local y la app recién abierta.
 function openNotice(data) {
-  if (demo || kLock || !data) return;
+  if (demo || privateScreen() || !data) return;
   const { tx, section } = data;
   if (typeof tx === 'string' && /^[0-9a-f]{64}$/.test(tx)) {
-    if (discrete) return note(T`Vista discreta`);
     tools?.close(false);
     if (txv.isOpen) txv.close({ restore:false, history:false });
     backList = backReport = null;
@@ -3026,17 +3039,21 @@ function openNotice(data) {
     // Asociar la notificación con la pieza solo si está en la muestra local.
     if (live && !paused && !scene.replay && !privateScreen()) assembly.follow(tx);
     txv.open(tx, { push: false, full: true });
-  } else if (['alerts','fee','addresses'].includes(section)) whenUi(() => {
-    if (kLock) return;
+  } else if (['alerts','fee','addresses','following'].includes(section)) whenUi(() => {
+    if (privateScreen()) return;
     tools.close(false);
     if (txv.isOpen) txv.close({ restore:false });
     tools.open();
     if (section === 'fee' && alerts) alerts.open();
-    else if (section === 'addresses' && addrs && !discrete) addrs.open();
+    else if (section === 'addresses' && addrs) addrs.open();
+    else if (section === 'following') follow.open();
     else openCfg('av');
   });
 }
-navigator.serviceWorker?.addEventListener('message', ev => openNotice(ev.data));
+navigator.serviceWorker?.addEventListener('message', ev => {
+  if (ev.data?.lb === 'presentation') ev.ports[0]?.postMessage(privateScreen());
+  else openNotice(ev.data);
+});
 addEventListener('lb-notification', ev => openNotice(ev.detail));
 // si ya tiene el service worker, su copia del idioma (swlang.js) queda como lb.lang (p. ej. tras restaurar una copia)
 if (!kLock) syncSwLang(store.get('lb.lang')).catch(() => {});
@@ -3056,10 +3073,13 @@ function saveFile(name, text, type) {
 }
 // Copia de seguridad: un archivo JSON local con los ajustes y las txs seguidas. No lleva la
 // dirección de tu servidor (lb.api) ni nada de la caché: una copia se puede acabar compartiendo.
-const BACKUP_KEYS = ['lb.haptic','lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.landings', 'lb.signature', 'lb.ambience', 'lb.movements', 'lb.night', 'lb.paymentsOnly', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
+const BACKUP_KEYS = ['lb.notices','lb.haptic','lb.detail','lb.comfy','lb.text','lb.lang', 'lb.cine', 'lb.eco', 'lb.utc', 'lb.contrast', 'lb.spike', 'lb.learn', 'lb.theme', 'lb.color', 'lb.palette', 'lb.hitos', 'lb.comets', 'lb.sound', 'lb.snd', 'lb.landings', 'lb.signature', 'lb.ambience', 'lb.movements', 'lb.night', 'lb.paymentsOnly', 'lb.vol', 'lb.ring', 'lb.wake', 'lb.tab', 'lb.guide', 'lb.alert', 'lb.watch'];
 function backupSave() {
   const data = {};
-  for (const k of BACKUP_KEYS) { const v = store.get(k); if (typeof v === 'string') data[k] = v; }
+  for (const k of BACKUP_KEYS) {
+    const v = store.get(k);
+    if (typeof v === 'string') data[k] = k === 'lb.notices' ? JSON.stringify(M.notices.preferences(v)) : v;
+  }
   saveFile(`live-blocks-copia-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'live-blocks', version: VERSION, date: new Date().toISOString(), data }, null, 2), 'application/json');
   note(T`Copia guardada en tu equipo ✓ (sin la dirección de tu servidor)`);
 }
@@ -3257,12 +3277,13 @@ const openBestHour = inTools(needBestHour);
 function buildUi(mods) {
   if (ui) return;
   M = mods;
+  M.notices.initNotices(store, privateScreen, () => kLock);
   pip = M.pip.createPip(pipOptions);
   mountTrend(M.trend);
   mountTools(); mountWatch();
   ({ parseAddress, keyKind, secretIn } = M.addr); addrWhy = M.addrwatch.whyText;
   // Sonido (sound.js): apagado por defecto
-  sound = M.sound.createSound({ store, locked: () => kLock });   // apagado por defecto (sound.js)
+  sound = M.sound.createSound({ store, locked: () => kLock, isQuiet: M.notices.isQuiet });   // apagado por defecto (sound.js)
   // Encendido pero el navegador aún no deja sonar (hace falta un toque): se dice, y tocar aquí lo arranca y lo prueba.
   // (se va medio segundo después: en el móvil el toque la arranca antes del clic, y el clic tiene que llegarle)
   let sndT = 0;
@@ -3286,12 +3307,13 @@ function buildUi(mods) {
   push = M.push.createPush({ store, demo, locked: lock0, onChange: () => { follow?.update(); avisos?.update(); tools?.refresh(); txv.onPush(); } });
   // «Tu actividad» (recap.js): lo que ya saben «Siguiendo» y «Direcciones», apuntado solo aquí (lb.log, fuera de la copia de seguridad); sin red
   recap = demo ? null : M.recap.createRecap({ tools, store, usd: () => usd, notify: () => watch?.notify, say: note, openTx: id => { tools.close(false); txv.open(id); }, name: a => addrs?.name(a) || '',
-    has: () => ({ txs: watch?.list.length || 0, addrs: addrs?.count || 0 }), openFollow: () => follow?.open(), openAddrs: () => addrs?.open(), onChange: () => tools.refresh(), quiet: () => kiosk || discrete });
+    has: () => ({ txs: watch?.list.length || 0, addrs: addrs?.count || 0 }), openFollow: () => follow?.open(), openAddrs: () => addrs?.open(), onChange: () => tools.refresh(), quiet: () => kiosk || M.notices.isQuiet('personal') });
   push.sync(watch.list);
   push.refresh();
   // El control «Avisos» y Ajustes → Sonido (avisos.js), y «Pantalla encendida» mientras esperas
   awake = M.avisos.createAwake({ store, pending: () => watch.pending, onChange: () => avisos?.update() });
-  avisos = M.avisos.createAvisos({ sound, watch, awake, demo, push, blockId: () => viewing?.id, masked: () => discrete });
+  avisos = M.avisos.createAvisos({ sound, watch, awake, demo, push, blockId: () => viewing?.id, masked: privateScreen });
+  addEventListener('lb-notices', () => avisos.update());
   awake.sync();
   if (store.get('lb.learn') === '1') learn.set(true, false);     // el modo aprender, si lo dejaste encendido
   // «Siguiendo»: el panel con una tarjeta por tx seguida (follow.js); el CSV se queda en tu equipo
@@ -3300,7 +3322,7 @@ function buildUi(mods) {
   // «Direcciones» (addrs.js): solo al servidor principal que elegiste, nunca al respaldo ni al de avisos;
   // no va en la copia de seguridad ni en ningún enlace. En la demo no existe; con la pantalla bloqueada, en pausa.
   // En modo pantalla (que puede estar a la vista de otros) no se anuncia nada: ni nombres ni importes.
-  addrs = demo ? null : M.addrs.createAddrs({ tools, store, notify: watch.notify, avisos: { name: () => avisos.levelName, open: () => openCfg('av') }, openFlag: () => openCfg('xp'), save: saveFile, say: note, quiet: () => kiosk || discrete, onChange: () => tools.refresh(),
+  addrs = demo ? null : M.addrs.createAddrs({ tools, store, notify: watch.notify, avisos: { name: () => avisos.levelName, open: () => openCfg('av') }, openFlag: () => openCfg('xp'), save: saveFile, say: note, quiet: () => kiosk || M.notices.isQuiet('personal'), onChange: () => tools.refresh(),
     server: () => (kLock ? null : srv()),
     get: (path, o) => src.json(path, o.ms, 'json', o.max, src.primary, o.signal, 'main', o.tag),
     log: (a, evs, past) => recap?.logAddr(a, evs, past),
@@ -3492,6 +3514,7 @@ function setKiosk(on, lock = false) {
     if (!prior.live) setLive(false);
     reading(); linkStrip();
   }
+  setPublicView(privateScreen());
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
   B.classList.add('kswap');

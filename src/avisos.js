@@ -141,8 +141,8 @@ export function createAvisos({ sound, watch, awake, demo, push, blockId, masked 
       try {
         if (push?.count) { await ping.run(); return; }      // la de verdad: servidor de avisos → servicio push → aquí
         say(res, T`Probando…`);
-        const r = await show(T`Prueba de Live·Blocks`, { body: T`Así llegará cuando se confirme tu transacción.`, tag: 'lb-test', renotify: true });
-        if (ticket === testing) say(res, r.ok ? T`✓ Enviada.` + ' ' + osHint(p) : r.why === 'denied' || r.why === 'default' ? permHelp(r.why) : T`✗ El navegador no la ha mostrado.` + ' ' + osHint(p), r.ok ? 'ok' : 'ko');
+        const r = await show(T`Prueba de Live·Blocks`, { body: T`Prueba local de notificaciones en este dispositivo.`, tag: 'lb-test', renotify: true });
+        if (ticket === testing) say(res, r.ok ? (r.listed ? T`El navegador indicó que se mostró` : T`Solicitado al navegador`) + '.' + ' ' + osHint(p) : r.why === 'denied' || r.why === 'default' ? permHelp(r.why) : T`✗ El navegador no la ha mostrado.` + ' ' + osHint(p), r.ok ? 'ok' : 'ko');
       } finally { if (ticket === testing) test.disabled = false; }
     };
     const route = el('div', 'nv-route'), destination = el('b'), path = el('span');
@@ -199,7 +199,7 @@ export function createAvisos({ sound, watch, awake, demo, push, blockId, masked 
                   : lv === 'closed' ? [n === 1 ? T`✓ 1 tx con aviso.` + until : n ? T`✓ ${n} txs con aviso.` + until : T`Se activa sola al seguir una tx.`, n ? 'ok' : '']
                     : n ? [n === 1 ? T`🔔 1 tx avisa también con la app cerrada.` : T`🔔 ${n} txs avisan también con la app cerrada.`, '']
                       : lv === 'open' && mobile && push?.supported ? [T`Con la pantalla bloqueada puede no llegar.`, ''] : ['', ''];
-      if (masked()) say(st, T`Vista discreta. Las alertas externas conservan sus propios ajustes.`);
+      if (masked()) say(st, T`Vista discreta. Avisos de pago sin detalles y sonidos personales en pausa.`);
       else say(st, text, kind);
       test.hidden = masked() || (lv === 'off' && !n) || pm !== 'granted' || !!busy || !!push?.switching || asking;
       if (test.hidden && (!res.hidden || test.disabled)) stop();
@@ -326,9 +326,10 @@ export function createAvisos({ sound, watch, awake, demo, push, blockId, masked 
   // ---------- Ajustes → Avisos ----------
   // El control y, a un toque, lo del servidor de avisos: qué sale y quién lo ve, qué guarda de ti y borrarlo.
   // own: «Tu propio servidor de avisos» (relayPref), ya construido.
-  function section(own) {
+  function section(own, notices) {
     const u = { root: el('div', 'pf av') }, c = control();
     u.root.append(c.root);
+    if (notices) u.root.append(notices.root);
     if (!demo && awake.supported) {
       u.wk = seg(T`Pantalla encendida`, [{ label: T`No`, run: () => { awake.set(false); update(); } }, { label: T`Sí`, run: () => { awake.set(true); update(); } }]);
       u.wk.row.title = T`Mientras esperas una tx, la pantalla no se apaga y el móvil no congela la app. Gasta batería.`;
@@ -389,6 +390,7 @@ export function createAvisos({ sound, watch, awake, demo, push, blockId, masked 
         press(u.wk, awake.on ? 1 : 0);
         say(u.wst, !awake.on ? '' : awake.held ? T`✓ Activa ahora` : awake.err ? T`No se pudo: ${awake.err}` : T`Se activa sola mientras esperas una tx.`, awake.held ? 'ok' : awake.err ? 'ko' : '');
       }
+      notices?.paint();
       u.syncRelay?.(); u.syncPrompt?.();
       if (u.pacts) u.pacts.hidden = !push.active || push.switching || !!busy;
       if (own) own.inert = !!busy || asking;

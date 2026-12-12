@@ -36,6 +36,19 @@ export function changeText(d) {
   return text && (p.gap || (!d.c && Date.now() - Math.max(p.at, d.checked || 0) > 90000)) ? T`${text} Hubo un intervalo sin seguimiento continuo.` : text;
 }
 
+// Misma lectura que cada tarjeta. Sin observación previa no se presupone ningún cambio.
+export function sinceVisit(list) {
+  let included = 0, other = 0;
+  for (const d of list) {
+    if (!d.prev || !changeText(d)) continue;
+    if (d.c && !d.prev.c) included++;
+    else other++;
+  }
+  if (!included && !other) return '';
+  return [T`Desde la última visita a Siguiendo`, included && T`Nuevas inclusiones · ${included}`,
+    other && T`Otros pagos con cambios · ${other}`].filter(Boolean).join('  /  ');
+}
+
 export function paymentGroups(list) {
   const groups = new Map();
   for (const d of list) {
@@ -118,6 +131,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
 
   function build() {
     const u = { root: el('div', 'fw') };
+    u.changes = el('p', 'fw-delta');
     u.top = el('p', 'fw-top'); u.list = el('div', 'fw-list'); u.list.setAttribute('role', 'list');
     // vacío: qué es esto, cómo se empieza y un botón que te lleva al buscador
     u.go = btn('fw-a fw-go', T`Buscar una tx`); u.go.onclick = () => search();
@@ -135,7 +149,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     // «Avisos»: el mismo control que en Ajustes (Apagados · Con la app abierta · También cerrada)
     u.nv = control?.() || null;
     groupEditor(u);
-    u.root.append(...[u.top, u.empty, u.add, u.editor, u.groups, u.list, u.nv?.root, u.acts].filter(Boolean));
+    u.root.append(...[u.top, u.changes, u.empty, u.add, u.editor, u.groups, u.list, u.nv?.root, u.acts].filter(Boolean));
     return u;
   }
 
@@ -260,6 +274,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     if (!open || !ui) return;
     const list = watch.cards(), n = list.length;
     set(ui.top, n ? T`${n} de ${watch.max} · solo en este navegador` : '');
+    const delta = sinceVisit(list); set(ui.changes, delta); ui.changes.hidden = !delta;
     ui.top.hidden = !n; ui.empty.hidden = !!n; ui.acts.hidden = !n;
     ui.done.hidden = !list.some(d => d.c);
     if (!ui.editor.hidden && (ui.checks.length !== n || ui.checks.some(x => !watch.has(x.value)))) closeEditor();
