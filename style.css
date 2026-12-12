@@ -3532,6 +3532,86 @@ body.large-type #rep>h2 b {display:block;white-space:nowrap;font-size:min(10.4cq
    alto a un lado, que se bajan con el dedo como en el móvil de pie (sheet.js). Todo dentro de los márgenes seguros:
    la isla y la esquina a los lados (59 px en un iPhone con isla) y la barra de inicio abajo (21 px).
    main.js (LAND, railFn) usa esta misma consulta: si cambia aquí, cambia allí. Modo pantalla: como estaba. */
+/* Pulso en Inmersivo. Las cuatro alturas y el nombre siempre acompañan al color. */
+:is(#a-pressure,.pressure-panel,.pressure-steps button){--heat:#66decc}
+:is(#a-pressure,.pressure-panel,.pressure-steps button)[data-level="1"]{--heat:#ffdf79}
+:is(#a-pressure,.pressure-panel,.pressure-steps button)[data-level="2"]{--heat:#ff9953}
+:is(#a-pressure,.pressure-panel,.pressure-steps button)[data-level="3"]{--heat:#ff7184}
+#assembly #a-pressure{display:none}
+body.live.kiosk #assembly #a-pressure:not([hidden]){
+  display:flex;align-items:center;justify-content:space-between;gap:.65em;position:relative;
+  color:var(--heat);background:color-mix(in srgb,var(--heat) 7%,var(--bg));
+  border:1px solid color-mix(in srgb,var(--heat) 28%,var(--bg));font:550 clamp(12px,1.11cqw,21px)/1.12 var(--sans);
+  white-space:nowrap;min-height:40px;padding:.68em .86em;border-radius:9px;margin-top:1em;max-width:100%}
+#assembly #a-pressure:not([inert]):hover{border-color:var(--heat)}
+#a-pressure b{font-weight:650;letter-spacing:-.02em}
+#a-pressure .num{color:var(--fg);font-size:.95em;letter-spacing:-.04em}
+#a-pressure[inert] .a-chevron{display:none}
+.pressure-meter{height:1.22em;display:flex;align-items:end;gap:.13em}
+.pressure-meter i{height:35%;width:.27em;border-radius:.06em;background:currentColor;transform-origin:bottom;opacity:.28}
+.pressure-meter i:nth-child(2){height:56%}
+.pressure-meter i:nth-child(3){height:78%}
+.pressure-meter i:nth-child(4){height:100%}
+.pressure-meter i:first-child,[data-level="1"] .pressure-meter i:nth-child(2),[data-level="2"] .pressure-meter i:not(:last-child),[data-level="3"] .pressure-meter i{opacity:1}
+@media(prefers-reduced-motion:no-preference) {
+  #a-pressure{transition:color .7s,background-color .7s,border-color .7s}
+  #a-pressure.running:not([data-level="0"]) .pressure-meter i{animation:pulse-meter 3.6s ease-in-out infinite}
+  #a-pressure.running[data-level="2"] .pressure-meter i{animation-duration:2.5s}
+  #a-pressure.running[data-level="3"] .pressure-meter i{animation-duration:1.55s}
+  #a-pressure.running .pressure-meter i:nth-child(2){animation-delay:-.2s}
+  #a-pressure.running .pressure-meter i:nth-child(3){animation-delay:-.4s}
+  #a-pressure.running .pressure-meter i:nth-child(4){animation-delay:-.6s}
+  @keyframes pulse-meter{0%,50%,100%{transform:scaleY(1)}25%{transform:scaleY(.68)}}
+}
+.live.klock #a-color{display:none!important}
+#pressure-panel{width:min(510px,calc(100% - 24px));padding:clamp(14px,4vw,24px);font:500 calc(15px * var(--reading,1))/1.4 var(--sans);text-wrap:pretty}
+#pressure-panel h2{font-size:1.05em;line-height:1.26;letter-spacing:.02em}
+.pressure-show{display:block;width:100%;margin-top:1em;padding:.85em 1em;border-radius:8px;background:var(--heat);color:#111;font-weight:700}
+.pressure-summary{margin:1em 0}
+.pressure-summary strong{color:var(--heat);font-size:2em;line-height:1.12;letter-spacing:-.045em}
+#pressure-panel p{margin:.45em 0 .85em;font-size:.94em;line-height:1.35}
+#pressure-panel small,.pressure-values span{color:var(--dim)}
+.pressure-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7.7em,100%),1fr));gap:1em;border-block:1px solid var(--line);padding:1em 0;margin-bottom:1.35em}
+.pressure-values>div{display:flex;flex-direction:column;gap:.2em}
+.pressure-values span{font-size:.87em}
+.pressure-values b{font-size:1.03em;letter-spacing:-.04em}
+.pressure-values small{font-size:.81em}
+.pressure-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(6.1em,100%),1fr));gap:.5em}
+.pressure-steps button{display:grid;grid-template-rows:3.15em auto;align-items:end;gap:.63em;padding:.7em .1em;font:.86em/1.22 var(--sans);color:var(--fg);background:var(--s2);border:1px solid var(--line2);border-radius:9px}
+.pressure-steps button[aria-pressed=true],.pressure-steps button:hover{border-color:var(--heat)}
+.pressure-steps button[aria-current=true]{background:color-mix(in srgb,var(--heat) 12%,var(--bg));color:var(--heat)}
+.pressure-rocks{display:flex;flex-direction:column;gap:.16em;align-items:center}
+.pressure-rocks i{height:.64em;width:2.35em;background:linear-gradient(110deg,color-mix(in srgb,var(--heat) 55%,#fff),var(--heat));border-radius:2px;box-shadow:inset 0 -.16em #0003}
+.pressure-rocks i+i{opacity:.86}
+#pressure-panel .pressure-detail{margin-top:1em;min-height:3.5em}
+@media(orientation:landscape) and (max-width:1050px),(orientation:landscape) and (max-height:575px){
+  body.live.kiosk #assembly #a-pressure:not([hidden]){gap:.42em;padding:.54em;margin-top:.6em;font-size:clamp(11px,1.46vw,13px);min-height:32px}
+  .live.kiosk #a-flow{height:15cqh}
+  body.live.kiosk #assembly #a-color{margin-top:.5em}
+  .live.kiosk .a-pool{font-size:min(2.4cqw,4.9cqh)}
+}
+@media(orientation:landscape) and (max-width:860px){
+  #a-pressure .num{display:none}
+  #a-pressure::after{content:'';position:absolute;inset:-5px 0}
+}
+@media(orientation:portrait),(max-width:700px) and (min-height:521px) {
+  .live.kiosk .a-pool:has(#a-pressure:not([hidden])){grid-template-rows:auto auto auto minmax(0,1fr)}
+  body.live.kiosk #assembly #a-pressure:not([hidden]){grid-area:3/1/4/4;justify-self:center;font-size:clamp(12px,1.88cqh,16px);margin-top:3px;padding:.54em .9em;min-height:34px;gap:.85em}
+  .live.kiosk .a-pool:has(#a-pressure:not([hidden])) #a-flow{grid-row:4}
+  .live.kiosk #a-pressure::after{content:'';position:absolute;inset:-5px 0}
+  body.live.kiosk #assembly:has(#a-pressure:not([hidden])){--edge:min(92cqw,100cqh - 290px,56cqh)}
+  body.live.kiosk #assembly:has(#a-pressure:not([hidden])):has(#a-key:not([hidden])){--edge:min(92cqw,max(138px,100cqh - 306px),54cqh)}
+}
+@media(max-width:410px) {
+  .pressure-values{grid-template-columns:1fr;gap:.52em}
+  .pressure-values>div{flex-direction:row;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.1em .4em}
+  .pressure-values small:not(:empty){flex:1 0 100%;text-align:right}
+  .pressure-steps{grid-template-columns:repeat(2,1fr)}
+  .pressure-steps button{grid-template-rows:2.5em auto}
+  .pressure-rocks i{height:.5em}
+}
+
+
 /* Color y actividad de la plantilla. La leyenda sigue la selección, también en reposo. */
 #a-square{position:relative}
 .a-wipe{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

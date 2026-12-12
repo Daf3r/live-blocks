@@ -50,6 +50,7 @@
 <link rel="modulepreload" href="src/swlang.js">
 <link rel="modulepreload" href="src/hitos.js">
 <link rel="modulepreload" href="src/flags.js">
+<link rel="modulepreload" href="src/pressure.js">
 <link rel="modulepreload" href="src/servers.js">
 <link rel="modulepreload" href="src/store.js">
 <script src="src/theme.js"></script>
@@ -113,6 +114,7 @@
     <div class="a-pool">
       <h2>Mempool</h2>
       <b id="a-count">—</b><span class="a-wait">en espera</span>
+      <button id="a-pressure" hidden type="button" aria-haspopup="dialog" aria-label="Presión del mempool"></button>
       <button id="a-color" type="button" aria-haspopup="dialog" aria-label="Color del candidato"><span class="a-chip"></span><b>Tarifa</b><i class="a-chevron"></i></button>
       <div id="a-flow"></div>
       <div class="a-changes" title="Últimos cambios de la plantilla"><strong>Candidato</strong><span><b id="a-in">—</b> <span id="a-arrivals">entraron</span></span><span><b id="a-out">—</b> <span id="a-departures">salieron</span></span></div>

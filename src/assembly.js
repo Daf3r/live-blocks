@@ -190,7 +190,8 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   let manual = false, riverAt = 0, observing = false, immersive = false, lastMotion;
   // La carga actual regula las estelas en directo. En cámara lenta, volver
   // al mismo instante debe recuperar los mismos trazos y ondas.
-  let replayLag;
+  const pace=[.84,1,1.24,1.55];
+  let replayLag, driftExtra=0, driftSpeed=1, surgeAt=-Infinity, level=null, easingOff=false;
   let colorDirty=true, timeAt=0, wipe, verdict, pulse=0;
   // En el cambio de color se funde una sola copia del mosaico anterior.
   // Se descarta en cuanto termina la transición, incluso si se cambia de nuevo.
@@ -674,6 +675,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   }
   function river(now,motion,progress,{queue,prevQueue,flights,poolPositions}) {
     queueStart = hits.length;
+    // Variar la fase por tiempo transcurrido evita saltos cuando cambia el nivel.
+    // La reproducción usa su propio reloj y no recibe señales del directo.
+    const surge=motion && level!=null && !observing && !scene.outline && scene.quality>0 && detailLag()<30 ?
+      (now-surgeAt)/1850 : Infinity;
+    if (!observing) now+=driftExtra;
     const tails = motion && scene.quality > 1 && detailLag() < 25;
     for (const p of queue.values()) {
       const e = p.e, id = e.id;
@@ -681,6 +687,17 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       const locked = motion && prev && (hovered === e || key === id);
       const time = locked ? prev.time : now-(prev?.offset || 0);
       const pos = motion ? drift(p,flow,time) : { ...p };
+      // Onda de presión sobre las piezas de la cola que ya se ven. Al bajar
+      // de nivel recorre el camino inverso. La zona táctil sigue a la pieza.
+      let glow=0;
+      if (!locked && surge>=0 && surge<1 && flow.w>0 && flow.h>0) {
+        const u=portrait ? (pos.y-flow.y)/flow.h : (pos.x-flow.x)/flow.w;
+        const front=(easingOff ? 1-surge : surge)*1.54-.27;
+        glow=ease(1-4*Math.abs(front-u));
+        const squeeze=glow*(easingOff?-.10:.26)*Math.sin(Math.PI*clamp(u));
+        if (portrait) pos.x+=squeeze*(flow.x+(flow.w-pos.s)/2-pos.x);
+        else pos.y+=squeeze*(flow.y+(flow.h-pos.s)/2-pos.y);
+      }
       pos.time = time; pos.offset = now-time;
       poolPositions.set(id,pos);
       if (flights.has(id)) continue;
@@ -690,7 +707,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
         line(tail,pos,Math.max(1,pos.s*.45),e.col,.18*pos.front);
         line(tail,pos,1,e.col,.55*pos.front);
       }
-      paint(e,pos,prevQueue?.has(id) ? alpha : alpha*progress);
+      paint(e,pos,prevQueue?.has(id) ? alpha : alpha*progress,false,glow*.83);
     }
     c.globalAlpha = 1;
   }
@@ -1020,9 +1037,24 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       colorDirty=true; cv.inert = observing = false; cached = facts = wall = null; status = '';
       dirty = true; moved = true;
     }
-    if (!frozen && wall != null) clock += Math.min(100, Math.max(0,stamp-wall));
+    if (!frozen && wall != null) {
+      const dt=Math.min(100,Math.max(0,stamp-wall));
+      clock+=dt;
+      const speed=data.level==null || scene.eco || reduce.matches || scene.lag>30 ? 1 : pace[data.level];
+      driftSpeed+=(speed-driftSpeed)*dt/1050;
+      driftExtra+=dt*(driftSpeed-1);
+    }
     wall = stamp;
     const now = clock, motion = !reduce.matches && !scene.eco && !data.offline;
+    if (motion && !frozen && !replay && data.level!=null) {
+      if (level!=null && level!==data.level) {
+        easingOff=data.level<level;
+        surgeAt=now;
+      } else if (data.level>=2 && data.delta!==status[3] && data.delta?.in>=6 && now-surgeAt>6000) {
+        easingOff=false; surgeAt=now;
+      }
+      level=data.level;
+    } else if (!frozen) { level=null; surgeAt=-Infinity; }
     const wasBuilding = buildAt != null, wasSealed = !!sealed;
     if (lastMotion && !motion) moments.reset(reduce.matches || scene.eco);
     const resume = moments.watch(performance.timeOrigin+stamp, motion && !frozen && !replay && !!live.recordable);
@@ -1174,6 +1206,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     forget() { verdict=null; $('verdict').hidden=true; moments.reset(); layers.reset(); colorDirty=true; release(); },
     recolor() { colorDirty=true; if (cached?.block === block) cached = null; facts = null; moved = true; },
     reset() {
+      driftExtra=0; driftSpeed=1; level=null; surgeAt=-Infinity;
       wipe?.cancel(); verdict=null; layers.reset(); colorDirty=true; moments.reset(); cv.inert = observing = false; status = '';
       faces.length = 0; recent.clear(); glow?.cancel(); lastGlow = -Infinity;
       release(); clear();

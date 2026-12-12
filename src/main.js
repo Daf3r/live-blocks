@@ -10,6 +10,7 @@ import { installWay, standalone, ios } from './platform.js';
 import { syncSwLang, forgetSwLang, setPublicView, anyPublicView } from './swlang.js';
 import { createStore, wipeBrowser } from './store.js';
 import { DEFAULT_API, PUBLIC_API, hostOf, serverInfo } from './servers.js';
+import { congestion } from './pressure.js';
 import { KINDS, kindOf, flagTags, inflowSpike } from './flags.js';
 import { VERSION, VER, nf, fix, trim0, numStr, fmtRate, fmtBTC, fmtSize, fmtVsize, fmtUSD, ago, clock, HALVING, subsidy, pageUrl, setUtc, fmtDate, fmtHM } from './format.js';
 import { T, N, tr, getLang, setLang, autoLang, onLang } from './i18n.js';
@@ -743,6 +744,7 @@ $('banner').addEventListener('click', ev => {
 // Cambio de servidor en caliente (principal ↔ respaldo): la escena sigue con lo que tiene; la
 // plantilla del servidor nuevo llega entera y la sustituye. Lo retenido del anterior se descarta.
 src.on('server', s => {
+  projectedAt=flowAt=memAt=feesAt=0; renderPressure?.(null,null,true,false);
   candidate.reset(); candidateAt = 0; latestChange = null;
   scene.assembly?.forget(); rp?.resetSource();
   host = hostOf(s.base);
@@ -790,7 +792,7 @@ const candidate = new Candidate();
 let latestChange = null;
 if (demo) src.on('sample', list => { for (const t of list) if (!scene.has(t.txid)) scene.spawn(t, false, 'bulk', true, false); });
 let candidateAt = 0;
-src.on('projection-gap', () => { candidate.reset(); latestChange = null; scene.assembly?.interrupt(); });
+src.on('projection-gap', () => { projectedAt=0; candidate.reset(); latestChange = null; scene.assembly?.interrupt(); });
 src.on('projection', p => {
   candidate.update(p); candidateAt = Date.now();
   if (holding || paused) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
@@ -807,7 +809,7 @@ src.on('meminfo', m => {
   if (p !== purging) { purging = p; if (gotData) ticker(p ? T`purga: mínimo ${fmtRate(m.minFee)} sat/vB` : T`el mempool ya no purga`); }
   pulse?.update();
 });
-src.on('inflow', v => { if (!isFinite(v)) return; inflow = v; spikeFeed(v); $('s-inflow').textContent = nf.format(Math.round(v)); });
+src.on('inflow', v => { if (!isFinite(v)) return; flowAt=Date.now(); inflow = v; spikeFeed(v); $('s-inflow').textContent = nf.format(Math.round(v)); });
 src.on('fees', f => {
   lastFees = f; feesAt = Date.now(); feesSource = host;
   setFee('s-fast', f.fastestFee); setFee('s-hour', f.hourFee);
@@ -829,7 +831,7 @@ src.on('price', p => {
   if (first && viewing?.thumb && !scene.flight) blockLabel(viewing);   // añade el ≈ USD a la cabecera
   advisor?.update();
 });
-src.on('projected', list => { proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); if (!scaleTarget) colorTick(true); advisor?.update(); watch?.update(); });
+src.on('projected', list => { projectedAt=Date.now(); proj = Array.isArray(list) ? list : []; renderProjected(); txv.onProjected(); scene.setFeeHint(list?.[0]?.feeRange?.[0] ?? null); legendCut(list?.[0]?.feeRange?.[0] ?? null); if (!scaleTarget) colorTick(true); advisor?.update(); watch?.update(); });
 
 // Tendencia de la fee del próximo bloque con lo que la página ya ha visto (nada de red): flecha si
 // se ha movido un 10 % o más respecto a hace ~10 min y, en pantallas anchas, la última hora en una línea.
@@ -1988,10 +1990,24 @@ const PRESS = new Proxy(PRESS_ES, { get: (o, k) => (o[k] ? o[k].map(tr) : o[k]) 
 // Los bloques en cola: UN número para toda la página (el rótulo del mempool, la ficha de congestión, el
 // termómetro y la tira): todo lo que espera, en bloques de 1 MvB.
 function queueBlocks() { return mem ? Math.round(mem.vsize / 1e6) : 0; }
+let projectedAt=0, flowAt=0, renderPressure, meterPending=false, liveLevel=null;
+const currentSignal=t=>t>0 && Date.now()-t<120000 && Date.now()>=t;
 function pressure() {
-  if (!mem) return null;
-  const q = mem.vsize / 1e6, cut = proj[0]?.feeRange?.[0] ?? lastFees?.fastestFee ?? 0;
-  return { q, cut, lvl: q >= 40 || cut >= 50 ? 3 : q >= 12 || cut >= 20 ? 2 : q >= 4 || cut >= 8 ? 1 : 0 };
+  if (offAt || connState==='error' || !currentSignal(memAt)) return null;
+  return congestion(mem?.vsize,currentSignal(projectedAt)?proj[0]?.feeRange?.[0]:null,
+    currentSignal(feesAt)?lastFees?.fastestFee:null);
+}
+function syncPressure(p=pressure()) {
+  const visible=live && kiosk && !overlay && !scene.replay;
+  liveLevel=visible && p?p.lvl:null;
+  if (!renderPressure && visible && !meterPending) {
+    meterPending=true;
+    import('./pressure-view.js').then(({meter})=>{
+      renderPressure=meter({el,button:$('a-pressure'),demo,simulate:n=>{src.setPressure(n);syncPressure();}});
+      syncPressure();
+    }).catch(loadFail);
+  }
+  renderPressure?.(visible?p:null,currentSignal(flowAt)?inflow:null,kLock,!reduce.matches && !scene.eco && !paused && scene.quality>0);
 }
 let pressLvl = 0, pressSeen = false;
 function poolLabel() {
@@ -2013,12 +2029,13 @@ function poolLabel() {
     press.className = 'press l' + lvl + (lvl > pressLvl && !reduce.matches ? ' up' : '');
     press.lastElementChild.textContent = PRESS[lvl][0];
     press.title = T`${nf.format(nq)} bloques de cola (${fmtVsize(mem.vsize)}, ${nf.format(mem.count)} txs) · próximo bloque desde ${fmtRate(P.cut)} sat/vB. ${PRESS[lvl][1]}`;
+    if (P.fallback || P.cut==null) press.title = fmtVsize(mem.vsize)+' · '+nf.format(mem.count)+' txs'+(P.fallback?' · '+T`Tarifa rápida`+' '+fmtRate(P.cut)+' sat/vB':'');
     press.setAttribute('aria-label', T`Mempool ${PRESS[lvl][0].toLowerCase()}: ${press.title}`);
   }
   // favicon vivo: el icono de la pestaña se calienta con el mempool (cuatro SVG estáticos del propio sitio)
-  if (P && lvl !== pressLvl) $('icon').href = lvl ? `favicon-${lvl}.svg` : 'favicon.svg';
+  if (lvl !== pressLvl) $('icon').href = lvl ? `favicon-${lvl}.svg` : 'favicon.svg';
   if (P && pressSeen && lvl !== pressLvl) ticker(T`mempool ` + (lvl ? PRESS[lvl][0].toLowerCase() : T`en calma`));
-  if (P) pressSeen = true;
+  pressSeen=!!P;
   pressLvl = lvl;
   const th = $('thermo');
   th.hidden = !P;
@@ -3353,6 +3370,7 @@ function kTick() {
   if (document.hidden) return;
   setText(kClock, fmtHM(new Date(), true));
   tv?.tick?.(chain);
+  syncPressure();
 }
 function enterTv() {
   if (kLock || shot?.isOpen) return;
@@ -3365,7 +3383,7 @@ function enterTv() {
 $('ktv').onclick = enterTv;
 const loadTv = once(() => import('./tv.js'));
 const canHover = matchMedia('(hover: hover)');
-const kBusy = () => !kLock && (txv.isOpen || tools.isOpen || cfg.open || shot?.isOpen || report?.isOpen && kAttOn !== 'rep' || guideOpen()
+const kBusy = () => !kLock && ($('pressure-panel')?.open || $('a-picker')?.open || txv.isOpen || tools.isOpen || cfg.open || shot?.isOpen || report?.isOpen && kAttOn !== 'rep' || guideOpen()
   || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || canHover.matches && !!document.querySelector('body>header:hover,body>footer:hover'));   // en táctil «:hover» se queda pegado al último toque
 // El pie (leyenda y cadena) sale al acercarse al borde de abajo, con el teclado, al entrar y cuando cae un bloque
 function kFoot(ms = K_IDLE) {
@@ -3504,7 +3522,7 @@ function setKiosk(on, lock = false) {
   if (lock && shot?.isOpen) return;
   const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
   if (!on) kAlias = false;
-  kiosk = on; modeState(); kLock = lock; if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
+  kiosk = on; kLock = lock; modeState(); if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
   if (!on) leaveFull();
   if (tv && !kLock) {
     const prior = tv;
@@ -3639,7 +3657,7 @@ function landed(e,position,count) {
 }
 const assembly = createAssembly(scene, {
   el, loadFail, landed, milestone: m => hitosOf(m).length > 0,
-  state: () => ({ kiosk, source:host, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
+  state: () => ({ kiosk, level:liveLevel, source:host, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
     recordable:candidate.ids?.size && viewing?.id === chain[0]?.id && Date.now()-candidateAt < 120000,
     offline:!!offAt || connState === 'error', replaySecs:rp?.plan.secs || 0 }),
   reduce, box:cssBox, open:(id,near) => { if (!kLock) txv.open(id,{near}); },
@@ -3671,6 +3689,7 @@ function setLive(on) {
 }
 scene.assembly = live ? assembly : null;
 function modeState() {
+  syncPressure();
   $('view-live').setAttribute('aria-pressed', String(live && !kiosk));
   $('view-explorer').setAttribute('aria-pressed', String(!live && !kiosk));
   $('view-immersive').setAttribute('aria-pressed', String(kiosk));
