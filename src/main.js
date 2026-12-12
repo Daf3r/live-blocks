@@ -3696,7 +3696,8 @@ linkStrip();
 
 // Cambiar de vista no reinicia la fuente, la plantilla ni el historial.
 const assembly = createAssembly(scene, {
-  state: () => ({ ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, delta:latestChange, estimate:proj[0] }),
+  state: () => ({ ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, delta:latestChange, estimate:proj[0],
+    offline:!!offAt || connState === 'error', replaySecs:rp?.playing ? rp.plan.secs : 0 }),
   reduce, box:cssBox, open:id => { if (!kLock) txv.open(id); },
   tip:(e,x,y) => showTip(e,x/pageZoom,y/pageZoom), hide:hideTip,
 });

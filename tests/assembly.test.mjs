@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mosaic } from '../src/assembly.js';
+import { mosaic, drift, pathAt } from '../src/assembly.js';
 import { cellsFor } from '../src/pack.js';
 
 const tx = (i,vsize=140,rate=10) => ({ id:i.toString(16).padStart(64,'0'), vsize, rate });
@@ -59,4 +59,34 @@ test('los elementos sin tarifa o tamaño no alteran la suma de vbytes observados
   assert.equal(m.weight,200);
   assert.equal(m.tiles.size,2);
   assert.ok(Number.isFinite(m.edge));
+});
+
+test('el movimiento en espera depende del reloj y no invade el candidato ni en móvil',()=>{
+  for (const box of [{x:0,y:150,w:400,h:210},{x:15,y:30,w:360,h:34},{x:40,y:10,w:165,h:6}]) {
+    for (const lane of [0,.23,.73,.999]) {
+      const p = Object.freeze({ phase:lane*6, speed:.00073, lane, s:20 });
+      const sample = drift(p,box,1234);
+      assert.notDeepEqual(drift(p,box,2080), sample);
+      for (let t=0; t<15000; t+=19) {
+        const {x,y,s,front}=drift(p,box,t);
+        assert.ok(x>=box.x && y>=box.y && s>0 && front>=0 && front<=1);
+        assert.ok(x+s<=box.x+box.w+.0001 && y+s<=box.y+box.h+.0001);
+      }
+      assert.deepEqual(drift(p,box,1234),sample,'se puede congelar un fotograma');
+    }
+  }
+});
+
+test('un vuelo conserva origen, tamaño y destino aunque el reloj salte al volver a la pestaña',()=>{
+  const start = {x:2,y:250,s:8}, end = {x:550,y:132,s:12}, gate={x:360,y:210};
+  for (const [a,b] of [[start,end],[end,start]]) {
+    assert.deepEqual(pathAt(a,b,gate,-.5),a);
+    assert.deepEqual(pathAt(a,b,gate,0),a);
+    assert.deepEqual(pathAt(a,b,gate,1),b);
+    assert.deepEqual(pathAt(a,b,gate,80),b);
+    const mid = pathAt(a,b,gate,.5);
+    assert.equal(mid.x,(a.x+2*gate.x+b.x)/4);
+    assert.equal(mid.y,(a.y+2*gate.y+b.y)/4);
+    assert.ok(mid.s > Math.max(a.s,b.s));
+  }
 });

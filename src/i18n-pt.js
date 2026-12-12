@@ -21,6 +21,8 @@ export default {
   "Tarifa mínima estimada": "Taxa mínima estimada",
   "entraron": "entraram",
   "salieron": "saíram",
+  "Volver a armar el candidato": "Montar o bloco candidato novamente",
+  "Mostrar el candidato completo": "Mostrar o bloco candidato completo",
   "Bloque candidato": "Bloco candidato",
   "Último minado": "Último minerado",
   "Sin transacciones": "Sem transações",

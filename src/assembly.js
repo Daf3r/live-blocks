@@ -11,6 +11,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 const side = e => cellsFor(e.vsize || 140);
 const size = e => e.vsize || 0;
 const fund = 1e6;
+const buildMs = 2220;
 
 // Las coordenadas son celdas, independientes de la pantalla. Al cambiar la plantilla
 // se conservan los huecos de las tx intactas. Solo se reempaqueta si ya no cabe una pieza.
@@ -86,9 +87,46 @@ function stream(list, r, portrait) {
     for (const p of points.values()) {
       if (x < p.x+p.s+2 && p.x < x+s+2 && y < p.y+p.s+2 && p.y < y+s+2) { fit = false; break; }
     }
-    if (fit) points.set(e.id,{ x,y,s,e });
+    if (fit) points.set(e.id,{ x,y,s,e, phase:u*2*Math.PI, lane:v,
+      speed:(.58+v*.47)*(portrait ? .88 : 1) / 1000 });
   }
   return points;
+}
+
+// El caudal recorre órbitas cerradas. El id fija el carril y el reloj da la fase.
+// Un giro nunca inserta una transacción en la plantilla ni altera su tarifa.
+const phase = id => (parseInt(id.slice(-6),16) || 0) / 16777216;
+export function drift(p,r,time) {
+  const a = p.phase + time*p.speed, front = .5 + .5*Math.cos(a);
+  const u = .5 + Math.asin(.93*Math.sin(a)) / 2.41;
+  const bend = Math.sin(u*5.6 - time*.0017);
+  const v = .5 + (p.lane-.5)*(.72-.32*u) + .16*bend + .24*(front-.5);
+  const s = Math.min(r.h,r.w,p.s*(.53+.56*front));
+  return { x:r.x+u*(r.w-s), y:r.y+clamp(v)*(r.h-s), s, front };
+}
+
+// Curva cuadrática. La trayectoria se calcula desde el origen capturado, incluso si
+// la siguiente actualización de la plantilla llega durante el vuelo.
+export function pathAt(from,end,gate,t) {
+  const k = ease(t), u = 1-k, arc = 2*u*k;
+  const s = mix(from.s,end.s,k) + arc*16;
+  return {
+    x:from.x*u*u + gate.x*arc + end.x*k*k,
+    y:from.y*u*u + gate.y*arc + end.y*k*k,
+    s
+  };
+}
+
+// El frente se apoya en la pared opuesta a la cola. Cada pieza viaja una sola
+// vez y termina en las coordenadas exactas del mosaico.
+function cascade(t,m,r,p,age,vertical) {
+  const along = (vertical ? t.y : t.x)/m.edge, across = (vertical ? t.x : t.y)/m.edge;
+  const delay = 1280*(1-along) + 115*Math.sin(across*8) + 200*phase(t.e.id);
+  const k = clamp((age-delay)/620);
+  if (k === 0) return null;
+  const d = 1-k, f = d*d*(1+2*k), s = p.s*(.35+.65*k);
+  const h = (.5+(across-.5)*.45)*r.w;
+  return { x:mix(p.x,r.x+(vertical?h:-.12*r.w),f), y:mix(p.y,r.y+(vertical?-10:h),f), s, k };
 }
 
 export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
@@ -100,7 +138,31 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   let partial, replayed, replayN, facts, prior, frozen;
   let packAt, changed = 0, sealed = 0, nextTick = 0, status = '', key, hovered;
   let queue = new Map(), before, prevQueue, hits = [], active, moved;
-  let tracking = null;
+  let tracking = null, buildAt = null, clock = 0, queueStart = 0, pointer;
+  const flights = new Map(), poolPositions = new Map();
+  const rebuild = $('rebuild');
+  let manual = false;
+  function buildAge(now) {
+    if (buildAt == null) return null;
+    const dt = now-buildAt;
+    if (!manual) return dt;
+    return dt < 0 ? buildMs*ease(-dt/900) : dt/1.65;
+  }
+  rebuild.onclick = () => {
+    if (frozen || scene.replay || scene.eco || reduce.matches || !board?.tiles.size || sealed) return;
+    clear(); release(); flights.clear(); pointer = null;
+    // Retrocede desde la plantilla visible. El segundo toque salta al presente.
+    manual = !manual;
+    buildAt = manual ? clock+900 : null;
+    moved = true;
+  };
+  function rebuildState(motion) {
+    rebuild.hidden = !motion;
+    rebuild.disabled = !!(frozen || !board.tiles.size || sealed || (!manual && buildAt != null));
+    rebuild.classList.toggle('running',manual);
+    const title = manual ? T`Mostrar el candidato completo` : T`Volver a armar el candidato`;
+    rebuild.title = title; rebuild.setAttribute('aria-label',title);
+  }
   const lens = $('lens'), glass = lens.querySelector('canvas');
   function release() {
     const was = !!tracking;
@@ -154,6 +216,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     cv.width = Math.round(root.width*dpi); cv.height = Math.round(root.height*dpi);
     target = rect('square'); cube = rect('cube'); flow = rect('flow');
     portrait = cube.y >= target.y + target.w;
+    if (!portrait) flow.w = Math.max(0,flow.w-4);
     dirty = false;
   }
 
@@ -164,7 +227,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       if (e.band && (!data.ids || data.ids.has(e.id))) next.push(e);
       else waiting.push(e);
     }
-    const newBlock = last !== scene.block;
+    const newBlock = last !== scene.block, resized = dirty;
     if (newBlock) {
       if (motion && !scene.replay && last?.meta && scene.block.meta?.height === last.meta.height + 1 && board?.tiles.size) sealed = now;
       else sealed = 0;
@@ -178,7 +241,38 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     queue = stream(waiting, flow, portrait);
     board = mosaic(next, newBlock ? null : before);
     changed = now;
-    if (newBlock && !sealed) before = null;
+    plan(now,motion,resized);
+    for (const id of poolPositions.keys()) if (!queue.has(id)) poolPositions.delete(id);
+  }
+
+  function plan(now, motion, resized) {
+    if (!motion || resized || sealed || scene.replay || !board.tiles.size) {
+      flights.clear(); poolPositions.clear(); pointer = null; buildAt = null; manual = false;
+    }
+    if (!motion || scene.replay || !board.tiles.size) return;
+    if (!before?.tiles.size || sealed) buildAt = now + (sealed ? 1550 : 0);
+    if (manual || buildAt != null && buildAge(now) < buildMs) return;
+    for (const [id,f] of flights) {
+      if (f.back ? !queue.has(id) : !board.tiles.has(id)) flights.delete(id);
+    }
+    let n = 0;
+    function launch(e,from,back) {
+      const u = phase(e.id), size = Math.min(26,Math.max(7,side(e)*2));
+      const gate = portrait
+        ? { x:flow.x+flow.w*(.22+.56*u), y:flow.y+flow.h }
+        : { x:flow.x+flow.w, y:flow.y+flow.h*(.15+.7*u) };
+      if (!from) from = { x:flow.x+flow.w*(portrait?u:0), y:flow.y+flow.h*(portrait?0:u), s:size };
+      const wait = Math.min(460,60*n++);
+      flights.set(e.id,{ e,from,gate,back,start:now+wait,ms:800+u*270 });
+    }
+    for (const {e} of board.tiles.values()) {
+      if (before.tiles.has(e.id)) continue;
+      if (n < 72) launch(e,poolPositions.get(e.id),false);
+    }
+    for (const {e} of queue.values()) {
+      const prev = before.tiles.get(e.id);
+      if (prev && n < 96) launch(e,at(prev,before,target),true);
+    }
   }
 
   function metrics(data,closing) {
@@ -229,7 +323,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     $('replay').disabled = !m || closing || !!scene.flight || last.ents.length < 2;
   }
 
-  function paint(e, p, alpha = 1, mark = false) {
+  function paint(e, p, alpha = 1, mark = false, light = 0) {
     if (p.s < .5 || alpha <= 0) return;
     const x = Math.round(p.x*dpi), y = Math.round(p.y*dpi), gap = p.s*dpi > 3 ? Math.ceil(dpi*.55) : 0;
     const w = Math.max(1, Math.round((p.x+p.s)*dpi)-x-gap), h = Math.max(1, Math.round((p.y+p.s)*dpi)-y-gap);
@@ -237,6 +331,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     c.globalAlpha = muted ? .16*alpha : alpha;
     c.fillStyle = e.unknown ? '#737684' : e.col;
     c.fillRect(x,y,w,h);
+    if (light > .01 && !muted) {
+      c.globalAlpha = alpha*.55*light; c.fillStyle = '#fff';
+      c.fillRect(x,y,w,h); c.globalAlpha = alpha;
+    }
     if (mark || e === hovered || e === scene.mark?.e || e === scene.ring?.e || key === e.id || scene.outline && !muted) {
       c.strokeStyle = '#fff'; c.lineWidth = 1.5*dpi;
       c.strokeRect(x,y,w,h);
@@ -257,58 +355,152 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     c.restore();
   }
 
+  // Las estelas son trazos continuos, sin cuadrados extra ni zonas de interacción.
+  function line(a,b,w,color,alpha) {
+    c.globalAlpha = alpha; c.strokeStyle = color; c.lineWidth = w*dpi;
+    c.beginPath();
+    c.moveTo((a.x+a.s/2)*dpi,(a.y+a.s/2)*dpi);
+    c.lineTo((b.x+b.s/2)*dpi,(b.y+b.s/2)*dpi);
+    c.stroke();
+  }
+  function river(now,motion,progress) {
+    queueStart = hits.length;
+    for (const p of queue.values()) {
+      const e = p.e, id = e.id;
+      const locked = (hovered === e || key === id) && poolPositions.get(id);
+      const pos = motion ? locked || drift(p,flow,now) : p;
+      poolPositions.set(id,pos);
+      if (flights.has(id)) continue;
+      const alpha = motion ? .7+.3*(pos.front ?? 1) : 1;
+      if (motion && !locked && pos.front > .55 && pos.s >= 6 && matchesFilter(e,scene.band,scene.pick)) {
+        const tail = drift(p,flow,now-130);
+        line(tail,pos,Math.max(1,pos.s*.45),e.col,.18*pos.front);
+        line(tail,pos,1,e.col,.55*pos.front);
+      }
+      paint(e,pos,prevQueue?.has(id) ? alpha : alpha*progress);
+    }
+    c.globalAlpha = 1;
+  }
+
+  function fly(now) {
+    for (const [id,f] of flights) {
+      const t = (now-f.start)/f.ms;
+      const end = f.back ? poolPositions.get(id) : at(board.tiles.get(id),board,target);
+      if ((t >= 1 && f.back) || t > 1.75) {
+        flights.delete(id); paint(f.e,end); continue;
+      }
+      const shown = matchesFilter(f.e,scene.band,scene.pick);
+      const p = pathAt(f.from,end,f.gate,t);
+      if (shown && t > 0 && t < 1) {
+        // La estela sigue la curva y se acorta al frenar la pieza.
+        let b = p;
+        for (let j=1;j<=10;j++) {
+          const a = pathAt(f.from,end,f.gate,t-j*.018);
+          const k = 1-j/11;
+          line(a,b,p.s*.58*k,'#110c22',.48*k);
+          line(a,b,p.s*.4*k,f.e.col,.9*k);
+          line(a,b,1.35,'#fff',.85*k);
+          b = a;
+        }
+      }
+      if (shown && t > 0) {
+        const k = clamp((t-1)/.65);
+        c.globalAlpha = .9*(1-k); c.lineWidth = 1.8*dpi; c.strokeStyle = '#15101e';
+        c.strokeRect((p.x-1)*dpi,(p.y-1)*dpi,(p.s+1)*dpi,(p.s+1)*dpi);
+        if (t >= 1) {
+          const d = 3+ease(k)*Math.min(34,target.w*.06);
+          c.strokeStyle = '#fff'; c.globalAlpha = .8*(1-k)**2;
+          c.strokeRect((p.x-d)*dpi,(p.y-d)*dpi,(p.s+d*2)*dpi,(p.s+d*2)*dpi);
+        }
+      }
+      paint(f.e,p,1,shown && t >= 0 && t < 1.5);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // La onda solo deforma las piezas cercanas a una llegada o al puntero.
+  // La posición de cada pieza en la plantilla queda intacta.
+  function impulses(now) {
+    const out = [];
+    if (pointer && now-pointer.at < 500) out.push({...pointer,k:(now-pointer.at)/500});
+    for (const [id,f] of flights) {
+      const k = (now-f.start-f.ms)/600;
+      if (f.back || k < 0 || k >= 1 || !matchesFilter(f.e,scene.band,scene.pick)) continue;
+      const p = at(board.tiles.get(id),board,target);
+      out.push({ x:p.x+p.s/2,y:p.y+p.s/2,k });
+      if (out.length >= 4) break;
+    }
+    return out;
+  }
+  function ripple(p,waves) {
+    const radius = Math.min(130,target.w*.23);
+    let light = 0;
+    for (const w of waves) {
+      const x = p.x+p.s/2-w.x, y = p.y+p.s/2-w.y;
+      if (Math.abs(x)>radius || Math.abs(y)>radius) continue;
+      const d = Math.sqrt(x*x+y*y);
+      if (d < 1 || d >= radius) continue;
+      const amp = Math.max(0,1-Math.abs(w.k*1.3-d/radius-.08)*4.5)*(1-w.k);
+      if (amp <= 0) continue;
+      const shift = Math.min(4,p.s*.47)*amp/d;
+      p.x += x*shift; p.y += y*shift;
+      light = Math.max(amp,light);
+    }
+    return light;
+  }
+
   const interpolate = (a,b,k) => ({ x:mix(a.x,b.x,k),y:mix(a.y,b.y,k),s:mix(a.s,b.s,k) });
-  function draw(now, motion) {
+  function draw(now, motion, replaySecs) {
     hits = [];
     c.clearRect(0,0,cv.width,cv.height);
     if (scene.replay) {
       stage.classList.remove('sealing');
-      const { n, sorted, changes } = scene.replay;
+      const { n, sorted, changes, p, at:times } = scene.replay;
+      const playing = motion && replaySecs && !changes && p < 1;
       for (let i = 0; i < n; i++) {
         const e = sorted[i];
         const extra = changes && !e.coinbase && !last.meta.candidate.ids.has(e.id);
-        paint(e, at(block.tiles.get(e.id),block,target),changes && !extra ? .16 : 1,extra);
+        const pos = at(block.tiles.get(e.id),block,target);
+        const k = playing ? ease((p-times[i])*replaySecs/.36) : 1;
+        if (k < 1) pos.y -= (1-k)*Math.min(pos.y-target.y, .17*target.w);
+        paint(e,pos,changes && !extra ? .16 : .4+.6*k,extra,1-k);
       }
       c.globalAlpha = 1;
-      return false;
+      return !!playing;
     }
     const elapsed = now-sealed, seal = sealed && motion && elapsed < 2900;
     const transfer = seal ? ease((elapsed-1050)/1250) : 1;
     stage.classList.toggle('sealing',!!seal && elapsed < 2250);
     const settle = seal ? ease(elapsed/800) : 1;
-    const entering = !before?.tiles.size;
-    const a = motion ? seal ? ease((elapsed-1550)/1350) : ease((now-changed)/(entering ? 1250 : 775)) : 1;
-    const r = { x:mix(target.x,cube.x,transfer), y:mix(target.y,cube.y,transfer), w:mix(target.w,cube.w,transfer) };
-    for (const p of queue.values()) {
-      const was = before?.tiles.get(p.e.id);
-      const from = was && !seal ? at(was,before,target) : prevQueue?.get(p.e.id);
-      const offset = motion ? Math.min(77,portrait ? flow.h : flow.w) : 0;
-      const start = from || { x:p.x-(portrait ? 0 : offset), y:p.y-(portrait ? offset : 0), s:p.s };
-      paint(p.e, interpolate(start,p,a), from ? 1 : a);
+    if (!motion || buildAge(now) > buildMs) { buildAt = null; manual = false; }
+    if (!motion) flights.clear();
+    const age = buildAge(now);
+    const a = motion ? ease((now-changed)/540) : 1;
+    const lift = seal ? ease((elapsed-610)/480) : 1;
+    const r = { x:mix(target.x,cube.x,transfer), y:mix(target.y+target.w*.06*lift,cube.y,transfer),
+                w:mix(target.w*(1-.06*lift),cube.w,transfer) };
+    const waves = motion && !seal && age == null ? impulses(now) : [];
+    const flying = flights.size > 0;
+    if (!seal && a < 1 && before && age == null) {
+      for (const t of before.tiles.values()) if (!board.tiles.has(t.e.id) && !queue.has(t.e.id)) paint(t.e,at(t,before,target),1-a);
     }
-    if (!seal && a < 1 && before) {
-      for (const t of before.tiles.values()) if (!board.tiles.has(t.e.id) && !queue.has(t.e.id)) paint(t.e, at(t,before,target),1-a);
-    }
-    const moving = [];
-    if (!seal || a > 0) for (const t of board.tiles.values()) {
-      const end = at(t,board,target), old = before?.tiles.get(t.e.id);
-      if (a === 1) paint(t.e,end);
-      else if (seal || entering) {
-        const f = clamp((a-.46*t.y/board.edge)/.54);
-        paint(t.e, { x:end.x,y:end.y-(1-f)*end.s,s:end.s*f }, f);
-      } else if (old) {
-        paint(t.e,interpolate(at(old,before,target),end,a),1,old.rate !== t.rate);
-      } else {
-        const lane = (parseInt(t.e.id.slice(-4),16) || 0) / 65535;
-        const from = prevQueue?.get(t.e.id) || { x:flow.x+flow.w*(portrait ? lane : 0), y:flow.y+flow.h*(portrait ? 0 : lane), s:Math.max(6,end.s) };
-        const gate = { x:flow.x+flow.w*(portrait ? .5 : 1), y:flow.y+flow.h*(portrait ? 1 : .5),s:Math.max(7,end.s) };
-        const p = interpolate(interpolate(from,gate,a),interpolate(gate,end,a),a);
-        p.s += Math.sin(Math.PI*a)*6;
-        moving.push([t.e,p]);
+    if (age == null || age >= 0) for (const t of board.tiles.values()) {
+      if (flights.has(t.e.id)) continue;
+      const end = at(t,board,target);
+      if (age != null) {
+        const p = cascade(t,board,target,end,age,portrait);
+        if (p) paint(t.e,p,.15+.85*p.k);
+      } else if (a === 1 || !before) paint(t.e,end,1,false,ripple(end,waves));
+      else {
+        const old = before.tiles.get(t.e.id);
+        if (old) {
+          const pos = interpolate(at(old,before,target),end,a);
+          paint(t.e,pos,1,old.rate !== t.rate,ripple(pos,waves));
+        }
+        else paint(t.e,end,a);
       }
     }
-    for (const [e,p] of moving) paint(e,p,1,true);
-    depth(r,seal ? ease((elapsed-690)/480) : 1);
+    depth(r,lift);
     if (settle < 1) for (const t of before.tiles.values()) if (!block.tiles.has(t.e.id)) paint(t.e,at(t,before,target),1-settle);
     for (const t of block.tiles.values()) {
       const from = settle < 1 && before.tiles.get(t.e.id), p = at(t,block,r);
@@ -319,53 +511,80 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
           paint(from.e,origin,1-settle);
           paint(t.e,p,settle);
         } else paint(t.e,interpolate(origin,p,settle));
-      } else paint(t.e,p,settle);
+      } else {
+        const band = seal ? Math.max(0,1-6*Math.abs((elapsed-800)/600 - (t.x+t.y)/(2*block.edge))) : 0;
+        paint(t.e,p,settle,false,band);
+      }
     }
-    c.globalAlpha = 1;
+    river(now,motion,a);
+    fly(now);
     if (!seal) sealed = 0;
-    return seal || a < 1;
+    return seal || a < 1 || age != null || flying || waves.length > 0;
   }
-
 
   function pause(on) {
     const data = state();
-    frozen = on ? { ...data, ids:data.ids && new Set(data.ids) } : null;
+    frozen = on ? { ...data, ids:data.ids && new Set(data.ids), clock } : null;
   }
 
   function frame(now) {
-    const data = frozen || state();
-    const motion = !reduce.matches && !scene.eco && !data.paused;
+    const live = state(), data = frozen || live;
+    const replaySecs = live.replaySecs;
+    if (frozen && !scene.replay) now = frozen.clock;
+    clock = now;
+    const motion = !reduce.matches && !scene.eco && !data.offline;
     const frozenFlight = sealed && motion && now-sealed < 2900;
-    const fresh = dirty || last !== scene.block || (!frozenFlight && (projected !== !!data.ids || packAt !== scene.lastPack));
+    const fresh = dirty || last !== scene.block || (!frozenFlight && !frozen &&
+      (projected !== !!data.ids || packAt !== scene.lastPack));
     const closing = !!sealed && motion && now-sealed < 1700;
-    const next = [data.paused, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.block.ents[1]?.col, scene.replay, scene.replay?.changes, closing, getLang()];
+    const next = [data.paused, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.block.ents[1]?.col, scene.replay, scene.replay?.changes, replaySecs, closing, getLang()];
     const update = !status || next.some((v,i) => v !== status[i]);
     if (update) facts = null;
     status = next;
+    const wasBuilding = buildAt != null, wasSealed = !!sealed;
     if (fresh) refresh(now,data,motion);
     if (fresh || update || now > nextTick || (scene.replay && replayed !== scene.replay.n && (now > nextTick-860 || Math.abs(replayed-scene.replay.n)>99))) {
       labels(data,!!sealed && motion && now-sealed < 1700);
       nextTick = now+950;
     }
-    if (board && (fresh || update || moved || active || scene.replay?.n !== replayN)) {
+    if (!board) return;
+    if (fresh || update || moved || (!data.paused && active) || scene.replay?.n !== replayN) {
       replayN = scene.replay?.n;
-      active = draw(now,motion);
-      if (tracking) magnify();
+      active = draw(now,motion,replaySecs);
+      if (fresh || update || wasBuilding !== (buildAt != null) || wasSealed !== !!sealed || manual !== rebuild.classList.contains('running')) rebuildState(motion);
       moved = false;
-    }
+    } else if (motion && !data.paused && queue.size && !scene.replay) {
+      // Entre actualizaciones solo se vuelve a pintar la cola.
+      hits.length = queueStart;
+      c.clearRect(Math.floor(flow.x*dpi)-2, Math.floor(flow.y*dpi)-2,
+        Math.ceil(flow.w*dpi)+4, Math.ceil(flow.h*dpi)+4);
+      river(now,true,1);
+    } else return;
+    if (tracking) magnify();
   }
 
-  function hit(ev) {
+  function coords(ev) {
     const r = cv.getBoundingClientRect();
-    const x = (ev.clientX-r.left)*cv.clientWidth/r.width, y = (ev.clientY-r.top)*cv.clientHeight/r.height;
+    return { x:(ev.clientX-r.left)*cv.clientWidth/r.width, y:(ev.clientY-r.top)*cv.clientHeight/r.height };
+  }
+  function hit(ev, {x,y}=coords(ev)) {
     return hits.findLast(p => x >= p.x && x < p.x+p.s && y >= p.y && y < p.y+p.s);
   }
   function clear() {
     hovered = key = null; moved = true; hide(); cv.style.cursor = '';
   }
   cv.onpointermove = ev => {
-    if (ev.pointerType !== 'mouse' || tracking) return;
-    const p = hit(ev);
+    if (tracking) return;
+    const pos = coords(ev);
+    if (target && !frozen && !sealed && !scene.replay && !scene.eco && !reduce.matches) {
+      const {x,y} = pos;
+      if (x >= target.x && x < target.x+target.w && y >= target.y && y < target.y+target.w &&
+          (!pointer || clock-pointer.at > 140 && Math.hypot(x-pointer.x,y-pointer.y)>32)) {
+        pointer = {x,y,at:clock}; moved = true;
+      }
+    }
+    if (ev.pointerType !== 'mouse') return;
+    const p = hit(ev,pos);
     if (!p) return clear();
     moved = true; hovered = p.e; cv.style.cursor = 'pointer';
     tip(p.e,ev.clientX,ev.clientY);
@@ -394,6 +613,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   return { frame, pause, position, follow, release, reset() {
     release();
     clear(); dirty = true; board = last = before = facts = prevQueue = block = null;
-    hits = []; sealed = 0; queue.clear(); stage.classList.remove('sealing');
+    hits = []; sealed = 0; manual = false; buildAt = pointer = null; queue.clear(); flights.clear(); poolPositions.clear();
+    stage.classList.remove('sealing');
   } };
 }

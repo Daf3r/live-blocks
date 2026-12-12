@@ -10,14 +10,14 @@ const base = 'http://localhost:3000', out = process.argv[2];
 if (out) await mkdir(out,{recursive:true});
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 const errors = [];
-async function open(width,height,locale='es',motion=false) {
+async function open(width,height,locale='es',motion=false,every=motion?9:100) {
   const mobile = width <= 760;
   const p = await browser.newPage({viewport:{width,height},locale,isMobile:mobile,hasTouch:mobile,reducedMotion:motion?'no-preference':'reduce'});
   p.setDefaultTimeout(14000);
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{ if (m.type()==='error') errors.push(m.text()); });
   p.on('request',r=>{ if (!r.url().startsWith(base+'/') && !/^(blob|data):/.test(r.url())) errors.push(r.url()); });
-  await p.goto(base+'/?demo=1&every='+(motion?9:100)+'&lang='+locale);
+  await p.goto(base+'/?demo=1&every='+every+'&lang='+locale);
   await p.waitForSelector('body.live #a-replay:enabled');
   await p.waitForFunction(()=>document.querySelector('#a-fill').value>0);
   return p;
@@ -39,7 +39,7 @@ async function check(p) {
   assert.ok(ok,'escena completa a '+JSON.stringify(p.viewportSize()));
 }
 async function layoutAndControls() {
-  for (const [w,h,l] of [[320,568,'fr'],[390,844,'es'],[844,390,'pt'],[820,1180,'en'],[1440,900,'es']]) {
+  for (const [w,h,l] of [[568,320,'es'],[320,568,'fr'],[390,844,'es'],[844,390,'pt'],[820,1180,'en'],[1440,900,'es']]) {
     const p = await open(w,h,l);
     await check(p);
     if (w===390 || w===1440) {
@@ -92,6 +92,67 @@ async function layoutAndControls() {
     console.log(w+' × '+h+' · '+l);
   }
 }
+async function movement(width,height) {
+  const p = await open(width,height,'es',true,120);
+  const rebuild = p.locator('#a-rebuild');
+  await p.waitForSelector('#a-rebuild:enabled');
+  await check(p);
+  const drift = await p.evaluate(async()=>{
+    const {pool,assembly} = window.__scene;
+    const list = [...pool.values()].filter(e=>!e.band);
+    const points = list.map(e=>assembly.position(e));
+    await new Promise(resolve=>setTimeout(resolve,320));
+    return points.filter((from,i)=>{
+      const to = assembly.position(list[i]);
+      return from && to && Math.hypot(from.x-to.x,from.y-to.y)>2;
+    }).length;
+  });
+  assert.ok(drift>2,'la cola se mueve entre dos lotes');
+  const pixels = () => p.evaluate(()=>{
+    const cv=document.querySelector('#assembly-canvas'), r=cv.getBoundingClientRect();
+    const a=document.querySelector('#a-square').getBoundingClientRect();
+    const k=cv.width/r.width;
+    const data=cv.getContext('2d').getImageData((a.x-r.x)*k,(a.y-r.y)*k,a.width*k,a.height*k).data;
+    let count=0;
+    for (let i=3;i<data.length;i+=16) if(data[i]>125) count++;
+    return count;
+  });
+  const full=await pixels();
+  const button=await rebuild.boundingBox();
+  assert.ok(await p.evaluate(({x})=>['a-label','a-height'].every(id=>document.getElementById(id).getBoundingClientRect().right<x),button));
+  if (width<500) await rebuild.tap();
+  else { await rebuild.focus(); await p.keyboard.press('Enter'); }
+  await p.waitForSelector('#a-rebuild.running');
+  await p.waitForTimeout(1100);
+  assert.ok(await pixels()<full*.52,'el mosaico se desarma');
+  await p.waitForTimeout(900);
+  await shot(p,'montaje-'+width);
+  await p.click('#a-pause');
+  await p.waitForSelector('#a-pause[aria-pressed=true]');
+  const image = () => p.locator('#assembly-canvas').evaluate(cv=>cv.toDataURL());
+  const frame = await image();
+  await p.waitForTimeout(1250);
+  assert.ok(frame===await image(),'la pausa conserva el mismo fotograma');
+  await p.keyboard.press('p');
+  await p.waitForSelector('#a-rebuild:not(.running):enabled');
+  assert.ok(await pixels()>full*.65,'el candidato ha vuelto a armarse');
+  await rebuild.click();
+  await p.waitForSelector('#a-rebuild.running');
+  await rebuild.click();
+  await p.waitForSelector('#a-rebuild:not(.running):enabled');
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await rebuild.waitFor({state:'hidden'});
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  await rebuild.waitFor({state:'visible'});
+  await p.evaluate(()=>localStorage.setItem('lb.eco','1'));
+  await p.reload();
+  await p.waitForFunction(()=>document.querySelector('#a-fill').value>0);
+  assert.ok(await rebuild.isHidden(),'el ahorro de energía evita las animaciones');
+  await p.close();
+  console.log(width+' · caudal, armado, pausa exacta, vuelta, movimiento reducido y ahorro');
+}
+
+
 async function mine() {
   const p = await open(1366,768,'es',true);
   await p.waitForSelector('#assembly.sealing');
@@ -113,6 +174,8 @@ async function mine() {
   console.log('Minado, candidato siguiente y diferencias con la plantilla observada');
 }
 try {
+  await movement(390,844);
+  await movement(1440,900);
   await mine();
   await layoutAndControls();
   assert.deepEqual(errors,[]);

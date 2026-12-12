@@ -23,6 +23,8 @@ export default {
   "Tarifa mínima estimada": "Taux de frais minimum estimé",
   "entraron": "entrées",
   "salieron": "sorties",
+  "Volver a armar el candidato": "Réassembler le bloc candidat",
+  "Mostrar el candidato completo": "Afficher le bloc candidat complet",
   "Bloque candidato": "Bloc candidat",
   "Último minado": "Dernier bloc miné",
   "Sin transacciones": "Aucune transaction",

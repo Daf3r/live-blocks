@@ -58,9 +58,9 @@ export function pageUrl(params) {
 }
 
 // Versión visible en ⚙ (y en el diagnóstico): se sube a mano con cada tanda de cambios.
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 // Marca de publicación (fecha y letra): cambia en CADA despliegue, aunque la versión no. Es lo que permite saber,
 // desde Ajustes → App o el diagnóstico, si la app instalada (que en un iPhone sigue viva días sin recargar) ya
 // corre lo último. Sin paso de compilación no puede ponerse sola: se sube a mano al publicar (tests/format.test.mjs).
-export const BUILD = '2026-12-11d';
+export const BUILD = '2026-12-11e';
 export const VER = `v${VERSION} · ${BUILD}`;

@@ -123,9 +123,10 @@ abrirla y deslizar sobre el cubo para cambiar de bloque.
 
 ### En vivo
 
-Al abrir la página, la cola aparece a la izquierda o arriba en el móvil. El contador indica el total
-del mempool que comunica tu servidor. En pantalla se ve una muestra de la cola. Los signos **+** y
-**−** resumen las entradas y salidas de la última actualización de la plantilla.
+En PC las piezas entran por la izquierda y se apoyan en el borde derecho. En móvil caen y se
+apilan desde abajo. Los cuadrados que siguen en espera circulan en la cola. Es una animación de
+una muestra del mempool. Cada vuelta representa la misma transacción y el total viene del servidor.
+Los signos **+** y **−** resumen los cambios de la última actualización de la plantilla.
 
 El **bloque candidato** estima qué podría minarse a continuación. La barra muestra los vbytes en
 pantalla respecto a 1 millón. Puede bajar cuando salen transacciones. La tarifa es la mínima entre
@@ -133,7 +134,14 @@ las piezas representadas. Si falta la plantilla completa, la vista identifica la
 las cifras agregadas disponibles mientras espera las transacciones. El tiempo hasta el próximo
 bloque es imprevisible.
 
-- **Pausa** congela la escena hasta que vuelvas o pasen diez minutos. También funciona la tecla `P`.
+- **Volver a armar el candidato** es la flecha circular junto a Pausa. Las piezas se separan y
+  encajan de nuevo. La plantilla sigue recibiendo actualizaciones. Pulsa el mismo botón para ver
+  el candidato completo al instante.
+- Al llegar una transacción se ilumina brevemente la zona donde encaja. Mueve el puntero sobre el
+  mosaico para producir una onda local. El color de cada pieza vuelve a indicar su tarifa.
+- **Pausa** congela el fotograma hasta que vuelvas o pasen diez minutos. También funciona la tecla `P`.
+  El ahorro de energía y la preferencia de movimiento reducido desactivan las animaciones automáticas
+  y ocultan el botón de armado.
 - Toca un cuadrado y elige **Lupa** para seguirlo mientras esté visible. En PC también puedes usar
   la rueda. Toca la lupa o pulsa `Esc` para cerrarla.
 - **Repetir** reconstruye el último bloque por hora de llegada si hay datos suficientes. En su defecto
@@ -1231,7 +1239,7 @@ Antes de desplegar tu propia copia:
 
 ### Qué se descarga al abrir
 
-La pantalla principal carga 19 módulos de JavaScript, unos 190 kB comprimidos con gzip.
+La pantalla principal carga 19 módulos de JavaScript, unos 193 kB comprimidos con gzip.
 `index.html` los adelanta con `modulepreload`. El resto se pide cuando se necesita.
 
 - **Al primer toque o tecla** llegan las herramientas, «Siguiendo», «Direcciones», «Tu actividad»,

@@ -2695,8 +2695,13 @@ body.live>header #search:focus-within .q-i{left:21px}
 .a-title,.a-metrics{display:flex;align-items:center;gap:2cqw;white-space:nowrap}
 .a-title{font-size:min(6.15cqw,4.8cqh);line-height:1.1;margin-bottom:var(--gap)}
 #a-height{font-size:.96em;color:var(--or);letter-spacing:-.05em}
-#assembly #a-pause{position:relative;margin-left:auto;flex:none;border:1px solid var(--line2);padding:0;width:clamp(32px,7cqw,52px);aspect-ratio:1;border-radius:7px;font-size:clamp(14px,3.25cqw,22px)}
-#a-pause::after{content:'';position:absolute;inset:-5px}
+#assembly :is(#a-pause,#a-rebuild){position:relative;margin-left:auto;flex:none;border:1px solid var(--line2);padding:0;width:clamp(32px,7cqw,52px);aspect-ratio:1;border-radius:7px;font-size:clamp(14px,3.25cqw,22px)}
+#assembly #a-rebuild:not([hidden])+#a-pause{margin-left:0}
+#assembly #a-rebuild{color:var(--or)}
+#assembly #a-rebuild:disabled{color:var(--mute)}
+#assembly #a-rebuild.running svg{display:none}
+#a-rebuild.running::before{content:'';width:.75em;aspect-ratio:1;border-radius:2px;background:currentColor}
+.a-title button::after{content:'';position:absolute;inset:-4px -3px}
 #assembly #a-pause svg{fill:currentColor;stroke:none}
 body:not(.paused) #a-pause path+path,.paused #a-pause path:first-child{display:none}
 .paused #assembly #a-pause{color:var(--or);border-color:currentColor}
@@ -2719,7 +2724,7 @@ body:not(.paused) #a-pause path+path,.paused #a-pause path:first-child{display:n
 #assembly .a-actions button:disabled{opacity:.5;cursor:default}
 .live.kiosk>header{display:flex}
 .live.kiosk .brand{margin-right:auto}
-.live.kiosk :is(.a-actions,#a-pause),.live.kiosk>footer{display:none!important}
+.live.kiosk :is(.a-actions,#a-pause,#a-rebuild),.live.kiosk>footer{display:none!important}
 .live.kiosk #assembly{--edge:min(49cqw,84cqh)}
 .live.kiosk.idle>header{background:none;border-color:transparent}
 .live.kiosk.idle>header :is(.name,.logo,.dot,#kclock),.live.kiosk.idle>header::after{opacity:0}
@@ -2789,7 +2794,7 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   .a-title{font-size:5.8cqw}
   /* Las transacciones pasan por detrás de los rótulos durante la caída. */
   #a-label,#a-height,.a-pool>h2,#a-count,.a-changes{background:var(--bg);box-shadow:0 0 0 2px var(--bg)}
-  #assembly #a-pause{width:36px;background-color:var(--bg)}
+  #assembly :is(#a-pause,#a-rebuild){width:36px;background-color:var(--bg)}
   .a-metrics{font-size:3.8cqw}
   .a-mined{display:grid;width:min(92cqw,110%);grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:1px 3%;margin-top:3cqh;padding-top:2cqh;border-top:1px solid var(--line);font-size:clamp(13px,2.5cqh,20px)}
   .a-previous{display:flex;flex-wrap:wrap;align-items:center;gap:.28em}
@@ -2805,7 +2810,8 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   .live.kiosk #assembly{--edge:min(92cqw,72cqh)}
   .live.kiosk .a-mined{border:none}
 }
-@media(max-width:760px) and (max-height:755px){
+@media(max-width:760px) and (max-height:755px) and (orientation:portrait),
+       (max-width:700px) and (min-height:521px) and (max-height:755px){
   body.live:not(.kiosk)>footer .legend{display:none}
   body.live:not(.kiosk)>header{gap:4px 0;padding-bottom:5px}
   .a-mined{margin-top:2cqh;padding-top:1.5cqh}
@@ -2832,7 +2838,8 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
 @media(orientation:landscape) and (max-height:520px){
   body.live:not(.kiosk){grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto}
   body.live:not(.kiosk)>header{grid-area:1/1;grid-template-columns:1fr auto 1fr;gap:4px;padding:3px max(8px,env(safe-area-inset-right)) 3px max(8px,env(safe-area-inset-left))}
-  body.live:not(.kiosk)>header .name,body.live:not(.kiosk)>footer,body.live:not(.kiosk)>main::before{display:none}
+  body.live:not(.kiosk)>header :is(.name,.stats){display:none!important}
+  body.live:not(.kiosk)>footer,body.live:not(.kiosk)>main::before{display:none}
   body.live:not(.kiosk)>header #modes{grid-area:1/2;width:auto}
   body.live:not(.kiosk)>header .tools{grid-area:1/3}
   body.live:not(.kiosk)>main{grid-area:6/1}
@@ -2841,6 +2848,7 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   #modes button{padding:0 .7em}
   .a-changes>span span,.a-actions span{display:none}
   .a-changes b{font-size:13px}
+  .a-metrics{font-size:max(9px,3.6cqw);min-width:232px;margin-inline:min(0px,50% - 116px)}
   .a-actions svg{display:block}
   #assembly .a-actions button{font-size:15px;height:32px}
   body.live.kiosk #assembly{--edge:min(48cqw,82cqh)}
@@ -2856,7 +2864,7 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
 .live main:has(#rp:not([hidden])) #assembly :is(.a-pool,.a-mined,#a-pause){visibility:hidden}
 .live main:has(#rp:not([hidden])) #assembly{grid-template-columns:1fr var(--edge) 1fr}
 .live main:has(#rp:not([hidden])) .a-title{justify-content:center}
-.live main:has(#rp:not([hidden])) #a-pause{display:none}
+.live main:has(#rp:not([hidden])) :is(#a-pause,#a-rebuild){display:none}
 #assembly.sealing .a-mined{visibility:hidden}
 #assembly.sealing #a-square{outline-color:transparent}
 @media(orientation:portrait){
@@ -2891,6 +2899,18 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   }
 }
 body.live .txv #txv-lens:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:36px;color:var(--or2)}
+@container (max-width:350px) {
+  body.live:not(.kiosk) main:not(:has(#rp:not([hidden]))) .a-title:has(#a-rebuild:not([hidden])){
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:1fr 1fr;
+    gap:0 8px;font-size:clamp(12px,5.5cqw,16px)}
+  #a-label,#a-height{justify-self:start;grid-column:1}
+  #a-rebuild{grid-area:1/2/3}
+  #a-pause{grid-area:1/3/3}
+}
+@container (max-width:200px) {
+  .a-title,.a-metrics{width:204px;min-width:0;margin-inline:calc(50% - 102px)}
+  .a-metrics{font-size:9px}
+}
 #assembly #a-lens{position:absolute;z-index:1;display:block;aspect-ratio:1;border:2px solid var(--or);border-radius:10px;box-shadow:0 6px 25px #0006;background:var(--bg);padding:0;overflow:hidden}
 #a-lens canvas{width:100%;height:100%;display:block}
 #a-lens i{position:absolute;top:2px;right:2px;font:20px/24px var(--sans);width:24px;background:#101116d9;color:#fff;border-radius:6px}

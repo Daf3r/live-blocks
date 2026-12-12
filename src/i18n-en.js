@@ -21,6 +21,8 @@ export default {
   "Tarifa mínima estimada": "Estimated minimum fee rate",
   "entraron": "in",
   "salieron": "out",
+  "Volver a armar el candidato": "Rebuild the candidate block",
+  "Mostrar el candidato completo": "Show the full candidate block",
   "Bloque candidato": "Candidate block",
   "Último minado": "Last mined",
   "Sin transacciones": "No transactions",
