@@ -3194,6 +3194,15 @@ body.shield :is(.nv-route,.pf-own,.av-pd,.rp-shield,.rp-pv-info) {display:none!i
 #tools .tl-context {flex-wrap:wrap}
 #tools .tl-context button {min-width:6em}
 .cf-index {display:flex;flex-wrap:wrap;gap:6px;padding:2px 7px 12px;border-bottom:1px solid var(--line)}
+@media(prefers-reduced-motion:no-preference){
+  #tools :is(.tl-i,.cf-index button,.fw-a,.tl-tab),.rp-tx button {transition:background-color .16s,border-color .16s,transform .14s,color .16s}
+  #tools :is(button.tl-i,.cf-index button,.fw-a,.tl-tab):enabled:active,.rp-tx button:enabled:active {transform:scale(.975)}
+  #tools .tl-i .ico {transition:transform .18s,color .18s}
+  @media(hover:hover){#tools button.tl-i:hover .ico {transform:translateX(2px)}}
+}
+#tools .tl-i.sub.bk #cfg-status {color:var(--amb)}
+#tools .cf-s button.tl-i #cfg-status {max-width:65%;line-height:1.45}
+#tools #sound-style-help {margin:0 0 8px}
 .cf-index button {flex:1 0 auto;padding:8px 10px;min-height:36px;background:var(--panel2)}
 #tools .cf-s>h3 {padding:14px 8px 7px;font:700 calc(14px * var(--reading,1))/1.2 var(--sans);color:var(--or2);letter-spacing:0;text-transform:none}
 #tools .cf-s:focus-visible>h3 {text-decoration:underline;text-underline-offset:4px}

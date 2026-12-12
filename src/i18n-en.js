@@ -4,6 +4,8 @@
 // SAME: lo que se escribe igual en los dos idiomas (nombres propios, unidades, siglas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Relé propio": "Custom relay",
+  "Relé oficial": "Official relay",
   "Ver en el bloque": "View in block",
   "Recorrido de la transacción": "Transaction journey",
   "Cambió de posición en el mosaico": "Moved in the mosaic",

@@ -165,10 +165,11 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
       const routeId = [lv, pm, push?.destination, !!n].join('/');
       if (lastRoute !== routeId) { stop(); lastRoute = routeId; }
       const blocked = (lv !== 'off' || n) && pm !== 'granted';
-      route.hidden = none || (!n && lv === 'off' && !asking);
+      route.hidden = masked() || none || (!n && lv === 'off' && !asking);
       route.classList.toggle('warn', !!blocked);
-      destination.textContent = n || lv === 'closed' || asking ? T`Relé de avisos` : T`En este dispositivo`;
-      path.textContent = blocked ? permission() : n || lv === 'closed' || asking ? push.host : T`Permiso concedido`;
+      const remote = !masked() && (n || lv === 'closed' || asking);
+      destination.textContent = remote ? relayName(push) : T`En este dispositivo`;
+      path.textContent = blocked ? permission() : remote ? push.host : T`Permiso concedido`;
       test.textContent = n ? T`Probar el relé` : T`Probar en este dispositivo`;
       bs[2].title = !none && !push?.supported ? T`Este navegador no puede avisar con la app cerrada.` : '';
       // el consentimiento de la primera vez: qué sale, y «Activar»
@@ -221,6 +222,9 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
     u.sty = seg(T`Estilo`, u.styles.map(([id, label]) => ({ label, run: () => { sound.setStyle(id); update(); listen('block'); } })));
     u.sty.bs.forEach((b, i) => { b.title = u.styles[i][2]; });
     u.sty.row.classList.add('av-sty');
+    u.tone = el('p','pf-n');
+    u.tone.id = 'sound-style-help';
+    u.sty.row.setAttribute('aria-describedby',u.tone.id);
     u.land = seg(T`Al encajar`, [
       { label:T`No`, run:()=>{ sound.setLandings(false); update(); } },
       { label:T`Sí`, run:()=>{ sound.setLandings(true); update(); listen('landing'); } },
@@ -240,7 +244,7 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
     u.stest = btn('fw-a', T`Probar sonido`, T`Suena con el estilo y el volumen elegidos, y se mide si llega señal a la salida de audio`); u.stest.onclick = () => testSound(false);
     u.sr = el('p', 'av-r'); u.sr.setAttribute('role', 'status'); u.sr.hidden = true;
     // apagado, lo demás queda plegado a un toque (se puede escuchar sin encenderlo); encendido, a la vista
-    u.smore = el('details', 'av-sm', null, el('summary', '', T`Estilo, volumen y prueba`), u.sty.row, u.vol.row, u.land.row, help, u.ls, el('div', 'fw-acts', null, u.stest), u.sr);
+    u.smore = el('details', 'av-sm', null, el('summary', '', T`Estilo, volumen y prueba`), u.sty.row, u.tone, u.vol.row, u.land.row, help, u.ls, el('div', 'fw-acts', null, u.stest), u.sr);
     u.root.append(u.snd.row, u.sst, u.smore);
     if (sound.canRing) {
       u.ring = seg(T`Con el iPhone en silencio`, [{ label: T`Calla`, run: () => { sound.setRing(false); update(); } }, { label: T`Suena`, run: () => { sound.setRing(true); testSound(false); } }]);
@@ -277,7 +281,9 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
       u.smore.hidden = st === 'unsupported';
       u.smore.classList.toggle('on', sound.on);
       if (u.wasOn !== sound.on) { u.smore.open = sound.on; u.wasOn = sound.on; }
-      press(u.sty, u.styles.findIndex(x => x[0] === sound.style));
+      const selected = u.styles.findIndex(x => x[0] === sound.style);
+      press(u.sty, selected);
+      u.tone.textContent = u.styles[selected]?.[2] || '';
       press(u.vol, VOLS.indexOf(sound.vol));
       if (u.ring) press(u.ring, sound.ring ? 1 : 0);
     };
@@ -368,6 +374,7 @@ export function createAvisos({ sound, watch, awake, demo, push, masked = () => f
 
 // «Tu propio servidor de avisos» (Ajustes → Avisos): la dirección https y la huella de la clave de un
 // relé que controles tú. Solo aquí, a mano: nunca por la URL de la página.
+const relayName = push => push.own ? T`Relé propio` : T`Relé oficial`;
 export function relayPref(push) {
   const own = push.own;
   const field = (label, input) => el('label', 'pf-f', null, el('span', '', label), input);
@@ -385,7 +392,7 @@ export function relayPref(push) {
     field.oninput = () => { field.removeAttribute('aria-invalid'); say(res, ''); };
   }
   res.id = 'relay-result';
-  const describe = () => { hint.textContent = T`Relé de avisos` + ' · ' + push.host; };
+  const describe = () => { hint.textContent = relayName(push) + ' · ' + push.host; };
   describe();
   async function apply(reset) {
     // Vaciar el campo por error nunca equivale a pulsar «Volver al oficial».

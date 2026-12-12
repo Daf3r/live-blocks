@@ -9,12 +9,23 @@ const IOS_ADD = N`Compartir → Añadir a pantalla de inicio`;
 // ---------- Ajustes: una sola pantalla ----------
 // ⚙ y «Ajustes» en Herramientas abren lo mismo: servidor y apariencia, sonido, avisos, escena, datos, carteras
 // y la app. Cada ajuste vive solo aquí (el filtro del menú lo encuentra por su nombre y lo cambia allí mismo).
+export function serverState(node,src,demo,hostTxt) {
+  if (!node) return;
+  const h = src.health?.();
+  const status = demo ? '' : ({ok:h?.slow ? T`va lento` : T`conectado`, degraded:T`con problemas`,
+    error:T`sin conexión`, connecting:T`conectando`})[h?.state] || '';
+  const label = demo ? 'demo' : src.onBackup ? T`respaldo · ${hostTxt()}` : hostTxt();
+  node.textContent = status ? status+' · '+label : label;
+  node.parentElement.classList.toggle('bk', !demo && (src.onBackup || h?.state === 'error' || h?.slow));
+}
+
 export function cfgView(context) {
   const { tools, openServers, prefItems, lookItems, sceneItems, demo, src, hostTxt, backupSave, backupLoad, wipeLocal, installNow, installApp, push, sound, avisos, store, addrs, showGuide, copyDiag, SAVE_KO } = context;
   const box = el('div', 'cf'), secs = {};
   const sec = (id, title, ...kids) => { const s = el('section', 'cf-s', null, el('h3', '', title), ...kids); s.dataset.s = id; s.tabIndex = -1; secs[id] = s; return s; };
   const act = (text, run, title) => { const b = el('button', 'fw-a', text); b.type = 'button'; if (title) b.title = title; b.onclick = run; return b; };
   const gen = el('div'), esc = el('div'), srvN = el('small'), srvB = el('button', 'tl-i sub', null, el('span', 'tl-l', T`Servidor`), srvN);
+  srvN.id = 'cfg-status';
   srvB.type = 'button'; srvB.onclick = () => { tools.close(false); openServers(); };
   const rows = (host, items, tag) => host.replaceChildren(...items.filter(Boolean).map((it, n) => {
     const row = el('div', 'tl-i tl-seg'), seg = el('span', 'sgc');
@@ -48,8 +59,7 @@ export function cfgView(context) {
     const [lang, ecoIt, hora, hcIt, cam] = prefItems();
     rows(gen, [lang, ...lookItems(), hcIt, hora], 'g');
     rows(esc, [...sceneItems(), cam, ecoIt], 'e');
-    srvN.textContent = demo ? 'demo' : src.onBackup ? T`respaldo · ${hostTxt()}` : hostTxt();
-    srvB.classList.toggle('bk', !demo && src.onBackup);
+    serverState(srvN,src,demo,hostTxt);
   };
   draw();
   // Datos: la copia de seguridad y borrarlo todo (este último, con un segundo toque)

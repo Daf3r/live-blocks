@@ -5,6 +5,7 @@
 // SAME: lo que se escribe igual que en español (nombres propios, unidades, siglas y palabras idénticas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Relé propio": "Relé próprio",
   "Ver en el bloque": "Ver no bloco",
   "Recorrido de la transacción": "Percurso da transação",
   "Cambió de posición en el mosaico": "Mudou de posição no mosaico",
@@ -2233,6 +2234,7 @@ export default {
   'Alejar': 'Afastar',
 };
 export const SAME = [
+  "Relé oficial",
   "Ambient",
   "Equilibrada",
   "Relé de avisos",

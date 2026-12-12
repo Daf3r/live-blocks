@@ -134,7 +134,9 @@ let fitBlockSub = null;                                     // reajusta el subt�
 
 document.body.classList.toggle('is-demo', demo);
 // Indicador de servidor de la cabecera: host + (en ámbar) «respaldo» mientras se usa el secundario.
+const serverStatus = () => M?.settings.serverState($('cfg-status'),src,demo,hostTxt);
 function serverLabel() {
+  serverStatus();
   const bk = !demo && src.onBackup, b = $('settings');
   $('api-label').textContent = bk ? T`respaldo · ${hostTxt()}` : hostTxt();
   b.classList.toggle('bk', bk);
@@ -648,7 +650,7 @@ scene.historyTarget = id => {
 // ---------- conexión ----------
 let errTimer, connState = 'connecting', gotData = false, lastStatus = null, lag = false, lagSaid = 0;
 const onStatus = s => {
-  connState = s.state; advisor?.update();
+  connState = s.state; advisor?.update(); serverStatus();
   const dot = $('dot');
   // verde solo con conexión viva Y algún dato real en pantalla; hasta entonces, a la espera
   dot.className = 'dot ' + ({ ok: gotData ? (lag ? 'lag' : 'on') : 'wait', degraded: 'warn', error: 'err' }[s.state] || 'wait') + (src.onBackup ? ' bk' : '');
