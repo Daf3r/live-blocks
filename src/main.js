@@ -7,7 +7,6 @@ import { createTrend } from './trend.js';
 import { createPip } from './pip.js';
 import { createWatch } from './watch.js';
 import { pickBackup } from './follow-calc.js';
-import { replayPlan } from './replay.js';
 import { milestones, pickHito, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { perm as notifyPerm, installWay, standalone, ios } from './notify.js';
@@ -555,22 +554,27 @@ cfg.addEventListener('close', () => {
 // ---------- guía ----------
 const guide = $('guide');
 let closeTx = null, tools = null, advisor = null, alerts = null, trend = null, pulse = null, watch = null, follow = null, learn = null, shot = null, report = null, compare = null, video = null, avisos = null, awake = null, push = null;                   // se enlazan al crear la vista de tx y el menú
-// En un teléfono, en vez de la guía, tres líneas al pie (#first): no tapan el mosaico y se van al tocarlo.
+// Primera visita y móvil: ayuda compacta con acceso directo a la repetición.
 const first = $('first'), guideOpen = () => !guide.hidden || !first.hidden;
 // Móvil apaisado (style.css, último bloque, con la misma consulta): el mosaico a la izquierda y a la derecha una columna
 // con la cabecera, el bloque y el pie (scene.railFn, más abajo). Como en el móvil de pie: la tarjeta de bienvenida y las
 // hojas que se bajan con el dedo. No en modo pantalla.
 const LAND = matchMedia('(orientation:landscape) and (max-height:520px) and (max-width:1000px)');
-function showGuide(open, remember = !open) {
+function showGuide(open, remember = !open, welcome = false) {
   if (open) { closeTx?.(); tools?.close(false); report?.close(); }   // la guía, una tx, el menú y el informe: nunca a la vez
-  const card = open && (innerWidth < 760 || LAND.matches);
+  const card = open && (welcome || innerWidth < 760 || LAND.matches);
   guide.hidden = !open || card; first.hidden = !card;
   if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
 }
-showGuide(!kiosk && !store.get('lb.guide') && !params.has('tx'), false);   // nunca a la vez que una tx
+showGuide(!kiosk && !store.get('lb.guide') && !params.has('tx'), false, true);   // nunca a la vez que una tx
 $('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
 $('first-ok').onclick = () => showGuide(false);
-$('scene').addEventListener('pointerdown', () => { if (!first.hidden) showGuide(false); }, { passive: true });   // el primer toque en el mosaico ya es haberla leído
+$('first-replay').onclick = () => {
+  showGuide(false);
+  // Al cerrar la franja cambia la altura del lienzo. Dejar que se recoloque antes de repetir.
+  requestAnimationFrame(() => requestAnimationFrame(startReplay));
+};
+$('scene').addEventListener('pointerdown', () => { if (!first.hidden && LAND.matches) showGuide(false); }, { passive: true });   // en apaisado la tarjeta flota sobre el mosaico
 // Atajos de teclado: la lista entera, en Herramientas (y desde la guía). Solo donde hay teclado.
 const KEYS = [
   ['/', N`Buscar una tx o un bloque`], ['Ctrl K', N`Herramientas, con filtro`], ['← →', N`Bloque anterior o siguiente`],
@@ -630,6 +634,7 @@ scene.onLayout = L => {
   fitLabels(L.labels.block.w);
   for (const id of ['rec', 'pz', 'snd']) $(id).style.setProperty('--bx', L.labels.block.x + 'px');       // el aviso de vídeo acaba donde empieza el rótulo del bloque
   fitBlockSub?.();
+  blockData(viewing);
   // vertical ancho (tableta de pie): los paneles de la derecha (tx, Informe, Herramientas) acaban encima del cubo, no sobre él
   { const m = $('scene').closest('main'), vb = Math.round(scene.H - L.block.y + 18), vw = L.vertical && !kiosk && innerWidth / pageZoom > 760 && scene.H - vb >= 380;
     m.classList.toggle('vw', vw); if (vw) m.style.setProperty('--vb', vb + 'px'); }
@@ -1492,9 +1497,23 @@ function blkMsg(text, detail, retry) {
   m.querySelector('div').replaceChildren(text, detail ? el('small', '', detail) : '', btn || '');
 }
 
+// Si queda un hueco bajo el bloque, aprovecharlo sin reducir el mosaico.
+function blockData(meta) {
+  const box = $('block-data'), r = scene.box, median = meta?.extras?.medianFee, w = meta?.weight;
+  box.hidden = true;
+  if (!r || scene.vertical || scene.rail || r.w < 380 || scene.H - r.y - r.h < 96 ||
+      !meta?.thumb || !(w > 0) || median == null) return;
+  const metric = (label, value) => el('div', '', null, el('dt', '', label), el('dd', '', value));
+  box.replaceChildren(metric(T`Lleno`, fix(Math.min(100, w / 4e4), 1) + ' %'),
+    metric(T`Tamaño`, fmtVsize(w / 4)), metric(T`Fee mediana`, fmtRate(median) + ' sat/vB'));
+  Object.assign(box.style, { left: r.x + 'px', width: r.w + 'px', top: r.y + r.h + 18 + 'px' });
+  box.hidden = false;
+}
+
 // Cabecera del bloque: altura, pool, txs, fees totales (y USD solo si el servidor da precio).
 let countAnim = 0;
 function blockLabel(meta, o = {}) {
+  blockData(o.loading || o.error ? null : meta);
   const latest = meta.id === chain[0]?.id;
   $('blk-h').textContent = '#' + nf.format(meta.height);
   $('back').hidden = latest;
@@ -1530,7 +1549,7 @@ function blockLabel(meta, o = {}) {
     // solo cambia la cifra: el rótulo se monta una vez (no en cada fotograma)
     const t0 = performance.now();
     render(0);
-    const tick = now => { const p = Math.min(1, (now - t0) / 2100); if (num) setText(num, nf.format(Math.round(n * (1 - (1 - p) ** 3)))); if (p < 1) countAnim = requestAnimationFrame(tick); };
+    const tick = now => { const p = Math.min(1, (now - t0) / 1680); if (num) setText(num, nf.format(Math.round(n * (1 - (1 - p) ** 3)))); if (p < 1) countAnim = requestAnimationFrame(tick); };
     tick(t0);
   } else render(1);
 }
@@ -1609,11 +1628,15 @@ function rpTick(now) {
   if (rp.playing) { rp.p = Math.min(1, rp.p + (rp.last ? Math.min(0.1, (now - rp.last) / 1000) : 0) / rp.plan.secs); if (rp.p >= 1) rp.playing = false; rpSync(false); }
   rp.last = now; requestAnimationFrame(rpTick);
 }
-function startReplay() {
+async function startReplay() {
   if (kLock || rp) return;
+  const block = scene.block;
+  const mod = await import('./replay.js').catch(loadFail);
+  if (!mod || kLock || rp || block !== scene.block) return;
+  const { replayPlan, shownAt } = mod;
   if (!scene.block.ents.slice(1).some(e => e.vsize > 0)) { note(T`Este servidor no da el detalle del bloque: no hay qué repetir.`); return; }   // solo txids (instancia antigua)
   const plan = replayPlan(scene.block.ents);
-  if (!plan || !scene.startReplay(plan)) { note(T`Espera a que el bloque termine de llegar.`); return; }
+  if (!plan || !scene.startReplay(plan, shownAt)) { note(T`Espera a que el bloque termine de llegar.`); return; }
   report?.close();
   unpin();
   rp = { plan, p: 0, playing: !reduce.matches, last: 0 };      // con «reducir movimiento» no arranca sola: la barra o ▶
@@ -1665,8 +1688,8 @@ scene.onSettle = kind => {
   const seal = $('seal');
   seal.hidden = false; seal.classList.remove('stamp'); void seal.offsetWidth; seal.classList.add('stamp');
   const m = viewing;
-  if (m?.fromPool != null && m.txs) {
-    $('toast-sub').textContent = T`${nf.format(m.fromPool)} de ${nf.format(m.txs - 1)} txs estaban en tu mempool`;
+  if (m?.fromPool != null && m.txs > 1) {
+    $('toast-sub').textContent = T`La app registró ${nf.format(m.fromPool)} de ${nf.format(m.txs - 1)} txs antes del bloque`;
   }
 };
 
@@ -1959,6 +1982,7 @@ function pressure() {
 }
 let pressLvl = 0, pressSeen = false;
 function poolLabel() {
+  if (!first.hidden) $('first-replay').disabled = !viewing?.thumb || !!scene.flight || !!rp || !scene.block.ents.some((e, i) => i > 0 && e.vsize > 0);
   const st = scene.stats, P = pressure(), nq = queueBlocks();
   // Una sola línea de estado. Con cola: cuántos bloques y, si casi toda paga lo mismo, cuánto
   // («32 bloques en cola · casi todo paga 0,1–0,15»); sin cola, lo que hay a la vista.
@@ -2017,12 +2041,21 @@ function poolLabel() {
     // con sitio de sobra (escritorio ancho): debajo, la cola en las últimas 2 h
     $('trm').hidden = !(!scene.vertical && !slim && !clean && F.w >= 250 && H >= 320 && trend?.mini($('trm'), Math.min(300, Math.floor(F.w - 48))));
     deep.classList.toggle('one', scene.vertical && H < (qh ? 126 : 96));       // poco alto: una sola línea
+    const info = $('queue-data');
+    info.hidden = kiosk || scene.vertical || clean || F.w < 268 || H < ($('trm').hidden ? 288 : 430);
+    if (!info.hidden) {
+      const metric = (label, value) => el('div', '', null, el('span', '', label), el('b', '', value));
+      const rows = [metric(T`Mempool`, fmtVsize(mem.vsize)), metric(T`Transacciones`, nf.format(mem.count))];
+      if (proj[0]?.nTx) rows.push(metric(T`Próximo bloque`, nf.format(proj[0].nTx) + T` txs`));
+      if (proj[0]?.feeRange?.[0] != null) rows.push(metric(T`Corte`, fmtRate(proj[0].feeRange[0]) + ' sat/vB'));
+      setKids(info, rows);
+    }
     const arrow = scene.vertical ? '↑' : '←';
     setKids(deep.querySelector('div'), !scene.projMode
       ? [el('b', '', arrow + ' ', num(mem.count), T` txs`), el('span', '', T`el mempool entero · ${fmtVsize(mem.vsize)}`)]
       : rest < 50 || restVs < 50_000        // casi vacío: todo lo que espera cabe en el próximo bloque
       ? [el('b', '', T`✓ MEMPOOL LIMPIO`), el('span', '', T`todo cabe en el próximo bloque: fees de saldo`)]
-      : [el('b', '', arrow + ' +', num(rest), T` txs`)]);       // cuántas no caben en pantalla; los bloques de cola los dice el rótulo, una vez
+      : [el('b', '', arrow + ' +', num(rest), T` txs`), ...(!info.hidden ? [el('span', '', T`En cola`)] : [])]);       // cuántas no caben en pantalla; los bloques de cola los dice el rótulo, una vez
   }
   if (!show) { $('qh').hidden = true; $('trm').hidden = true; }
   // Sin nada que enseñar: a quién se espera; y cuando ya se sabe que falló, lo dice la franja (#off), no «Conectando…»

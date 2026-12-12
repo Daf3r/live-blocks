@@ -2233,6 +2233,101 @@ html.hc .bh-r>[role=gridcell].bh-win::after{width:7px;height:7px;margin:-3.5px 0
   .rep .vf-h,.rep .vf-s,.rep dd small,.rv-lead,.rv-safe,.bh-t,.bh-n,.bh-km,.bh-read,.pu-t,.pu-n,.gl dd,.gl dd small,.pk-tip,.adv-w,.tr-read,#note{font-size:13px}
 }
 
+/* Superficie de la escena y navegación */
+html:not(.light) {
+  --bg:#08090c; --bg2:#101116; --panel:#15161b; --panel2:#1b1c23;
+  --line:#25262d; --line2:#363740; --fg:#faf9f6; --dim:#c0c1c9; --mute:#a0a2ae;
+  --glow:0 0 14px rgba(247,147,26,.22);
+}
+html:not(.light,.ovl) body:not(.kiosk) {
+  background:radial-gradient(ellipse at 75% 38%,#25180e66,transparent 54%),var(--bg);
+}
+html:not(.ovl) body:not(.kiosk) main {
+  background-image:radial-gradient(rgba(193,198,220,.09) .8px,transparent 1px);
+  background-size:18px 18px;
+}
+.logo {filter:none}
+.logo i {border-radius:2px;box-shadow:inset 0 1px #ffffff45,inset 0 -1px #0003}
+.name h1 {font-size:17px;letter-spacing:.07em}
+body>header::after {background:var(--line)}
+.st dt {letter-spacing:.075em}
+.plabel h2 {letter-spacing:.115em}
+.seal:not(.old) {transform:none;letter-spacing:.055em;border:1px solid #f7931a66;
+  background:#f7931a12;color:var(--or2);box-shadow:none;border-radius:5px}
+#blk-rep,#blk-img,.blockl .nav button {background:rgba(var(--hi),.045);border-radius:5px}
+#deep:not(.one)::before {
+  background:linear-gradient(90deg,transparent,rgba(139,116,195,.075),transparent);
+  mask-image:linear-gradient(transparent,#000 45%,#000 55%,transparent);
+}
+#deep:not(.one,.slim)>div:first-child b {color:var(--dim);font-weight:600}
+#deep:not(.one,.slim)>div:first-child b .num {font:700 17px var(--mono);color:var(--fg)}
+.blk {border-radius:9px}
+.blk.active {border-color:var(--or);background:rgba(247,147,26,.08);box-shadow:inset 0 0 12px rgba(247,147,26,.07)}
+.blk.next {border-style:solid;background:rgba(var(--hi),.025)}
+.blk canvas {border-radius:4px}
+@media (prefers-reduced-motion:no-preference) and (hover:hover) {
+  .blk:not(.new,.pulse) {transition:transform .18s ease,border-color .18s ease,background-color .18s ease}
+  button.blk:hover {transform:translateY(-2px)}
+}
+@media (min-width:1061px) and (min-height:620px) {
+  body:not(.kiosk)>header {padding:15px 20px;gap:22px}
+  .brand .logo {grid-template-columns:repeat(2,12px);gap:3px}
+  .brand .logo i {width:12px;height:12px;border-radius:3px}
+  .stats {gap:20px}
+  .st dt {font-size:10.5px}
+  .st dd {font-size:16px}
+  .plabel h2 {font-size:13px}
+  .plabel p {font-size:12px}
+  #deep:not(.vert,.slim)>.qh,#deep:not(.vert,.slim)>.trm {font-size:11px}
+  #deep:not(.vert,.slim)>div:first-child b .num {font-size:21px}
+  .blk .txt b {font-size:14px}
+  .blk .txt span {font-size:11px}
+  .chain .seg h3 {font-size:10px;letter-spacing:.12em}
+  .tools :is(#tools-btn,#settings,#donate),#search input {min-height:36px;border-radius:9px}
+}
+/* Bienvenida integrada, sin ocultar el bloque. En apaisado bajo se conserva la tarjeta. */
+@media (min-height:521px), (orientation:portrait), (min-width:1001px) {
+  body:not(.kiosk) #first {position:static;grid-row:5;max-width:none;margin:0;justify-content:center;
+    padding:5px 16px;border:0;border-bottom:1px solid var(--line);background:var(--bg2);
+    border-radius:0;box-shadow:none;gap:14px;z-index:2}
+  #first p {flex:0 1 auto;font-size:12px}
+  #first b {display:inline}
+  #first button {min-height:32px;padding:4px 10px;font-size:12px;border-radius:6px}
+  #first #first-ok {color:var(--dim);border:1px solid var(--line2);background:none}
+  #first #first-ok:hover {color:var(--fg);border-color:var(--dim)}
+}
+#first-replay:disabled {opacity:.55;cursor:wait}
+@media (max-width:760px) and (orientation:portrait) {
+  body:not(.kiosk) #first {grid-row:8;gap:7px;padding:5px 9px max(5px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+  #first p span {display:none}
+  #first button {min-height:40px;padding:4px 7px;max-width:36%}
+  body:not(.kiosk) .stats .st:has(#s-fast) {flex:1;min-width:0}
+  body:not(.kiosk) .stats .st #s-fast {gap:3px}
+  body:not(.kiosk) #fee-spark {display:none}
+}
+@media (max-width:760px) and (orientation:landscape) and (min-height:521px) {
+  body:not(.kiosk) #first {grid-row:8}
+}
+
+#deep>.queue-data {width:min(300px,90%);padding:0 10px 10px;align-items:stretch;gap:0}
+.queue-data>div {display:flex;justify-content:space-between;align-items:center;padding:9px 0;gap:8px;
+  font-size:12px;border-bottom:1px solid var(--line)}
+#deep>.queue-data>div>b {font:600 13px var(--mono);letter-spacing:0;color:var(--fg)}
+#deep>.queue-data>div:last-child>b {color:var(--or2)}
+#deep:has(.queue-data:not([hidden]))>div:first-child {padding:8px 0 12px}
+#block-data {position:absolute;display:flex;gap:8px;justify-content:space-around;
+  margin:0;padding:12px 0;border-block:1px solid var(--line);pointer-events:none}
+#block-data dt {font:600 10px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+#block-data dd {font:600 13px var(--mono);margin-top:5px}
+#block-data div+div {padding-left:6%;border-left:1px solid var(--line)}
+body.kiosk #block-data,main:has(#rp:not([hidden])) #block-data {display:none}
+@media (min-width:761px) and (max-width:920px) {
+  body:not(.kiosk)>header.wrap {gap:8px 12px}
+  body:not(.kiosk)>header.wrap #donate-l {display:none}
+}
+@media (max-width:360px) and (orientation:portrait) {
+  body:not(.kiosk) .stats #s-ago {display:none}
+}
 /* ================= Móvil apaisado (un teléfono girado: ancho > alto y como mucho 520 de alto) =================
    Antes valía la disposición de escritorio: con 180–250 px de escena, el mosaico era una columnita de ~120 px en
    medio de un hueco vacío (≈ 4–7 % de la pantalla). Ahora manda el mosaico: a la izquierda, a todo lo alto y con su
@@ -2342,6 +2437,7 @@ html.hc .bh-r>[role=gridcell].bh-win::after{width:7px;height:7px;margin:-3.5px 0
   body:not(.kiosk) .txv-grab::before{content:"";position:absolute;left:50%;top:9px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line2)}
   body:not(.kiosk) .tlp::after{content:"";position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line2);pointer-events:none}
   /* la tarjeta de bienvenida, al pie del mosaico */
+  body:not(.kiosk) #first-replay{display:none}
   body:not(.kiosk) #first{left:calc(var(--lp-l) + 10px);right:calc(var(--lp-rw) + var(--lp-r) + 10px);bottom:max(10px,var(--lp-b))}
   body:not(.kiosk) #guide{right:calc(var(--lp-r) + 8px);bottom:max(8px,var(--lp-b));max-height:calc(100% - 16px);overflow-y:auto}
   body:not(.kiosk)>dialog{max-width:calc(100vw - var(--lp-l,0px) - var(--lp-r,0px) - 16px);margin-top:8px;margin-bottom:max(8px,var(--lp-b,0px));max-height:calc(100dvh - 8px - max(8px,var(--lp-b,0px)))}

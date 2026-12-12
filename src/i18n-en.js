@@ -1320,7 +1320,10 @@ export default {
   'Este servidor no da el detalle del bloque: no hay qué repetir.': 'This server does not give the block\'s details: there is nothing to replay.',
   'Espera a que el bloque termine de llegar.': 'Wait for the block to finish arriving.',
   'Este servidor no da horas de llegada fiables: orden por fee.': 'This server does not give reliable arrival times: ordered by fee.',
-  '{} de {} txs estaban en tu mempool': '{0} of {1} txs were in your mempool',
+  'La app registró {} de {} txs antes del bloque': 'The app recorded {0} of {1} txs before the block',
+  'Tarifa est.': 'Est. fee',
+  'Muestra local': 'Local sample',
+  'Sin la coinbase, creada por el minero.': 'Excludes the coinbase created by the miner.',
   '⛏ BLOQUE · SIMULADO': '⛏ BLOCK · SIMULATED',
   '⛏ BLOQUE MINADO': '⛏ BLOCK MINED',
   'mediana {} sat/vB': 'median {0} sat/vB',
@@ -2076,7 +2079,7 @@ export default {
   'casi todo paga {}': 'almost all pay {0}',
   // primera visita en un teléfono: tres líneas y un botón
   'Cada cuadrado es una transacción.': 'Each square is a transaction.',
-  'Más grande = más pesada. Más cálida = paga más. Arriba esperan; abajo, el próximo bloque.': 'Bigger = heavier. Warmer = pays more. Waiting on top; the next block at the bottom.',
+  'El área indica el tamaño en vB. El color indica la tarifa en sat/vB.': 'Area shows size in vB. Color shows the fee rate in sat/vB.',
   'Entendido': 'Got it',
   // lote 4: un control «Avisos», Ajustes en una pantalla, buscador que lo entiende todo
   'txid, bloque o dirección': 'txid, block or address',

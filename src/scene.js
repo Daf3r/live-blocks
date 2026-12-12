@@ -1,4 +1,3 @@
-import { shownAt } from './replay.js';
 import { feeCss, feeGlow } from './color.js';
 import { pack, cellsFor, BLOCK_COLS } from './pack.js';
 import { Grid } from './grid.js';
@@ -57,6 +56,38 @@ export function ctlSpot({ R, cut = [], avoid = [], vertical = true, w = 94, h = 
     if (inR(p) && !cut.some(r => hit(p, r, 4)) && !avoid.some(r => hit(p, r, 4))) return { x: p.x, y: p.y };
   }
   return { x: Math.round(right), y: Math.round(top) };      // (un panel diminuto: donde siempre)
+}
+
+// Un mismo acabado para la escena, las capas estáticas y la lupa. Agrupar las caras
+// por luz evita crear gradientes o cambiar de estilo por cada transacción.
+function drawFacets(c, tiles) {
+  for (const light of [true, false]) {
+    c.globalAlpha = light ? 0.29 : 0.24;
+    c.fillStyle = light ? '#fff' : '#140b22';
+    c.beginPath();
+    for (let i = 0; i < tiles.length; i += 3) {
+      const x = tiles[i], y = tiles[i + 1], w = tiles[i + 2];
+      const b = Math.max(1, Math.min(6, Math.round(w * 0.065)));
+      const a = light ? 0 : w, z = w - a, edge = light ? b : w - b;
+      c.moveTo(x + a, y + z);
+      c.lineTo(x + a, y + a);
+      c.lineTo(x + z, y + a);
+      c.lineTo(x + w - edge, y + edge);
+      c.lineTo(x + edge, y + edge);
+      c.lineTo(x + edge, y + w - edge);
+      c.closePath();
+    }
+    c.fill();
+  }
+  c.globalAlpha = 0.095;
+  c.fillStyle = '#fff';
+  c.beginPath();
+  for (let i = 0; i < tiles.length; i += 3) {
+    const x = tiles[i], y = tiles[i + 1], w = tiles[i + 2];
+    if (w < 22) continue;
+    c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x, y + w); c.closePath();
+  }
+  c.fill();
 }
 
 export class Scene {
@@ -195,7 +226,7 @@ export class Scene {
     const rail = this.rail = (this.railFn && this.railFn()) || null;
     const v = this.vertical = !rail && ((W < 700 && !flat) || W < H * 0.97);
     const rows = Math.max(BLOCK_COLS, this.block.rows || 0);
-    const D = this.depth = v || rail ? 7 : 11;    // profundidad del "cubo" del bloque
+    const D = this.depth = v || rail ? 7 : 15;    // profundidad del "cubo" del bloque
     // Vertical y bajo (un móvil pequeño, o con las barras del navegador): manda el mosaico. La fila de
     // llegadas no sale, el cubo cede y los márgenes se aprietan: el mempool pasa del 40 % del alto visible.
     // narrow: vertical por estrecho (un móvil); ahí el reparto entre mosaico y cubo se ajusta a la escala (abajo).
@@ -1118,14 +1149,17 @@ export class Scene {
         // vuelo en arco, por orden de fee: la franja del mempool se vacía desde el borde
         // del bloque hacia fuera mientras el bloque se llena de arriba abajo
         const dx = e.tx - e.x, dy = e.ty - e.y, len = Math.hypot(dx, dy) || 1;
-        const bend = (0.1 + 0.14 * Math.random()) * len;
-        e.fl = { d: 0.05 + 1.05 * rank + Math.random() * 0.12, dur: 0.7 + 0.3 * Math.random(),
+        // Una onda por fila. Desfase fijo para que cada trayectoria sea reproducible.
+        const phase = (i * 37 % 101) / 101;
+        const tracked = this.stars.includes(e.txid);
+        const bend = Math.min(108, (0.08 + 0.1 * phase) * len);
+        e.fl = { d: tracked ? 0.54 : 0.08 + 0.76 * rank + 0.08 * phase, dur: tracked ? 1.08 : 0.62 + 0.14 * phase,
                  x0: e.x, y0: e.y, s0: e.s || e.ts, mx: (e.x + e.tx) / 2 + (dy / len) * bend, my: (e.y + e.ty) / 2 - (dx / len) * bend };
         e.a = Math.max(e.a, 0.6);
       } else if (mode === 'fly' || mode === 'build') {
         // las que no habíamos visto se "imprimen" en su sitio, al mismo ritmo
-        const base = mode === 'fly' ? 0.45 : 0.05, span = mode === 'fly' ? 1.05 : 0.85;
-        e.fl = { d: base + span * (mode === 'fly' ? rank : e.gy / rows) + Math.random() * 0.1, dur: 0.38, mat: true, x0: e.tx, y0: e.ty, s0: 0 };
+        const base = mode === 'fly' ? 0.39 : 0.04, span = mode === 'fly' ? 0.8 : 0.72;
+        e.fl = { d: base + span * (mode === 'fly' ? rank : e.gy / rows) + 0.08 * (i % 11) / 11, dur: 0.34, mat: true, x0: e.tx, y0: e.ty, s0: 0 };
         e.x = e.tx; e.y = e.ty; e.s = 0; e.a = 1;
       } else {
         // 'fade' e 'instant': cada tx, ya en su sitio. El fundido de 'fade' se hace con la capa
@@ -1321,12 +1355,7 @@ export class Scene {
       if (O && w >= 9 && !off && a > 0.6) (lines ||= []).push(x0, y0, w - g);        // (las apagadas de la cola, sin relieve)
       if (e.flash > 0.02 && !flat) (flashes ||= []).push(e);
     }
-    if (bevels) {                       // canto superior iluminado en los cuadrados grandes
-      c.globalAlpha = 0.22; c.fillStyle = '#fff';
-      for (let i = 0; i < bevels.length; i += 3) { const b = Math.max(1, bevels[i + 2] >> 4); c.fillRect(bevels[i], bevels[i + 1], bevels[i + 2], b); c.fillRect(bevels[i], bevels[i + 1], b, bevels[i + 2]); }
-      c.globalAlpha = 0.25; c.fillStyle = '#000';
-      for (let i = 0; i < bevels.length; i += 3) { const b = Math.max(1, bevels[i + 2] >> 4); c.fillRect(bevels[i], bevels[i + 1] + bevels[i + 2] - b, bevels[i + 2], b); c.fillRect(bevels[i] + bevels[i + 2] - b, bevels[i + 1], b, bevels[i + 2]); }
-    }
+    if (bevels) drawFacets(c, bevels);
     if (lines) {                        // alto contraste: cada tx con su contorno claro
       c.globalAlpha = 0.45; c.strokeStyle = '#fff'; c.lineWidth = 1;
       c.beginPath();
@@ -1372,19 +1401,19 @@ export class Scene {
   // ---------- repetición: cómo se llenó el bloque que se mira ----------
   // No mueve nada: mientras dura, el cubo se pinta solo con las txs que «ya han entrado» según el
   // plan (replay.js) y el avance p (0–1), que lleva quien la controla (main.js).
-  startReplay(plan) {
+  startReplay(plan, shownAt) {
     const ents = this.block.ents;
     if (!plan || this.flight || plan.order.length !== ents.length) return false;
     const sorted = Array.from(plan.order, i => ents[i]);
     sorted.forEach((e, k) => { e.rp = k; });
-    this.replay = { sorted, at: plan.at, p: 0, n: 0, shown: [] };
+    this.replay = { sorted, shownAt, at: plan.at, p: 0, n: 0, shown: [] };
     this.reveal = null; this.dirty = true;
     return true;
   }
   setReplay(p) {
     const R = this.replay; if (!R) return 0;
     R.p = Math.max(0, Math.min(1, p));
-    const n = shownAt(R.at, R.p);
+    const n = R.shownAt(R.at, R.p);
     if (n < R.n) R.shown.length = n; else for (let k = R.n; k < n; k++) R.shown.push(R.sorted[k]);
     R.n = n; this.dirty = true;
     return n;
@@ -1500,12 +1529,7 @@ export class Scene {
       if (q >= 12 && !off && a > 0.6) (bevels ||= []).push(x0, y0, q);
       if (O && q >= 9 && !off && a > 0.6) (lines ||= []).push(x0, y0, q);
     }
-    if (bevels) {
-      c.globalAlpha = 0.22; c.fillStyle = '#fff';
-      for (let i = 0; i < bevels.length; i += 3) { const b = Math.max(1, Math.min(6, bevels[i + 2] >> 4)); c.fillRect(bevels[i], bevels[i + 1], bevels[i + 2], b); c.fillRect(bevels[i], bevels[i + 1], b, bevels[i + 2]); }
-      c.globalAlpha = 0.25; c.fillStyle = '#000';
-      for (let i = 0; i < bevels.length; i += 3) { const b = Math.max(1, Math.min(6, bevels[i + 2] >> 4)); c.fillRect(bevels[i], bevels[i + 1] + bevels[i + 2] - b, bevels[i + 2], b); c.fillRect(bevels[i] + bevels[i + 2] - b, bevels[i + 1], b, bevels[i + 2]); }
-    }
+    if (bevels) drawFacets(c, bevels);
     if (lines) {
       const lw = Math.min(3, Math.max(1, Math.round(Z.z / 3))), hl = lw / 2;      // con lupa, el contorno crece con ella: si no, se pierde en cuadrados grandes
       c.globalAlpha = 0.85; c.strokeStyle = '#fff'; c.lineWidth = lw; c.beginPath();
@@ -1655,8 +1679,15 @@ export class Scene {
       c.fillStyle = base; c.fill();
       c.globalAlpha = alpha; c.fillStyle = tint; c.fill(); c.globalAlpha = 1;
     };
-    face([x0, y0, x0 + D, y0 - D, x1 + D, y0 - D, x1, y0], '#1d1206', this.faces[0], 0.42);
-    face([x1, y0, x1 + D, y0 - D, x1 + D, y1 - D, x1, y1], '#0f0a05', this.faces[1], 0.24);
+    // Luz rasante en las dos caras del cubo, teñida por las tarifas del bloque.
+    const top = c.createLinearGradient(x0, y0, x1, y0);
+    top.addColorStop(0, '#663407'); top.addColorStop(0.28, '#ffcb68');
+    top.addColorStop(0.58, '#9a530d'); top.addColorStop(1, '#ffe4a4');
+    const side = c.createLinearGradient(x1, y0, x1, y1);
+    side.addColorStop(0, '#b06b24'); side.addColorStop(0.42, '#4b271a');
+    side.addColorStop(1, '#170f1a');
+    face([x0, y0, x0 + D, y0 - D, x1 + D, y0 - D, x1, y0], top, this.faces[0], 0.43);
+    face([x1, y0, x1 + D, y0 - D, x1 + D, y1 - D, x1, y1], side, this.faces[1], 0.32);
     c.fillStyle = '#0a0907';
     c.fillRect(x0, y0, S.w, S.h);
     const fb = this.freeBand;
@@ -1672,7 +1703,7 @@ export class Scene {
     }
     // aristas
     c.lineWidth = 1;
-    c.strokeStyle = `rgba(247,147,26,${0.28 + 0.6 * hot})`;
+    c.strokeStyle = `rgba(255,198,103,${0.56 + 0.44 * hot})`;
     c.beginPath();
     c.moveTo(x0 - 0.5, y1 + 0.5); c.lineTo(x0 - 0.5, y0 - 0.5); c.lineTo(x0 + D - 0.5, y0 - D - 0.5);
     c.lineTo(x1 + D + 0.5, y0 - D - 0.5); c.lineTo(x1 + D + 0.5, y1 - D + 0.5); c.lineTo(x1 + 0.5, y1 + 0.5); c.closePath();

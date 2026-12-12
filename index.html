@@ -39,7 +39,6 @@
 <link rel="modulepreload" href="src/format.js">
 <link rel="modulepreload" href="src/pack.js">
 <link rel="modulepreload" href="src/grid.js">
-<link rel="modulepreload" href="src/replay.js">
 <link rel="modulepreload" href="src/script.js">
 <link rel="modulepreload" href="src/calc.js">
 <link rel="modulepreload" href="src/tools.js">
@@ -73,7 +72,7 @@
     <div class="st hero" id="st-height" title="Altura de la cadena y tiempo desde el último bloque"><dt>Altura</dt><dd><span id="s-height" class="num"></span><small id="s-ago" class="num"></small></dd></div>
     <div class="st g" id="st-mem" title="Transacciones sin confirmar y lo que ocupan"><dt>Mempool</dt><dd><span id="s-count" class="num"></span> <u>txs</u><small id="s-vsize" class="num"></small></dd></div>
     <div class="st p3" title="Ritmo de llegada al mempool"><dt data-i18n-c="ritmo">Entrada</dt><dd><span id="s-inflow" class="num"></span> <u>vB/s</u></dd></div>
-    <div class="st g" title="Fee para entrar en el próximo bloque"><dt>Próximo bloque</dt><dd id="s-fast"><i class="chip"></i><span class="v num"></span> <u>sat/vB</u><b id="fee-arr" class="arr" role="img" hidden></b><canvas id="fee-spark" class="spark" width="44" height="14" hidden aria-hidden="true"></canvas></dd></div>
+    <div class="st g" title="Fee para entrar en el próximo bloque"><dt>Tarifa est.</dt><dd id="s-fast"><i class="chip"></i><span class="v num"></span> <u>sat/vB</u><b id="fee-arr" class="arr" role="img" hidden></b><canvas id="fee-spark" class="spark" width="44" height="14" hidden aria-hidden="true"></canvas></dd></div>
     <div class="st p2" title="Fee si no hay prisa: confirmar en ~1 hora"><dt>En ~1 h</dt><dd id="s-hour"><i class="chip"></i><span class="v num"></span> <u>sat/vB</u></dd></div>
     <div class="st g" id="st-halving"><dt>Halving</dt><dd><i id="halv-ring" class="ring" aria-hidden="true"></i><span id="s-halving" class="num"></span> <u>bloques</u></dd></div>
     <div class="st" id="st-moscow" hidden><dt>Sats por $</dt><dd><span id="s-moscow" class="num"></span></dd></div>
@@ -122,7 +121,8 @@
   <div id="thermo" class="thermo" role="img" hidden><b></b><b></b><b></b><i></i></div>
   <div id="ghost-pool" class="ghost" aria-hidden="true"></div><div id="ghost-block" class="ghost" aria-hidden="true"></div>
   <div id="pool-empty" class="overlay" hidden><div></div></div>
-  <div id="deep" hidden aria-live="off"><div></div><div id="qh" class="qh" role="img" hidden></div><div id="trm" class="trm" role="img" hidden></div></div>
+  <dl id="block-data" hidden></dl>
+  <div id="deep" hidden aria-live="off"><div></div><div id="queue-data" class="queue-data" hidden></div><div id="qh" class="qh" role="img" hidden></div><div id="trm" class="trm" role="img" hidden></div></div>
   <div id="blk-msg" class="overlay" hidden><div></div></div>
   <div id="flash" aria-hidden="true"></div>
 
@@ -180,7 +180,8 @@
   <aside id="rep" class="rep" hidden></aside>
 </main>
 <aside id="first" hidden aria-labelledby="first-t">
-  <p><b id="first-t">Cada cuadrado es una transacción.</b> Más grande = más pesada. Más cálida = paga más. Arriba esperan; abajo, el próximo bloque.</p>
+  <p><b id="first-t">Cada cuadrado es una transacción.</b> <span>El área indica el tamaño en vB. El color indica la tarifa en sat/vB.</span></p>
+  <button type="button" id="first-replay" disabled>Ver cómo se llenó ▸</button>
   <button id="first-ok" type="button">Entendido</button>
 </aside>
 

@@ -90,6 +90,10 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
       bar.firstChild.style.setProperty('width', pct + '%');
       rows.push(row(T`Lleno`, `${fix(pct, pct >= 99.95 ? 0 : 1)} %`, bar, el('small', '', [fmtVsize(w / 4), n ? nf.format(n) + T` txs` : ''].filter(Boolean).join(' · '))));
     }
+    if (meta.fromPool != null && n > 1) {
+      rows.push(row(T`Muestra local`, T`La app registró ${nf.format(meta.fromPool)} de ${nf.format(n - 1)} txs antes del bloque`,
+        el('small', '', T`Sin la coinbase, creada por el minero.`)));
+    }
     if (med != null) rows.push(row(T`Fee mediana`, `~${fmtRate(med)} sat/vB`, range.length > 1 ? el('small', '', T`de ${fmtRate(range[0])} a ${fmtRate(range[range.length - 1])}`) : ''));
     const opr = opReturnShare(meta.thumb?.ordered);      // de las marcas que ya llegaron con el bloque: sin pedir nada
     if (opr) rows.push(row('OP_RETURN', T`${nf.format(opr.n)} txs`, el('small', '', T`${fix(opr.pct, opr.pct >= 10 || !opr.n ? 0 : 1)} % de las txs, sin coinbase`)));

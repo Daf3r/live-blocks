@@ -1313,7 +1313,10 @@ export default {
   'Este servidor no da el detalle del bloque: no hay qué repetir.': 'Ce serveur ne donne pas le détail du bloc : rien à rejouer.',
   'Espera a que el bloque termine de llegar.': 'Attends que le bloc finisse d’arriver.',
   'Este servidor no da horas de llegada fiables: orden por fee.': 'Ce serveur ne donne pas d’heures d’arrivée fiables : tri par frais.',
-  '{} de {} txs estaban en tu mempool': '{0} txs sur {1} étaient dans ta mempool',
+  'La app registró {} de {} txs antes del bloque': 'L’appli a enregistré {0} txs sur {1} avant le bloc',
+  'Tarifa est.': 'Frais est.',
+  'Muestra local': 'Échantillon local',
+  'Sin la coinbase, creada por el minero.': 'Sans la coinbase, créée par le mineur.',
   '⛏ BLOQUE · SIMULADO': '⛏ BLOC · SIMULÉ',
   '⛏ BLOQUE MINADO': '⛏ BLOC MINÉ',
   'mediana {} sat/vB': 'médiane {0} sat/vB',
@@ -2084,7 +2087,7 @@ export default {
   'casi todo paga {}': 'presque tout paie {0}',
   // primera visita en un teléfono: tres líneas y un botón
   'Cada cuadrado es una transacción.': 'Chaque carré est une transaction.',
-  'Más grande = más pesada. Más cálida = paga más. Arriba esperan; abajo, el próximo bloque.': 'Plus grand = plus lourd. Plus chaud = paie plus. En haut, elles attendent ; en bas, le prochain bloc.',
+  'El área indica el tamaño en vB. El color indica la tarifa en sat/vB.': 'La surface indique la taille en vB. La couleur indique les frais en sat/vB.',
   'Entendido': 'Compris',
   // lote 4: un control «Avisos», Ajustes en una pantalla, buscador que lo entiende todo
   'txid, bloque o dirección': 'txid, bloc ou adresse',

@@ -271,7 +271,7 @@ para acercarte, toca una tx para abrirla, desliza sobre el cubo para cambiar de 
 - **Pestaña viva**: el título lleva altura y fee («#978.742 · 3,5 sat/vB»), con «⛏» delante si llegó
   un bloque mientras no mirabas, y el icono se calienta con el mempool (en calma, con cola, saturada,
   en llamas: cuatro SVG del propio sitio).
-- **Tendencia de la fee**: una flecha ▲▼ junto a «Próximo bloque» si se ha movido un 10 % o más
+- **Tendencia de la fee**: una flecha ▲▼ junto a «Tarifa est.» si se ha movido un 10 % o más
   frente a hace ~10 min y, en pantallas anchas, la última hora en una línea y un anillo con lo que
   llevamos de la época de halving. Sale de lo que la página ya ha visto: no pide nada.
 - **Pulso de la red** (Herramientas → Acciones): *¿está barato?* (dónde cae el corte del próximo
@@ -580,9 +580,13 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
   privada (xprv, yprv, zprv, también dentro de un descriptor) se borra de la caja al instante, como un
   WIF. Ver [Privacidad](#privacidad) y [Qué se pide](#qué-se-pide).
 - **Compartir → Imagen…**: ver *Imagen para compartir*.
-- **Copiar enlace de esta vista** y **Cómo leerlo**: la guía de tres puntos. En un
-  teléfono son tres líneas al pie («Cada cuadrado es una transacción…») con «Entendido»: salen solas
-  la primera vez, no tapan el mosaico y se van al tocarlo. Se recuerda en `lb.guide`, como la guía.
+- **Copiar enlace de esta vista** y **Cómo leerlo**. La primera visita incluye una ayuda breve
+  con «Ver cómo se llenó» cuando hay datos del bloque. En un teléfono apaisado, la repetición
+  sigue en Informe. «Entendido» guarda en `lb.guide` que ya viste la ayuda.
+- **Muestra local**. Al recibir un bloque en vivo, el informe indica cuántas de sus transacciones
+  ya tenía colocadas la aplicación. La cifra excluye la coinbase y puede ser menor que lo observado
+  por el servidor. También se muestra con movimiento reducido. Si queda espacio bajo el bloque
+  aparecen la ocupación, el tamaño virtual y la tarifa mediana.
 
 ### Imagen para compartir
 
@@ -606,7 +610,7 @@ la página ha visto desde que la abriste, y lo dice. Solo se pide al abrir la gr
 
 Herramientas → Acciones → **Aviso de comisión**: «avísame si la fee del próximo bloque baja a X sat/vB o
 menos» y/o «si sube a Y o más» (entre 0,1 y 2.000). **Solo funciona con esta pestaña abierta**: lo
-comprueba tu navegador con las fees que ya recibe (la misma cifra «Próximo bloque» de la cabecera),
+comprueba tu navegador con las fees que ya recibe (la misma cifra «Tarifa est.» de la cabecera),
 sin servidores, sin push y sin una petición más. El permiso de notificaciones se pide al pulsar
 «Activar», nunca antes; sin permiso (o en un iPhone sin la app instalada) el aviso sale solo dentro
 de la página, y el panel lo dice. Con la página a la vista, o si la notificación no sale, suena el
@@ -1168,7 +1172,7 @@ Antes de desplegar tu propia copia:
 
 ### Qué se descarga al abrir
 
-Al abrir solo se descarga lo que pinta la pantalla principal: 23 módulos, unos 180 kB comprimidos
+Al abrir solo se descarga lo que pinta la pantalla principal: 22 módulos, algo menos de 195 kB comprimidos
 (`index.html` los adelanta con `modulepreload`). Lo demás llega con `import()` cuando hace falta:
 
 - **Al primer toque o tecla** (o ya al arrancar, si usabas algo de eso —una tx seguida, sonido, avisos,
@@ -1178,7 +1182,7 @@ Al abrir solo se descarga lo que pinta la pantalla principal: 23 módulos, unos 
   bajar las hojas para cerrarlas (`src/sheet.js`) y los gestos del lienzo (`src/touch.js`, 5 kB; si el
   aparato dice tener pantalla táctil, este llega solo a los 2,5 s de abrir, para que el primer arrastre ya
   responda, y `sheet.js` a los 1,5 s). Con ratón y teclado no se descargan.
-- **Al abrirlo**: la imagen para compartir, el informe y el comparador de bloques, «Pulso de la red»,
+- **Al abrirlo**: la repetición del bloque, la imagen para compartir, el informe y el comparador de bloques, «Pulso de la red»,
   «¿Cuánto pago?», la mejor hora, «Verificar», «Revisar mi tx», «Qué ve tu servidor» y la demo.
 
 Si algo no se puede descargar (se fue la red), se dice («No se pudo cargar. Reintenta.») y el siguiente

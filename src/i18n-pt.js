@@ -1201,7 +1201,10 @@ export default {
   'Este servidor no da el detalle del bloque: no hay qué repetir.': 'Este servidor não dá o detalhe do bloco: não há o que repetir.',
   'Espera a que el bloque termine de llegar.': 'Espere o bloco terminar de chegar.',
   'Este servidor no da horas de llegada fiables: orden por fee.': 'Este servidor não dá horas de chegada confiáveis: ordem por taxa.',
-  '{} de {} txs estaban en tu mempool': '{0} de {1} txs estavam na sua mempool',
+  'La app registró {} de {} txs antes del bloque': 'O app registrou {0} de {1} txs antes do bloco',
+  'Tarifa est.': 'Taxa est.',
+  'Muestra local': 'Amostra local',
+  'Sin la coinbase, creada por el minero.': 'Sem a coinbase, criada pelo minerador.',
   '⛏ BLOQUE · SIMULADO': '⛏ BLOCO · SIMULADO',
   '⛏ BLOQUE MINADO': '⛏ BLOCO MINERADO',
   'sustituye al anterior': 'substitui o anterior',
@@ -1900,7 +1903,7 @@ export default {
   'casi todo paga {}': 'quase tudo paga {0}',
   // primera visita en un teléfono: tres líneas y un botón
   'Cada cuadrado es una transacción.': 'Cada quadrado é uma transação.',
-  'Más grande = más pesada. Más cálida = paga más. Arriba esperan; abajo, el próximo bloque.': 'Maior = mais pesada. Mais quente = paga mais. Em cima esperam; embaixo, o próximo bloco.',
+  'El área indica el tamaño en vB. El color indica la tarifa en sat/vB.': 'A área indica o tamanho em vB. A cor indica a taxa em sat/vB.',
   'Entendido': 'Entendi',
   // lote 4: un control «Avisos», Ajustes en una pantalla, buscador que lo entiende todo
   'txid, bloque o dirección': 'txid, bloco ou endereço',
