@@ -211,10 +211,18 @@ bloque es imprevisible.
 - **Cadena** (pie): próximos bloques estimados (+3 +2 +1) → ahora → bloques confirmados. Clic en uno
   confirmado para verlo; «⟲» para regresar al último. Con `←` `→` (o ‹ › junto a la altura) pasas de
   bloque en bloque, también más atrás de los que hay en la tira.
-- **Informe del bloque** («Informe» o `i`): pool, recompensa (subsidio + fees), cuánto se llenó, fee
-  mediana y sus tres txs más grandes (clic para abrirlas). Sale de lo que ya se tiene del bloque: no
-  pide nada. Un clic en el **pool** resalta sus bloques entre los recientes de la tira.
-  Si el servidor marca las txs, dice cuántas llevan **OP_RETURN** y qué parte son (sin la coinbase).
+- **Informe del bloque** («Informe» o `i`). Junto al mosaico aparecen el pool, la hora, la ocupación,
+  la tarifa mediana y los accesos a Repetir y Comparar. Elige una columna del gráfico de tarifas o
+  una marca **RBF**, **CPFP** u **OP_RETURN** para ver las tres transacciones más grandes del grupo.
+  El gráfico cuenta transacciones y excluye la coinbase y los datos incompletos. Las marcas pueden
+  coincidir en una misma transacción. El informe indica la cobertura si solo se conocen algunas.
+  Para quitar el filtro, toca de nuevo el botón activo o pulsa `Esc`. Un clic en el pool resalta sus
+  bloques recientes. Más abajo puedes consultar la recompensa, el tamaño virtual y la verificación.
+- **Privacidad de una transacción**. Los filtros usan los datos ya cargados. Fuera de la demo y de
+  la vista discreta, el escudo del informe o de la lista abre el análisis de esa transacción.
+  Abrir la ficha puede consultar su txid al servidor de datos. El navegador calcula los indicios,
+  su nivel de confianza y las entradas y salidas afectadas. «Ver evidencia» amplía las limitaciones
+  de cada indicio. Volver conserva el filtro, la posición y la selección A/B en la lista.
 - **Ver cómo se llenó** (en el Informe): repite en el cubo la llegada de las txs del bloque, unas 30
   veces más deprisa, por la hora en que el servidor vio cada una (las que llevaban más de 20 minutos
   esperando entran de golpe al principio; la coinbase, al final). Si el servidor no da horas de fiar,
@@ -318,7 +326,7 @@ bloque es imprevisible.
   en silencio: Calla / Suena» (`lb.ring`, donde Safari lo permite). **Avisos**: el control de tres
   niveles (siguiente punto), **Pantalla encendida** (`lb.wake`, apagado por defecto: mientras
   esperas una tx y la página está a la vista, la pantalla no se apaga; gasta batería), «Qué sale y
-  quién lo ve» (tres líneas; a un toque, «Más detalle», «Qué guarda de mí» y «Borrar todo») y «Tu
+  quién lo ve» (tres líneas; a un toque, «Más detalle», «Qué guarda de mí» y «Borrar del relé») y «Tu
   propio servidor de avisos». **Escena**: Hitos, Cometas, Cámara y Ahorro de energía. **Datos**:
   copia de seguridad y «Borrar mis datos locales» (pide un segundo toque). **Carteras**: el
   interruptor de *Carteras (xpub)*, apagado por defecto. **App**: Cómo leerlo, Recargar, Copiar
@@ -329,9 +337,10 @@ bloque es imprevisible.
   abierta» pide el permiso de notificaciones y avisa mientras la página siga viva (`lb.notify`).
   «También cerrada» añade el aviso por push de cada tx que sigas (`lb.notify` + `lb.pauto`): la
   primera vez enseña qué sale y espera a «Activar»; después, un toque. Bajar de nivel quita tus txs
-  del servidor de avisos. Debajo, una línea solo si hay algo que decir (cuántas txs avisan y hasta
-  cuándo, o qué hacer si el permiso está bloqueado) y «Probar» (con «También cerrada» y alguna tx,
-  la prueba de verdad por el servidor de avisos). No guarda nada nuevo: son las claves de siempre.
+  del servidor de avisos. El panel indica el destino y el estado del permiso. «Probar en este
+  dispositivo» comprueba los avisos locales. Cuando hay transacciones con aviso activo,
+  «Probar el relé» envía una prueba sin txid por el servicio push. Al tocar una notificación se
+  abre la transacción, la alerta de comisión, Direcciones o Ajustes según corresponda.
 - **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
   en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
@@ -448,15 +457,14 @@ copia el enlace (ver *Privacidad*).
 
 ### Herramientas
 
-El botón **☰ Herramientas** de la cabecera (o `Ctrl+K` / `⌘K`, con filtro al escribir) reúne todo lo
-que no es mirar: no hay función que solo tenga atajo. Menú en escritorio, hoja inferior en móvil.
-Arriba, seis fichas con lo de todos los días: en escritorio, modo pantalla, informe, comparar,
-mempool 24 h, ¿cuánto pago? e imagen; en el teléfono, **Siguiendo** primero y luego ¿cuánto pago?,
-imagen, informe, mempool 24 h y pulso. Debajo, dos pestañas (**Acciones · Ver**, que recuerdan la
-última en `lb.tab`) y **⚙ Ajustes**, que abre la pantalla de ajustes (la misma que el ⚙ de la
-cabecera). Al escribir en el filtro queda una sola lista con todo, ajustes incluidos, y entiende
-sinónimos («tema», «notificaciones», «historial»…). Con teclado: flechas para moverse (← → entre
-fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
+Abre **Herramientas** en la cabecera o usa `Ctrl+K` / `⌘K` para buscar una acción.
+En PC se abre un panel y en móvil aparece una hoja inferior. Los seis accesos rápidos se
+adaptan al dispositivo y a las funciones disponibles. **Acciones** y **Ver** recuerdan la última
+pestaña en `lb.tab`. El índice de **Ajustes** permite ir directamente a cada sección.
+
+El filtro admite varias palabras en cualquier orden, con o sin tildes. Prueba «transacciones explorar»
+o «relay avisos». Las flechas mueven el foco. `Esc` vuelve de una subvista, borra la búsqueda
+o cierra el menú según dónde estés. Al cerrar se recupera el foco de quien abrió el panel.
 
 - **Color**: Absoluto / Adaptativo.
 - **Resaltar…** (Ver): atenúa todo menos lo que elijas. Por **tipo** (RBF, CPFP, OP_RETURN) o por
@@ -585,7 +593,7 @@ fichas y pestañas), `Esc` cierra y el foco vuelve a donde estaba.
   también un enlace `…?tx=<txid>` o de un explorador `…/tx/<txid>`); con un iOS anterior a 16.4, dice
   que hay que actualizarlo. En *Siguiendo* sigue el interruptor de cada tx (con el mismo
   consentimiento y la misma prueba) y, arriba, el control **Avisos**; en ⚙ Ajustes → Avisos, además,
-  «Qué guarda de mí» y «Borrar todo». Con **También cerrada**, cada tx que sigas se activa sola en
+  «Qué guarda de mí» y «Borrar del relé». Con **También cerrada**, cada tx que sigas se activa sola en
   ese dispositivo (`lb.pauto`).
   Ver [qué ve cada parte](#avisos-con-la-app-cerrada-qué-ve-cada-parte).
   **Verla viajar**: cada tx que sigues lleva un banderín ★ sobre su cuadrado, en la cola y luego en su
@@ -1029,7 +1037,7 @@ reorgs, timeouts y errores en español.
   movimientos tenía y el último; ni una dirección derivada; fuera de la copia de seguridad), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (Avisos encendidos: «Con la app abierta» o «También cerrada»), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales del aviso de comisión), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía), `lb.detail` (máximo detalle), `lb.comfy` (lectura cómoda), `lb.text` (tamaño del texto), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
   que da el servidor de avisos para poder borrar, a cuál, qué txs, cuándo caduca cada una y una huella
   corta de la suscripción; fuera de la copia de seguridad), `lb.pauto` (solo con Avisos en «También cerrada»: cada tx que sigas se activa sola en ese dispositivo; se apaga al bajar de nivel
-  o con «Borrar todo»; fuera de la copia), `lb.pok` (una marca: ya activaste un aviso en este dispositivo, así que la 🔔 activa a la primera sin repetir qué sale; se borra con «Borrar todo» o al cambiar de relé; fuera de la copia), `lb.relay` (tu propio servidor de avisos, si lo pusiste; fuera de la
+  o con «Borrar del relé»; fuera de la copia), `lb.pok` (una marca: ya activaste un aviso en este dispositivo, así que la 🔔 activa a la primera sin repetir qué sale; se borra con «Borrar del relé» o al cambiar de relé; fuera de la copia), `lb.relay` (tu propio servidor de avisos, si lo pusiste; fuera de la
   copia) y `lb.last` (las
   últimas cifras públicas que viste —altura, últimos bloques, fees, cola— para pintarlas al abrir
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
@@ -1199,9 +1207,15 @@ activo) es otro sobre sellado del mismo tamaño: el servidor manda a tu suscripc
 bytes sin txid (`{ v: 1, ping: 1 }`, cifrado para ti, que dura 2 min si no llega) y te dice qué
 contestó el servicio push, sin identificadores. No guarda nada nuevo: ni en disco ni en el estado, solo
 un contador en memoria por suscripción para su límite (una cada minuto y 5 por hora), que se olvida
-a la hora o al borrarse la suscripción. **Tu propio servidor de avisos** (Preferencias, opcional): pones su dirección https y la
-huella de su clave (la imprime `node server.mjs keys`); se comprueba antes de usarlo, nunca se puede
-poner desde un enlace y ve lo mismo que el oficial. Cambiarlo borra lo que tuvieras en el anterior.
+a la hora o al borrarse la suscripción.
+
+**Tu propio servidor de avisos** es opcional. En Ajustes → Avisos introduce la dirección HTTPS
+y la huella que imprime `node server.mjs keys` en tu servidor. La app comprueba la clave antes
+de guardar el cambio. El relé solo se configura a mano y recibe los mismos datos que el oficial.
+Volver a comprobar el mismo destino conserva los avisos. Cambiar de destino desactiva el envío
+automático, descarta el consentimiento anterior y solicita borrar los avisos de ese servidor.
+Si el servidor no confirma el borrado, la app lo indica. Los avisos del relé oficial caducan
+en un máximo de 72 horas. Para un relé propio, comprueba también su política de retención.
 
 ## Seguridad
 
@@ -1313,8 +1327,10 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
   ella sola, y en ordenador también se usa). No cachea ni intercepta peticiones (sin `fetch`): muestra
   la notificación que la página le pide y, si activaste avisos con la app cerrada, la de cada push
   (validado; si no se entiende, una genérica) y la del aviso de prueba («Prueba de aviso», que se cierra
-  sola y le dice a la página abierta que llegó); al tocarla, abre la app en esa tx (txid validado) o la
-  trae al frente. Se registra únicamente al activar o probar los avisos, con tu clic. Los textos de los
+  sola y le dice a la página abierta que llegó). Al tocar un aviso, busca una ventana compatible.
+  Al abrir una ventana nueva el destino va en el fragmento `#notice=`, que se retira al iniciar
+  y queda fuera de la petición HTTP inicial. Abrir una transacción puede consultar el txid al nodo.
+  Se registra únicamente al activar o probar los avisos, con tu clic. Los textos de los
   push van en el propio archivo en es/en/pt/fr (el idioma, de IndexedDB o del sistema: ver «Idioma»).
   Sin conexión hay un solo mensaje, la franja bajo la cabecera: «Sin conexión» (o «Sin red», si es el
   equipo el que no tiene) y «Reintentar», que insiste sin recargar. Con datos en pantalla se quedan y,
@@ -1332,6 +1348,8 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/review.js` – «Revisar mi tx antes de enviarla» (se carga al abrirla); `src/psbt.js` – lector de PSBT (BIP 174 y 370) y de txs en hex, con direcciones (base58check, bech32 y bech32m); puro, con límites y tests
 - `src/inspection.js` – plantilla previa, filtros, comparación y decisiones de lectura en directo
 - `src/explore.js` – lista de transacciones, comparación A/B y guía de tarifas
+- `src/report.js` y `src/block-stats.js` – informe de bloque, distribución de tarifas y filtros locales
+- `src/settings.js` – índice y secciones de Ajustes
 - `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – «Aviso de comisión»: avisos de fee locales (umbral, histéresis y notificación)

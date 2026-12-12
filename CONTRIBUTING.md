@@ -42,7 +42,13 @@ NODE_PATH=$(npm root -g) node tests/visual/en-vivo.mjs
 NODE_PATH=$(npm root -g) node tests/visual/instantanea.mjs
 NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs
 NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
+NODE_PATH=$(npm root -g) node tests/visual/informe.mjs capturas/informe/
 ```
+
+`informe.mjs` usa el cliente real con transacciones de prueba, permisos simulados y respuestas
+locales. Comprueba el informe, la privacidad, la vuelta a la lista, las alertas, los ajustes
+del relé y la navegación desde avisos en cuatro idiomas. Con `WEBKIT_PATH` apunta al ejecutable
+de WebKit de Playwright. Las entregas push reales se prueban aparte en equipos físicos.
 
 Míralas una a una: 1920, 1440, 1024, 820, 390 y 320 px. Nada cortado, nada montado, 0 errores en consola.
 
