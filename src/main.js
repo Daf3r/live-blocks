@@ -2467,7 +2467,7 @@ function showTip(e, x, y) {
   tip.style.setProperty('--c', e.col);
   if (fresh && !reduce.matches) { tip.classList.remove('in'); void tip.offsetWidth; tip.classList.add('in'); }
   placeTip(x, y);
-  legendMark(e.coinbase ? null : e.rate);
+  legendMark(e.coinbase || e.unknown ? null : e.rate);
 }
 function hideTip() { tip.hidden = true; legendMark(null); }
 function entScreen(e) { const r = cssBox(cv), p = scene.screenOf(e); return [r.left + p.x + p.s / 2, r.top + p.y + p.s / 2]; }
@@ -2645,7 +2645,7 @@ const SCENE_TOP = '.plabel, #note';                   // lo que hay encima del l
     c.beginPath(); c.arc(112,112,13,0,Math.PI*2); c.stroke();
     c.fillStyle='#090a10ee'; c.fillRect(0,150,224,74);
     c.fillStyle='#fff'; c.font='bold 21px monospace'; c.textAlign='center';
-    c.fillText(e ? fmtRate(e.rate)+' sat/vB':'—',112,181);
+    c.fillText(e && !e.unknown && !e.coinbase ? fmtRate(e.rate)+' sat/vB':'—',112,181);
     return true;
   }
   const env = {

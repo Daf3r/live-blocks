@@ -2,6 +2,7 @@ import { feeCss, feeGlow } from './color.js';
 import { pack, cellsFor, BLOCK_COLS } from './pack.js';
 import { Grid } from './grid.js';
 import { T } from './i18n.js';
+import { matchesFilter } from './inspection.js';
 
 // Disposición (px CSS). Las etiquetas de cada panel son HTML (main.js) y van en LABEL.
 const PAD = 18, LABEL = 50, GAP = 50, GAP_V = 20, TICK_V = 24;   // TICK_V: franja del feed de llegadas (móvil)
@@ -1369,7 +1370,7 @@ export class Scene {
       const e = arr[i];
       if ((only && e.where !== only) || !e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || (skipFlying && e.fl && (skipFlying === 2 || !e.fl.mat))
           || (skipMoving && e.mov)) continue;
-      const off = (B && !(e.rate >= B.lo && e.rate < B.hi)) || (K && !K(e));      // fuera de lo resaltado (tramo de fee o rasgo): atenuada
+      const off = !matchesFilter(e, B, K);      // fuera de lo resaltado (tramo de fee o rasgo): atenuada
       const a = off ? Math.min(1, e.a) * 0.13 : Math.min(1, e.a);
       if (a !== alpha) c.globalAlpha = alpha = a;
       if (e.col !== col) c.fillStyle = col = e.col;
@@ -1566,7 +1567,7 @@ export class Scene {
       if (!e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || e.fl || !keep(e)) continue;
       const h = e.s / 2, x0 = Math.round((e.x - h) * k + ox), y0 = Math.round((e.y - h) * k + oy), w = Math.round((e.x + h) * k + ox) - x0;
       if (x0 > Rt || y0 > Bt || x0 + w < L || y0 + w < T) continue;
-      const off = (B && !(e.rate >= B.lo && e.rate < B.hi)) || (K && !K(e));
+      const off = !matchesFilter(e, B, K);
       const a = off ? Math.min(1, e.a) * 0.13 : Math.min(1, e.a);
       if (a !== alpha) c.globalAlpha = alpha = a;
       if (e.col !== col) c.fillStyle = col = e.col;

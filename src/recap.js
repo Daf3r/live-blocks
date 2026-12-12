@@ -60,7 +60,7 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
   });
   function lost(r) {
     const away = document.hidden || !document.hasFocus(), n = notify?.();
-    if (n?.on && away) show(T`Tx fuera del mempool`, { body: T`${brief(r.id)} ya no está en el mempool: reemplazada (RBF) o descartada. Mira tu monedero.`, tag: 'lb-gone-' + r.id, data: { tx: r.id }, requireInteraction: true, vibrate: [200, 100, 200] }).catch(() => {});
+    if (n?.on && away && !quiet?.()) show(T`Tx fuera del mempool`, { body: T`${brief(r.id)} ya no está en el mempool: reemplazada (RBF) o descartada. Mira tu monedero.`, tag: 'lb-gone-' + r.id, data: { tx: r.id }, requireInteraction: true, vibrate: [200, 100, 200] }).catch(() => {});
     queue.push({ id: r.id, late: document.hidden || !(r.seen > 0) || r.seen < backAt });
     clearTimeout(qT); qT = setTimeout(flush, 1500);
   }

@@ -68,6 +68,7 @@ test('los txid solos no inventan un coste ni pasan el filtro de tarifa por su co
   const sample = txs.slice(1).map(e=>({...e,vis:true}));
   assert.deepEqual(ranked(sample, null, null, 'rate').rows.map(t=>t.txid),['p','q']);
   assert.equal(ranked(sample, {lo:7,hi:9}, null, 'rate').rows.length,0);
+  assert.deepEqual(ranked(sample, null, () => true, 'rate').rows.map(t=>t.txid),['p']);
   assert.deepEqual(blockTransactions(meta,txs,new Map()),txs);
 });
 

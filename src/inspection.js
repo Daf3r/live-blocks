@@ -54,14 +54,19 @@ export function shouldHold({ kiosk, history, report, replay, detail, expanded, b
   return !kiosk && !!(history || report || replay || detail || expanded || blockZoom);
 }
 
+// La lista y los dos niveles de zoom deben resaltar exactamente la misma selección.
+export function matchesFilter(e, band, pick) {
+  if (!band && !pick) return true;
+  return !e.unknown && (!band || (e.rate >= band.lo && e.rate < band.hi)) && (!pick || pick(e));
+}
+
 export function ranked(items, band, pick, key) {
   const rows = [];
   let total = 0;
   for (const e of items) {
     if (e.dead || e.ghost || !e.vis || e.coinbase) continue;
     total++;
-    if (e.unknown && (band || pick)) continue;
-    if ((!band || (e.rate >= band.lo && e.rate < band.hi)) && (!pick || pick(e))) rows.push(e);
+    if (matchesFilter(e, band, pick)) rows.push(e);
   }
   rows.sort((a, b) => Number(!!a.unknown) - Number(!!b.unknown) ||
     (key === 'time' ? (a.time || Infinity) - (b.time || Infinity) : b[key] - a[key]));
