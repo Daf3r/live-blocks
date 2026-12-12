@@ -2351,11 +2351,33 @@ function zoomSet(which, z, ax, ay) {                 // la lupa de `which` a z×
   scene.setZoom(which, z, ax, ay);
   if (pinned && scene.zoom) scene.zoomReveal(pinned);
 }
+// Acumular pasos rápidos sobre el destino, sin perder el ancla del puntero.
+// Un gesto directo o un cambio de panel cancela la interpolación.
+let glide;
 function zoomBy(f, which, ax, ay) {
   if (kLock || kiosk) return;
   cineStop();
   which ||= scene.zoom?.which || zPanel;
-  zoomSet(which, (scene.zoom?.which === which ? scene.zoom.z : 1) * f, ax, ay);
+  if (live) setLive(false);
+  const start = scene.zoom?.which === which ? scene.zoom.z : 1;
+  const base = glide && glide.which === which && glide.last === scene.zoom ? glide.goal : start;
+  const goal = Math.max(1,Math.min(12,base*f));
+  glide = null;
+  if (reduce.matches || scene.eco || !scene.quality || Math.abs(goal-start) < .06) return zoomSet(which,goal,ax,ay);
+  const g = glide = {which,goal,last:scene.zoom};
+  const begin = performance.now();
+  function step(now) {
+    if (glide !== g || live || kiosk || scene.zoom !== g.last || document.hidden) {
+      if (glide === g) glide = null;
+      return;
+    }
+    const t = reduce.matches || scene.eco ? 1 : Math.max(0,Math.min(1,(now-begin+12)/148));
+    zoomSet(which,goal+(start-goal)*(1-t)**3,ax,ay);
+    g.last = scene.zoom;
+    if (t < 1) requestAnimationFrame(step);
+    else glide = null;
+  }
+  step(begin);
 }
 $('zm-1').onclick = () => { scene.setZoom(null); if (kbd || !finger) cv.focus({ preventScroll: true }); };      // (con el dedo no hay foco que devolver, y en iOS el lienzo enfocado por script se queda con su marco)
 cv.addEventListener('wheel', ev => {
@@ -2366,7 +2388,7 @@ cv.addEventListener('wheel', ev => {
   zoomBy(Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : ev.ctrlKey ? 0.01 : 0.0016)), w, x, y);
 }, { passive: false });
 cv.addEventListener('pointerdown', ev => {
-  zMoved = false;
+  glide = null; zMoved = false;
   if (ev.pointerType !== 'mouse' || ev.button !== 0 || !scene.zoom || scene.zoom.quiet) return;
   if (scene.panelAt(...cvXY(ev)) !== scene.zoom.which) return;
   zDrag = { x: ev.clientX, y: ev.clientY, on: false }; cv.setPointerCapture(ev.pointerId);
@@ -3077,6 +3099,14 @@ const needReport = once(async () => {
     onChange: () => { if (viewing && !askedBlock) blockUrl(viewing); },
   });
   report = r.createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: reportTx, compare, draw:drawThumb, canInspect:() => !demo && !discrete,
+    onBand(lo,hi) {
+      report.close();
+      if (live) setLive(false);
+      scene.stopReplay(); scene.setZoom(null);
+      if (pickK) setPick(null);
+      setBand(lo === 0 ? 0 : feePos(lo),hi === Infinity ? 1 : feePos(hi),true,{lo,hi});
+      cv.focus({preventScroll:true});
+    },
     failed: () => !!$('blk-msg').querySelector('button') && !$('blk-msg').hidden, retry: () => $('blk-msg').querySelector('button')?.click(), follow: demo ? null : reportTx, source: () => host, sourceLabel: hostTxt, candidate: () => candidate.fresh ? candidate.ids : null,
     inQueue: id => candidate.fresh && !paused && !holding && scene.pool.has(id) && !scene.pool.get(id).gone, highlight: (id, label) => {
       scene.labelsOn = id ? [[id,label]] : null; scene.dirty = true;

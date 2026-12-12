@@ -5,6 +5,7 @@
 // SAME: lo que se escribe igual que en español (nombres propios, unidades, siglas y palabras idénticas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Ver en el bloque": "Ver no bloco",
   "Recorrido de la transacción": "Percurso da transação",
   "Cambió de posición en el mosaico": "Mudou de posição no mosaico",
   "Seguir con lupa": "Seguir com lupa",

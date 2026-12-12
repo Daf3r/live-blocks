@@ -19,7 +19,7 @@ const short = id => id.slice(0, 6) + '…' + id.slice(-6);
 // verify(meta, onStep): pide el encabezado y los txids y devuelve las cuatro comprobaciones de
 // verify.js (o null si aquí no se puede: modo demo). Solo se llama al pulsar «Verificar este bloque».
 // replay(meta): arranca «Ver cómo se llenó» (la repetición del bloque en el cubo; la lleva main.js).
-export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos, verify, replay, source, sourceLabel, candidate, inQueue, highlight, follow, draw, canInspect, failed, retry }) {
+export function createReport({ box, onBand, onTx, onPool, pools, onClose, compare, hitos, verify, replay, source, sourceLabel, candidate, inQueue, highlight, follow, draw, canInspect, failed, retry }) {
   const body = el('div', 'rep-b'), title = el('h2', '', T`Informe`), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', T`Cerrar el informe`); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
@@ -153,6 +153,12 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     read.setAttribute('role','status'); read.setAttribute('aria-atomic','true');
     const clear = el('button','rp-clear',T`Quitar filtro`);
     clear.type = 'button';
+    const show = el('button','rp-show',T`Ver en el bloque`);
+    show.type = 'button';
+    show.onclick = () => {
+      const range = bands[filter];
+      if (range) onBand(range.from,range.to);
+    };
     const biggest = el('h3','rp-largest');
     function select(k) {
       filter = k;
@@ -160,6 +166,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
       const label = buttons.get(k)?.title;
       read.textContent = label || (known === total ? T`${nf.format(total)} txs sin coinbase` : T`${nf.format(known)} de ${nf.format(total)} txs sin coinbase`);
       clear.hidden = k == null;
+      show.hidden = !onBand || !Number.isInteger(k) || !bands[k];
       for (const [key, b] of buttons) b.setAttribute('aria-pressed',String(k === key));
       biggest.textContent = n >= 3 ? T`Las 3 más grandes` : T`Transacciones`;
       list.replaceChildren();
@@ -215,7 +222,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
         area.append(tags);
         if (marked !== total) area.append(el('p','vf-h',T`Marcas disponibles en ${nf.format(marked)} de ${nf.format(total)} txs.`));
       }
-      area.append(el('div','rp-info',null,read,clear));
+      area.append(el('div','rp-info',null,read,clear),show);
     }
     clear.onclick = () => { const old = buttons.get(filter); select(null); old?.focus({ preventScroll:true }); };
     area.append(biggest,list);
