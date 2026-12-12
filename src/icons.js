@@ -1,6 +1,22 @@
 // Iconos propios (trazo fino, 24×24), creados con el DOM: nada de innerHTML ni de archivos aparte.
 const NS = 'http://www.w3.org/2000/svg';
 const ICONS = {
+  board: ['M3 4h18v13H3zM12 17v4m-5 0 5-4 5 4M6 12l4-4 3 3 4-4'],
+  hand: ['M6 12V6a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 0 1 3.2 0v6-3a1.6 1.6 0 0 1 3.2 0v7a7 7 0 0 1-7 7h-.5a7 7 0 0 1-5.7-3L2 13a1.65 1.65 0 0 1 2.7-1.9L6 13'],
+  point: ['M4 3l6 18 2.8-7.7L21 10z'],
+  pen: ['M3 21l1-5L17 3a2.9 2.9 0 0 1 4 4L8 20zM14 6l4 4'],
+  laser: ['M5 4v4m-2-2h4M14 3l-2 4M3 15l4-2M9 9l1 4 8 8 3-3-8-8zM12 15l3-3'],
+  high: ['M4 18l3-3-1-2L17 2l5 5-11 11-2-1-3 3zM2 22h9M8 11l5 5'],
+  undo: ['M9 5l-6 6 6 6M3 11h11q7 0 7 8'],
+  eraser: ['M3 14L14 3a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3L11 20H7l-4-4q-1-1 0-2M8 9l7 7M11 20h10'],
+  expand: ['M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5'],
+  qr: ['M3 3h6v6H3zm12 0h6v6h-6zM3 15h6v6H3zm12 0h2v2m4-2v3m-6 3h3m3 0h.01M12 6v1m0 5h.1'],
+  ruler: ['M2 16L16 2l6 6-14 14zM6 12l3 3m-1-5 2 2m0-4 3 3m-1-5 2 2m0-4 3 3'],
+  cross: ['M5 5l14 14M19 5 5 19'],
+  go: ['M3 12h18m-7-7 7 7-7 7'],
+  prev: ['M15 5l-7 7 7 7'],
+  locate: ['M8 3H3v5m0 8v5h5m8 0h5v-5m0-8V3h-5M9 9h6v6H9z'],
+  layers: ['M12 3L2 8l10 5 10-5zM2 12l10 5 10-5m-20 4 10 5 10-5'],
   motion: ['M3 6h6m-8 6h6m-4 6h6M12 5l10 7-10 7z'],
   pause: ['M6 5h4v14H6z M14 5h4v14h-4z'],
   clock: ['M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M12 7v5l3.5 2'],

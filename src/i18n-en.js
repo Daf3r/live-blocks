@@ -4,6 +4,7 @@
 // SAME: lo que se escribe igual en los dos idiomas (nombres propios, unidades, siglas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Pizarra interactiva": "Interactive whiteboard",
   "Relé propio": "Custom relay",
   "Relé oficial": "Official relay",
   "Ver en el bloque": "View in block",

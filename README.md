@@ -8,6 +8,7 @@
 <p align="center">
   <a href="https://live-blocks.polarzero.dev"><strong>▶ Probarlo en vivo</strong></a> ·
   <a href="https://live-blocks.polarzero.dev/?demo=1">Demo sin servidor</a> ·
+  <a href="https://live-blocks.polarzero.dev/?learn=live&amp;lang=es">Pizarra de clase</a> ·
   <a href="https://live-blocks.polarzero.dev/?lang=en">English UI</a> ·
   <a href="docs/tour.mp4">Vídeo (34 s)</a>
 </p>
@@ -75,6 +76,9 @@ Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican c
 |---|---|
 | `https://live-blocks.polarzero.dev` | en vivo, con la instancia del autor (y `mempool.space` de respaldo) |
 | `…/?demo=1` | mempool y bloques simulados, sin servidor |
+| `…/?learn=live&lang=es` | Aprender en la pizarra del nodo actual |
+| `…/?demo=1&learn=live&lang=es` | ensayar la explicación con transacciones simuladas |
+| `…/?demo=1&learn=fit&lang=es` | comenzar la práctica desde el primer paso |
 | `…/?view=explorer` | Explorador con la cola, el corte y los datos de red |
 | `…/?view=live&screen=1` | montaje del candidato en modo inmersivo |
 | `…/?demo=1&view=live&screen=1&pressure=3` | simula la cola y el corte con ritmo máximo |
@@ -232,6 +236,42 @@ bloque es imprevisible.
   la escena a 30 fps. **Equilibrada** conserva el relieve con menos reflejos y **Cinemática** mantiene el
   máximo detalle. El navegador puede solicitar ahorro de datos. La preferencia de movimiento reducido
   se respeta también al enfocar, desplazar y sellar el bloque.
+
+### Aprender con una pizarra
+
+Abre **Aprender** en la barra de vistas o busca **Pizarra interactiva** en Herramientas.
+Desde **Explicar** pulsa el reloj y elige **60 o 90 minutos**. El plan propone seis actividades
+y permite entrar en cualquiera de ellas. Para la sesión de 90 minutos añade un reto por parejas
+a cada tramo. El tiempo es orientativo. Mientras tengas abierta la pizarra puedes cambiar de
+tema y volver al mismo paso. La [guía imprimible en español](aula.pdf) incluye una hoja de
+trabajo para el grupo en la última página.
+
+| Actividad | Qué se puede hacer en clase |
+| --- | --- |
+| [Mempool en vivo](https://live-blocks.polarzero.dev/?learn=live&lang=es) | Fijar una muestra, comparar dos pagos, ampliar una pieza y cambiar entre tarifa y antigüedad. |
+| [El último hueco](https://live-blocks.polarzero.dev/?demo=1&learn=fit&lang=es) | Votar por A o B, ver llegar C y comprobar quién se confirma. |
+| [Arma el bloque](https://live-blocks.polarzero.dev/?demo=1&learn=build&lang=es) | Llenar 400 vB con una pieza grande o dos pequeñas y comparar comisiones. |
+| [La red se llena](https://live-blocks.polarzero.dev/?demo=1&learn=traffic&lang=es) | Cambiar demanda y tarifa de un pago por separado y observar nueve plazas. |
+| [Dos nodos](https://live-blocks.polarzero.dev/?demo=1&learn=nodes&lang=es) | Ver cómo se propaga un mismo pago entre dos nodos. |
+| [Huellas de un pago](https://live-blocks.polarzero.dev/?demo=1&learn=privacy&lang=es) | Identificar una dirección reutilizada y distinguir una pista de una identidad. |
+
+La muestra de la izquierda puede incluir transacciones de la propuesta de la derecha.
+Una misma letra en ambas vistas indica el mismo pago, aún sin confirmar. **Fijar** conserva
+la escena, incluso si se mina un bloque mientras explicas. Al tocar una pieza o dibujar sobre
+el directo también se fija la escena. Usa el puntero, el lápiz o el resaltador y pulsa
+**Volver al directo** para dejar la captura. **Llegó un bloque** permite contrastar la
+propuesta con el bloque siguiente cuando los datos están completos, proceden del mismo
+servidor y se conserva la continuidad de la cadena. Una pieza que deja de verse en la
+muestra puede seguir pendiente.
+
+En **Practicar**, el alumno responde con piezas o botones y puede volver a intentar.
+Los cinco ejercicios simulados simplifican el trabajo de los mineros y las reglas de los
+nodos. Sus resultados sirven para discutir decisiones en clase. El QR se genera localmente
+y abre el ejercicio simulado desde el principio. Desde el directo abre *El último hueco*.
+Cada dispositivo avanza por su cuenta. El enlace contiene solo demo, actividad e idioma.
+Las capturas, elecciones y anotaciones se mantienen en memoria y se descartan al cerrar
+la pizarra. La app sigue recibiendo los datos de la vista subyacente. Antes de proyectar
+conviene silenciar las notificaciones del sistema.
 
 ### La escena del Explorador
 
@@ -1560,6 +1600,9 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/wallets.js` – su parte en el panel «Direcciones»: la tarjeta de antes de empezar, la de cada
   cartera, el ritmo medido, las pausas y los avisos
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
+- `src/classroom.js` y `classroom.css` – vista Aprender, sesiones de clase y controles
+- `src/class-board.js` y `src/class-model.js` – pizarra, muestra del nodo y ejercicios simulados
+- `src/class-qr.js` y `src/class-text.js` – QR local y textos de aula en cuatro idiomas
 - `src/learn.js` – modo aprender: los «?», su globo y el glosario
 - `src/learn-text.js` – sus frases (término, frase corta, «más»), con test de longitud y peso
 - `src/flags.js` – marcas de cada tx (RBF, CPFP, OP_RETURN), rasgos resaltables y la cuenta del pico de entrada; puro, con tests

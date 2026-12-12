@@ -1190,6 +1190,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     return p && { x:p.x+p.s/2 + cv.parentNode.offsetLeft, y:p.y+p.s/2, s:p.s };
   }
   return { frame, pause, position, canFollow, follow, release,
+    // Lectura síncrona. El aula toma copias y nunca retiene entidades de Scene.
+    classroom() {
+      if (!board || manual || sealed || scene.replay || last !== scene.block) return null;
+      return { board, waiting, partial };
+    },
     candidates() { return !sealed && !scene.replay && board ? board.tiles.values() : null; },
     idle() { if (hovered && !key) clear(); },
     pan(e) {

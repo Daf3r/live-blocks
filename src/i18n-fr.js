@@ -6,6 +6,7 @@
 // SAME: lo que se escribe igual que en español (nombres propios, unidades, siglas y palabras idénticas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Pizarra interactiva": "Tableau interactif",
   "Relé propio": "Relais personnel",
   "Relé oficial": "Relais officiel",
   "Ver en el bloque": "Voir dans le bloc",

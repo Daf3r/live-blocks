@@ -96,7 +96,8 @@ const badApi = !demo && !!askedApi && !parseApi(askedApi);
 const custom = base !== DEFAULT_API, backupPref = store.get('lb.backup');
 const autoBackup = base !== PUBLIC_API && (custom ? backupPref === '1' : backupPref !== '0');
 let host = demo ? 'demo' : hostOf(base);
-const privateScreen = () => kLock || document.body.classList.contains('shield');
+let teaching = false;
+const privateScreen = () => teaching || kLock || document.body.classList.contains('shield');
 setPublicView(privateScreen());
 addEventListener('pagehide', () => setPublicView(false));
 addEventListener('pageshow', () => setPublicView(privateScreen()));
@@ -2969,7 +2970,7 @@ function mountTools() {
       ] : [];
     },
     groups: () => M.catalog.toolGroups({
-      kiosk, setKiosk, enterTv, canFull, toggleFull, pip, kLock, pickK, band, tools, pickView, learn, showGuide,
+      kiosk, setKiosk, enterTv, canFull, toggleFull, pip, kLock, pickK, band, tools, pickView, learn, showGuide, openClassroom,
       hasKeys, keysView, live, scene, discover, openExplore, openFees, discrete, demo, watch, follow, addrs,
       recap, openReview, avisos, openCfg, push, paused, setPause, viewing, startReplay, toggleReport, startCompare,
       trend, lastFees, openAdvisor, openPulse, openBestHour, alerts, spikeOn, video, needVideo, loadFail, openShot,
@@ -3285,7 +3286,7 @@ function buildUi(mods) {
   $('snd').onclick = async () => { const r = await sound.test(); note(r.ok ? T`Sonido listo ✓` : T`El navegador sigue sin dejar sonar: Ajustes → Sonido.`, r.ok ? 3000 : 7000); };
   // Modo aprender (learn.js): apagado no deja nada en el DOM; lb.learn solo existe si está encendido
   learn = M.learn.createLearn({
-    store, before: document.querySelector('main'), hidden: () => kiosk,
+    store, before: document.querySelector('main'), hidden: () => kiosk || teaching,
     anchors: {
       altura: () => stDt('s-height'), mempool: () => stDt('s-count'), vb: () => stDt('s-inflow'), proximo: () => [stDt('s-fast'), [...$('s-fast').children].reverse().find(n => n.getClientRects().length)], halving: () => stDt('s-halving'),
       cola: () => $('pool-sub'), bloque: () => $('blk-sub'), satvb: () => $('lg-t'), corte: () => $('lg-cut'),
@@ -3552,7 +3553,7 @@ addEventListener('keydown', ev => {
 if (kiosk) applyKiosk();
 
 document.addEventListener('keydown', ev => {
-  if (kLock || cfg.open || shot?.isOpen || $('a-journey')?.open || $('a-picker')?.open) return;  // los diálogos gestionan sus teclas
+  if (teaching || kLock || cfg.open || shot?.isOpen || $('a-journey')?.open || $('a-picker')?.open) return;  // los diálogos gestionan sus teclas
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {   // paleta
     ev.preventDefault();
     if (tools.isOpen) tools.close(); else openMenu(true);
@@ -3674,6 +3675,53 @@ $('modes').onkeydown = ev => {
   ev.preventDefault(); ev.stopPropagation();
   all[ev.key === 'Home' ? 0 : ev.key === 'End' ? all.length-1 : (i+all.length+(ev.key === 'ArrowRight' ? 1 : -1))%all.length].focus();
 };
+// El aula es una vista optativa. El directo continúa sin acumular eventos de pausa.
+const needClassroom = once(async () => {
+  const module = await import('./classroom.js');
+  await module.loadStyles();
+  return module;
+});
+async function openClassroom(lesson = 'live') {
+  if (teaching || kLock || overlay) return;
+  const from = document.activeElement;
+  try {
+    const room = await needClassroom();
+    if (teaching || kLock || overlay || document.querySelector('dialog[open]')) return;
+    const previous = live;
+    tools?.close(false);
+    if (guideOpen()) showGuide(false);
+    report?.close();
+    closeTx?.();
+    scene.stopReplay();
+    if (paused) setPause(false);
+    if (!live) setLive(true);
+    teaching = true;
+    sound?.hushScene();
+    hideTip(); setPublicView(true); updateTitle();
+    try {
+      await room.open({
+        el, lesson, demo, reduce,
+        read() {
+          const meta = scene.block.meta;
+          const tip = chain[0];
+          return {
+            frame: assembly.classroom(), meta, tip, mined: scene.block.ents,
+            source:host, count:mem?.count, stale: !!offAt || connState === 'error' || !!lag,
+            partial: !candidate.ids?.size || Date.now()-candidateAt >= 120000 || !tip || meta?.id !== tip.id
+          };
+        }
+      });
+    } finally {
+      teaching = false;
+      setPublicView(privateScreen()); updateTitle();
+      if (!previous && live) setLive(false);
+      const url = new URLSearchParams(location.search);
+      if (url.has('learn')) { url.delete('learn'); history.replaceState(history.state,'',pageUrl(url)); }
+      (from?.isConnected && from.getClientRects().length && from !== document.body ? from : live ? $('view-learn') : $('view-live')).focus({ preventScroll:true });
+    }
+  } catch (error) { loadFail(); }
+}
+$('view-learn').onclick = () => openClassroom();
 $('view-live').onclick = () => { scene.stopReplay(); setLive(true); };
 $('view-explorer').onclick = () => {
   setLive(false);
@@ -3692,6 +3740,7 @@ if (kLock) { /* pantalla bloqueada: no se abre nada, ni la tx de la URL */ } els
 } else if (badColor || badPal || location.href.split('#')[0].endsWith('?')) {
   window.history.replaceState(null, '', pageUrl(params));      // un «?» suelto heredado: se limpia
 }
+if (!notice && live && !kiosk && params.has('learn') && !params.has('api')) openClassroom(params.get('learn'));
 if (notice) openNotice(notice.length === 64 ? { tx: notice } : { section: notice });
 bootUi();                                                // lo que guardaste lo necesita (sonido, avisos, direcciones, una tx seguida…): que llegue ya
 { // …y si no, con el primer gesto: quien toca algo va a querer el menú, una tx o el buscador

@@ -4,7 +4,7 @@ import { T } from './i18n.js';
 import { nf, fmtRate, VER } from './format.js';
 import { kindOf } from './flags.js';
 export function toolGroups({
-  kiosk, setKiosk, enterTv, canFull, toggleFull, pip, kLock, pickK, band, tools, pickView, learn, showGuide,
+  kiosk, setKiosk, enterTv, canFull, toggleFull, pip, kLock, pickK, band, tools, pickView, learn, showGuide, openClassroom,
   hasKeys, keysView, live, scene, discover, openExplore, openFees, discrete, demo, watch, follow, addrs,
   recap, openReview, avisos, openCfg, push, paused, setPause, viewing, startReplay, toggleReport, startCompare,
   trend, lastFees, openAdvisor, openPulse, openBestHour, alerts, spikeOn, video, needVideo, loadFail, openShot,
@@ -22,6 +22,7 @@ export function toolGroups({
       { label: T`Resaltar…`, icon:'spark', note: pickK ? kindOf(pickK).label : band ? T`tramo de fee` : T`RBF · CPFP · espera`, keep: true, run: () => tools.show(T`Resaltar`, pickView()) },
     ].filter(Boolean) },
     { title: T`Aprender`, tab: 'ver', items: [
+      !kLock && { label: T`Pizarra interactiva`, icon:'book', run:()=>openClassroom(), kw:T`Aprender` },
       { label: T`Modo aprender`, options: [
         { label: T`No`, on: !learn.on, run: () => learn.set(false) },
         { label: T`Sí`, on: learn.on, run: () => learn.set(true), title: T`Un «?» junto a cada rótulo clave: al tocarlo, una frase que lo explica` }] },
