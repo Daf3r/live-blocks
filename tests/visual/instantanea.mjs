@@ -80,9 +80,13 @@ try {
     },ms);
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
   };
+  // Una lectura del lienzo puede saturar un fotograma. Una repetición mantiene
+  // el nivel de detalle aunque cambie la carga entre dos búsquedas.
+  await page.evaluate(()=>{ window.__scene.lag = 5; });
   await seek(310);
   const seal = await pixels();
   await seek(3400);
+  await page.evaluate(()=>{ window.__scene.lag = 150; });
   await seek(310);
   assert.ok(seal===await pixels(),'retroceder al cierre recupera también el cubo saliente');
   for (const [width,height] of [[320,568],[390,844],[568,320],[844,390],[1366,768],[1920,1080],[3840,2160]]) {

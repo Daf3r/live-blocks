@@ -177,6 +177,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   const rebuild = $('rebuild'), progress = $('progress');
   const moments = createMoments();
   let manual = false, riverAt = 0, observing = false, immersive = false, lastMotion;
+  // La carga actual regula las estelas en directo. En cámara lenta, volver
+  // al mismo instante debe recuperar los mismos trazos y ondas.
+  let replayLag;
+  const detailLag = () => observing ? replayLag : scene.lag;
   function record(data) {
     moments.push(clock,{board,block,before,waiting,flights,flow,target,meta:last?.meta,
       data,sealed,buildAt,changed,manual,partial,immersive},nextBuild+buildMs);
@@ -501,6 +505,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   }
   function river(now,motion,progress,{queue,prevQueue,flights,poolPositions}) {
     queueStart = hits.length;
+    const tails = motion && detailLag() < 25;
     for (const p of queue.values()) {
       const e = p.e, id = e.id;
       const prev = poolPositions.get(id);
@@ -511,7 +516,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       poolPositions.set(id,pos);
       if (flights.has(id)) continue;
       const alpha = motion ? .7+.3*(pos.front ?? 1) : 1;
-      if (motion && scene.lag < 25 && !locked && pos.front > .55 && pos.s >= 6 && matchesFilter(e,scene.band,scene.pick)) {
+      if (tails && !locked && pos.front > .55 && pos.s >= 6 && matchesFilter(e,scene.band,scene.pick)) {
         const tail = drift(p,flow,time-115);
         line(tail,pos,Math.max(1,pos.s*.45),e.col,.18*pos.front);
         line(tail,pos,1,e.col,.55*pos.front);
@@ -526,7 +531,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   function trail(f,end,p,t) {
     const dt = (portrait ? 105 : 125)/f.ms, tail = pathAt(f.from,end,f.gate,t-dt);
     const w = Math.min(6,.33*p.s);
-    if (scene.lag > 24) {
+    if (detailLag() > 24) {
       line(tail,p,w*.55,f.e.col,.64);
       return;
     }
@@ -589,7 +594,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       if (f.back || k < 0 || k >= 1 || !matchesFilter(f.e,scene.band,scene.pick)) continue;
       const p = f.pos || at(board.tiles.get(id),board,target);
       out.push({ x:p.x+p.s/2,y:p.y+p.s/2,k });
-      if (out.length >= (scene.lag > 24 ? 1 : 3)) break;
+      if (out.length >= (detailLag() > 24 ? 1 : 3)) break;
     }
     return out;
   }
@@ -785,7 +790,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     immersive = live.kiosk;
     if (replay?.moment) {
       if (!observing) {
-        clear(); release(); cv.inert = true; observing = true;
+        clear(); release(); cv.inert = true; observing = true; replayLag = scene.lag;
         cached = facts = pointer = null; status = '';
       }
       if (dirty) { layout(); cached = null; status = ''; }
