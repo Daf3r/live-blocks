@@ -77,6 +77,8 @@ Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican c
 | `…/?demo=1` | mempool y bloques simulados, sin servidor |
 | `…/?view=explorer` | Explorador con la cola, el corte y los datos de red |
 | `…/?view=live&screen=1` | montaje del candidato en modo inmersivo |
+| `…/?demo=1&view=live&screen=1&pressure=3` | simulación de los cuatro niveles de presión, empieza en En llamas |
+| `…/?tv=1` | exhibición con datos públicos para una pantalla compartida |
 | `…/?api=https://tu-nodo` | con tu propio servidor de mempool |
 | `…/?lang=en` | interfaz en inglés (`pt` portugués, `fr` francés, `es` español) |
 | `…/?overlay=1` | solo la escena, con fondo transparente |
@@ -184,6 +186,19 @@ bloque es imprevisible.
   hasta 24 cambios y 72.000 piezas de candidatos por secuencia, con los tiempos y las posiciones que
   necesita para dibujar. La repetición se ajusta a la pantalla actual. No guarda capturas, fichas ni
   búsquedas. El registro se descarta al cambiar de servidor o salir de la vista.
+- **Repetir → Cronología** recorre los cambios observados del candidato durante un máximo de diez
+  minutos. Las franjas señalan cuando faltó la plantilla o hubo más de dos segundos sin observación.
+  Con diez minutos continuos puedes resumirlos en quince segundos. El deslizador, las flechas y `P`
+  permiten ir al detalle. Este registro mantiene en memoria hasta 1.024 observaciones y 360.000
+  referencias a piezas, con una muestra de hasta 72 en cola. Puede acortarse si hay mucha actividad.
+  Se desactiva con ahorro de energía o movimiento reducido. Se borra al salir o cambiar de servidor.
+- **Lo más interesante de este bloque** en el informe incluye la diferencia entre las horas declaradas
+  de ambos bloques, la parte que ocupan las diez transacciones más grandes y la proporción vista
+  más de una hora antes. Se excluye la coinbase. El informe señala cuándo faltan horas y solo cuenta
+  las válidas. Si hay una plantilla previa válida, muestra las incorporaciones.
+  **Comparar con los 144 anteriores** calcula las medianas de transacciones, ocupación y tarifa
+  mediana. Solo destaca extremos si hay 144 referencias y la cifra supera o queda por debajo
+  de al menos 137 de ellas, sin contar empates. Puedes cancelar la consulta.
 - **Ver armado** reconstruye el último bloque por hora de llegada si hay datos suficientes. En su
   defecto ordena las transacciones por tarifa y lo indica en los controles. Esta es la opción que se
   abre directamente si te perdiste el cierre, con movimiento reducido o con ahorro de energía.
@@ -384,8 +399,13 @@ bloque es imprevisible.
   primera vez enseña qué sale y espera a «Activar»; después, un toque. Bajar de nivel quita tus txs
   del servidor de avisos. El panel indica el destino y el estado del permiso. «Probar en este
   dispositivo» comprueba los avisos locales. Cuando hay transacciones con aviso activo,
-  «Probar el relé» envía una prueba sin txid por el servicio push. Al tocar una notificación se
-  abre la transacción, la alerta de comisión, Direcciones o Ajustes según corresponda.
+  «Probar el relé» envía una prueba sin txid por el servicio push. Al tocar un aviso genérico
+  se abre la sección correspondiente. Con detalles puede abrirse la transacción concreta.
+- **Sonido** permite añadir una firma de cinco notas derivada del hash del bloque. Puedes escucharla
+  también desde el informe aunque los avisos estén apagados. Ambiente y Movimientos siguen las
+  entradas y salidas de la plantilla, con prioridad para los pagos. Noche reduce 12 dB y silencia
+  la escena y los cometas. Solo pagos limita el sonido automático a las confirmaciones seguidas.
+  Las cinco opciones están apagadas al inicio y se sintetizan de forma local.
 - **Hitos**: cuando un bloque tiene algo especial lleva un rombo ◆ en su tarjeta de la tira, una línea
   en el informe y, al llegar, una nota breve: altura redonda (cada 1.000), ajuste de dificultad (cada
   2.016), halving y su cuenta atrás (faltan 1.000, 100, 10, 1), bloque vacío, o récord claro entre
@@ -476,7 +496,28 @@ bloque es imprevisible.
 
 ### Congestión
 
-Solo con datos reales y solo cuando aplica:
+En **Inmersivo** pulsa el indicador bajo el recuento de la cola para ver qué determina
+el nivel, la tarifa de corte, el ritmo de entrada en vB/s y, al cabo de un minuto de observación
+continua, la variación de la cola y de la tarifa. Al tocar un nivel puedes leer sus umbrales.
+
+| Nivel | Espacio en espera | Tarifa de corte |
+|---|---:|---:|
+| En calma | < 4 MvB | < 8 sat/vB |
+| Con cola | ≥ 4 MvB | ≥ 8 sat/vB |
+| Saturada | ≥ 12 MvB | ≥ 20 sat/vB |
+| En llamas | ≥ 40 MvB | ≥ 50 sat/vB |
+
+Se usa el más alto de los dos niveles. Si falta el corte, se identifica la tarifa rápida cuando
+está disponible. El indicador se oculta si el dato de la cola lleva dos minutos sin actualizarse
+o se pierde la conexión. Los umbrales son orientativos. Una cola grande puede contener muchas
+transacciones de tarifa baja. El indicador no pronostica confirmaciones.
+
+El movimiento se acelera gradualmente y una onda recorre las piezas al cambiar de nivel o si
+entran varias a la vez con presión elevada. Se respetan el ahorro de energía y el movimiento
+reducido. La lectura no añade consultas. Solo en la demo puedes cambiar la cola simulada
+pulsando los niveles. Vale `&pressure=0` a `&pressure=3` con `?demo=1`.
+
+En el Explorador se usa la misma escala.
 
   **Paleta para daltonismo** (Herramientas → Ver → Paleta, o `?palette=cb`): el mismo degradé en azul → verde
   → amarillo, que no cruza rojo con verde y sube de claridad de principio a fin; cambia a la vez la
@@ -610,7 +651,7 @@ o cierra el menú según dónde estés. Al cerrar se recupera el foco de quien a
   enseña la petición (Chrome y Brave a veces solo ponen una campana en la barra), lo que pediste se
   recuerda y avisa en cuanto lo permitas: candado junto a la dirección → Notificaciones → Permitir; y
   si no suena, revisa «No molestar». Con la pestaña oculta, el título pasa a «★ Confirmada · …» y,
-  con la app instalada, el icono lleva una marca. Tocar la notificación abre esa tx. **Móvil**: en
+  con la app instalada, el icono lleva una marca. Tocar la notificación abre Siguiendo o, si permitiste detalles, esa tx. **Móvil**: en
   Android funciona con la pestaña abierta (la notificación la muestra `sw.js`); en iPhone y iPad
   solo con la app añadida a la pantalla de inicio (Compartir → Añadir a pantalla de inicio, y
   abrirla desde ahí). Así llega mientras el sistema mantenga la página viva; con la pantalla
@@ -777,6 +818,16 @@ con el teclado o cuando cae un bloque; los botones de la cabecera se apagan a lo
 y las cifras se quedan, con un reloj discreto. **Todo sigue funcionando**: tooltip, clic en una tx,
 `←` `→`, informe, búsqueda, menú y alertas. En pantallas grandes todo crece a la vez (1080p ≈ ×1,25,
 4K ≈ ×2,45) y en vertical el pie va en dos filas. `f` (o el botón ⛶) pasa a **pantalla completa**.
+
+En la vista En vivo con Inmersivo (`?view=live&screen=1`), la fila de bloques recientes
+permanece visible si hay espacio. La presión se abre con el indicador bajo el total del mempool.
+
+**Modo exhibición (TV)** se activa desde Herramientas → Ver, con `T` o con `?tv=1`.
+Mantiene la escena en vivo, la vista discreta y los mandos bloqueados. Ignora enlaces de tx,
+bloques y comparaciones. Alterna cifras públicas cada 30 segundos a partir de hasta seis
+bloques consecutivos. En reposo, si se permite el movimiento, desplaza ligeramente los elementos
+para reducir la permanencia en los mismos píxeles. `T` vuelve a la vista anterior y `F` alterna
+la pantalla completa. No se guarda como preferencia.
 
 Al salir con **×** o `K` se cierra también la pantalla completa solicitada por la app.
 Si se activó desde el navegador con `F11`, usa la misma tecla o el menú del navegador para salir.
@@ -1042,6 +1093,7 @@ peticiones idénticas contra tu nodo: si llega a notarse, cachea esa ruta 1–2 
 | Bloques recientes / huecos | `GET /api/v1/blocks` y `/api/v1/blocks/:altura` |
 | Contenido de un bloque | `GET /api/v1/block/:hash/summary` (último recurso: `/api/block/:hash/txids`) |
 | Un bloque por altura o hash | `GET /api/block-height/:altura`, `/api/v1/block/:hash` |
+| Comparar con los 144 anteriores | Solo al pulsar, `GET /api/v1/blocks/:altura` del servidor activo para alturas faltantes. Hasta 15 páginas sucesivas de 200 kB y 8 s cada una. Sin redirecciones, reintentos automáticos ni solicitudes en demo. Caché en memoria de hasta 288 metadatos de bloques. |
 | Verificar este bloque | `GET /api/block/:hash/header` y `/api/block/:hash/txids`, solo al pulsar el botón, al servidor activo |
 | Txs nuevas (muestra) | WebSocket (`transactions`, con `stats`) y `GET /api/mempool/recent` (cada ~15 s si llegan por el WebSocket; si no, cada ~2 s) |
 | Sin WebSocket | `/api/blocks/tip/height`, `/api/v1/fees/recommended`, `/api/v1/fees/mempool-blocks`, `/api/mempool` |
@@ -1062,6 +1114,23 @@ el corte de `mempool-blocks`. Reconexión con backoff, relleno de bloques perdid
 reorgs, timeouts y errores en español.
 
 ## Privacidad
+
+- **Ajustes → Avisos** muestra un ejemplo sin solicitar permiso. Por defecto, los avisos son
+  genéricos. Si eliges detalles, en la pantalla bloqueada podrían verse notas, nombres, importes
+  o una parte del ID. Un push detallado muestra solo el ID abreviado y la altura. **Conexiones**
+  muestra el servidor activo, el respaldo y el relé. El historial de la pestaña Siguiendo es independiente.
+- Los horarios de red y de pagos se configuran por separado en hora local, con inicio incluido
+  y fin excluido. La misma hora en ambos extremos silencia todo el día. Los push siguen pidiendo
+  un aviso visible. En presentación o durante el silencio de pagos se solicita un aviso genérico,
+  sin vibración ni sonido. La decisión final corresponde al sistema operativo. Las pestañas pueden
+  coordinar la presentación mediante Web Locks cuando el navegador lo admite.
+- `lb.notices` guarda en este dispositivo los horarios, el nivel de detalle y la opción de historial.
+  La copia de seguridad incluye esas preferencias y los cinco controles de sonido `lb.signature`,
+  `lb.ambience`, `lb.movements`, `lb.night` y `lb.paymentsOnly`. Los eventos quedan fuera de la copia.
+- El historial de avisos es voluntario. En IndexedDB (`lb/kv/notices`) se conservan los ajustes
+  necesarios para los push y hasta 30 registros de siete días. Se depuran al consultar o escribir
+  y se borran al desactivar el historial. Cada entrada tiene minuto, categoría, canal y estado.
+  No incluye identificadores, notas ni importes. El navegador no puede confirmar si viste el aviso.
 
 - **Cero terceros.** Ni analítica, ni fuentes, ni CDN, ni imágenes externas: la página solo carga
   sus propios archivos y solo habla con el servidor mempool elegido (y con el respaldo, si está
@@ -1093,8 +1162,8 @@ reorgs, timeouts y errores en español.
   mientras llega el dato real; caducan a las 6 h y no incluyen txs ni nada tuyo). Se validan al
   leerlos, nunca se envían (lo que se consulta de `lb.watch` y `lb.addr` es cada txid o dirección, sin
   nota ni nombre; de `lb.xpub`, cada dirección derivada, nunca la clave) y se borran con «Borrar mis datos locales» en ⚙ (que, si activaste avisos
-  con la app cerrada, borra antes también lo del servidor de avisos). Aparte, en IndexedDB, solo la base
-  `lb` con una copia de `lb.lang` para que `sw.js` escriba los push en tu idioma (solo si elegiste
+  con la app cerrada, borra antes también lo del servidor de avisos). La base `lb` de IndexedDB
+  también conserva una copia de `lb.lang` para que `sw.js` escriba los push en tu idioma (solo si elegiste
   idioma y este navegador tiene `sw.js`; no sale nunca y el mismo botón la borra). Ese botón, además, da
   de baja `sw.js` y vacía cualquier caché del sitio; y desde el clic la página ya no escribe nada
   (ni `lb.last` al cerrarse ni una tx o dirección que se consultaba en ese momento), así que tras
@@ -1326,7 +1395,7 @@ Antes de desplegar tu propia copia:
 
 ### Qué se descarga al abrir
 
-La pantalla principal carga 21 módulos de JavaScript, unos 189 kB comprimidos con gzip.
+La pantalla principal carga 22 módulos de JavaScript, unos 194 kB comprimidos con gzip.
 `index.html` los adelanta con `modulepreload`. El resto se pide cuando se necesita.
 
 - **Al primer toque o tecla** llegan las herramientas, «Siguiendo», «Direcciones», «Tu actividad»,
