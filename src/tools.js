@@ -311,10 +311,15 @@ export function createTools({ btn, groups, onOpen, tab, miss, settings, context,
       else close();
     }
     else if (ev.key === 'Enter' && document.activeElement === filter) {
-      // Enter en el filtro pulsa lo primero que queda; si es una elección (Sí/No…), la opción que no está puesta
       ev.preventDefault();
       const first = body.querySelector('button:not(:disabled)'), seg = first?.closest('.sgc');
-      (seg ? seg.querySelector('button[aria-pressed="false"]') || first : first)?.click();
+      // Si hay varias acciones (p. ej. grabar o descargar), Entrar primero
+      // lleva el foco a la opción que coincide, sin ejecutar la de al lado.
+      if (seg && !first.hasAttribute('aria-pressed')) {
+        const q=plain(filter.value.trim());
+        const choices=[...seg.querySelectorAll('button:enabled')];
+        (choices.find(b=>plain(b.textContent).includes(q)) || first).focus();
+      } else (seg?.querySelector('button[aria-pressed="false"]') || first)?.click();
     }
     else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
       if (act?.matches('select,textarea,input:not(#tools-q)')) return;   // las flechas cambian la cifra o mueven el cursor

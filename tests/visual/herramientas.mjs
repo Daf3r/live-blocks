@@ -21,6 +21,18 @@ try {
     await page.waitForSelector('#tools-body button');
     await shot('inicio');
     const field=page.locator('#tools-q'), body=page.locator('#tools-body');
+    if(width===390 || width===1440) {
+      await field.fill('compartir');
+      assert.ok(await body.locator('button').first().locator('svg').count(),'Compartir prioriza la imagen');
+      await field.press('Enter');
+      await page.waitForSelector('#card[open]');
+      await page.keyboard.press('Escape');
+      await page.click('#tools-btn');
+      await field.fill('vídeo');
+      await field.press('Enter');
+      assert.match(await page.evaluate(()=>document.activeElement.textContent),/Vídeo 10 s/);
+      await field.focus();
+    }
     await field.fill('png');
     await page.click('.tl-clear');
     assert.equal(await field.inputValue(),'');

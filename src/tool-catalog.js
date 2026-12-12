@@ -56,11 +56,11 @@ export function toolGroups({
       { label: T`¿Cuándo me conviene enviar?`, icon:'clock', note: T`por día y hora`, keep: true, run: openBestHour },
       alerts && { label: T`Aviso de comisión`, icon:'bell', note: [alerts.on && alerts.summary, spikeOn && T`pico`].filter(Boolean).join(' · ') || T`fee · pico de entrada`, keep: true, kw: T`alerta fee notificación`, run: () => alerts.open() }].filter(Boolean) },
     { title: T`Compartir`, tab: 'acc', items: [
+      !discrete && { label: T`Imagen…`, note: T`PNG para redes`, kw: T`captura foto compartir`, run: () => openShot(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen`, d: 6, m: 3 } },
       !kLock && !video?.isOn && (video?.armed ? {label:T`Cancelar grabación`, run:()=>video.stop()} :
         {label:T`Grabar el próximo bloque`, options:['portrait','landscape'].map((format,i)=>({
           label:i ? '16:9':'9:16',act:true,run:()=>{ tools.close(false); setPause(false); needVideo().then(v=>v.arm(format),loadFail); }
         }))}),
-      !discrete && { label: T`Imagen…`, note: T`PNG para redes`, kw: T`captura foto compartir`, run: () => openShot(txv.isOpen ? 'tx' : 'pool'), quick: { icon: 'image', label: T`Imagen`, d: 6, m: 3 } },
       !kLock && !video?.armed && (video?.isOn ? { label: T`Parar la grabación`, run: () => video.stop() }
         : { label: T`La escena`, options: [
           { label: T`Captura PNG`, act: true, run: () => { needVideo().then(v => v.photo(), loadFail); }, title: T`Una imagen de la escena entera, con sus rótulos y el dominio. Se guarda en tu equipo` },
