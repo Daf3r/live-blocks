@@ -155,8 +155,11 @@ bloque es imprevisible.
 - Toca un cuadrado y elige **Lupa**. El rótulo indica si la transacción está en espera, en el candidato
   o fuera de la muestra. Solo indica **Confirmada** cuando aparece en el bloque minado. Si deja de
   verse un momento, la lupa se recupera al reaparecer la pieza. También puedes usar la rueda en PC.
-  Cierra el seguimiento visual con `Esc` o tocando la lupa o el rótulo. Se mantiene en esta vista y es
-  independiente de los avisos de pagos.
+  En **Recorrido de la transacción** puedes alternar entre **Seguir con lupa** y **Solo resaltar**.
+  El recorrido conserva en memoria hasta 12 cambios observados, con su hora. Una reubicación es un
+  cambio de posición en el dibujo. El contador de confirmaciones avanza con los bloques posteriores.
+  Al cerrar el seguimiento con `Esc` o tocando la lupa o el rótulo, se borra el recorrido. Abrir un
+  aviso de una tx visible puede activar la lupa en directo. La lupa utiliza solo los datos ya cargados.
 - **Repetir** permite volver a ver hasta 15 segundos de la escena observada, incluido el cierre y el
   comienzo del siguiente bloque. **Minado** deja la reproducción justo antes del cierre. Arrastra la
   barra o pulsa reproducir y toca la velocidad para alternar entre 1×, 2×, 0,25× y 0,5×.
@@ -174,9 +177,21 @@ bloque es imprevisible.
 - **Cambios** aparece en la repetición si la página observó la plantilla reciente del mismo servidor antes
   de minarse el bloque. Resalta las transacciones minadas que faltaban en esa plantilla, excluyendo la
   coinbase. El informe permite consultar también las que quedaron fuera.
-- **Inmersivo** aparta los controles al dejar la pantalla en reposo. Mueve el ratón o toca la pantalla para
-  recuperarlos. **Explorador** abre las herramientas de análisis sin perder la conexión ni la cadena.
-  Al elegir un bloque histórico también pasas al Explorador.
+- **Inmersivo** mantiene visibles la cola del mempool y los últimos cambios de la plantilla. En el
+  centro se ven altura, cantidad de transacciones, tamaño, tarifa mínima estimada y ocupación. Del
+  último bloque se muestran la altura, quién lo minó y hace cuánto. Tras cuatro segundos sin actividad,
+  se retiran los controles y la ficha al pasar el ratón. La cabecera muestra el caudal de entrada y
+  la tarifa estimada para una hora. Si hay espacio, incluye el reloj y la tarifa para el próximo bloque.
+  Mueve el ratón o toca la pantalla para recuperar los controles. El atajo `F` alterna pantalla completa.
+- **Explorador** conserva la conexión al viajar a otra altura. En modo adaptativo, la escala de
+  tarifas usa el bloque seleccionado durante la consulta histórica y la reconstrucción. El modo absoluto
+  conserva sus límites fijos. Desde una barra de tarifas del informe, **Ver en el bloque** aplica su
+  intervalo exacto al mosaico. `Esc` quita el filtro.
+- **Calidad gráfica** se encuentra en Ajustes → Escena. **Auto** reduce los reflejos y estelas tras
+  una ralentización sostenida, y los recupera gradualmente cuando mejora la fluidez. **Económica** limita
+  la escena a 30 fps. **Equilibrada** conserva el relieve con menos reflejos y **Cinemática** mantiene el
+  máximo detalle. El navegador puede solicitar ahorro de datos. La preferencia de movimiento reducido
+  se respeta también al enfocar, desplazar y sellar el bloque.
 
 ### La escena del Explorador
 
@@ -299,20 +314,22 @@ bloque es imprevisible.
   sale señal. Los navegadores no dejan sonar a una página hasta que la tocas: tras recargar, si el
   sonido está encendido pero bloqueado, una pastilla «🔇 Toca para activar el sonido» lo dice (y
   cualquier toque o tecla lo activa).
-- **Estilos de sonido** (⚙ Ajustes → Sonido → Estilo; `lb.snd`, guardado solo si no es el clásico): cuatro,
+- **Estilos de sonido** en ⚙ Ajustes → Sonido → Estilo. Hay cinco opciones,
   con los mismos cinco avisos y la misma escala, para que elijas el que mejor te suene. Lo de arriba es
   el **Clásico**, que no cambia. **Marimba**: notas de madera, cálidas; el bloque son tres notas que
   suben (re, la, re) y un acorde de re mayor que se abre y se queda sonando, y tu tx, el mismo acorde
   arpegiado deprisa con un eco. **Calma**: acordes que se abren despacio, sin golpe, y se apagan solos;
   en el bloque, un acorde en suspenso que resuelve en re mayor (con la tercera en afinación justa: el
   acorde queda quieto) y un destello arriba. **Mínimo**: toques cortos y secos (toc, toc y una nota
-  breve), para enterarte sin música; suena más flojo a propósito. En los tres el bloque es el aviso
+  breve), a menor volumen. **Ambient** acompaña el bloque con un acorde abierto de re. Si activas
+  **Al encajar**, cada grupo suena en la posición de la pieza que llega. Las piezas grandes suenan
+  más graves y el volumen varía con el flujo. En estos cuatro estilos el bloque es el aviso
   principal y tu tx es más corta y 1–3,5 dB más ligera; el hito es breve y el cometa, discreto, como en
   el clásico. Son más graves y redondos (notas de 590 Hz a 1,8 kHz, casi nada por encima de 4 kHz) y
   siguen hechos para el altavoz de un móvil (más del 90 % de la energía entre 500 Hz y 4 kHz; solo el
   bloque de «Calma» lleva un re grave, flojo, que da cuerpo con auriculares). Al elegir un estilo suena
   su bloque. Todo sigue sintetizado en el navegador, sin archivos ni red, y pasa por la misma salida
-  (sala, limitador, techo de −1 dBTP). Medido como el clásico, en Chromium, WebKit y Firefox, cada
+  (sala, limitador, techo de −1 dBTP). Las mediciones de Clásico, Marimba, Calma y Mínimo en Chromium, WebKit y Firefox cubren cada
   estilo × aviso × volumen (84 renders en cada uno): pico por debajo de −1 dBTP, sin continua, empiezan
   y acaban en cero y en Normal ninguno llega al limitador (en Firefox, el bloque de «Calma» lo roza:
   0,2 dB); con el altavoz de móvil de modelo, el bloque queda en ≈ −10 LUFS momentáneos (clásico), −12
@@ -324,9 +341,10 @@ bloque es imprevisible.
   que se configura, por secciones. **General**: Servidor (abre su diálogo), Idioma, Tema, Color,
   Paleta, Contraste y Hora. **Sonido**: No / Sí y, plegado bajo «Estilo, volumen y prueba»,
   **Al encajar** (`lb.landings`, apagado de inicio) añade un toque suave a las llegadas y a la
-  reconstrucción. Suena como máximo una vez cada tres segundos y cede ante los avisos. Se silencia
+  reconstrucción. Deja al menos tres segundos entre toques y cede ante los avisos. Después de tres
+  minutos de actividad el mínimo sube a cinco segundos y después de diez, a ocho. Se silencia
   en segundo plano, en vista discreta, con ahorro de energía o con movimiento reducido.
-  **Estilo** Clásico / Marimba / Calma / Mínimo (`lb.snd`, ver arriba), **Volumen** Bajo / Normal /
+  **Estilo** Clásico / Marimba / Calma / Mínimo / Ambient (`lb.snd`, ver arriba), **Volumen** Bajo / Normal /
   Alto (`lb.vol`; −10 dB, 0 y +5 dB, para todos los avisos; en Normal un aviso suelto no llega al
   limitador, así que Alto suena de verdad 4–5 dB más, y sin pasar de −1 dBTP), **Escuchar** (Bloque,
   Tu tx, Hito y Cometa suenan tal cual, también con el sonido apagado; no lo enciende), «Probar
@@ -335,7 +353,7 @@ bloque es imprevisible.
   niveles (siguiente punto), **Pantalla encendida** (`lb.wake`, apagado por defecto: mientras
   esperas una tx y la página está a la vista, la pantalla no se apaga; gasta batería), «Qué sale y
   quién lo ve» (tres líneas; a un toque, «Más detalle», «Qué guarda de mí» y «Borrar del relé») y «Tu
-  propio servidor de avisos». **Escena**: Hitos, Cometas, Cámara y Ahorro de energía. **Datos**:
+  propio servidor de avisos». **Escena**: Hitos, Cometas, Cámara y Calidad gráfica. **Datos**:
   copia de seguridad y «Borrar mis datos locales» (pide un segundo toque). **Carteras**: el
   interruptor de *Carteras (xpub)*, apagado por defecto. **App**: Cómo leerlo, Recargar, Copiar
   diagnóstico, Instalar app y la versión. Cada ajuste se encuentra también escribiendo su nombre en
@@ -511,7 +529,7 @@ o cierra el menú según dónde estés. Al cerrar se recupera el foco de quien a
   línea del corte, a la derecha: su sitio sale de la geometría real de la escena (`ctlSpot` en `scene.js`),
   así que nunca pisan «PRÓXIMO BLOQUE ▾», «▴ EN ESPERA», la línea, el «1×» ni el minimapa, ni quedan en el
   centro, donde caen los dedos de un pellizco. A los 4 s sin usarlos se quedan en un signo tenue, sin caja.
-- **Preferencias** (⚙ Ajustes): **Idioma** (ver abajo), **Ahorro de energía** (escena a 30 fps, sin la luz del corte ni cometas;
+- **Preferencias** (⚙ Ajustes): **Idioma** (ver abajo), **Calidad gráfica** (en Económica se limita a 30 fps y se omiten la luz del corte y los cometas,
   se enciende solo si el navegador pide ahorrar datos), **Hora** local o UTC para las fechas, y
   **Contraste** alto (texto y bordes más marcados, txs con contorno) y **Cámara** (apagada por defecto:
   al sellarse un bloque nuevo la escena se acerca a él un momento y vuelve; no actúa con «reducir
@@ -741,7 +759,7 @@ y las cifras se quedan, con un reloj discreto. **Todo sigue funcionando**: toolt
 `←` `→`, informe, búsqueda, menú y alertas. En pantallas grandes todo crece a la vez (1080p ≈ ×1,25,
 4K ≈ ×2,45) y en vertical el pie va en dos filas. `f` (o el botón ⛶) pasa a **pantalla completa**.
 
-A los 30 s sin tocar nada empieza un **paseo**: cada 20 s señala algo real que ya está cargado (la
+En el Explorador, a los 30 s sin tocar nada empieza un **paseo**. Cada 20 s señala algo real que ya está cargado (la
 transacción más grande del bloque, la que más paga de las que esperan, el informe del bloque) y, al
 caer un bloque, el rótulo grande dice altura, pool, txs y fee mediana. No pide nada a la red y
 cualquier gesto lo corta.
@@ -1044,7 +1062,7 @@ reorgs, timeouts y errores en español.
   (*Carteras (xpub)* encendido; fuera de la copia), `lb.xpub` (solo las carteras en las que marcas
   «Recordarla en este navegador», máx. 3: la clave o el descriptor tal cual, su nombre, el tipo si lo
   elegiste, cuándo la añadiste, con qué servidor confirmaste consultarla, si está en pausa, cuántos
-  movimientos tenía y el último; ni una dirección derivada; fuera de la copia de seguridad), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (Avisos encendidos: «Con la app abierta» o «También cerrada»), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales del aviso de comisión), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía), `lb.detail` (máximo detalle), `lb.comfy` (lectura cómoda), `lb.text` (tamaño del texto), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
+  movimientos tenía y el último; ni una dirección derivada; fuera de la copia de seguridad), `lb.tab` (la última pestaña de Herramientas), `lb.learn` (modo aprender encendido), `lb.notify` (Avisos encendidos: «Con la app abierta» o «También cerrada»), `lb.ntest` (ya se mostró la notificación de prueba), `lb.alert` (umbrales del aviso de comisión), `lb.spike` (aviso de pico de entrada encendido), `lb.eco` (ahorro de energía), `lb.detail` (`1` en Cinemática, `balanced` en Equilibrada), `lb.comfy` (lectura cómoda), `lb.text` (tamaño del texto), `lb.utc` (fechas en UTC), `lb.contrast` (contraste alto), `lb.cine` (cámara que se acerca al bloque sellado), `lb.recent` (tus últimas búsquedas: txids y alturas, máx. 8; fuera de la copia de seguridad), `lb.guide` y `lb.priv` (avisos ya vistos), `lb.push` (si activaste avisos con la app cerrada: el secreto
   que da el servidor de avisos para poder borrar, a cuál, qué txs, cuándo caduca cada una y una huella
   corta de la suscripción; fuera de la copia de seguridad), `lb.pauto` (solo con Avisos en «También cerrada»: cada tx que sigas se activa sola en ese dispositivo; se apaga al bajar de nivel
   o con «Borrar del relé»; fuera de la copia), `lb.pok` (una marca: ya activaste un aviso en este dispositivo, así que la 🔔 activa a la primera sin repetir qué sale; se borra con «Borrar del relé» o al cambiar de relé; fuera de la copia), `lb.relay` (tu propio servidor de avisos, si lo pusiste; fuera de la
@@ -1313,6 +1331,8 @@ Con Playwright y Chromium disponibles, sirve la copia local en el puerto 3000 co
 ```sh
 NODE_PATH=$(npm root -g) node tests/visual/en-vivo.mjs /tmp/live-blocks-vivo
 NODE_PATH=$(npm root -g) node tests/visual/piezas.mjs /tmp/live-blocks-piezas
+NODE_PATH=$(npm root -g) node tests/visual/inmersivo.mjs /tmp/live-blocks-inmersivo
+NODE_PATH=$(npm root -g) node tests/visual/escena.mjs /tmp/live-blocks-escena
 NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs /tmp/live-blocks-recorridos
 NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
 NODE_PATH=$(npm root -g) node tests/visual/capturas.mjs /tmp/live-blocks-capturas '/?demo=1&lang=es'
