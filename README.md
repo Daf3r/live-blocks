@@ -140,7 +140,9 @@ bloque es imprevisible.
 - Si llegan muchas transacciones a la vez, unas pocas trazan el recorrido desde la cola y las demás
   aparecen en su celda. La vista reduce las estelas y los vuelos simultáneos cuando el navegador
   tarda más en dibujar. Las piezas de mayor tamaño tardan más en llegar y las entradas se aceleran
-  con el volumen de cambios. Entre movimientos solo se redibuja la cola, unas 30 veces por segundo.
+  con el volumen de cambios. Entre cambios, se actualizan la cola y el reflejo de las piezas
+  grandes unas 30 veces por segundo. La luz se detiene al pausar o al reducir el movimiento.
+  El relieve se adapta al espacio disponible y deja paso a los bordes al activar el contraste alto.
   Los totales incluyen todas las piezas representadas.
 - Al encajar una pieza se ilumina brevemente su entorno. Mueve el puntero sobre el mosaico para
   producir una onda local. El color de cada pieza vuelve a indicar su tarifa.
@@ -225,7 +227,10 @@ bloque es imprevisible.
   de cada indicio. Volver conserva el filtro, la posición y la selección A/B en la lista.
 - **Ver cómo se llenó** (en el Informe): repite en el cubo la llegada de las txs del bloque, unas 30
   veces más deprisa, por la hora en que el servidor vio cada una (las que llevaban más de 20 minutos
-  esperando entran de golpe al principio; la coinbase, al final). Si el servidor no da horas de fiar,
+  esperando entran al principio y la coinbase al final). Si la reconstrucción dejaría más de dos
+  segundos sin entradas, se acortan las pausas y se reparte el 60 % del tiempo entre las piezas para que las ráfagas
+  se vean mejor. La barra indica «por llegada · pausas breves».
+  La repetición instantánea de la escena observada conserva sus tiempos. Si las horas faltan o son dudosas,
   entran por fee y se dice («orden por fee»). Con pausa, barra para moverse y `Esc` para salir. No
   pide nada: usa el resumen del bloque ya cargado. Con «reducir movimiento» no arranca sola.
 - **Verificar este bloque** (al pie del Informe): no confíes, verifica. Al pulsarlo —y solo entonces—
@@ -318,11 +323,14 @@ bloque es imprevisible.
 - **Ajustes** (el ⚙ de la cabecera, o «⚙ Ajustes» en Herramientas): una sola pantalla con todo lo
   que se configura, por secciones. **General**: Servidor (abre su diálogo), Idioma, Tema, Color,
   Paleta, Contraste y Hora. **Sonido**: No / Sí y, plegado bajo «Estilo, volumen y prueba»,
+  **Al encajar** (`lb.landings`, apagado de inicio) añade un toque suave a las llegadas y a la
+  reconstrucción. Suena como máximo una vez cada tres segundos y cede ante los avisos. Se silencia
+  en segundo plano, en vista discreta, con ahorro de energía o con movimiento reducido.
   **Estilo** Clásico / Marimba / Calma / Mínimo (`lb.snd`, ver arriba), **Volumen** Bajo / Normal /
   Alto (`lb.vol`; −10 dB, 0 y +5 dB, para todos los avisos; en Normal un aviso suelto no llega al
   limitador, así que Alto suena de verdad 4–5 dB más, y sin pasar de −1 dBTP), **Escuchar** (Bloque,
   Tu tx, Hito y Cometa suenan tal cual, también con el sonido apagado; no lo enciende), «Probar
-  sonido» (mide la señal que sale: «✓ Ha sonado (−10 dB)» o por qué no) y, en iPhone, «Con el iPhone
+  sonido» (mide la señal de salida sin cambiar si los avisos están encendidos) y, en iPhone, «Con el iPhone
   en silencio: Calla / Suena» (`lb.ring`, donde Safari lo permite). **Avisos**: el control de tres
   niveles (siguiente punto), **Pantalla encendida** (`lb.wake`, apagado por defecto: mientras
   esperas una tx y la página está a la vista, la pantalla no se apaga; gasta batería), «Qué sale y
@@ -423,9 +431,11 @@ bloque es imprevisible.
   «Próximos» resalta las txs de ese bloque. La escala es **absoluta** por defecto (un color
   significa siempre lo mismo); con **Adaptativo** (Herramientas → Ver → Color, o `?color=auto`) el degradé
   se reparte entre las fees que hay ahora en el mempool, para ver matices cuando el mercado está plano.
-  La leyenda dice el modo («absoluto» / «adaptativo») y esa palabra lo cambia. Si no has elegido y casi
-  todo el mempool cae en un mismo tono, el mosaico nace ya adaptado: se decide con el primer mempool
-  que llega, antes de pintarlo, sin aviso y sin guardarlo.
+  Cuando el bloque candidato concentra muchas tarifas muy cercanas, esa parte de la escala se amplía.
+  Las tarifas iguales mantienen el mismo color base. La leyenda, los filtros y la ficha usan la misma
+  escala y muestran más decimales al ampliar. Pulsa «absoluto» o «adaptativo» en la leyenda para
+  cambiar de modo. Sin una preferencia guardada, En vivo empieza en adaptativo al recibir suficientes
+  datos. En Explorador depende de cuánto espacio ocupe el tono dominante.
 
 ### Congestión
 
@@ -1026,7 +1036,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.haptic` (vibración al minar activada), `lb.sound` (sonido encendido), `lb.snd` (estilo del sonido, solo si no es el clásico), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.haptic` (vibración al minar activada), `lb.sound` (sonido encendido), `lb.landings` (toque al encajar activado), `lb.snd` (estilo del sonido, solo si no es el clásico), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
   20, con tu nota, el grupo y su meta, desde cuándo los sigues, la última observación, los datos
   de confirmación disponibles y si ya se avisó de una salida del mempool), `lb.log` (el registro de «Tu actividad»: ver abajo), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
   nombre, cuándo la añadiste, si confirmaste consultarla en el mempool.space público, cuántos movimientos tenía
@@ -1276,7 +1286,7 @@ Antes de desplegar tu propia copia:
 
 ### Qué se descarga al abrir
 
-La pantalla principal carga 18 módulos de JavaScript, unos 193 kB comprimidos con gzip.
+La pantalla principal carga 20 módulos de JavaScript, unos 194 kB comprimidos con gzip.
 `index.html` los adelanta con `modulepreload`. El resto se pide cuando se necesita.
 
 - **Al primer toque o tecla** llegan las herramientas, «Siguiendo», «Direcciones», «Tu actividad»,
@@ -1285,7 +1295,7 @@ La pantalla principal carga 18 módulos de JavaScript, unos 193 kB comprimidos c
   primer toque o al cabo de 1,5 s en el teléfono. El gesto para recargar se pide al primer toque.
 - **Al tocar el lienzo o abrir una transacción** se cargan la ficha y el análisis de privacidad.
 - **Al abrir cada función** llegan la grabación, la imagen para compartir, el explorador, la guía de
-  tarifas, la repetición, los informes y la demo, entre otros paneles.
+  tarifas, la repetición, los informes, el diálogo del servidor y la demo, entre otros paneles.
 
 Si falla la red con la escena ya abierta, el menú básico permite consultar la guía, pausar y
 reintentar. Para volver a abrir la app desde cero hace falta conexión. En español no se pide
@@ -1302,6 +1312,7 @@ Con Playwright y Chromium disponibles, sirve la copia local en el puerto 3000 co
 
 ```sh
 NODE_PATH=$(npm root -g) node tests/visual/en-vivo.mjs /tmp/live-blocks-vivo
+NODE_PATH=$(npm root -g) node tests/visual/piezas.mjs /tmp/live-blocks-piezas
 NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs /tmp/live-blocks-recorridos
 NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
 NODE_PATH=$(npm root -g) node tests/visual/capturas.mjs /tmp/live-blocks-capturas '/?demo=1&lang=es'
@@ -1337,7 +1348,9 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
   pasado un minuto, la franja dice desde cuándo («· hace N min»); vuelve sola. Sin datos (el servidor
   no contesta al abrir) el mosaico fantasma deja de decir «Conectando…» y «Detalles» despliega lo
   técnico: a quién se llamó, qué contestó, «Cambiar servidor» y «Ver la demo»
-- `src/main.js` – interfaz: cabecera, etiquetas, cadena, buscador, diálogo de servidores, teclado
+- `src/main.js` – cabecera, etiquetas, cadena, buscador y teclado
+- `src/server-view.js` – ajustes y diagnóstico del servidor al abrir el diálogo
+- `src/tiles.js` – texturas de relieve, separación y luz compartidas por las vistas
 - `src/api.js` – cliente REST/WebSocket: validación, límites, reconexión, respaldo automático y
   peticiones con cobertura
 - `src/tx.js` – vista de transacción
