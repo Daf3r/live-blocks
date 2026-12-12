@@ -2634,6 +2634,12 @@ export default {
   "Menos de 4 MvB y menos de 8 sat/vB.": "Moins de 4 MvB et moins de 8 sat/vB.",
   "Desde {} MvB o {} sat/vB.": "À partir de {0} MvB ou {1} sat/vB.",
   "Ver en la escena": "Voir dans la scène",
+  "Animaciones y rendimiento": "Animations et performances",
+  "animación movimiento efectos velocidad fluidez fps": "animation mouvement effets vitesse fluidité fps",
+  "cronología reproducción cámara lenta": "chronologie lecture ralenti",
+  "Buscar herramientas y ajustes": "Chercher un outil ou un réglage",
+  "Limpiar filtro": "Effacer le filtre",
+  "Volver arriba": "Haut de page",
 };
 export const SAME = [
   "Ambient",

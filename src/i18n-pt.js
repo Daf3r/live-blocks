@@ -2412,6 +2412,12 @@ export default {
   "Menos de 4 MvB y menos de 8 sat/vB.": "Menos de 4 MvB e menos de 8 sat/vB.",
   "Desde {} MvB o {} sat/vB.": "A partir de {0} MvB ou {1} sat/vB.",
   "Ver en la escena": "Ver na cena",
+  "Animaciones y rendimiento": "Animações e desempenho",
+  "animación movimiento efectos velocidad fluidez fps": "animação movimento efeitos velocidade fluidez fps",
+  "cronología reproducción cámara lenta": "cronologia reprodução câmera lenta",
+  "Buscar herramientas y ajustes": "Buscar ferramentas e ajustes",
+  "Limpiar filtro": "Limpar filtro",
+  "Volver arriba": "Voltar ao topo",
 };
 export const SAME = [
   "Saturada",

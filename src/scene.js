@@ -1228,7 +1228,7 @@ export class Scene {
     if (this.flight && (now - this.flight.t0) / 1000 > this.flight.end + 0.04) {
       const k = this.flight.kind;
       this.flight = null;
-      if (k === 'fly') { this.pulse = 1; if (!reduceMotion.matches) { this.shine = now; this.burst(140); } }
+      if (k === 'fly') { this.pulse = 1; if (!this.ambient && !reduceMotion.matches) { this.shine = now; this.burst(140); } }
       this.onSettle?.(k);
     }
     if (this.pulse > 0) this.pulse = Math.max(0, this.pulse - dt * 0.8);
@@ -1246,7 +1246,7 @@ export class Scene {
     if (this.fGlow > 0) this.fGlow = Math.max(0, this.fGlow - dt * 0.9);
     // una luz lenta recorre la línea del corte cada pocos segundos; entre pasada y pasada no se repinta nada
     if (this.fLight) { if (now - this.fLight > 2600 || !this.frontier) { this.fLight = 0; this.fRest = now; } }
-    else if (this.frontier && !this.flight && !reduceMotion.matches && !this.eco && now - (this.fRest || 0) > 6500) this.fLight = now;
+    else if (this.frontier && !this.flight && !reduceMotion.matches && !this.eco && !this.ambient && now - (this.fRest || 0) > 6500) this.fLight = now;
 
     // velo del resaltado: entra tras una pausa corta sobre la misma zona y sale al apartar el puntero
     const hE = this.hoverEnt || this.selEnt, hT = hE && !this.flight && (this.hv > 0 || now - this.hovAt > 450) ? 1 : 0;
@@ -1261,8 +1261,14 @@ export class Scene {
     const busy = this.dirty || hMoving || this.active.size || this.fading.length || this.fx.length || this.old || this.flight
       || this.pulse > 0 || this.shine || this.ring || this.loading || this.wave || this.sparks.length || this.dust.length
       || fMoving || this.fGlow > 0 || this.fLight || this.mark || this.ghostEnt || this.reveal || this.landed.length || this.comet || this.threads.length;
-    this.assembly?.frame(now);
+    // El reloj, la física, las alertas y los datos siguen al día. Espaciar solo
+    // la pintura que queda detrás de una lista, sin afectar a la grabación.
+    const spacing=this.publicFrame || this.replay ? 0 : now<this.readUntil ? 78 : this.ambient ? 31 : 0;
+    const defer=spacing>0 && now-this.paintedAt<spacing;
+    if (!defer) this.paintedAt=now;
+    this.assembly?.frame(now,defer);
     if (busy || this.journey) {
+      if (defer && !this.assembly) { this.dirty=true; return; }
       if (!this.assembly || this.publicFrame) this.draw?.(now);
       this.dirty = false;
     }

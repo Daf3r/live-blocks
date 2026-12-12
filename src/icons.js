@@ -1,6 +1,14 @@
 // Iconos propios (trazo fino, 24×24), creados con el DOM: nada de innerHTML ni de archivos aparte.
 const NS = 'http://www.w3.org/2000/svg';
 const ICONS = {
+  motion: ['M3 6h6m-8 6h6m-4 6h6M12 5l10 7-10 7z'],
+  pause: ['M6 5h4v14H6z M14 5h4v14h-4z'],
+  clock: ['M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M12 7v5l3.5 2'],
+  replay: ['M4 11a8 8 0 1 1 2 7M4 5v6h6','M11 9l5 3-5 3z'],
+  spark: ['M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z'],
+  book: ['M3 4h5q4 0 4 3 0-3 4-3h5v15h-5q-3 0-4 2-1-2-4-2H3zM12 7v14'],
+  quiz: ['M8.6 9a3.4 3.4 0 1 1 5.1 3c-1 .6-1.7 1.1-1.7 2m0 3v.1M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0'],
+  keyboard: ['M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8'],
   wallet: ['M20 8H5a2 2 0 0 1 0-4h12v4M3 6v12a2 2 0 0 0 2 2h15V8M20 12h-4a2 2 0 1 0 0 4h4'],
   history: ['M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2'],
   settings: ['M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0'],

@@ -197,7 +197,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   // Se descarta en cuanto termina la transición, incluso si se cambia de nuevo.
   function dissolve() {
     wipe?.cancel();
-    if (!target || !lastMotion || frozen || scene.replay || sealed || scene.quality<2 || !cv.animate) return;
+    if (!target || !lastMotion || scene.ambient || frozen || scene.replay || sealed || scene.quality<2 || !cv.animate) return;
     const tile=el('canvas','a-wipe');
     tile.width=tile.height=Math.round(target.w*dpi);
     tile.setAttribute('aria-hidden','true');
@@ -412,7 +412,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       }
     }
     // Un halo por lote, detrás del plano. Sin sombras por celda.
-    if (motion && !scene.replay && !scene.outline && scene.quality === 2 && !frozen &&
+    if (motion && !scene.replay && !scene.ambient && !scene.outline && scene.quality === 2 && !frozen &&
         (sealed || !newBlock && flights.size && now-lastGlow > 2200)) {
       lastGlow = now;
       const color = block.milestone && sealed ? '#ffd49159' : immersive ? '#f69f363d' : '#f69f3626';
@@ -680,7 +680,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const surge=motion && level!=null && !observing && !scene.outline && scene.quality>0 && detailLag()<30 ?
       (now-surgeAt)/1850 : Infinity;
     if (!observing) now+=driftExtra;
-    const tails = motion && scene.quality > 1 && detailLag() < 25;
+    const tails = motion && !scene.ambient && scene.quality > 1 && detailLag() < 25;
     for (const p of queue.values()) {
       const e = p.e, id = e.id;
       const prev = poolPositions.get(id);
@@ -717,6 +717,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   function trail(f,end,p,t) {
     const dt = (portrait ? 105 : 125)/f.ms, tail = pathAt(f.from,end,f.gate,t-dt);
     const w = Math.min(6,.33*p.s);
+    if (scene.ambient) return;
     if (scene.quality < 2 || detailLag() > 24) {
       line(tail,p,w*.55,f.e.col,.64);
       return;
@@ -872,9 +873,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       } else {
         const dist = (t.x+t.y+t.s)/(2*block.edge);
         const crest = Math.max(0,1-7*Math.abs(front-dist));
-        const band = seal && !scene.outline ? crest*(block.milestone ? .96 : .64) : 0;
+        const band = seal && !scene.ambient && !scene.outline ? crest*(block.milestone ? .96 : .64) : 0;
         const extra=seal && block.predicted && !t.e.coinbase && !block.predicted.has(t.e.id);
-        const accent=extra && !scene.outline ? .8*Math.sin(Math.PI*clamp((elapsed-240)/1160)) : 0;
+        const accent=extra && !scene.ambient && !scene.outline ? .8*Math.sin(Math.PI*clamp((elapsed-240)/1160)) : 0;
         paint(t.e,p,settle,false,Math.max(accent,band));
       }
     }
@@ -924,7 +925,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     }
     const a = motion ? ease((now-changed)/540) : 1;
     const lift = seal ? ease((elapsed-775)/595) : 1;
-    const cinema = scene.quality && ((view.immersive ?? immersive) || scene.cinema);
+    const cinema = !scene.ambient && scene.quality && ((view.immersive ?? immersive) || scene.cinema);
     const arc = transfer*(1-transfer)*(cinema ? 1.25 : 1);
     const rise = Math.max(0,Math.min(target.w*.38,cube.y-.06*cube.w-target.y));
     const r = {
@@ -940,12 +941,12 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       const zoom = r.w*((cinema ? .055 : .012)*ease(elapsed/920)-press)*(1-transfer);
       r.x -= zoom*.53; r.y -= zoom*.47; r.w += zoom;
     }
-    const waves = motion && !seal && age == null ? impulses(now,view) : [];
+    const waves = motion && !scene.ambient && !seal && age == null ? impulses(now,view) : [];
     const flying = flights.size > 0;
     // En el armado las miniaturas adquieren el relieve en el mismo sentido
     // que la cascada, cuando ya están llegando a sus celdas.
     relief = age == null ? 0 : ((portrait ? target.y : target.x) + target.w*clamp((buildMs-age)/760))*dpi;
-    lighting = motion && !seal;
+    lighting = motion && !scene.ambient && !seal;
     reflect(now);
     collecting = !observing && !flying && !waves.length && a === 1 && age == null;
     if (!seal && a < 1 && before && age == null) {
@@ -998,7 +999,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
 
   // El reloj visual no consume el tiempo en pausa ni el de una pestaña suspendida.
   // La fuente de datos sí sigue al día y puede traer un bloque nuevo al volver.
-  function frame(stamp) {
+  function frame(stamp,defer=false) {
     const live = state(), data = frozen || live;
     const replaySecs = live.replaySecs, replay = scene.replay;
     immersive = live.kiosk;
@@ -1040,13 +1041,13 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     if (!frozen && wall != null) {
       const dt=Math.min(100,Math.max(0,stamp-wall));
       clock+=dt;
-      const speed=data.level==null || scene.eco || reduce.matches || scene.lag>30 ? 1 : pace[data.level];
+      const speed=scene.ambient ? .68 : data.level==null || scene.eco || reduce.matches || scene.lag>30 ? 1 : pace[data.level];
       driftSpeed+=(speed-driftSpeed)*dt/1050;
       driftExtra+=dt*(driftSpeed-1);
     }
     wall = stamp;
     const now = clock, motion = !reduce.matches && !scene.eco && !data.offline;
-    if (motion && !frozen && !replay && data.level!=null) {
+    if (motion && !scene.ambient && !frozen && !replay && data.level!=null) {
       if (level!=null && level!==data.level) {
         easingOff=data.level<level;
         surgeAt=now;
@@ -1077,7 +1078,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       (projected !== !!data.ids || packAt !== scene.lastPack);
     const fresh = !last || (!frozen || scene.replay) && (last !== scene.block || repack);
     const closing = !!sealed && now-sealed < nextLabel;
-    const next = [data.paused, data.holding, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.quality, scene.replay, scene.replay?.changes, replaySecs, closing, getLang()];
+    const next = [data.paused, data.holding, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.quality, scene.replay, scene.replay?.changes, replaySecs, closing, getLang(), scene.ambient];
     const update = !status || next.some((v,i) => v !== status[i]);
     if (update) facts = null;
     status = next;
@@ -1102,6 +1103,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       nextTick = now+950;
     }
     if (!board) return;
+    if (pointer && now-pointer.at >= 500) pointer=null;
+    if (defer && !resized && !fresh && !update && !moved && !replay && !frozen &&
+        !tracking && !hovered && !pointer && !manual && wasBuilding===(buildAt!=null) && wasSealed===!!sealed) return;
     if (resized || fresh || update || moved || (!data.paused && active) || scene.replay?.p !== replayP) {
       replayP = scene.replay?.p;
       active = draw(now,motion,replaySecs);
