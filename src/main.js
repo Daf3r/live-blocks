@@ -736,7 +736,7 @@ src.on('server', s => {
   candidate.reset(); candidateAt = 0; latestChange = null;
   scene.assembly?.forget(); rp?.resetSource();
   host = hostOf(s.base);
-  if (report?.isOpen && viewing?.candidate) report.render(viewing, hlPool);
+  if (report?.isOpen && viewing) report.render(viewing, hlPool);
   daInfo = memInfo = null; purging = false;
   held = []; hist = null; histAsk = performance.now() - 22000;   // el servidor nuevo ya manda sus cifras; si no traen la cola, se pide en 3 s
   serverLabel();
@@ -3127,6 +3127,7 @@ const needReport = once(async () => {
     onChange: () => { if (viewing && !askedBlock) blockUrl(viewing); },
   });
   report = r.createReport({ box: $('rep'), pools: poolCount, onPool: setPool, onTx: reportTx, compare, draw:drawThumb, canInspect:() => !demo && !discrete,
+    recent: () => [...chain, ...vsMem.values()], historySource: demo ? null : src,
     onBand(lo,hi) {
       report.close();
       if (live) setLive(false);

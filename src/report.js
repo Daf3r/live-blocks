@@ -1,10 +1,11 @@
 // Informe del bloque que se mira: quién lo minó, cuánto se llevó, cómo de lleno va, la fee mediana
-// y sus tres transacciones más grandes. Todo sale de lo que la página ya tiene del bloque (sus
-// metadatos y su maqueta): no hace ninguna petición. Los textos del servidor entran por textContent.
+// y sus tres transacciones más grandes. Solo se consultan el historial y la verificación
+// al pedirlos. Los textos del servidor entran por textContent.
 import { difference } from './inspection.js';
-import { nf, fmtHM, fmtDate, numStr, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, subsidy } from './format.js';
+import { nf, fmtHM, fmtDate, numStr, fix, trim0, fmtRate, fmtBTC, fmtSize, fmtVsize, subsidy } from './format.js';
 import { legendRate, feeCss } from './color.js';
 import { blockStats } from './block-stats.js';
+import { blockHistory, blockInterval, compareHistory, observations, windowSize } from './block-insights.js';
 import { icon } from './icons.js';
 import { T, N, tr } from './i18n.js';
 
@@ -19,7 +20,7 @@ const short = id => id.slice(0, 6) + '…' + id.slice(-6);
 // verify(meta, onStep): pide el encabezado y los txids y devuelve las cuatro comprobaciones de
 // verify.js (o null si aquí no se puede: modo demo). Solo se llama al pulsar «Verificar este bloque».
 // replay(meta): arranca «Ver cómo se llenó» (la repetición del bloque en el cubo; la lleva main.js).
-export function createReport({ box, onBand, onTx, onPool, pools, onClose, compare, hitos, verify, replay, source, sourceLabel, candidate, inQueue, highlight, follow, draw, canInspect, failed, retry }) {
+export function createReport({ box, onBand, onTx, onPool, pools, onClose, compare, hitos, verify, replay, source, sourceLabel, candidate, inQueue, highlight, follow, draw, canInspect, failed, retry, recent = () => [], historySource }) {
   const body = el('div', 'rep-b'), title = el('h2', '', T`Informe`), x = el('button', 'x', '×');
   x.type = 'button'; x.setAttribute('aria-label', T`Cerrar el informe`); title.id = 'rep-t';
   box.setAttribute('aria-labelledby', 'rep-t');
@@ -71,12 +72,124 @@ export function createReport({ box, onBand, onTx, onPool, pools, onClose, compar
     return node;
   }
 
+  // Los cálculos usan la maqueta completa, también al filtrar el histograma.
+  // La consulta es independiente del comparador de dos bloques y se cancela
+  // si cambiamos de bloque, de servidor o de vista.
+  const history = blockHistory(historySource);
+  let generation, pending, expanded, problem, refresh;
+  function resetHistory() {
+    pending?.abort(); pending = null;
+    expanded = problem = false;
+  }
+  function brief(meta, txs, diff, incomplete) {
+    const facts = el('dl'), results = el('div','rp-past'), status = el('p','rp-note');
+    const area = el('section','rp-brief',null,el('h3','',T`Lo más interesante de este bloque`),facts);
+    const target = historySource ? windowSize(meta) : 0;
+    const data = !incomplete && observations(meta, txs);
+    const go = el('button','rp-history');
+    go.type = 'button'; go.id = 'rp-history-go'; go.setAttribute('aria-controls','rp-past');
+    status.setAttribute('role','status'); results.id = 'rp-past';
+    const interval = el('span'), clockNote = el('p','rp-note');
+    status.id = 'rp-history-status'; go.setAttribute('aria-describedby',status.id);
+    area.append(clockNote);
+    if (meta.height > 0) facts.append(row(T`Desde el bloque anterior`,interval));
+    if (data) {
+      const { n, known, older, space } = data;
+      const addShare = (label, part, all, amount = '') => {
+        const pct = all ? part / all * 100 : null;
+        const value = pct == null ? T`Sin datos` : (pct > 0 && pct < .1 ? '<' + fix(.1,1)
+          : pct < 100 && pct > 99.9 ? '>' + fix(99.9,1) : trim0(fix(pct,1))) + ' %';
+        const line = row(label,amount + value);
+        if (all) {
+          line.classList.add('rp-share');
+          line.style.setProperty('--share',pct + '%');
+        }
+        facts.append(line);
+      };
+      if (diff) facts.append(row(T`Ausentes de la última plantilla`,nf.format(diff.extra.length) + (diff.extra.length === 1 ? T` tx` : T` txs`)));
+      const largest = n === 1 ? T`Espacio de la única tx` : T`Espacio de las ${Math.min(n,10)} mayores`;
+      addShare(largest,space?.sum,space?.total,space ? fmtSize(space.sum) + ' · ' : '');
+      addShare(T`Vistas más de 1 h antes`,older,known);
+      const note = [T`Sin coinbase`];
+      if (known) note.push(T`${nf.format(older)} de ${nf.format(known)} con hora`);
+      if (known < n) note.push(T`${nf.format(n-known)} sin hora`);
+      area.append(el('p','rp-note',note.join(' · ')));
+    } else if (incomplete) area.append(el('p','rp-note',T`El resumen del bloque está incompleto.`));
+    else if (meta.height === 0) area.append(el('p','rp-note',T`Es el primer bloque.`));
+
+    function table(list) {
+      const labels = { count:T`Transacciones`, full:T`Lleno`, rate:T`Fee mediana` + ' (sat/vB)' };
+      const fmt = (key,v) => key === 'count' ? nf.format(v) : key === 'full' ? trim0(fix(v,2)) + ' %' : trim0(fix(v,2));
+      const rows = compareHistory(meta,list);
+      if (!rows.length) return el('p','rp-note',T`Faltan cifras para comparar estos bloques.`);
+      const table = el('table','',null,el('thead','',null,el('tr','',null,el('td'),el('th','',T`Este bloque`),el('th','',T`Mediana`))));
+      const body = el('tbody');
+      table.setAttribute('aria-labelledby','rp-history-go');
+      for (const { key, value, median, unusual } of rows) {
+        const name = el('th','',labels[key]); name.scope = 'row';
+        body.append(el('tr','',null,name,el('td','',fmt(key,value)),el('td','',fmt(key,median))));
+        if (unusual && fmt(key,value) !== fmt(key,median)) {
+          const text = unusual > 0 ? T`Mayor que en ${unusual} de 144 bloques.` : T`Menor que en ${-unusual} de 144 bloques.`;
+          const note = el('td','rp-rank',text); note.colSpan = 3;
+          body.append(el('tr','',null,note));
+        }
+      }
+      table.append(body);
+      return table;
+    }
+
+    refresh = () => {
+      const list = history.previous(meta,recent()), gap = blockInterval(meta,list[0]);
+      if (gap == null) interval.textContent = T`Sin datos`;
+      else {
+        const s = Math.abs(gap);
+        interval.textContent = (gap < 0 ? '−' : '') + (s >= 3600 ? nf.format(Math.floor(s/3600)) + ' h ' : '') +
+          (s >= 60 ? Math.floor(s%3600/60) + ' min ' : '') + s%60 + ' s';
+      }
+      clockNote.textContent = gap < 0 ? T`La hora declarada es anterior a la del bloque previo.` : '';
+      if (!target) return;
+      const ready = list.length === target, open = expanded && ready;
+      const label = target === 1 ? T`Comparar con el anterior` : T`Comparar con los ${target} anteriores`;
+      go.replaceChildren(icon('history',16), pending ? T`Cancelar · ${list.length} / ${target}` : problem ? T`Reintentar` : label);
+      go.setAttribute('aria-expanded',String(open));
+      results.hidden = !open;
+      if (open) results.replaceChildren(table(list));
+      const message = problem ? T`No se pudo completar la serie de bloques.` :
+        pending ? T`Consultando el historial…` : !ready ? T`El servidor activo verá las alturas consultadas.` : '';
+      if (status.textContent !== message) status.textContent = message;
+    };
+    function reveal() {
+      refresh();
+      if (!expanded || document.activeElement !== go) return;
+      // Mostrar el resultado desplazando solo lo necesario, sin ocultar el foco.
+      const overflow = results.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 12;
+      const room = go.getBoundingClientRect().top - title.getBoundingClientRect().bottom - 6;
+      if (overflow > 0 && room > 0) box.scrollTop += Math.min(overflow, room);
+    }
+    go.onclick = async () => {
+      if (pending) { resetHistory(); refresh(); return; }
+      const local = recent();
+      if (history.previous(meta,local).length === target) {
+        expanded = !expanded; problem = false; reveal(); return;
+      }
+      const ctl = pending = new AbortController();
+      problem = false; refresh();
+      let complete = false;
+      try { complete = await history.load(meta,local,ctl.signal,() => refresh()); }
+      catch { /* Sin respuesta: se puede reintentar solo a petición del usuario. */ }
+      if (ctl.signal.aborted) return;
+      pending = null; expanded = complete; problem = !complete; reveal();
+    };
+    if (target) area.append(go,status,results);
+    refresh();
+    return area;
+  }
+
   let restoreForecast;
   // El conjunto de la plantilla es independiente de la muestra visual y de su cobertura.
-  function comparison(meta, txs) {
+  function comparison(meta, diff) {
     const snap = meta.candidate;
     restoreForecast = null;
-    const diff = snap && txs && difference(snap, txs.map(t => t.txid), source());
     if (!diff) return el('p', 'vf-h', T`Sin plantilla previa para comparar.`);
     const box = el('details', 'forecast'), tabs = el('div', 'forecast-tabs'), list = el('div', 'forecast-list');
     const names = { matched: T`Coinciden`, waiting: T`Fuera`, extra: T`Adicionales` };
@@ -239,7 +352,9 @@ export function createReport({ box, onBand, onTx, onPool, pools, onClose, compar
     if (!meta) return;
     const changed = shown !== meta.id;
     if (changed) { shown = meta.id; filter = null; box.scrollTop = 0; }
-    const poolFocus = body.querySelector('.pool:focus');
+    const poolFocus = body.querySelector('.pool:focus'), briefFocus = body.querySelector('.rp-history:focus');
+    if (changed || compare?.h != null || generation !== historySource?.gen) resetHistory();
+    generation = historySource?.gen;
     if (compare?.h === meta.height) compare.set(meta.height > 0 ? meta.height - 1 : 1);
     box.classList.toggle('vs', compare?.h != null);
     if (compare?.h != null) {
@@ -295,8 +410,12 @@ export function createReport({ box, onBand, onTx, onPool, pools, onClose, compar
       el('small', '', T`Sin la coinbase, creada por el minero.`)));
     const hs = hitos?.(meta) || [];
     if (hs.length) rows.push(el('div', 'r hito', null, el('dt', '', hs.length > 1 ? T`◆ Hitos` : T`◆ Hito`), el('dd', '', null, ...hs.map(h => el('span', '', h)))));
-    body.replaceChildren(summary,metrics,actions,transactions(txs),comparison(meta,txs),
+    const snap = meta.candidate;
+    const incomplete = historySource && meta.tx_count > 0 && txs && txs.length !== meta.tx_count;
+    const diff = !incomplete && snap?.ids instanceof Set && txs && difference(snap, txs.map(t => t.txid), source());
+    body.replaceChildren(summary,metrics,actions,brief(meta,txs,diff,incomplete),transactions(txs),incomplete ? '' : comparison(meta,diff),
       el('dl','rp-details',null,...rows),verify ? verifyNode(meta) : '');
+    if (briefFocus && !changed) body.querySelector('.rp-history')?.focus({ preventScroll:true });
     if (poolFocus && !changed) body.querySelector('.pool')?.focus({ preventScroll:true });
   }
 
@@ -310,7 +429,7 @@ export function createReport({ box, onBand, onTx, onPool, pools, onClose, compar
     },
     restore(state) { restoreForecast?.(state); },
     open(meta, hl) { box.hidden = false; render(meta, hl); },
-    close() { if (box.hidden) return; const had = box.contains(document.activeElement); box.hidden = true; compare?.set(null); box.classList.remove('vs'); onClose?.(had); },
+    close() { if (box.hidden) return; if (pending) resetHistory(); const had = box.contains(document.activeElement); box.hidden = true; compare?.set(null); box.classList.remove('vs'); onClose?.(had); },
   };
   return api;
 }

@@ -3122,10 +3122,10 @@ body.live .txv #txv-lens:not([hidden]){display:inline-flex;align-items:center;ju
 #rep {--p:16px;padding:0 var(--p) 14px;scroll-padding-block:58px 12px;overflow-wrap:anywhere;
   background:var(--panel);border:1px solid var(--line2);box-shadow:0 16px 50px #0004;container-type:inline-size}
 #rep>h2 {position:sticky;top:0;z-index:2;min-height:52px;display:flex;align-items:center;gap:.35em;
-  margin:0;padding:9px 8px 9px 0;background:var(--panel);
+  margin:0;padding:9px 44px 9px 0;background:var(--panel);
   letter-spacing:.06em;font:700 calc(12px * var(--reading,1))/1.2 var(--sans);color:var(--dim);border-bottom:1px solid var(--line)}
 #rep>h2 b {font:740 calc(19px * var(--reading,1))/1.2 var(--mono);letter-spacing:-.04em}
-#rep>.x {float:right;position:sticky;top:4px;z-index:3;width:44px;height:44px;margin-right:-8px;font-size:25px;background:var(--panel)}
+#rep>.x {float:right;position:sticky;top:4px;z-index:3;width:44px;height:44px;margin-left:-36px;margin-right:-8px;font-size:25px;background:var(--panel)}
 #rep>.x:hover {background:var(--panel2)}
 #rep .rep-b {clear:both}
 #rep .rp-summary {display:flex;align-items:center;gap:13px;margin:14px 0}
@@ -3146,7 +3146,35 @@ body.live .txv #txv-lens:not([hidden]){display:inline-flex;align-items:center;ju
 #rep .rp-actions .rp-play {background:var(--or);color:var(--onor);border-color:var(--or)}
 #rep .rp-actions button:hover {border-color:var(--or2);box-shadow:inset 0 0 0 1px var(--or2)}
 .rp-tx {font:500 calc(12px * var(--reading,1))/1.4 var(--sans)}
-#rep .rp-tx h3,#rep .vf h3 {display:flex;align-items:baseline;justify-content:space-between;
+.rp-brief {margin-bottom:12px;font:500 calc(12.5px * var(--reading,1))/1.4 var(--sans)}
+#rep .rp-brief dl {gap:8px;margin-top:9px}
+#rep .rp-brief .r {display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;padding:0}
+#rep .rp-brief dt {font:inherit;color:var(--dim);letter-spacing:0;text-transform:none}
+#rep .rp-brief dd {margin-left:auto;color:var(--fg);font:650 1em/1.4 var(--mono);letter-spacing:-.025em}
+.rp-share::after {content:"";flex-basis:100%;height:3px;border-radius:3px;
+  background:linear-gradient(90deg,var(--or) var(--share),var(--line2) var(--share))}
+.rp-note {text-wrap:pretty;font-size:.92em;line-height:1.38;color:var(--dim);margin-top:6px}
+.rp-note:empty {margin:0}
+.rp-history {display:flex;align-items:center;gap:7px;width:100%;min-height:40px;background:none;border:0;border-radius:6px;
+  font:670 1em/1.35 var(--sans);color:var(--or2);text-align:left;padding:5px 3px;margin:7px 0 4px}
+.rp-history>.ico {flex:none}
+.rp-history::after {content:"";flex:none;margin:0 4px 3px auto;border:solid currentColor;border-width:0 1.5px 1.5px 0;width:6px;height:6px;transform:rotate(45deg)}
+.rp-history[aria-expanded=true]::after {transform:rotate(225deg);margin-block:4px 0}
+.rp-history:is(:hover,:focus-visible) {background:var(--panel2);color:var(--or3)}
+.rp-history+.rp-note {margin-top:0}
+.rp-past table {margin-top:7px;width:100%;table-layout:fixed;border-collapse:collapse;text-align:right;font:inherit}
+.rp-past th,.rp-past td {padding:4px 0 4px 5px;border-top:1px solid var(--line)}
+.rp-past th {font:inherit;color:var(--dim)}
+.rp-past tr>:first-child {padding-left:0;width:40%;text-align:left}
+.rp-past td {font:630 .97em/1.4 var(--mono);letter-spacing:-.03em}
+.rp-past .rp-rank {padding:0 0 5px;border-top:none;color:var(--or2);font:600 .93em/1.35 var(--sans);letter-spacing:0}
+body.large-type .rp-past :is(table,thead,tbody) {display:block}
+body.large-type .rp-past tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+body.large-type .rp-past tr>:first-child {grid-column:1/-1;width:auto}
+body.large-type .rp-past thead td {display:none}
+body.large-type .rp-past tbody td {padding:0 0 6px;border-top:0}
+@media(pointer:coarse){.rp-history {min-height:44px}}
+#rep .rp-tx h3,#rep .rp-brief h3,#rep .vf h3 {display:flex;align-items:baseline;justify-content:space-between;
   color:var(--fg);text-transform:none;letter-spacing:-.01em;font:680 calc(14px * var(--reading,1))/1.4 var(--sans);margin:6px 0;padding-top:12px}
 #rep .rp-tx .rp-largest {border:0;padding-top:4px}
 .rp-hist-title span {font:500 .85em var(--mono);color:var(--dim)}

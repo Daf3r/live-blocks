@@ -234,7 +234,7 @@ export class MempoolSource extends Emitter {
     try {
       let r;
       noted(who || (path.startsWith('/api/address/') ? 'beyond' : base === this.primary ? 'main' : 'backup'), tag === 'wallet' ? 'wallet ' + path : path);
-      try { r = await fetch(base + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' }); }
+      try { r = await fetch(base + path, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: tag === 'history' ? 'error' : 'follow' }); }
       catch {
         if (ctl.signal.aborted) throw late();
         // una página https no puede hablar con un servidor http (salvo localhost): lo bloquea el navegador
