@@ -148,9 +148,17 @@ const normRel = list => (Array.isArray(list) ? list : []).filter(a => TXID.test(
   .map(a => ({ txid: a.txid, fee: num(a.fee), weight: num(a.weight) }));
 
 // Próximos bloques estimados (mempool-blocks).
+// El primer percentil marca el corte. Si falta, promover el siguiente
+// sobrestimaría la presión y convertir null en cero la subestimaría.
+function projectedRange(input) {
+  const range = cap(input, 16).map(v =>
+    typeof v === 'number' || typeof v === 'string' && v.trim() ? Number(v) : NaN);
+  const valid = v => Number.isFinite(v) && v >= 0;
+  return valid(range[0]) ? range.filter(valid) : [];
+}
 export const normProjected = list => (Array.isArray(list) ? cap(list, 16).filter(p => p && typeof p === 'object').map(p => ({
   blockVSize: num(p.blockVSize), nTx: num(p.nTx), medianFee: num(p.medianFee), totalFees: num(p.totalFees),
-  feeRange: cap(p.feeRange, 16).map(Number).filter(n => Number.isFinite(n) && n >= 0),
+  feeRange: projectedRange(p.feeRange),
 })).filter(p => p.blockVSize > 0) : null);
 // Fees recomendadas y precio: solo cifras.
 // fee_histogram de /api/mempool: [[fee, vbytes], …] de más a menos fee, acotado y saneado
