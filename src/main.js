@@ -3046,7 +3046,12 @@ if (!kLock) syncSwLang(store.get('lb.lang')).catch(() => {});
 // aquí; completar las entradas pide las txs anteriores al principal, solo si se confirma
 let reviewMod = null;
 function openReview() {
-  const go = m => { if (!tools.isOpen) return; reviewMod = m; tools.show(T`Revisar mi tx`, m.reviewView({ server: () => (demo ? null : srv()), fetchPrev: id => src.fetchPrevTx(id) })); };
+  const go = m => {
+    if (!tools.isOpen) return;
+    reviewMod = m;
+    const view = m.reviewView({ server: () => (demo ? null : srv()), fetchPrev: id => src.fetchPrevTx(id) });
+    tools.show(T`Revisar mi tx`, view, view.dispose);
+  };
   if (reviewMod) go(reviewMod);
   else import('./review.js').then(go).catch(() => note(T`No se ha podido cargar «Revisar mi tx».`, 6000));
 }

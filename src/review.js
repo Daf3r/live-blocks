@@ -60,29 +60,45 @@ export function reviewView({ server = () => null, fetchPrev = null } = {}) {
   const out = h('div', { class: 'rv-out' }), live = h('p', { class: 'sr', role: 'status' });
   let res = null, st = {}, ask = { phase: 'idle' }, token = 0;
 
-  const fail = code => { res = null; st = {}; live.textContent = ''; out.replaceChildren(h('p', { class: 'rv-err', role: 'alert', text: errText(code) })); };
+  const invalidate = () => {
+    token++; res = null; st = {}; ask = { phase: 'idle' };
+    live.textContent = ''; out.replaceChildren();
+    ta.removeAttribute('aria-invalid'); ta.removeAttribute('aria-describedby');
+  };
+  const dispose = () => { invalidate(); ta.value = ''; file.value = ''; };
+  const fail = code => {
+    ta.setAttribute('aria-invalid', 'true'); ta.setAttribute('aria-describedby', 'rv-err');
+    out.replaceChildren(h('p', { class: 'rv-err', id: 'rv-err', role: 'alert', text: errText(code) }));
+  };
   // al pegar, el foco se queda en el texto (se anuncia el resultado); con el botón, va al resultado
   const run = (focus = true) => {
-    token++; ask = { phase: 'idle' }; st = {};
+    invalidate();
     const d = decodeText(ta.value);
     if (d.error) return fail(d.error);
     try { res = parse(d.bytes); } catch (e) { return fail(e?.code); }
     draw(focus);
     live.textContent = out.querySelector('.rv-h')?.textContent + ': ' + out.querySelector('.rv-sum dd')?.textContent + '.';
   };
-  const clear = () => { token++; res = null; st = {}; ta.value = ''; file.value = ''; live.textContent = ''; out.replaceChildren(); ta.focus(); };
+  const clear = () => { dispose(); ta.focus(); };
   file.addEventListener('change', async () => {
     const f = file.files?.[0];
     if (!f) return;
+    dispose();
+    const current = token;
     if (f.size > LIMITS.bytes * 2 + 64) return fail('big');
     try {
       const b = new Uint8Array(await f.arrayBuffer());
+      if (current !== token) return;
       // un .psbt binario se enseña en base64, para que se vea qué se está mirando
       ta.value = MAGIC.every((x, i) => b[i] === x) ? b64(b) : new TextDecoder().decode(b).trim();
       run();
-    } catch { fail('format'); }
+    } catch { if (current === token) fail('format'); }
   });
-  ta.addEventListener('paste', () => setTimeout(() => { if (ta.value.trim()) run(false); }, 0));
+  // El resultado, incluido el permiso de completar las entradas, pertenece al texto analizado.
+  ta.addEventListener('input', ev => {
+    if (ev.inputType === 'insertFromPaste' && ta.value.trim()) run(false);
+    else invalidate();
+  });
   ta.addEventListener('keydown', ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); run(); } });
 
   // --- el resultado
@@ -125,8 +141,17 @@ export function reviewView({ server = () => null, fetchPrev = null } = {}) {
       list.slice(0, SHOW).map((o, k) => {
         const gone = isIn && res.missing.includes(k), raw = res.raw[k];
         const what = gone ? `${short(raw.txid, 8, 4)}:${raw.vout}` : o.address ? short(o.address, 10, 6) : o.type === 'op_return' ? 'OP_RETURN' : o.type === 'anchor' ? T`ancla (P2A)` : o.type || 'script';
-        return h('li', { class: 'io-t rv-r', 'data-io': `${key}:${k}`, title: gone ? `${raw.txid}:${raw.vout}` : o.address || null },
-          h('span', { class: 'rv-k', text: String(k + 1) }), h('span', { class: 'rv-a', text: what }),
+        const full = gone ? `${raw.txid}:${raw.vout}` : o.address;
+        const address = full && full !== what
+          ? h('button', { type: 'button', class: 'rv-a', text: what, 'aria-expanded': 'false', title: full })
+          : h('span', { class: 'rv-a', text: what });
+        if (address.tagName === 'BUTTON') address.onclick = () => {
+          const show = address.getAttribute('aria-expanded') !== 'true';
+          address.setAttribute('aria-expanded', String(show));
+          address.textContent = show ? full : what;
+        };
+        return h('li', { class: 'io-t rv-r', 'data-io': `${key}:${k}` },
+          h('span', { class: 'rv-k', text: String(k + 1) }), address,
           h('b', { class: 'num', text: gone ? '?' : fmtAmt(o.value) }));
       }),
       list.length > SHOW ? h('li', { class: 'rv-more', text: T`y ${nf.format(list.length - SHOW)} más` }) : null));
@@ -140,12 +165,17 @@ export function reviewView({ server = () => null, fetchPrev = null } = {}) {
       ? T`Una tx en hex no lleva el importe ni la dirección de lo que gasta: sin eso no hay nota, y de las entradas solo se ve su número.`
       : T`A ${miss === 1 ? T`una entrada` : T`${miss} entradas`} le faltan el importe y la dirección (la PSBT no los trae): sin eso no hay nota.` }));
     const btn = (text, cls, fn) => h('button', { type: 'button', class: cls, text, onclick: fn });
-    const go = (phase, extra = {}) => { ask = { phase, ...extra }; draw(false); out.querySelector('.rv-miss .pv-bb, .rv-miss [tabindex]')?.focus({ preventScroll: true }); };
+    const go = phase => {
+      ask = { phase };
+      const next = missing(miss, n);
+      box.replaceWith(next); next.querySelector('.pv-bb, [tabindex]')?.focus();
+    };
     if (!sv || !fetchPrev) { box.append(h('p', { class: 'pv-small', text: T`Sin servidor (demo): no se pueden completar.` })); return box; }
     const txs = k === 1 ? T`la tx anterior de la que sale lo que gastas` : T`las ${k} txs anteriores de las que sale lo que gastas`;
     if (ask.phase === 'idle') box.append(h('div', { class: 'pv-b' }, btn(T`Completar las entradas…`, 'pv-bb', () => go('ask')), h('span', { text: T`pidiendo ${txs}` })));
     else if (ask.phase === 'ask') {
       const close = () => go('idle');
+      box.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); close(); } };
       const body = sv.backup ? [h('p', { text: T`Ahora mismo responde el respaldo, y a ese no se le pide nada de esto.` }), h('div', { class: 'pv-ba' }, btn(T`Cerrar`, 'pv-bb', close))]
         : k > MAX_ASK ? [h('p', { text: T`Son ${k} txs anteriores: demasiadas para pedirlas una a una.` }), h('div', { class: 'pv-ba' }, btn(T`Cerrar`, 'pv-bb', close))]
           : [h('p', { text: sv.own
@@ -161,7 +191,8 @@ export function reviewView({ server = () => null, fetchPrev = null } = {}) {
   async function fetchAll(ids, sv) {
     const t = ++token, prevs = new Map();
     let done = 0, next = 0, bad = 0;
-    ask = { phase: 'loading', done: 0 }; draw(false);
+    ask = { phase: 'loading', done: 0 };
+    out.querySelector('.rv-miss')?.replaceWith(missing(res.missing.length, res.tx.vin.length));
     out.querySelector('.rv-miss [role=status]')?.focus({ preventScroll: true });
     const worker = async () => {
       while (next < ids.length && t === token) {
@@ -226,20 +257,26 @@ export function reviewView({ server = () => null, fetchPrev = null } = {}) {
     if (!miss) {
       // «Análisis completo»: lo mismo que en la vista de tx, con el mapa de enlaces sobre esta lista
       const mb = h('div', { class: 'pv-mb' }), det = h('details', { class: 'tx-more pv-more' }, h('summary', { text: T`Análisis completo` }), mb);
-      det.addEventListener('toggle', () => { if (det.open) more.fill(mb, { c: st, tx: res.tx, r, spends: null, uses: null, io, list: true }); else more.paint(io, null); });
+      det.addEventListener('toggle', () => {
+        if (!res || !det.isConnected) return;
+        if (det.open) more.fill(mb, { c: st, tx: res.tx, r, spends: null, uses: null, io, list: true });
+        else more.paint(io, null);
+      });
       kids.push(det);
     }
     kids.push(h('p', { class: 'pv-note', text: T`Indicios estadísticos, no pruebas. Solo mira esta tx: no sabe si alguna dirección ya se usó antes.` }));
     return h('section', { class: 'pv-c rv-pv pv-' + (miss ? 'media' : r.grade) }, h('h4', { class: 'rv-h4', text: T`Privacidad` }), kids);
   }
 
-  return h('div', { class: 'rv' },
+  const view = h('div', { class: 'rv' },
     h('p', { class: 'rv-lead', text: T`Pega una PSBT (base64 o hex) o una tx en hex, firmada o no, y mira qué dejaría ver antes de enviarla.` }),
-    h('label', { class: 'sr', for: 'rv-in', text: T`PSBT o tx en hex` }), ta, file,
+    h('label', { class: 'rv-label', for: 'rv-in', text: T`PSBT o tx en hex` }, h('kbd', { text: 'Ctrl / ⌘ + Enter' })), ta, file,
     h('div', { class: 'rv-acts' },
       h('button', { type: 'button', class: 'fw-a rv-go', text: T`Revisar`, onclick: () => run() }),
       h('button', { type: 'button', class: 'fw-a', text: T`Abrir archivo…`, onclick: () => file.click() }),
       h('button', { type: 'button', class: 'fw-a', text: T`Borrar`, onclick: clear })),
     h('p', { class: 'rv-safe', text: T`Se lee en este navegador: no se envía a ningún sitio ni se guarda. Una PSBT no lleva claves privadas, pero sí tus direcciones e importes.` }),
     live, out);
+  view.dispose = dispose;
+  return view;
 }

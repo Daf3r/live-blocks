@@ -1413,6 +1413,43 @@ html.hc .pv-doubt{border-style:solid;border-width:2px}html.hc .pv-pro{border-lef
 .in-c.pv-map .rv-r[data-pv]::after{position:static;order:9;flex:0 0 12px;text-align:center}
 .rv-more{padding:2px 6px 0 calc(1.6em + 14px);font:11px var(--sans);color:var(--mute)}
 @media (max-width:760px){.rv-in{font-size:16px;min-height:96px}}
+#tools .rv {grid-template-columns:minmax(0,1fr);gap:11px}
+#tools .rv .rv-label {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px;font:640 var(--read)/1.4 var(--sans)}
+#tools .rv :is(.rv-lead,.rv-safe,.rv-err,.rv-warn,.rv-miss,.rv-ok,.pv-note,.pv-sum,.pv-pro,.pv-why,.pv-l li,.pv-b,.tx-more summary) {font-size:var(--read);line-height:1.48}
+#tools .rv :is(.rv-safe,.pv-note) {font-size:var(--small);color:var(--dim)}
+#tools .rv .rv-in {font-size:var(--read);padding:11px;min-width:0;background:var(--bg2);margin-top:-5px}
+#tools .rv .rv-in[aria-invalid=true] {border-color:var(--err)}
+#tools .rv .rv-acts button {flex:auto}
+#tools .rv .rv-h {font-size:calc(16px * var(--reading,1));padding-top:14px;scroll-margin:14px}
+#tools .rv :is(.rv-out,.rv-io,.rv-sum,.rv-io ul,.pv-mb) {grid-template-columns:minmax(0,1fr)}
+#tools .rv .rv-sum {padding:3px 11px;gap:0;border:1px solid var(--line2);border-radius:10px;background:var(--panel2)}
+#tools .rv .rv-sum div {padding:7px 0;gap:4px 12px}
+#tools .rv .rv-sum div+div {border-top:1px solid var(--line2)}
+#tools .rv .rv-sum :is(dt,dd) {min-width:0;white-space:normal;line-height:1.35;font-size:var(--small)}
+#tools .rv .rv-sum dt {color:var(--dim)}
+#tools .rv .rv-sum dd {font-weight:620}
+#tools .rv .pv-ba {flex-wrap:wrap}
+#tools .rv :is(.rv-io h4,.rv-h4) {font-size:var(--small);letter-spacing:.05em;margin:9px 0 5px;color:var(--dim)}
+#tools .rv .rv-r {align-items:center;flex-wrap:wrap;gap:2px 8px;padding:2px 3px}
+#tools .rv .rv-r :is(.rv-a,b) {font-size:var(--small);white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+#tools .rv .rv-r .rv-a {flex:1 1 10em}
+#tools .rv .rv-r button.rv-a {min-height:var(--tap);padding:4px 0;text-align:left;background:none;border:0;color:var(--or2);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:4px}
+#tools .rv .rv-r button.rv-a[aria-expanded=true] {color:var(--fg);user-select:text}
+#tools .rv .rv-r b {margin-left:auto}
+#tools .rv .pv-g {border-left:3px solid var(--pv);border-radius:3px 9px 9px 3px;padding:10px;background:var(--panel2);font-size:var(--read)}
+#tools .rv .pv-g b {font-size:1.15em}
+#tools .rv .pv-l {gap:0}
+#tools .rv .pv-l li {border-bottom:1px solid var(--line2);padding:0 0 0 14px}
+#tools .rv .pv-l li::before {top:1.12em}
+#tools .rv .pv-f {position:relative;padding:9px 18px 9px 0;min-height:var(--tap)}
+#tools .rv .pv-f::after {top:1.15em}
+#tools .rv .tx-more summary {max-width:100%;min-height:var(--tap)}
+body.large-type #tools .rv .rv-sum div {display:grid;grid-template-columns:minmax(0,1fr)}
+body.large-type #tools .rv .rv-sum dd {text-align:left}
+@media(pointer:coarse) {
+  #tools .rv .rv-label kbd {display:none}
+  #tools .rv .rv-in {font-size:max(16px,var(--read))}
+}
 .tx-more{border-top:1px solid var(--line);padding-top:12px}
 .tx-more summary{display:flex;align-items:center;gap:7px;width:max-content;font:700 11px var(--sans);color:var(--dim);cursor:pointer;list-style:none;border-radius:4px;transition:color .15s}
 .tx-more summary::-webkit-details-marker{display:none}
