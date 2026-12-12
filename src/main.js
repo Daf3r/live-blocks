@@ -3,7 +3,7 @@ import { Candidate, shouldHold, blockTransactions, chimeGate } from './inspectio
 import { createAssembly } from './assembly.js';
 import { Scene } from './scene.js';
 import { BLOCK_COLS } from './pack.js';
-import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks, setPalette } from './color.js';
+import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks, setPalette, feeFocus, legendRate } from './color.js';
 import { milestones, pickHito, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
 import { perm as notifyPerm, installWay, standalone, ios } from './platform.js';
@@ -166,7 +166,7 @@ function legendMark(rate) {
   markRate = rate = rate ?? advRate ?? referenceRate;
   if (rate == null) { m.hidden = true; return; }
   m.hidden = false; m.style.left = (feePos(rate) * 100).toFixed(1) + '%';
-  m.dataset.v = fmtRate(rate);
+  m.dataset.v = legendRate(rate);
   markLabel();
 }
 // La cifra de la marca va sobre la barra, a la altura del rótulo: se corre lo justo para no
@@ -187,7 +187,7 @@ function legendCut(rate) {
   const m = $('legend-cut');
   if (rate == null) { m.hidden = true; return; }
   m.hidden = false; m.style.left = (feePos(rate) * 100).toFixed(1) + '%';
-  m.title = T`Corte estimado del próximo bloque: ${fmtRate(rate)} sat/vB`;
+  m.title = T`Corte estimado del próximo bloque: ${legendRate(rate)} sat/vB`;
   if (lastCut != null && Math.abs(rate - lastCut) > lastCut * 0.01 && !reduce.matches) { m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
   lastCut = rate;
 }
@@ -273,14 +273,14 @@ function renderBand() {
     else if (t.dataset.m !== sig) {
       const b = el('button', 'lg-m' + (auto ? ' auto' : ''), word);
       b.type = 'button'; b.setAttribute('aria-label', T`Color` + ': ' + word);
-      b.title = auto ? T`El degradé se reparte entre las fees que hay ahora en el mempool` : T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo`;
+      b.title = auto ? T`La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque candidato` : T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo`;
       b.onclick = () => { setColorMode(auto ? 'abs' : 'auto'); tools?.refresh(); $('lg-t').querySelector('button')?.focus(); };
       t.dataset.m = sig; t.replaceChildren(T`FEE · sat/vB · `, b);
     }
     lbar.setAttribute('aria-valuetext', T`sin filtro`); return;
   }
   const s = scene.bandStats(band.lo, band.hi);
-  const range = band.lo === 0 ? `< ${fmtRate(band.hi)}` : band.hi === Infinity ? `≥ ${fmtRate(band.lo)}` : `${fmtRate(band.lo)}–${fmtRate(band.hi)}`;
+  const range = band.lo === 0 ? `< ${legendRate(band.hi)}` : band.hi === Infinity ? `≥ ${legendRate(band.lo)}` : `${legendRate(band.lo)}–${legendRate(band.hi)}`;
   const txt = (pickK ? kindOf(pickK).label + ' · ' : '') + T`${nf.format(s.n)} txs`;
   if (t.dataset.k !== range + txt) { t.dataset.k = range + txt; delete t.dataset.m; t.replaceChildren(el('b', 'num', range), ` sat/vB · ${txt}`); }
   t.title = T`${range} sat/vB: ${txt}, ${fmtVsize(s.vs)} en el mempool que ves`;
@@ -312,8 +312,11 @@ renderBand();
 const NICE = [0.1, 0.15, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500, 700, 1000];
 let scaleRaf = 0, scaleAt = 0, scaleTarget = null;
 function marketScale() {
-  const rs = [];
-  for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) rs.push(e.rate);
+  const rs = [], next = [];
+  for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) {
+    rs.push(e.rate);
+    if (e.band && !e.gone && !e.unknown) next.push(e.rate);
+  }
   let lo, hi;
   const r = proj[0]?.feeRange;
   if (rs.length >= (r?.length > 1 ? 300 : 40)) { rs.sort((a, b) => a - b); lo = rs[Math.floor(rs.length * 0.03)]; hi = rs[Math.floor(rs.length * 0.97)]; }
@@ -328,7 +331,7 @@ function marketScale() {
     if (lo >= ca * 0.92 && lo < up * 1.12) a = ca;
     if (hi <= cb * 1.08 && hi > down * 0.88) b = cb;
   }
-  return [a, b];
+  return [a, b, feeFocus(next,a,b)];
 }
 // Todo lo que lleva color de fee en el DOM se repinta con la escala nueva (la escena va aparte).
 function applyColors() {
@@ -346,22 +349,31 @@ function applyColors() {
   }
 }
 function legendPos() {
-  if (markRate != null) { $('legend-mark').style.left = (feePos(markRate) * 100).toFixed(1) + '%'; markLabel(); }
+  if (markRate != null) legendMark(markRate);
   if (lastCut != null && !$('legend-cut').hidden) $('legend-cut').style.left = (feePos(lastCut) * 100).toFixed(1) + '%';
 }
-function scaleTo(lo, hi, instant = false) {
+let focusNow = null;
+function scaleTo(lo, hi, focus = null, instant = false) {
   scaleTarget = colorMode === 'auto' ? [lo, hi] : null;
   const [a0, b0] = scale();
-  if (!scaleRaf && Math.abs(a0 - lo) < 1e-9 && Math.abs(b0 - hi) < 1e-9) return;
+  if (!scaleRaf && Math.abs(a0 - lo) < 1e-9 && Math.abs(b0 - hi) < 1e-9 &&
+      (focus === focusNow || focus && focusNow && focus.every((v,i)=>Math.abs(v-focusNow[i]) < .001))) return;
   cancelAnimationFrame(scaleRaf); scaleRaf = 0;
-  if (instant || reduce.matches || document.hidden) { setScale(lo, hi); scene.recolor(); applyColors(); return; }
+  function finish() {
+    scaleRaf = 0; focusNow = focus;
+    setScale(lo, hi, focus); scene.recolor(); applyColors();
+  }
+  if (instant || reduce.matches || document.hidden || scene.eco) return finish();
+  const flat = [1/3,2/3,1/3,2/3], from = focusNow || flat, to = focus || flat;
   // ~0,6 s: los colores se deslizan a su sitio; las cifras de la leyenda se apagan y vuelven con la escala nueva
   const t0 = performance.now(), la = Math.log(a0), lb = Math.log(b0), da = Math.log(lo) - la, db = Math.log(hi) - lb;
   $('legend-ticks').classList.add('sw');
   const step = now => {
     const k = Math.min(1, (now - t0) / 600), e = k * k * (3 - 2 * k);
-    if (k < 1) { setScale(Math.exp(la + da * e), Math.exp(lb + db * e)); scene.recolor(); legendPos(); scaleRaf = requestAnimationFrame(step); }
-    else { scaleRaf = 0; setScale(lo, hi); scene.recolor(); applyColors(); }
+    if (k >= 1 || paused || reduce.matches || scene.replay || scene.eco) return finish();
+    if (focusNow || focus) focusNow = from.map((v,i)=>v+(to[i]-v)*e);
+    setScale(Math.exp(la + da * e), Math.exp(lb + db * e),focusNow);
+    scene.recolor(); legendPos(); scaleRaf = requestAnimationFrame(step);
   };
   scaleRaf = requestAnimationFrame(step);
 }
@@ -392,6 +404,7 @@ function autoColor() {
   if (best < total * 0.7) renderBand(); else setColorMode('auto', false);     // la leyenda ya dice el modo
 }
 function colorTick(force = false) {
+  if (paused || scene.replay || dragT != null) return;
   autoColor();
   if (colorMode !== 'auto' || scaleRaf) return;
   const now = performance.now();
@@ -399,7 +412,7 @@ function colorTick(force = false) {
   const m = marketScale();
   if (!m) return;
   scaleAt = now;
-  scaleTo(m[0], m[1], !scaleTarget && now < 10000);      // al cargar, sin transición: ya nace con su escala
+  scaleTo(...m, !scaleTarget && now < 10000);      // al cargar, sin transición: ya nace con su escala
 }
 function setColorMode(mode, byUser = true) {
   if (byUser) { colorChosen = true; store.set('lb.color', mode === 'auto' ? 'auto' : 'abs'); }   // «abs» guardado: no vuelve a adaptarse solo
@@ -412,7 +425,7 @@ function setColorMode(mode, byUser = true) {
     try { history.replaceState(history.state, '', pageUrl(q)); } catch { /* p. ej. file:// */ }
   }
   if (mode === 'abs') scaleTo(FEE_MIN, FEE_MAX);
-  else { scaleTarget = null; const m = marketScale(); if (m) { scaleAt = performance.now(); scaleTo(m[0], m[1], !byUser); } }   // el que nace adaptado, sin transición
+  else { scaleTarget = null; const m = marketScale(); if (m) { scaleAt = performance.now(); scaleTo(...m, !byUser); } }   // el que nace adaptado, sin transición
   if (!band) renderBand();                              // el rótulo de la leyenda dice en qué modo está
 }
 // Paleta normal o para daltonismo: cambia el degradé entero (escena, leyenda, tarjetas, vista de tx,
@@ -1013,7 +1026,7 @@ const lookItems = () => [
     { label: T`Claro`, on: theme === 'light', run: () => setTheme('light'), title: T`Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee` }] },
   { label: T`Color`, options: [
     { label: T`Absoluto`, on: colorMode === 'abs', run: () => setColorMode('abs'), title: T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo` },
-    { label: T`Adaptativo`, on: colorMode === 'auto', run: () => setColorMode('auto'), title: T`El degradé se reparte entre las fees que hay ahora en el mempool` }] },
+    { label: T`Adaptativo`, on: colorMode === 'auto', run: () => setColorMode('auto'), title: T`La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque candidato` }] },
   { label: T`Paleta`, options: [
     { label: T`Normal`, on: pal === 'std', run: () => setPal('std'), title: T`Índigo → magenta → naranja → amarillo` },
     { label: T`Daltonismo`, on: pal === 'cb', run: () => setPal('cb'), title: T`Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde` }] },
@@ -2240,14 +2253,14 @@ function tipNodes(e) {
   if (e.unknown) return [el('div', 't-rate', T`Dato no disponible`), el('p', 't-fig', T`Este servidor no da el tamaño de las txs.`)];
   if (e.ghost) {                                    // la tx fantasma del asesor: no existe, solo marca el sitio
     const chip = el('i'); chip.style.background = e.col;
-    return [el('div', 't-rate', null, chip, el('b', '', fmtRate(e.rate), el('small', '', ' sat/vB')), el('em', '', T`tu tx`)),
+    return [el('div', 't-rate', null, chip, el('b', '', legendRate(e.rate), el('small', '', ' sat/vB')), el('em', '', T`tu tx`)),
       el('p', 't-fig', `${nf.format(Math.round(e.vsize))} vB · ${nf.format(e.fee)} sats`), el('span', 'st wait', T`Simulada: aquí caería`)];
   }
   const r = e.rate, tag = e.coinbase ? '' : Math.round(r) === 21 ? '21 · respect' : r >= 50 ? T`🔥 con prisa` : r > 0 && r <= 0.2 ? '🐢 hodler' : '';
   const [cls, txt] = status(e), chip = el('i'), eta = etaFor(e), tags = flagTags(e.flags);
   chip.style.background = e.col;
   return [
-    el('div', 't-rate', null, chip, el('b', '', e.coinbase ? 'coinbase' : fmtRate(r), e.coinbase ? '' : el('small', '', ' sat/vB')), tag ? el('em', '', tag) : ''),
+    el('div', 't-rate', null, chip, el('b', '', e.coinbase ? 'coinbase' : legendRate(r), e.coinbase ? '' : el('small', '', ' sat/vB')), tag ? el('em', '', tag) : ''),
     el('p', 't-fig', [`${nf.format(Math.round(e.vsize))} vB`, e.value != null ? fmtBTC(e.value) : ''].filter(Boolean).join(' · ')),
     !e.coinbase && e.fee > 0 ? el('p', 't-fig', [T`fee ${nf.format(e.fee)} sats`, usd ? `≈ ${fmtUSD(e.fee / 1e8 * usd)}` : ''].filter(Boolean).join(' · ')) : '',
     tags.length ? el('p', 't-fig', tags.join(' · ')) : '',
@@ -2292,7 +2305,7 @@ function entScreen(e) { const r = cssBox(cv), p = scene.screenOf(e); return [r.l
 function pin(e) {
   pinned = e; scene.select(e); scene.zoomReveal(e);
   showTip(e, ...entScreen(e));
-  $('sr').textContent = e.unknown ? T`Este servidor no da el tamaño de las txs.` : T`${e.coinbase ? T`Coinbase` : fmtRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}. Enter para abrirla.`;
+  $('sr').textContent = e.unknown ? T`Este servidor no da el tamaño de las txs.` : T`${e.coinbase ? T`Coinbase` : legendRate(e.rate) + ' sat/vB'}, ${nf.format(Math.round(e.vsize))} vB. ${status(e)[1].replace(/^[^\wÀ-ÿ]+/, '')}. Enter para abrirla.`;
 }
 function unpin() { pinned = null; scene.select(null); hideTip(); }
 let kbd = false, kbEnt = null, compareA = null;                      // ¿se maneja con el teclado? · la tx abierta desde él

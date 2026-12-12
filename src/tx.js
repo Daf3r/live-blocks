@@ -8,7 +8,7 @@
 // SEGURIDAD: todo lo que viene del servidor (direcciones, scripts, OP_RETURN) se inserta con
 // textContent o atributos de texto; aquí no hay ni un innerHTML.
 import { TXID } from './api.js';
-import { feeCss, feePos, posFee, legendGradient } from './color.js';
+import { legendRate, feeCss, feePos, posFee, legendGradient } from './color.js';
 import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
 import { analyze, beyondTargets, clueText, whatIf as pvWhatIf, weighText, doubtText } from './privacy.js';   // (whatIf a secas es el de la fee, más abajo)
@@ -508,8 +508,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       h('div', { class: 'tx-sqw' }, sq),
       h('div', { class: 'tx-fig' },
         h('p', { class: 'tx-rate' },
-          v.cb ? h('b', { text: T`Coinbase` }) : [h('b', { class: 'num', text: fmtRate(v.eff) }), h('u', { text: 'sat/vB' })],
-          !v.cb && Math.abs(v.eff - v.rate) > 0.05 && h('small', { title: T`Sola paga ${fmtRate(v.rate)} sat/vB; con su familia (CPFP), ${fmtRate(v.eff)}`, text: 'CPFP' }),
+          v.cb ? h('b', { text: T`Coinbase` }) : [h('b', { class: 'num', text: legendRate(v.eff) }), h('u', { text: 'sat/vB' })],
+          !v.cb && Math.abs(v.eff - v.rate) > 0.05 && h('small', { title: T`Sola paga ${legendRate(v.rate)} sat/vB; con su familia (CPFP), ${legendRate(v.eff)}`, text: 'CPFP' }),
           h('span', { class: 'tx-tags' }, tags.map(([t, cls, tt]) => h('i', { class: 'tchip ' + (cls || ''), title: tt, text: t })))),
         h('dl', { class: 'tx-kv' },
           v.cb ? [kv(T`Subsidio`, fmtBTC(sub)), kv(T`Comisiones`, fmtBTC(Math.max(0, v.sumOut - sub)))]
@@ -598,7 +598,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       waits = i > 0;
       p = i === 0 ? 50 : i < 0 ? 8 : rest ? 4 : 50 - (i / n) * 40;
       queue = n > 1 ? P.slice(1).map((b, k) => ({ at: 50 - ((k + 1) / n) * 40, col: feeCss(b.medianFee), rest: k + 1 === n - 1 && b.blockVSize > 1.5e6, me: k + 1 === i })) : [];
-      const bar = h('div', { class: 'feebar', role: 'img', 'aria-label': T`Paga ${fmtRate(v.eff)} sat/vB${cut != null ? T`; el corte del próximo bloque está en ${fmtRate(cut)} sat/vB` : ''}` });
+      const bar = h('div', { class: 'feebar', role: 'img', 'aria-label': T`Paga ${legendRate(v.eff)} sat/vB${cut != null ? T`; el corte del próximo bloque está en ${legendRate(cut)} sat/vB` : ''}` });
       const scale = h('i', { class: 'feebar-g' }); scale.style.background = legendGradient;
       const me = h('i', { class: 'me' }); me.style.left = (feePos(v.eff) * 100).toFixed(1) + '%';
       bar.append(scale, me);
@@ -613,11 +613,11 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
             text: rest ? T`+${nf.format(n - 1 + deep)} bloques · sin hora` : eta(i + 1) })),
         !v.cb && bar,
         h('p', { class: 'll-sub' },
-          h('span', {}, T`paga `, h('b', { class: 'num', text: fmtRate(v.eff) })),
-          cut != null && h('span', {}, T`corte `, h('b', { class: 'num', text: fmtRate(cut) })),
+          h('span', {}, T`paga `, h('b', { class: 'num', text: legendRate(v.eff) })),
+          cut != null && h('span', {}, T`corte `, h('b', { class: 'num', text: legendRate(cut) })),
           ratio != null && h('span', { class: 'num ' + (ratio >= 1 ? 'up' : 'down'), text: `${ratio >= 10 ? nf.format(Math.round(ratio)) : fix(ratio, ratio < 0.1 ? 2 : 1)}×` })),
         gap > 0 && h('p', { class: 'll-tip' },
-          h('span', {}, T`Próximo bloque: `, h('b', { class: 'num', text: `≥ ${fmtRate(cut)} sat/vB` }), T` · le faltan `, h('b', { class: 'num', text: `${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : '')),
+          h('span', {}, T`Próximo bloque: `, h('b', { class: 'num', text: `≥ ${legendRate(cut)} sat/vB` }), T` · le faltan `, h('b', { class: 'num', text: `${nf.format(more)} sats` }), u ? ` (${fmtUSD(more / 1e8 * u)})` : '')),
         // «¿y ahora qué?»: una línea según el estado (follow-calc.js); de una tx que aún no se ha enviado no se aconseja nada
         !v.pre && !v.cb && step && h('p', { class: 'll-now', text: step,
           title: !waits ? '' : v.rbf ? T`Señaliza RBF: quien la envió puede reemplazarla por otra con más comisión` : T`No señaliza RBF: lo seguro es CPFP, gastar una de sus salidas con una hija que pague por las dos` }),
@@ -923,7 +923,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!r || !(r.ancestors.length || r.descendants.length)) return null;
     const sq = (a, who) => {
       const rate = a.weight ? a.fee / (a.weight / 4) : 0;
-      const b = h('button', { type: 'button', class: 'fam-q', title: `${who}: ${fmtRate(rate)} sat/vB · ${short(a.txid)}`, 'aria-label': T`${who} ${a.txid}, ${fmtRate(rate)} sat/vB. Abrir`, onclick: () => open(a.txid) });
+      const b = h('button', { type: 'button', class: 'fam-q', title: `${who}: ${legendRate(rate)} sat/vB · ${short(a.txid)}`, 'aria-label': T`${who} ${a.txid}, ${legendRate(rate)} sat/vB. Abrir`, onclick: () => open(a.txid) });
       b.style.setProperty('--c', feeCss(rate));
       return b;
     };
@@ -932,7 +932,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       h('h3', { class: 'ct', title: T`Las hijas pagan por sus madres (CPFP)` }, T`Familia`),
       h('div', { class: 'fam-row' }, r.ancestors.map(a => sq(a, T`Ancestro`)), r.ancestors.length ? h('u', { text: '›' }) : null, me,
         r.descendants.length ? h('u', { text: '›' }) : null, r.descendants.map(a => sq(a, T`Descendiente`))),
-      r.rate != null && h('p', { class: 'fam-t' }, T`Juntas: `, h('b', { class: 'num', text: fmtRate(r.rate) }), ' sat/vB'));
+      r.rate != null && h('p', { class: 'fam-t' }, T`Juntas: `, h('b', { class: 'num', text: legendRate(r.rate) }), ' sat/vB'));
   }
 
   // ---------- eventos ----------

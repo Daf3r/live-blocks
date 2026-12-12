@@ -1471,7 +1471,7 @@ export default {
   'Absoluto': 'Absoluta',
   'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo': 'Escala fixa, 0,1–100 sat/vB: uma cor significa sempre o mesmo',
   'Adaptativo': 'Adaptativa',
-  'El degradé se reparte entre las fees que hay ahora en el mempool': 'O degradê se distribui entre as taxas que há agora na mempool',
+  'La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque candidato': 'A escala acompanha a mempool e amplia as taxas próximas do bloco candidato',
   'Oscuro': 'Escuro',
   'Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee': 'Interface clara; a cena continua escura, que é onde se leem as cores de taxa',
   'Índigo → magenta → naranja → amarillo': 'Índigo → magenta → laranja → amarelo',

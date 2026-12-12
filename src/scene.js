@@ -1,3 +1,4 @@
+import { facet } from './tiles.js';
 import { feeCss, feeGlow } from './color.js';
 import { pack, cellsFor, BLOCK_COLS } from './pack.js';
 import { Grid } from './grid.js';
@@ -57,29 +58,6 @@ export function ctlSpot({ R, cut = [], avoid = [], vertical = true, w = 94, h = 
     if (inR(p) && !cut.some(r => hit(p, r, 4)) && !avoid.some(r => hit(p, r, 4))) return { x: p.x, y: p.y };
   }
   return { x: Math.round(right), y: Math.round(top) };      // (un panel diminuto: donde siempre)
-}
-
-// Un mismo acabado para la escena, las capas estáticas y la lupa. Agrupar las caras
-// por luz evita crear gradientes o cambiar de estilo por cada transacción.
-function drawFacets(c, tiles) {
-  for (const light of [true, false]) {
-    c.globalAlpha = light ? 0.14 : 0.16;
-    c.fillStyle = light ? '#fff' : '#140b22';
-    c.beginPath();
-    for (let i = 0; i < tiles.length; i += 3) {
-      const x = tiles[i], y = tiles[i + 1], w = tiles[i + 2];
-      const b = Math.max(1, Math.min(3, Math.round(w * 0.04)));
-      const a = light ? 0 : w, z = w - a, edge = light ? b : w - b;
-      c.moveTo(x + a, y + z);
-      c.lineTo(x + a, y + a);
-      c.lineTo(x + z, y + a);
-      c.lineTo(x + w - edge, y + edge);
-      c.lineTo(x + edge, y + edge);
-      c.lineTo(x + edge, y + w - edge);
-      c.closePath();
-    }
-    c.fill();
-  }
 }
 
 export class Scene {
@@ -1361,7 +1339,7 @@ export class Scene {
   // llegado (tampoco las que se «imprimen»). flat = sin destello (para la capa cacheada).
   renderEnts(c, arr, only, skipFlying, skipMoving, flat) {
     const d = this.dpr, B = this.band, K = this.pick, O = this.outline;
-    let col = null, alpha = -1, flashes = null, bevels = null, lines = null;
+    let col = null, alpha = -1, flashes = null, lines = null;
     for (let i = 0; i < arr.length; i++) {
       const e = arr[i];
       if ((only && e.where !== only) || !e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || (skipFlying && e.fl && (skipFlying === 2 || !e.fl.mat))
@@ -1373,11 +1351,10 @@ export class Scene {
       const h = e.s / 2, x0 = Math.round((e.x - h) * d), y0 = Math.round((e.y - h) * d);
       const w = Math.round((e.x + h) * d) - x0, g = e.s * d > 3.6 ? 1 : 0;
       c.fillRect(x0, y0, Math.max(1, w - g), Math.max(1, w - g));
-      if (!this.eco && w >= (this.detail ? 12 : Math.max(14, 9 * d)) && !off && a > 0.6) (bevels ||= []).push(x0, y0, w - g);
+      if (!this.eco && !O && w >= (this.detail ? 12 : Math.max(14, 9 * d)) && !off && a > 0.6) facet(c,x0,y0,w-g,w-g);
       if (O && w >= 9 && !off && a > 0.6) (lines ||= []).push(x0, y0, w - g);        // (las apagadas de la cola, sin relieve)
       if (e.flash > 0.02 && !flat) (flashes ||= []).push(e);
     }
-    if (bevels) drawFacets(c, bevels);
     if (lines) {                        // alto contraste: cada tx con su contorno claro
       c.globalAlpha = 0.45; c.strokeStyle = '#fff'; c.lineWidth = 1;
       c.beginPath();
@@ -1557,7 +1534,7 @@ export class Scene {
   // Los cuadrados de `arr` a la escala de la lupa, con sus bordes en píxeles enteros. keep(e): cuáles.
   zoomEnts(c, arr, keep, k, ox, oy, L, T, Rt, Bt) {
     const Z = this.zoom, B = this.band, K = this.pick, O = this.outline, gap = Math.max(1, Math.round(Z.z * 0.5));
-    let col = null, alpha = -1, bevels = null, lines = null;
+    let col = null, alpha = -1, lines = null;
     for (let i = 0; i < arr.length; i++) {
       const e = arr[i];
       if (!e.vis || e.dead || e.a < 0.02 || e.s < 0.3 || e.fl || !keep(e)) continue;
@@ -1569,10 +1546,9 @@ export class Scene {
       if (e.col !== col) c.fillStyle = col = e.col;
       const g = w > 3 ? Math.min(gap, w >> 2 || 1) : 0, q = Math.max(1, w - g);
       c.fillRect(x0, y0, q, q);
-      if (q >= 12 && !off && a > 0.6) (bevels ||= []).push(x0, y0, q);
+      if (!this.eco && !O && q >= 9 && !off && a > 0.6) facet(c,x0,y0,q,q);
       if (O && q >= 9 && !off && a > 0.6) (lines ||= []).push(x0, y0, q);
     }
-    if (bevels) drawFacets(c, bevels);
     if (lines) {
       const lw = Math.min(3, Math.max(1, Math.round(Z.z / 3))), hl = lw / 2;      // con lupa, el contorno crece con ella: si no, se pierde en cuadrados grandes
       c.globalAlpha = 0.85; c.strokeStyle = '#fff'; c.lineWidth = lw; c.beginPath();

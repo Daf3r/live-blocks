@@ -3,7 +3,7 @@
 // metadatos y su maqueta): no hace ninguna petición. Los textos del servidor entran por textContent.
 import { difference } from './inspection.js';
 import { nf, fmtHM, fmtDate, numStr, fix, fmtRate, fmtBTC, fmtSize, fmtVsize, subsidy } from './format.js';
-import { feeCss } from './color.js';
+import { legendRate, feeCss } from './color.js';
 import { blockStats } from './block-stats.js';
 import { icon } from './icons.js';
 import { T, N, tr } from './i18n.js';
@@ -166,7 +166,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
       for (const t of top) {
         const rank = String(list.children.length + 1);
         const sq = el('i', 'sq'), b = el('button', 'rp-open', null, sq, el('code', '', short(t.txid)),
-          el('span', 'num', fmtSize(t.vsize)), el('span', 'num', `${fmtRate(t.rate)} sat/vB`));
+          el('span', 'num', fmtSize(t.vsize)), el('span', 'num', `${legendRate(t.rate)} sat/vB`));
         sq.style.setProperty('background', feeCss(t.rate));
         const li = el('li','',null,b);
         const action = (btn, title, privacy) => {

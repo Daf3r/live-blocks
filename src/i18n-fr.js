@@ -1621,7 +1621,7 @@ export default {
   'Absoluto': 'Absolue',
   'Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo': 'Échelle fixe, 0,1–100 sat/vB : une couleur veut toujours dire la même chose',
   'Adaptativo': 'Adaptative',
-  'El degradé se reparte entre las fees que hay ahora en el mempool': 'Le dégradé se répartit entre les frais présents maintenant dans la mempool',
+  'La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque candidato': 'L’échelle suit la mempool et zoome sur les taux de frais proches du bloc candidat',
   'Tema': 'Thème',
   'Oscuro': 'Sombre',
   'Claro': 'Clair',

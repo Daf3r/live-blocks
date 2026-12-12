@@ -1,10 +1,12 @@
 // Vista en vivo. Los datos y el reloj son los de Scene. Nunca se inventan transacciones
 // a partir de los percentiles de un bloque o del tamaño agregado del mempool.
 import { pack, cellsFor } from './pack.js';
-import { nf, fix, ago, fmtRate } from './format.js';
+import { legendRate } from './color.js';
+import { nf, fix, ago } from './format.js';
 import { T, getLang } from './i18n.js';
 import { createMoments } from './moment.js';
 import { matchesFilter } from './inspection.js';
+import { facet, smallFace, shine } from './tiles.js';
 
 const clamp = x => Math.min(1, Math.max(0, x));
 const ease = x => (x = clamp(x), x * x * (3 - 2 * x));
@@ -397,7 +399,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     text('label', R ? T`Repetición` : data.paused ? T`En pausa` : closing ? T`Minado` : sample && count ? T`Muestra` : T`Bloque candidato`);
     text('txs', ready && n != null ? nf.format(n) + (n === 1 ? T` tx` : T` txs`) : '— txs');
     text('size', ready && v != null ? (v < 1000 ? nf.format(v)+' vB' : nf.format(Math.round(v/1000))+' kvB') : '— kvB');
-    text('rate', fmtRate(est ? est.feeRange?.[0] : min) + ' sat/vB');
+    text('rate', legendRate(est ? est.feeRange?.[0] : min) + ' sat/vB');
     text('pct', ready && v != null ? fix(Math.min(100,100*v/fund),1)+' %' : '— %');
     $('fill').value = v || 0;
     $('empty').hidden = !!count || !!R || closing;
@@ -438,19 +440,57 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     return t.dest;
   }
 
+  // En reposo solo se repintan las caras grandes que toca la luz.
+  const faces = [];
+  let lighting = false, sweep, collecting = false, relief = 0;
+  function reflect(now) {
+    sweep = (now % 9200) / 3400;
+  }
+  function glint(x,y,w,h) {
+    return sweep - ((x+w*.5)/dpi-target.x + ((y+h*.5)/dpi-target.y)*.55)/target.w;
+  }
+  function polish(now) {
+    reflect(now);
+    c.globalAlpha = 1;
+    for (const f of faces) {
+      const {x,y,w,h} = f, t = glint(x,y,w,h);
+      if (!f.lit && (t <= 0 || t >= 1)) continue;
+      c.fillStyle = f.col;
+      c.fillRect(x,y,w,h);
+      facet(c,x,y,w,h);
+      shine(c,x,y,w,h,t);
+      f.lit = t > 0 && t < 1;
+    }
+  }
   function paint(e, p, alpha = 1, mark = false, light = 0) {
     if (p.s < .5 || alpha <= 0) return;
-    const x = Math.round(p.x*dpi), y = Math.round(p.y*dpi), gap = p.s*dpi > 3 ? Math.ceil(dpi*.55) : 0;
+    const x = Math.round(p.x*dpi), y = Math.round(p.y*dpi), gap = Math.min(Math.floor(p.s*dpi/3.5),Math.ceil(dpi*.55));
     const w = Math.max(1, Math.round((p.x+p.s)*dpi)-x-gap), h = Math.max(1, Math.round((p.y+p.s)*dpi)-y-gap);
     const muted = !matchesFilter(e, scene.band, scene.pick);
     c.globalAlpha = muted ? .16*alpha : alpha;
-    c.fillStyle = e.unknown ? '#737684' : e.col;
-    c.fillRect(x,y,w,h);
+    const detail = !muted && !e.unknown && !scene.outline && !scene.eco;
+    if (detail && alpha === 1 && w >= 5 && h >= 5 && w < 12 && h < 12 && (portrait ? y : x) >= relief) {
+      smallFace(c,x,y,w,h,e.col);
+    } else {
+      // A 2–3 px, el borde ocupa una fracción del último píxel de cada lado.
+      const joint = !gap && w > 1 && h > 1 ? .35 : 0;
+      c.fillStyle = e.unknown ? '#737684' : e.col;
+      c.fillRect(x,y,w-joint,h-joint);
+    }
+    const outline = mark || e === hovered || e === scene.mark?.e || e === scene.ring?.e || key === e.id || scene.outline && !muted && Math.min(w,h) >= 7*dpi;
+    if (detail && w >= 12 && h >= 12) {
+      facet(c,x,y,w,h);
+      if (lighting && !outline && p.s >= 15) {
+        const t = glint(x,y,w,h);
+        shine(c,x,y,w,h,t);
+        if (collecting) faces.push({x,y,w,h,col:e.col,lit:t>0 && t<1});
+      }
+    }
     if (light > .01 && !muted) {
       c.globalAlpha = alpha*.55*light; c.fillStyle = '#fff';
       c.fillRect(x,y,w,h); c.globalAlpha = alpha;
     }
-    if (mark || e === hovered || e === scene.mark?.e || e === scene.ring?.e || key === e.id || scene.outline && !muted) {
+    if (outline) {
       c.strokeStyle = '#fff'; c.lineWidth = 1.5*dpi;
       c.strokeRect(x,y,w,h);
     }
@@ -628,7 +668,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     const g = layer.getContext('2d');
     g.clearRect(0,0,side,side);
     g.drawImage(cv,-x,-y);
-    cached = {block,r,x,y,moving,hits:hits.slice(start)};
+    cached = {block,r,x,y,moving,eco:scene.eco,hits:hits.slice(start)};
   }
 
   function moveLayer(r,alpha) {
@@ -646,7 +686,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   function mined(r,lift,seal,elapsed,settle,{block,before}) {
     const clean = !scene.band && !scene.pick && !scene.outline &&
       ![hovered?.id,key,scene.mark?.e?.id,scene.ring?.e?.id].some(id => id && block.tiles.has(id));
-    const saved = clean && cached?.block === block;
+    const saved = clean && cached?.block === block && cached.eco === scene.eco;
     if (saved && !seal && !cached.moving) {
       c.globalAlpha = 1;
       c.drawImage(layer,cached.x,cached.y);
@@ -685,6 +725,8 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
 
   function draw(now, motion, replaySecs) {
     hits.length = 0;
+    lighting = false;
+    faces.length = 0;
     c.clearRect(0,0,cv.width,cv.height);
     if (scene.replay) {
       stage.classList.remove('sealing');
@@ -737,6 +779,12 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     }
     const waves = motion && !seal && age == null ? impulses(now,view) : [];
     const flying = flights.size > 0;
+    // En el armado las miniaturas adquieren el relieve en el mismo sentido
+    // que la cascada, cuando ya están llegando a sus celdas.
+    relief = age == null ? 0 : ((portrait ? target.y : target.x) + target.w*clamp((buildMs-age)/760))*dpi;
+    lighting = motion && !seal;
+    reflect(now);
+    collecting = !observing && !flying && !waves.length && a === 1 && age == null;
     if (!seal && a < 1 && before && age == null) {
       for (const t of before.tiles.values()) if (!board.tiles.has(t.e.id) && !flights.has(t.e.id)) paint(t.e,destination(t,before),1-a);
     }
@@ -767,9 +815,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
             ripple(t.e,interpolate(start,end,a),waves,old.rate !== t.rate);
           }
         }
-        else paint(t.e,end,a);
+        else paint(t.e,end,a,false,4*a*(1-a));
       }
     }
+    collecting = lighting = false;
+    relief = 0;
     mined(r,lift,seal,elapsed,settle,view);
     river(now,motion,a,view);
     fly(now,a,view);
@@ -841,7 +891,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       (projected !== !!data.ids || packAt !== scene.lastPack);
     const fresh = !last || (!frozen || scene.replay) && (last !== scene.block || repack);
     const closing = !!sealed && now-sealed < nextLabel;
-    const next = [data.paused, data.holding, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.replay, scene.replay?.changes, replaySecs, closing, getLang()];
+    const next = [data.paused, data.holding, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.eco, scene.replay, scene.replay?.changes, replaySecs, closing, getLang()];
     const update = !status || next.some((v,i) => v !== status[i]);
     if (update) facts = null;
     status = next;
@@ -859,10 +909,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       active = draw(now,motion,replaySecs);
       if (fresh || update || wasBuilding !== (buildAt != null) || wasSealed !== !!sealed || manual !== rebuild.classList.contains('running')) rebuildState(motion);
       moved = false;
-    } else if (motion && !data.paused && queue.size && !scene.replay) {
+    } else if (motion && !data.paused && (queue.size || faces.length) && !scene.replay) {
       // Reservar la frecuencia completa para los vuelos y la interacción.
       if (!tracking && !hovered && stamp-riverAt < 32) return;
       riverAt = stamp;
+      if (faces.length) polish(now);
       hits.length = queueStart;
       c.clearRect(Math.floor(flow.x*dpi)-2, Math.floor(flow.y*dpi)-2,
         Math.ceil(flow.w*dpi)+4, Math.ceil(flow.h*dpi)+4);
@@ -932,9 +983,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       return data && data.id === scene.block.meta?.id && !reduce.matches && !scene.eco ? {data,stream} : null;
     },
     forget() { moments.reset(); release(); },
-    recolor() { if (cached?.block === block) cached = null; moved = true; },
+    recolor() { if (cached?.block === block) cached = null; facts = null; moved = true; },
     reset() {
       moments.reset(); cv.inert = observing = false; status = '';
+      faces.length = 0;
       release(); clear();
       dirty = true; board = last = before = facts = prevQueue = block = null;
       hits = []; waiting = []; cached = wall = pressed = null;
