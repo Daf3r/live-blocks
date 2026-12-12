@@ -58,6 +58,7 @@ async function phone(width,height) {
   });
   assert.ok(h<=height*.36,[width,height,h]);
   assert.ok(y<top,'el cuadrado sigue visible');
+  assert.equal(await p.locator('#txv .tx-sqw').first().evaluate(n=>getComputedStyle(n).backgroundImage),'none');
   await shot(p,'resumen-'+width);
   await p.click('#txv-details'); await p.waitForSelector('#txv:not(.preview)');
   await p.click('#txv-x');
@@ -79,6 +80,9 @@ async function phone(width,height) {
   assert.match(await p.innerText('.adv-c'),/600 sats/);
   await p.waitForFunction(()=>window.__scene.ghostEnt?.rate===3);
   await shot(p,'simular-'+width);
+  await p.fill('#adv-rate','10.49');
+  assert.equal(await p.innerText('.adv-f b'),'10,49');
+  assert.match(await p.innerText('.adv-c'),/2\.098 sats/);
   await p.click('#tools-x');
   await tool(p,'Reto de tres');
   await shot(p,'reto-'+width);

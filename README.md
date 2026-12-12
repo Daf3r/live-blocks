@@ -1229,11 +1229,14 @@ Con Playwright y Chromium disponibles, sirve la copia local en el puerto 3000 co
 
 ```sh
 NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs /tmp/live-blocks-recorridos
+NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
 NODE_PATH=$(npm root -g) node tests/visual/capturas.mjs /tmp/live-blocks-capturas '/?demo=1&lang=es'
 ```
 
 Si ya tienes Chromium instalado, puedes indicar su ejecutable con `CHROMIUM_PATH`.
-Los recorridos usan la demo local y emulación táctil. Para verificar el comportamiento de
+Los recorridos usan la demo local y emulación táctil. `servidor.mjs` usa respuestas locales de
+Esplora y WebSocket para reproducir una reorganización y un error de consulta sin conectarse
+a un nodo externo. Requiere Playwright 1.48 o posterior. Para verificar el comportamiento de
 los gestos nativos se necesita además una prueba en dispositivos físicos.
 
 ## Estructura
