@@ -13,26 +13,33 @@ const hhmm = t => fmtHM(new Date(t * 1000));
 
 // src.fetchStats(range) → [{ t, vsize, count, rate }] o null · demo: sin servidor, solo la sesión
 export function createTrend({ tools, src, demo, own }) {
-  const cache = {};
-  let range = '2h', ui = null, open = false, pts = [], mine = false, pick = -1, loading = false, ask = 0;
+  const cache = {}, pending = {};
+  let range = '2h', ui = null, open = false, pts = [], mine = false, pick = -1;
 
-  async function load() {
-    const r = range, hit = cache[r];
-    if (demo || !src.fetchStats || hit && performance.now() - hit.at < FRESH) return compose();
-    const n = ++ask; loading = true; compose(); draw();
-    const got = await src.fetchStats(r);
-    cache[r] = { at: performance.now(), pts: got };
-    if (n !== ask) return;
-    loading = false;
-    if (open) { compose(); draw(); }
+  // La miniatura y el panel comparten tanto el resultado como la petición en curso.
+  function request(r) {
+    if (pending[r]) return;
+    pending[r] = true;
+    src.fetchStats(r).then(got => {
+      cache[r] = { at: performance.now(), pts: got };
+      delete pending[r];
+      if (r === '2h') miniSig = '';
+      if (open && range === r) { compose(); draw(); }
+    });
+  }
+  function load() {
+    const hit = cache[range];
+    if (!demo && src.fetchStats && (!hit || performance.now() - hit.at >= FRESH)) request(range);
+    compose(); draw();
   }
   // serie a dibujar: la del servidor más lo visto después de su último punto; o solo lo propio
   function compose() {
     const from = Date.now() / 1000 - RANGES[range], srv = cache[range]?.pts;
     mine = !(srv && srv.length > 1);
     const tail = mine ? own : own.filter(p => p.t > srv[srv.length - 1].t);
+    const selected = pts[pick]?.t;
     pts = (mine ? tail : srv.concat(tail)).filter(p => p.t >= from);
-    if (pick >= pts.length) pick = -1;
+    if (pick >= 0) pick = pts.findIndex(p => p.t === selected);
   }
 
   // eje de tiempo: el periodo entero con histórico; con lo propio, lo que haya (10 min como poco)
@@ -46,25 +53,27 @@ export function createTrend({ tools, src, demo, own }) {
     if (cv.width !== Math.round(W * k) || cv.height !== Math.round(H * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
     const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement), or = css.getPropertyValue('--or').trim() || '#f7931a', line = css.getPropertyValue('--line2').trim() || '#2b2b31', dim = css.getPropertyValue('--mute').trim() || '#837e75';
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
-    const ok = pts.length > 1;
+    const ok = pts.length > 1, loading = pending[range];
     ui.box.classList.toggle('empty', !ok);
     ui.msg.textContent = ok ? '' : loading ? T`Pidiendo el histórico…` : demo ? T`Se irá dibujando con la simulación.` : T`Aún no hay datos: se irá dibujando mientras tengas la página abierta.`;
     ui.srcl.textContent = loading && mine ? '' : demo ? T`Simulación: lo visto desde que abriste la página.` : mine ? T`Tu servidor no da histórico: es lo visto desde que abriste la página.` : T`Histórico de tu servidor.`;
-    if (!ok) { ui.now.replaceChildren(); ui.read.textContent = ''; cv.setAttribute('aria-label', T`Mempool en el tiempo: sin datos todavía`); return; }
+    ui.pin.hidden = ui.read.hidden = ui.now.hidden = !ok;
+    if (!ok) { ui.plot = null; cv.setAttribute('aria-label', T`Mempool en el tiempo: sin datos todavía`); return; }
     let lo = Infinity, hi = -Infinity;
     for (const p of pts) { if (p.vsize < lo) lo = p.vsize; if (p.vsize > hi) hi = p.vsize; }
     // tramo vertical: con aire, y nunca menor que el 8 % del valor medio (lo plano se ve plano)
     const mid = (hi + lo) / 2, half = Math.max((hi - lo) * 0.62, mid * 0.04, 1), y0 = Math.max(0, mid - half), y1 = y0 + half * 2;
-    g.font = '10px ui-monospace,Menlo,Consolas,monospace';
+    g.font = '11px ui-monospace,Menlo,Consolas,monospace';
     // la escala va en un margen propio a la izquierda: los rótulos nunca pisan el trazo
     const [t0, t1] = axis(), L = Math.ceil(Math.max(g.measureText(mvb(hi)).width, g.measureText(mvb(lo)).width)) + 10, R = W - 4, Tp = 8, B = H - 18;
     const X = t => L + (t - t0) / (t1 - t0) * (R - L), Y = v => B - (v - y0) / (y1 - y0) * (B - Tp);
-    // rejilla: tres líneas de tiempo, rotuladas abajo
+    // Deja sitio para «maintenant» y los demás rótulos incluso en un teléfono estrecho.
     g.fillStyle = dim; g.strokeStyle = line; g.lineWidth = 1; g.textBaseline = 'alphabetic';
-    for (let i = 0; i <= 4; i++) {
-      const t = t0 + (t1 - t0) * i / 4, x = Math.round(X(t)) + 0.5;
+    const ticks = Math.min(4, Math.max(1, Math.floor((R - L) / (g.measureText(T`ahora`).width + 26))));
+    for (let i = 0; i <= ticks; i++) {
+      const t = t0 + (t1 - t0) * i / ticks, x = Math.round(X(t)) + 0.5;
       g.globalAlpha = 0.6; g.beginPath(); g.moveTo(x, Tp); g.lineTo(x, B); g.stroke(); g.globalAlpha = 1;
-      g.textAlign = i === 4 ? 'right' : 'center'; g.fillText(i === 4 ? T`ahora` : hhmm(t), x, H - 4);
+      g.textAlign = i === ticks ? 'right' : 'center'; g.fillText(i === ticks ? T`ahora` : hhmm(t), x, H - 4);
     }
     // la serie: línea y relleno suave; los huecos largos (página en segundo plano) no se unen
     const gap = ((t1 - t0) / 60) * 4;
@@ -95,37 +104,61 @@ export function createTrend({ tools, src, demo, own }) {
     g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = dim; g.strokeStyle = line;
     for (const v of Y(lo) - Y(hi) >= 13 ? [hi, lo] : [hi]) { const y = Math.round(Y(v)) + 0.5; g.fillText(mvb(v), L - 6, y); g.beginPath(); g.moveTo(L - 3, y); g.lineTo(L, y); g.stroke(); }
     g.textBaseline = 'alphabetic';
-    const last = pts[pts.length - 1], sel = pick >= 0 ? pts[pick] : null, dot = sel || last;
-    if (sel) { g.strokeStyle = dim; g.beginPath(); const x = Math.round(X(sel.t)) + 0.5; g.moveTo(x, Tp); g.lineTo(x, B); g.stroke(); }
-    g.fillStyle = or; g.beginPath(); g.arc(X(dot.t), Y(dot.vsize), 3.2, 0, Math.PI * 2); g.fill();
+    const last = pts.at(-1);
+    ui.plot = { X, Y, W, L, R, t0, t1 };
     ui.now.replaceChildren(el('b', 'num', mvb(last.vsize)), T` MvB en cola`, el('span', '', mvb(lo) === mvb(hi) ? T` · estable` : T` · entre ${mvb(lo)} y ${mvb(hi)}`));
-    ui.read.textContent = sel ? `${hhmm(sel.t)} · ${mvb(sel.vsize)} MvB${sel.count ? T` · ${nf.format(Math.round(sel.count))} txs` : ''}${sel.rate ? ` · +${nf.format(Math.round(sel.rate))} vB/s` : ''}` : (matchMedia('(pointer:coarse)').matches ? T`Toca la gráfica para ver un momento.` : T`Pasa por la gráfica para ver un momento.`);
+    cv.setAttribute('aria-valuemax', pts.length - 1);
     cv.setAttribute('aria-label', T`Mempool en las últimas ${range === '2h' ? T`2 horas` : T`24 horas`}: ahora ${mvb(last.vsize)} MvB; mínimo ${mvb(lo)}, máximo ${mvb(hi)}. Flechas para recorrerla.`);
+    cursor(pick, true);
+  }
+
+  // Solo se desplaza la guía. El lienzo con las 24 h no se repinta al mover el dedo.
+  function cursor(i, force = false) {
+    if (!ui?.plot || (!force && pick === i)) return;
+    pick = i;
+    const index = i < 0 ? pts.length - 1 : i, p = pts[index], { X, Y } = ui.plot;
+    ui.pin.classList.toggle('active', i >= 0);
+    ui.pin.style.transform = `translateX(${X(p.t)}px)`;
+    ui.dot.style.transform = `translateY(${Y(p.vsize)}px)`;
+    const value = `${hhmm(p.t)} · ${mvb(p.vsize)} MvB${p.count ? T` · ${nf.format(Math.round(p.count))} txs` : ''}${p.rate ? ` · +${nf.format(Math.round(p.rate))} vB/s` : ''}`;
+    ui.read.textContent = i >= 0 ? value : (matchMedia('(pointer:coarse)').matches ? T`Toca la gráfica para ver un momento.` : T`Pasa por la gráfica para ver un momento.`);
+    ui.cv.setAttribute('aria-valuenow', index);
+    ui.cv.setAttribute('aria-valuetext', value);
   }
 
   function build() {
     const seg = el('div', 'tr-seg sgc'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T`Periodo`);
-    const btns = Object.keys(RANGES).map(r => { const b = el('button', '', r === '2h' ? '2 h' : '24 h'); b.type = 'button'; b.onclick = () => { range = r; pick = -1; mark(); load().then(draw); }; seg.append(b); return [r, b]; });
+    const btns = Object.keys(RANGES).map(r => { const b = el('button', '', r === '2h' ? '2 h' : '24 h'); b.type = 'button'; b.onclick = () => { range = r; pick = -1; mark(); load(); }; seg.append(b); return [r, b]; });
     const mark = () => btns.forEach(([r, b]) => b.setAttribute('aria-pressed', String(r === range)));
-    const cv = el('canvas', 'tr-cv'); cv.tabIndex = 0; cv.setAttribute('role', 'img');
-    const msg = el('p', 'tr-msg'), box = el('div', 'tr-box', null, cv, msg), now = el('p', 'tr-now'), read = el('p', 'tr-read num'), srcl = el('p', 'adv-n tr-src');
+    const cv = el('canvas', 'tr-cv'); cv.tabIndex = 0; cv.setAttribute('role', 'slider'); cv.setAttribute('aria-valuemin', '0');
+    const dot = el('i'), pin = el('span', 'tr-pin', null, dot); pin.setAttribute('aria-hidden', 'true');
+    const msg = el('p', 'tr-msg'), box = el('div', 'tr-box', null, cv, pin, msg), now = el('p', 'tr-now'), read = el('p', 'tr-read num'), srcl = el('p', 'adv-n tr-src');
     msg.setAttribute('role', 'status');
     const at = ev => {
-      if (pts.length < 2) return;
-      const r = cv.getBoundingClientRect(), [t0, t1] = axis(), t = t0 + (ev.clientX - r.left) / r.width * (t1 - t0);
-      let best = 0; for (let i = 1; i < pts.length; i++) if (Math.abs(pts[i].t - t) < Math.abs(pts[best].t - t)) best = i;
-      pick = best; draw();
+      if (!ui?.plot) return;
+      const { W, L, R, t0, t1 } = ui.plot, r = cv.getBoundingClientRect();
+      const t = t0 + ((ev.clientX - r.left) * W / r.width - L) / (R - L) * (t1 - t0);
+      // Las muestras vienen ordenadas. Busca el intervalo y elige el extremo más cercano.
+      let a = 0, b = pts.length - 1;
+      while (b - a > 1) {
+        const m = (a + b) >> 1;
+        if (pts[m].t < t) a = m; else b = m;
+      }
+      cursor(t - pts[a].t <= pts[b].t - t ? a : b);
     };
     cv.addEventListener('pointermove', at); cv.addEventListener('pointerdown', at);
-    cv.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') { pick = -1; draw(); } });
+    cv.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') cursor(-1); });
+    cv.addEventListener('pointercancel', () => cursor(-1));
+    cv.addEventListener('blur', () => cursor(-1));
     cv.addEventListener('keydown', ev => {
-      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight' || pts.length < 2) return;
+      const last = pts.length - 1, i = pick < 0 ? last : pick, page = Math.max(1, Math.round(last / 12));
+      const next = { ArrowLeft:i-1, ArrowDown:i-1, ArrowRight:i+1, ArrowUp:i+1, Home:0, End:last, PageUp:i+page, PageDown:i-page }[ev.key];
+      if (next === undefined || last < 1) return;
       ev.preventDefault(); ev.stopPropagation();
-      const step = Math.max(1, Math.round(pts.length / 60)) * (ev.key === 'ArrowLeft' ? -1 : 1);
-      pick = Math.max(0, Math.min(pts.length - 1, (pick < 0 ? pts.length - 1 : pick) + step)); draw();
+      cursor(Math.max(0, Math.min(last, next)));
     });
     mark();
-    return { root: el('div', 'adv tr', null, seg, now, box, read, srcl), cv, box, msg, now, read, srcl };
+    return { root: el('div', 'adv tr', null, seg, now, box, read, srcl), cv, pin, dot, box, msg, now, read, srcl };
   }
 
   // Versión mínima para el hueco junto al mempool (escritorio): la cola en las últimas 2 h, una línea
@@ -135,7 +168,7 @@ export function createTrend({ tools, src, demo, own }) {
   function mini(box, W) {
     if (!demo && src.fetchStats && !cache['2h'] && !miniAsk) {
       miniAsk = true;
-      src.fetchStats('2h').then(got => { if (!cache['2h'] || !cache['2h'].pts) cache['2h'] = { at: performance.now(), pts: got }; miniSig = ''; });
+      request('2h');
     }
     const from = Date.now() / 1000 - RANGES['2h'], srv = cache['2h']?.pts, has = srv && srv.length > 1;
     const m = (has ? srv.concat(own.filter(p => p.t > srv[srv.length - 1].t)) : own).filter(p => p.t >= from);
@@ -175,7 +208,7 @@ export function createTrend({ tools, src, demo, own }) {
       ui = build(); open = true; pick = -1;
       tools.show(T`Mempool en el tiempo`, ui.root, () => { open = false; ui = null; removeEventListener('resize', onResize); });
       addEventListener('resize', onResize);
-      load().then(draw); draw();
+      load();
     },
   };
 }

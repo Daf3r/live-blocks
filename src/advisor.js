@@ -16,24 +16,44 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
   let manual = null, open = false, urg = 'fastestFee', vb = 140, ui = null, ghostKey = '', ghostT = 0, retryT = 0;
 
   function build() {
-    const urgB = URG.map(([k, label]) => { const b = el('button', '', tr(label)); b.type = 'button'; b.onclick = () => { manual = null; custom.value = ''; urg = k; render(); }; return b; });
-    const sizeB = SIZES.map(([v, title]) => { const b = el('button', 'num', String(v)); b.type = 'button'; b.title = `${tr(title)}: ${v} vB`; b.onclick = () => { vb = v; inp.value = v; inp.removeAttribute('aria-invalid'); render(); }; return b; });
+    const quotes = URG.map(() => el('b', 'num'));
+    const urgB = URG.map(([k, label], i) => {
+      const b = el('button', '', null, el('span', '', tr(label)), quotes[i]); b.type = 'button';
+      b.onclick = () => { manual = null; custom.value = ''; custom.removeAttribute('aria-invalid'); urg = k; render(); };
+      return b;
+    });
+    const sizeB = SIZES.map(([v, title]) => {
+      const b = el('button', 'num', String(v)); b.type = 'button';
+      b.title = `${v} vB · ${tr(title)}`; b.setAttribute('aria-label', b.title);
+      b.onclick = () => { vb = v; inp.value = v; inp.removeAttribute('aria-invalid'); render(); };
+      return b;
+    });
     const inp = el('input', 'num'); inp.type = 'number'; inp.id = 'adv-vb'; inp.min = VB_MIN; inp.max = VB_MAX; inp.step = 1; inp.value = vb; inp.inputMode = 'numeric';
     inp.setAttribute('aria-label', T`Tamaño de la transacción en vB`);
     inp.addEventListener('input', () => {
       const v = Math.round(+inp.value), okV = inp.value !== '' && v >= VB_MIN && v <= VB_MAX;
       inp.setAttribute('aria-invalid', String(!okV));
-      if (okV) { vb = v; render(); }
+      if (okV) vb = v;
+      render();
     });
-    inp.addEventListener('change', () => { inp.value = vb; inp.removeAttribute('aria-invalid'); });
+    inp.addEventListener('change', () => { inp.value = vb; inp.removeAttribute('aria-invalid'); render(); });
     const ug = el('div', 'sgc adv-u', null, ...urgB); ug.setAttribute('role', 'group'); ug.setAttribute('aria-label', T`Urgencia`);
     const sg = el('span', 'sgc', null, ...sizeB); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', T`Tamaños típicos`);
     const rate = el('b', 'num'), cost = el('p', 'adv-c num'), where = el('p', 'adv-w'), stale = el('p', 'adv-st', T`Sin conexión: son las últimas cifras conocidas.`);
-    const res = el('div', 'adv-r', null, el('p', 'adv-f', null, rate, el('u', '', ' sat/vB')), cost, where, stale); res.setAttribute('aria-live', 'polite');
+    const res = el('div', 'adv-r', null, el('p', 'adv-f', null, rate, el('u', '', ' sat/vB')), cost, where, stale);
+    res.setAttribute('role', 'status');
     const custom = el('input','num');
     custom.type = 'number'; custom.inputMode = 'decimal'; custom.id = 'adv-rate';
     custom.min = '0.01'; custom.max = '100000'; custom.step = '0.01'; custom.placeholder = '—';
     const label = el('label','',T`Simular tarifa`); label.htmlFor = custom.id;
+    const hint = el('p', 'adv-kind');
+    const error = (input, msg) => {
+      const p = el('p', 'adv-invalid', msg); p.id = input.id + '-err'; p.setAttribute('role', 'alert');
+      input.setAttribute('aria-describedby', p.id);
+      return p;
+    };
+    const vbErr = error(inp, T`Usa un tamaño entre ${VB_MIN} y ${nf.format(VB_MAX)} vB.`);
+    const rateErr = error(custom, T`Usa de ${numStr(0.01)} a ${nf.format(100000)} sat/vB, con hasta dos decimales.`);
     custom.oninput = () => {
       const ok = !custom.validity.badInput && custom.validity.valid;
       custom.setAttribute('aria-invalid', String(!ok));
@@ -41,8 +61,9 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
       render();
     };
     const main = el('div', 'adv-m', null, ug, res,
-      el('div', 'adv-s', null, el('label', '', T`Tamaño`), sg, el('span', 'adv-in', null, inp, el('u', '', 'vB'))),
-      el('div','adv-s',null,label,el('span','adv-in',null,custom,el('u','','sat/vB'))),
+      el('div', 'adv-s adv-size', null, el('div', 'adv-head', null, el('label', '', T`Tamaño`), hint),
+        sg, el('span', 'adv-in', null, inp, el('u', '', 'vB')), vbErr),
+      el('div','adv-s',null,label,el('span','adv-in',null,custom,el('u','','sat/vB')), rateErr),
       el('p','adv-n',T`Simulación local. No se envía ningún pago.`),
       el('p', 'adv-n', T`«TU TX» marca en el mempool dónde caería. Es una estimación, no una garantía.`));
     main.querySelector('label').htmlFor = 'adv-vb';
@@ -50,7 +71,7 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
     const again = el('button', 'adv-again', T`Reintentar`); again.type = 'button';
     again.onclick = () => { retry(); clearTimeout(retryT); retryT = setTimeout(() => { retryT = 0; render(); }, 5000); render(); };
     const err = el('div', 'adv-err', null, el('p', '', T`No llegan las fees: el servidor no responde.`), again);
-    return { root: el('div', 'adv', null, main, wait, err), main, wait, err, urgB, sizeB, inp, rate, cost, where, stale };
+    return { root: el('div', 'adv', null, main, wait, err), main, wait, err, urgB, quotes, sizeB, inp, custom, hint, vbErr, rateErr, rate, cost, where, stale };
   }
 
   // en qué bloque estimado entraría una tx con esa fee
@@ -81,13 +102,28 @@ export function createAdvisor({ tools, scene, fees, usd, proj, offline, retry, o
     ui.main.hidden = !have; ui.wait.hidden = have || (off && !retryT); ui.err.hidden = have || !off || !!retryT;
     if (!have) { ghost(null); onRate(null); return; }
     if (!(f[urg] > 0)) urg = URG.find(([k]) => f[k] > 0)[0];          // un nodo que no da todas: la primera que haya
-    URG.forEach(([k], i) => { const b = ui.urgB[i], okK = f[k] > 0; b.disabled = !okK; b.setAttribute('aria-pressed', String(manual == null && k === urg)); b.title = okK ? `${fmtRate(f[k])} sat/vB` : T`Tu servidor no da esta estimación`; });
-    SIZES.forEach(([v], i) => ui.sizeB[i].setAttribute('aria-pressed', String(v === vb)));
-    const rate = manual ?? f[urg], sats = manual == null ? Math.ceil(rate * vb) : Math.ceil(Math.round(rate * 100) * vb / 100), u = usd(), d = u ? sats / 1e8 * u : 0;
-    ui.rate.textContent = manual == null ? fmtRate(rate) : numStr(rate);
-    ui.cost.textContent = `${nf.format(sats)} sats` + (u ? ` · ≈ ${d < 0.01 ? '< $0,01' : fmtUSD(d)}` : '');
-    ui.where.textContent = whereText(rate);
+    const badSize = ui.inp.getAttribute('aria-invalid') === 'true', badRate = ui.custom.getAttribute('aria-invalid') === 'true';
+    ui.vbErr.hidden = !badSize; ui.rateErr.hidden = !badRate;
+    URG.forEach(([k, label], i) => {
+      const b = ui.urgB[i], ok = f[k] > 0, quote = ok ? fmtRate(f[k]) : '—';
+      b.disabled = !ok; b.setAttribute('aria-pressed', String(!badRate && manual == null && k === urg));
+      b.title = ok ? `${quote} sat/vB` : T`Tu servidor no da esta estimación`;
+      b.setAttribute('aria-label', `${tr(label)} · ${b.title}`);
+      if (ui.quotes[i].textContent !== quote) ui.quotes[i].textContent = quote;
+    });
+    SIZES.forEach(([v], i) => ui.sizeB[i].setAttribute('aria-pressed', String(!badSize && v === vb)));
+    ui.hint.textContent = badSize ? '' : tr(SIZES.find(([v]) => v === vb)?.[1] || '');
     ui.stale.hidden = !off;
+    if (badSize || badRate) {
+      ui.rate.textContent = '—'; ui.cost.textContent = ui.where.textContent = '';
+      ghost(null); onRate(null); return;
+    }
+    const rate = manual ?? f[urg], sats = manual == null ? Math.ceil(rate * vb) : Math.ceil(Math.round(rate * 100) * vb / 100), u = usd(), d = u ? sats / 1e8 * u : 0;
+    // La región de estado solo anuncia cambios reales, no cada actualización del nodo.
+    const text = (n, value) => { if (n.textContent !== value) n.textContent = value; };
+    text(ui.rate, manual == null ? fmtRate(rate) : numStr(rate));
+    text(ui.cost, `${nf.format(sats)} sats` + (u ? (d < 0.01 ? ' · < ' + fmtUSD(0.01) : ' · ≈ ' + fmtUSD(d)) : ''));
+    text(ui.where, whereText(rate));
     ghost(rate); onRate(rate);
   }
 

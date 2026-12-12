@@ -20,7 +20,16 @@ const hh = h => String(h).padStart(2, '0') + ':00';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const pctOf = x => new Intl.NumberFormat(loc(), { style: 'percent', maximumFractionDigits: 0 }).format(x);   // «30 %» con espacio que no parte la línea
 const loc = dateLocale;                                          // «lunes», «Monday», «segunda-feira», «lundi»
-const dayName = (d, style) => new Intl.DateTimeFormat(loc(), { weekday: style, timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + d)));   // 1-1-2024 fue lunes
+// Las 168 etiquetas del mapa comparten solo siete días por idioma y formato.
+const weekdayNames = new Map();
+function dayName(d, style) {
+  const key = loc() + style;
+  if (!weekdayNames.has(key)) {
+    const fmt = new Intl.DateTimeFormat(loc(), { weekday: style, timeZone: 'UTC' });
+    weekdayNames.set(key, Array.from({ length: 7 }, (_, i) => fmt.format(new Date(Date.UTC(2024, 0, 1 + i)))));   // 1-1-2024 fue lunes
+  }
+  return weekdayNames.get(key)[d];
+}
 const localZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; } };
 
 // tools · src (MempoolSource o DemoSource) · demo · fees(): fees recomendadas o null · openAdvisor()
@@ -77,13 +86,17 @@ export function createBestHour({ tools, src, demo, fees, openAdvisor }) {
     u.keyLo = el('span', 'num'); u.keyHi = el('span', 'num');
     const bar = el('i', 'bh-bar'); bar.style.background = legendGradient;
     u.key = el('div', 'bh-key', null, el('span', 'bh-kw', T`barato`), u.keyLo, bar, u.keyHi, el('span', 'bh-kw', T`caro`));
-    u.keyM = el('p', 'bh-km', null, el('span', 'bh-mk bh-now'), T`ahora`, el('span', 'bh-mk bh-win'), T`mejor ventana · próximas 24 h`);
+    u.keyWin = el('span', '', null, el('span', 'bh-mk bh-win'), T`mejor ventana · próximas 24 h`);
+    u.keyM = el('p', 'bh-km', null, el('span', '', null, el('span', 'bh-mk bh-now'), T`ahora`), u.keyWin);
     u.key.id = 'bh-key'; u.map.setAttribute('aria-describedby', 'bh-key');
     u.read = el('p', 'bh-read num');
     // la tabla, justo debajo: lo mismo en cifras, para quien no ve el color (o las prefiere)
     u.tab = el('table', 'bh-tb');
-    u.det = el('details', 'bh-det', null, el('summary', '', T`Ver como tabla`), el('div', 'bh-tw', null, u.tab));
-    u.mapS = el('section', 'bh-s', null, el('h3', '', T`Por día y hora`), u.map, u.key, u.keyM, u.read, u.det);
+    const scroll = el('div', 'bh-tw', null, u.tab);
+    scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', T`Por día y hora` + ' · sat/vB');
+    u.det = el('details', 'bh-det', null, el('summary', '', T`Ver como tabla`), scroll);
+    u.det.ontoggle = () => { if (ui === u && view && u.det.open) drawTable(view); };
+    u.mapS = el('section', 'bh-s', null, el('h3', '', T`Por día y hora`, el('span', 'bh-unit', 'sat/vB')), u.map, u.key, u.keyM, u.read, u.det);
     // próximas 24 h y ahora
     u.nxV = el('b', 'bh-v num'); u.nxT = el('p', 'bh-t');
     u.next = el('section', 'bh-s', null, el('h3', '', T`Próximas 24 h`), el('p', 'bh-hl', null, u.nxV), u.nxT);
@@ -95,20 +108,35 @@ export function createBestHour({ tools, src, demo, fees, openAdvisor }) {
     u.src = el('p', 'adv-n bh-src');
     u.body = el('div', 'bh-body', null, u.sum, u.mapS, u.next, u.now, u.warn, u.src);
     u.root = el('div', 'bh', null, u.top, u.wait, u.err, u.body);
-    // Tab desde una casilla o desde «Ver como tabla»: lo mueve el navegador (el panel solo conoce botones
-    // y campos, y desde cualquier otra cosa mandaría el foco al final)
-    u.root.addEventListener('keydown', ev => { if (ev.key === 'Tab' && ev.target.matches?.('summary,[role=gridcell]')) ev.stopPropagation(); });
     wireMap(u);
     return u;
   }
 
   // ---------- el mapa: celdas, puntero y teclado ----------
   function wireMap(u) {
-    const cellAt = ev => { const n = document.elementFromPoint(ev.clientX, ev.clientY); return n && u.map.contains(n) ? n.closest('[role=gridcell]') : null; };
+    // Si caben, deja juntos el mapa y la cifra al entrar con Tab o elegir con el dedo.
+    const reveal = () => {
+      if (u.mapS.clientHeight <= u.root.parentElement.clientHeight) u.mapS.scrollIntoView({ block: 'nearest' });
+    };
+    const cellAt = ev => {
+      const n = ev.pointerType === 'mouse' ? ev.target : document.elementFromPoint(ev.clientX, ev.clientY);
+      return n && u.map.contains(n) ? n.closest('[role=gridcell]') : null;
+    };
     u.map.addEventListener('pointermove', ev => { const c = cellAt(ev); if (c && (ev.pointerType === 'mouse' || ev.buttons)) readout(+c.dataset.i); });
     u.map.addEventListener('pointerdown', ev => { const c = cellAt(ev); if (c) { sel = +c.dataset.i; roving(sel); readout(sel); } });
+    u.map.addEventListener('pointerup', ev => {
+      if (ev.pointerType === 'mouse') return;
+      const c = cellAt(ev);
+      if (c) { sel = +c.dataset.i; roving(sel); readout(sel); c.focus({ preventScroll: true }); reveal(); }
+    });
+    u.map.addEventListener('pointercancel', () => readout(sel));
     u.map.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') readout(sel); });
-    u.map.addEventListener('focusin', ev => { const i = +ev.target.dataset?.i; if (i >= 0) { sel = i; readout(i); } });
+    u.map.addEventListener('focusin', ev => {
+      const i = +ev.target.dataset?.i;
+      if (!(i >= 0)) return;
+      sel = i; roving(i); readout(i);
+      if (!u.map.contains(ev.relatedTarget) && ev.target.matches(':focus-visible')) reveal();
+    });
     u.map.addEventListener('keydown', ev => {
       const i = +ev.target.dataset?.i;
       if (!(i >= 0)) return;
@@ -117,10 +145,14 @@ export function createBestHour({ tools, src, demo, fees, openAdvisor }) {
         Home: ev.ctrlKey ? 0 : d * 24, End: ev.ctrlKey ? 167 : d * 24 + 23, PageUp: h, PageDown: 144 + h }[ev.key];
       if (to === undefined) return;
       ev.preventDefault(); ev.stopPropagation();
-      sel = to; roving(to); u.map.querySelector(`[data-i="${to}"]`)?.focus(); readout(to);
+      sel = to; roving(to); u.cells[to].focus(); readout(to);
     });
   }
-  function roving(i) { for (const c of ui.cells) c.tabIndex = +c.dataset.i === i ? 0 : -1; }
+  function roving(i) {
+    if (ui.stop === i) return;
+    if (ui.stop != null) ui.cells[ui.stop].tabIndex = -1;
+    ui.cells[i].tabIndex = 0; ui.stop = i;
+  }
 
   // ---------- cifras ----------
   const q = () => !!view?.agg.quantized;
@@ -153,7 +185,7 @@ export function createBestHour({ tools, src, demo, fees, openAdvisor }) {
     ui.zone.textContent = isUtc() ? T`Horas en UTC` : T`Horas en tu zona`;
     if (V.ok === 'none') { ui.msg.textContent = T`No hay bloques de este periodo en tu servidor.`; ui.again.hidden = true; return show('err'); }
     show('body');
-    if (ui.drawn !== V.key) { drawMap(V); drawTable(V); ui.drawn = V.key; }
+    if (ui.drawn !== V.key) { drawMap(V); if (ui.det.open) drawTable(V); ui.drawn = V.key; }
     // resumen
     const S = V.sum;
     ui.sum.hidden = !S;
@@ -216,7 +248,7 @@ export function createBestHour({ tools, src, demo, fees, openAdvisor }) {
     head.append(corner);
     for (let h = 0; h < 24; h++) { const c = el('span', '', h % 3 ? '' : String(h).padStart(2, '0')); c.setAttribute('role', 'columnheader'); c.setAttribute('aria-label', hh(h)); head.append(c); }
     rows.push(head);
-    ui.cells = [];
+    ui.cells = []; ui.stop = ui.highlight = ui.marked = null;
     for (let d = 0; d < 7; d++) {
       const r = el('div', 'bh-r'); r.setAttribute('role', 'row');
       const lab = el('span', 'bh-c0', dayName(d, 'short')); lab.setAttribute('role', 'rowheader'); lab.setAttribute('aria-label', dayName(d, 'long'));
@@ -239,27 +271,35 @@ export function createBestHour({ tools, src, demo, fees, openAdvisor }) {
     if (!ui.cells) return;
     const A = V.agg, p = partsAt(Math.floor(Date.now() / 1000), V.zone), nowI = p.day * 24 + p.hour, win = new Set();
     if (W?.clear) for (let k = W.k; k < W.k + 3 && k < W.slots.length; k++) win.add(W.slots[k].day * 24 + W.slots[k].hour);
+    const key = [nowI, ...win].join(',');
+    if (ui.marked === key) return;
+    ui.marked = key;
+    ui.keyWin.hidden = !win.size;
     for (const c of ui.cells) {
       const i = +c.dataset.i, s = A.cells[i], isNow = i === nowI, isWin = win.has(i);
       const lab = label(i, s) + (isNow ? T`, ahora` : '') + (isWin ? T`, mejor ventana de las próximas 24 h` : '');
       c.classList.toggle('bh-now', isNow); c.classList.toggle('bh-win', isWin);
       if (c.getAttribute('aria-label') !== lab) c.setAttribute('aria-label', lab);      // sin tocarla si no cambia: no se vuelve a anunciar
     }
-    if (sel < 0 || !ui.cells.some(c => c.tabIndex === 0)) roving(sel >= 0 ? sel : nowI);
+    roving(sel >= 0 ? sel : nowI);
     readout(sel);
   }
   const label = (i, s) => (s ? `${dayName(Math.floor(i / 24), 'long')} ${hh(i % 24)}, ~${fv(s.v)} sat/vB` : T`${dayName(Math.floor(i / 24), 'long')} ${hh(i % 24)}, sin datos`);
 
   function readout(i) {
-    if (!ui || !view) return;
+    if (!ui || !view || ui.highlight === i) return;
+    ui.cells[ui.highlight]?.classList.remove('bh-sel');
+    ui.highlight = i;
     const s = i >= 0 ? view.agg.cells[i] : null;
     if (i < 0) { ui.read.textContent = matchMedia('(pointer:coarse)').matches ? T`Toca una casilla para ver su cifra.` : T`Pasa por el mapa para ver cada hora.`; return; }
     const day = cap(dayName(Math.floor(i / 24), 'long')), n = s ? blocksIn(view.agg, s.n) : null;
     ui.read.textContent = !s ? T`${day} ${hh(i % 24)} · sin datos` : n ? T`${day} ${hh(i % 24)} · ~${fv(s.v)} sat/vB · ≈ ${nf.format(n)} bloques` : `${day} ${hh(i % 24)} · ~${fv(s.v)} sat/vB`;
-    for (const c of ui.cells) c.classList.toggle('bh-sel', +c.dataset.i === i);
+    ui.cells[i].classList.add('bh-sel');
   }
 
   function drawTable(V) {
+    if (ui.tableKey === V.key) return;
+    ui.tableKey = V.key;
     const A = V.agg, head = el('tr', '', null, el('th', '', tr('Hora')));
     head.firstChild.scope = 'col';
     for (let d = 0; d < 7; d++) { const th = el('th', '', dayName(d, 'short')); th.scope = 'col'; th.abbr = dayName(d, 'long'); head.append(th); }

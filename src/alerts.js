@@ -26,6 +26,7 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
   try { const o = JSON.parse(store.get(KEY) || 'null'); if (o && typeof o === 'object') { lo = clean(o.lo); hi = clean(o.hi); if (lo != null && hi != null && lo >= hi) hi = null; } } catch { /* dato roto: sin alertas */ }
 
   const save = () => { if (lo == null && hi == null) store.del(KEY); else store.set(KEY, JSON.stringify({ lo, hi })); };
+  const summary = () => [lo != null && `≤ ${fmtRate(lo)}`, hi != null && `≥ ${fmtRate(hi)}`].filter(Boolean).join(' · ');
   const perm = () => (can ? Notification.permission : 'unsupported');
   const up = x => x * (1 + HYST), down = x => x * (1 - HYST);
 
@@ -88,7 +89,8 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
       i.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); apply(); } }); return i; };
     const loI = inp('al-lo', T`Avisar si la fee baja a esta cifra o menos, en sat/vB`), hiI = inp('al-hi', T`Avisar si la fee sube a esta cifra o más, en sat/vB`);
     const row = (i, a, b) => { const l = el('label', '', a); l.htmlFor = i.id; return el('div', 'adv-s al-row', null, l, el('span', 'adv-in', null, i, el('u', '', b))); };
-    const now = el('p', 'al-now'), err = el('p', 'al-err'), st = el('p', 'al-st'), go = el('button', 'adv-again al-go', T`Activar`), off = el('button', 'al-off', T`Quitar`);
+    const now = el('b', 'num'), saved = el('p', 'al-saved num'), err = el('p', 'al-err'), st = el('p', 'al-st'), go = el('button', 'adv-again al-go', T`Activar`), off = el('button', 'al-off', T`Quitar`);
+    saved.setAttribute('role', 'status');
     err.id = 'al-error';
     for (const input of [loI,hiI]) {
       input.setAttribute('aria-describedby',err.id);
@@ -97,20 +99,23 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
     err.setAttribute('role', 'alert'); err.hidden = true; st.setAttribute('aria-live', 'polite');
     go.type = 'button'; off.type = 'button';
     go.onclick = apply;
-    off.onclick = () => { loI.value = ''; hiI.value = ''; apply(); };
-    const root = el('div', 'adv al', null, now,
+    off.onclick = () => { loI.value = ''; hiI.value = ''; apply(); go.focus({ preventScroll: true }); };
+    const root = el('div', 'adv al', null, el('p', 'al-now', null, el('span', '', T`Próximo bloque ahora: `), now), saved,
       row(loI, T`Avísame si baja a`, T`sat/vB o menos`), row(hiI, T`Avísame si sube a`, T`sat/vB o más`), err,
       el('div', 'al-acts', null, go, off), st,
       el('p', 'adv-n', T`Solo con la app abierta. Un aviso por cruce.`));
     const more = extra?.(); if (more) root.append(more);
-    return { root, lo: loI, hi: hiI, now, err, st, go, off };
+    return { root, lo: loI, hi: hiI, now, saved, err, st, go, off };
   }
 
   function render() {
     if (!open) return;
     const r = rate(), on = lo != null || hi != null, p = perm();
-    ui.now.replaceChildren(T`Próximo bloque ahora: `, el('b', 'num', r > 0 ? `${fmtRate(r)} sat/vB` : '—'));
-    ui.go.textContent = on ? T`Guardar` : T`Activar`; ui.off.hidden = !on;
+    const text = (n, value) => { if (n.textContent !== value) n.textContent = value; };
+    text(ui.now, r > 0 ? `${fmtRate(r)} sat/vB` : '—');
+    ui.saved.hidden = !on;
+    text(ui.saved, on ? T`Aviso activo · ${summary()} sat/vB` : '');
+    text(ui.go, on ? T`Guardar` : T`Activar`); ui.off.hidden = !on;
     const parts = [];
     if (on && seen) {
       if (lo != null && !armLo) parts.push(T`Ya está en ${fmtRate(lo)} o menos: avisaré la próxima vez que baje hasta ahí.`);
@@ -118,14 +123,14 @@ export function createAlerts({ tools, store, rate, note, onChange, extra, chime 
     }
     if (!can) parts.push((ios ? installHelp() : tr(why)) + tr(inside));
     else if (on) parts.push(failed ? T`Este navegador no ha dejado mostrar la notificación.` + tr(inside) : p === 'granted' ? '' : permHelp(p) + tr(inside));
-    ui.st.textContent = parts.join(' ');
+    text(ui.st, parts.join(' '));
   }
 
   return {
     feed,
     rearm() { seen = false; },                            // tras una pausa: la próxima cifra sitúa, no avisa
     get on() { return lo != null || hi != null; },
-    get summary() { return [lo != null && `≤ ${fmtRate(lo)}`, hi != null && `≥ ${fmtRate(hi)}`].filter(Boolean).join(' · '); },
+    get summary() { return summary(); },
     open() {
       ui = build(); open = true;
       ui.lo.value = lo == null ? '' : numStr(lo); ui.hi.value = hi == null ? '' : numStr(hi);

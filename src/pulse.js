@@ -4,23 +4,23 @@
 // que se pide, una vez por carga y solo al abrir esta vista, es el histórico de la semana
 // (/api/v1/statistics/1w) para «¿está barato?» y el reparto por pool de las últimas 24 h
 // (/api/v1/mining/pools/24h) para «Quién mina»; si el servidor no da alguno, esa parte no aparece.
-import { nf, fix, trim0, fmtRate, HALVING, subsidy, fmtDayMonth } from './format.js';
+import { nf, fix, trim0, fmtRate, subsidy, fmtDayMonth } from './format.js';
 import { cheapness, pace, epochs, poolIndex } from './calc.js';
 import { T, N, tr } from './i18n.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
-const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const mmss = s => { const seconds = Math.round(s); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
 const btc = v => trim0(fix(v / 1e8, 4));
 const VERDICT = { barato: [N`BARATO`, N`Suele ser buen momento para consolidar o mover sin prisa.`], normal: [N`NORMAL`, ''], caro: [N`CARO`, N`Si no corre prisa, quizá compense esperar.`], estable: [N`COMO SIEMPRE`, N`Lleva así casi todo el periodo.`] };
 
 // chain(): bloques recientes · da(): estimación del ajuste o null · meminfo(): límites del mempool o null
 // fees(): fees recomendadas o null · src: origen de datos (fetchStats) · demo: sin histórico del servidor
 export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
-  let open = false, ui = null, week = undefined, asked = false, pools = null;     // week: undefined = sin pedir · null = no hay · [cortes]
+  let open = false, ui = null, week, asked = false, pools = null;     // week: undefined = pendiente · null = no hay · { days, res }
 
   function build() {
     const sec = (cls, title) => { const s = el('section', 'pu-s ' + cls, null, el('h3', '', title)); return s; };
-    const ring = () => el('i', 'ring big');
+    const ring = () => { const r = el('i', 'ring big'); r.setAttribute('aria-hidden', 'true'); return r; };
     const u = {};
     // ¿está barato?
     u.cheap = sec('pu-cheap', T`¿Está barato?`);
@@ -30,7 +30,7 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
     // ritmo
     u.pace = sec('pu-pace', T`Ritmo`);
     u.pv = el('b', 'pu-v num'); u.pbars = el('div', 'pu-iv'); u.pbars.setAttribute('role', 'img'); u.pt = el('p', 'pu-t');
-    u.pace.append(el('p', 'pu-h', null, u.pv, el('u', '', T` por bloque`)), u.pbars, u.pt);
+    u.pace.append(el('p', 'pu-h', null, u.pv, el('u', '', T` por bloque`), el('span', 'pu-ref', '10 min')), u.pbars, u.pt);
     // quién mina (24 h)
     u.who = sec('pu-who', T`Quién mina · 24 h`);
     u.wbar = el('div', 'pu-wb'); u.wbar.setAttribute('role', 'img'); u.wl = el('ul', 'pu-wl');
@@ -47,16 +47,22 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
     u.mem = sec('pu-mem', T`Mempool del nodo`);
     u.mv = el('b', 'pu-v num'); u.mt = el('p', 'pu-t'); u.mbar = el('div', 'pu-bar mem', null, el('i')); u.mbar.setAttribute('role', 'img'); u.mn = el('p', 'pu-n');
     u.mem.append(el('p', 'pu-h', null, u.mv, el('u', '', T` sat/vB para entrar`)), u.mt, u.mbar, u.mn);
-    u.root = el('div', 'pu', null, u.cheap, u.pace, u.who, u.diff, u.halv, u.mem);
+    u.empty = el('p', 'pu-empty', T`Aún no hay datos de la red. Aparecerán al recibirlos.`);
+    u.empty.setAttribute('role', 'status');
+    u.root = el('div', 'pu', null, u.cheap, u.pace, u.who, u.diff, u.halv, u.mem, u.empty);
     return u;
   }
 
   function ask() {
-    if (asked || demo || !src.fetchStats) { if (week === undefined) week = null; return; }
+    if (asked) return;
+    if (demo || !src.fetchStats) { week = null; return; }
     asked = true;
     src.fetchStats('1w').then(pts => {
       const cuts = (pts || []).filter(p => p.cut != null);
-      week = cuts.length >= 12 && cuts[cuts.length - 1].t - cuts[0].t >= 86400 ? cuts : null;      // menos de un día no es una referencia
+      // La referencia semanal no cambia cuando llegan cifras de memoria del nodo.
+      const days = cuts.length ? (cuts.at(-1).t - cuts[0].t) / 86400 : 0;
+      const res = days >= 1 && cheapness(cuts.map(p => p.cut), cuts.at(-1).cut);
+      week = res ? { days, res } : null;
       render();
     });
     src.fetchPools?.().then(p => { pools = p; render(); });
@@ -66,12 +72,12 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
     if (!open) return;
     const C = chain(), top = C[0], D = da(), M = meminfo(), F = fees();
     // --- ¿está barato? ---
-    const res = week ? cheapness(week.map(p => p.cut), week[week.length - 1].cut) : null;
-    ui.cheap.hidden = week === null || (week && !res);
+    const res = week?.res;
+    ui.cheap.hidden = week === null;
     ui.cwait.hidden = week !== undefined;
     for (const n of [ui.cv, ui.cbar, ui.ct, ui.cn]) n.hidden = !res;
     if (res) {
-      const days = (week[week.length - 1].t - week[0].t) / 86400, span = days >= 6.5 ? T`la última semana` : T`los últimos ${fix(days, days < 3 ? 1 : 0)} días`;
+      const days = week.days, span = days >= 6.5 ? T`la última semana` : T`los últimos ${fix(days, days < 3 ? 1 : 0)} días`;
       ui.cv.textContent = tr(VERDICT[res.verdict][0]); ui.cv.className = 'pu-v ' + res.verdict;
       ui.cbar.style.setProperty('--x', (res.pos * 100).toFixed(1) + '%');
       const lt = Math.round(res.lt * 100), gt = Math.round(res.gt * 100);
@@ -81,16 +87,21 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
       ui.cn.textContent = now + tr(VERDICT[res.verdict][1]);
     }
     // --- ritmo ---
-    const ts = C.filter(b => !b.stale && b.timestamp > 0).map(b => b.timestamp), P = pace(ts);
-    ui.pace.hidden = !P;
-    if (P) {
-      ui.pv.textContent = mmss(P.avg);
-      const pct = Math.round(Math.abs(P.luck - 1) * 100);
-      ui.pt.textContent = T`últimos ${P.n} bloques, una barra cada uno · ${pct < 3 ? T`al ritmo esperado (10 min)` : T`un ${pct} % más ${P.luck > 1 ? T`rápido` : T`lento`} de lo esperado`}`;
-      const s = [...ts].sort((a, b) => a - b), iv = s.slice(1).map((t, i) => Math.max(0, t - s[i])), max = Math.max(1200, ...iv);
-      ui.pbars.replaceChildren(...iv.map(v => { const b = el('i', v > 600 ? 'slow' : ''); b.style.height = Math.max(4, v / max * 100).toFixed(0) + '%'; b.title = mmss(v); return b; }));
-      ui.pbars.style.setProperty('--ten', (600 / max * 100).toFixed(1) + '%');
-      ui.pbars.setAttribute('aria-label', T`Tiempo entre los últimos ${P.n} bloques; la línea marca 10 minutos`);
+    const ts = C.filter(b => !b.stale && b.timestamp > 0).map(b => b.timestamp);
+    const key = ts.join(',');
+    if (ui.paceKey !== key) {
+      ui.paceKey = key;
+      const P = pace(ts);
+      ui.pace.hidden = !P;
+      if (P) {
+        ui.pv.textContent = mmss(P.avg);
+        const pct = Math.round(Math.abs(P.luck - 1) * 100);
+        ui.pt.textContent = T`últimos ${P.n} bloques, una barra cada uno · ${pct < 3 ? T`al ritmo esperado (10 min)` : T`un ${pct} % más ${P.luck > 1 ? T`rápido` : T`lento`} de lo esperado`}`;
+        const s = [...ts].sort((a, b) => a - b), iv = s.slice(1).map((t, i) => Math.max(0, t - s[i])), max = Math.max(1200, ...iv);
+        ui.pbars.replaceChildren(...iv.map(v => { const b = el('i', v > 600 ? 'slow' : ''); b.style.height = Math.max(4, v / max * 100).toFixed(0) + '%'; b.title = mmss(v); return b; }));
+        ui.pbars.style.setProperty('--ten', (600 / max * 100).toFixed(1) + '%');
+        ui.pbars.setAttribute('aria-label', T`Tiempo entre los últimos ${P.n} bloques; la línea marca 10 minutos`);
+      }
     }
     // --- quién mina ---
     ui.who.hidden = !pools;
@@ -137,6 +148,7 @@ export function createPulse({ tools, src, demo, chain, da, meminfo, fees }) {
         ui.mbar.setAttribute('aria-label', ui.mn.textContent);
       }
     }
+    ui.empty.hidden = [ui.cheap, ui.pace, ui.who, ui.diff, ui.halv, ui.mem].some(section => !section.hidden);
   }
 
   return {
