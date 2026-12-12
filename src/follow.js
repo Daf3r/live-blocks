@@ -70,7 +70,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
   // La selección solo se reconstruye al abrir el formulario, nunca durante un sondeo.
   function groupEditor(u) {
     u.groups = el('div', 'fw-groups'); u.groups.setAttribute('aria-live', 'polite');
-    u.add = btn('fw-a', T`Agrupar pagos`);
+    u.add = btn('fw-a fw-new-group', T`Agrupar pagos`);
     u.add.setAttribute('aria-expanded', 'false');
     u.add.onclick = () => editGroup();
     u.name = el('input', 'fw-n'); u.name.type = 'text'; u.name.maxLength = NOTE_MAX;
@@ -85,6 +85,9 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
       u.choices, u.error, el('div', 'fw-acts', null, ok, cancel));
     u.editor.hidden = true;
     cancel.onclick = closeEditor;
+    u.editor.onkeydown = ev => {
+      if (ev.key === 'Escape' && !ev.isComposing) { ev.preventDefault(); closeEditor(); }
+    };
     u.editor.onsubmit = ev => {
       ev.preventDefault();
       const ids = u.checks.filter(x => x.checked).map(x => x.value);
@@ -129,10 +132,40 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     }));
   }
 
+  // El filtro solo cambia la vista. Las operaciones sobre toda la lista se muestran en «Todas».
+  function filterList(list) {
+    const u = ui, confirmed = list.filter(d => d.c).length;
+    const counts = [list.length, list.length - confirmed, confirmed];
+    const matches = d => !u.mode || (u.mode === 2) === !!d.c;
+    // Si cambia el estado de la tarjeta que se está editando, conservar el foco y la nota.
+    if (!counts[u.mode] || list.length < 2 || list.some(d => !matches(d) && cards.get(d.id)?.root.contains(document.activeElement))) u.mode = 0;
+    const key = counts.join('/') + '/' + u.mode;
+    if (u.filterKey !== key) {
+      u.filterKey = key;
+      u.filter.hidden = list.length < 2;
+      u.filters.forEach(({ button, number }, i) => {
+        button.disabled = counts[i] === 0;
+        button.setAttribute('aria-pressed', String(i === u.mode));
+        set(number, String(counts[i]));
+      });
+    }
+    u.acts.hidden = !list.length || !!u.mode;
+    u.done.hidden = !confirmed;
+    return matches;
+  }
+
   function build() {
-    const u = { root: el('div', 'fw') };
+    const u = { root: el('div', 'fw fw-follow'), mode: 0 };
     u.changes = el('p', 'fw-delta');
     u.top = el('p', 'fw-top'); u.list = el('div', 'fw-list'); u.list.setAttribute('role', 'list');
+    u.filter = el('div', 'fw-filter');
+    u.filter.setAttribute('role', 'group'); u.filter.setAttribute('aria-label', T`Transacciones`);
+    u.filters = [T`Todas`, T`No confirmadas`, T`Confirmadas`].map((label, i) => {
+      const button = btn('', label), number = el('b', 'num');
+      button.append(number); u.filter.append(button);
+      button.onclick = () => { if (u.mode !== i) { u.mode = i; update(); } };
+      return { button, number };
+    });
     // vacío: qué es esto, cómo se empieza y un botón que te lleva al buscador
     u.go = btn('fw-a fw-go', T`Buscar una tx`); u.go.onclick = () => search();
     u.empty = el('div', 'fw-empty', null, el('b', '', T`Aún no sigues ninguna transacción`),
@@ -149,7 +182,8 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     // «Avisos»: el mismo control que en Ajustes (Apagados · Con la app abierta · También cerrada)
     u.nv = control?.() || null;
     groupEditor(u);
-    u.root.append(...[u.top, u.changes, u.empty, u.add, u.editor, u.groups, u.list, u.nv?.root, u.acts].filter(Boolean));
+    const head = el('div', 'fw-head', null, u.top, u.add);
+    u.root.append(...[head, u.changes, u.empty, u.editor, u.groups, u.filter, u.list, u.nv?.root, u.acts].filter(Boolean));
     return u;
   }
 
@@ -160,7 +194,14 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     c.id.title = T`Ver la transacción`; c.id.setAttribute('aria-label', T`Ver la transacción ${watch.short(id)}`); c.id.onclick = () => { tools.close(false); openTx(id); };
     c.st = el('span', 'fw-st');
     c.group = el('p', 'fw-group'); c.change = el('p', 'fw-change');
-    c.x = btn('fw-x', '×', T`Dejar de seguir`); c.x.onclick = () => { watch.remove(id); (ui.list.querySelector('button') || ui.root.closest('section'))?.focus(); };
+    c.x = btn('fw-x', '×', T`Dejar de seguir`);
+    c.x.onclick = () => {
+      const visible = () => [...ui.list.querySelectorAll('.fw-c:not([hidden]) .fw-id')];
+      const i = visible().indexOf(c.id);
+      watch.remove(id);
+      const rest = visible();
+      (rest[Math.min(i, rest.length - 1)] || ui.go).focus();
+    };
     c.rail = el('div', 'fw-rail', null, el('i')); c.rail.setAttribute('role', 'img');
     c.eta = el('b', 'num'); c.fee = el('span', 'num'); c.fee.title = T`Lo que paga y la fee mínima para entrar en el próximo bloque, en sat/vB`; c.line = el('p', 'fw-l', null, c.eta, c.fee);
     c.warn = el('p', 'fw-w');
@@ -173,7 +214,13 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     c.pen = btn('fw-pen', '✎', T`Añadir o cambiar la nota`); c.pen.setAttribute('aria-expanded', 'false');
     c.pen.onclick = () => { c.note.hidden = false; c.pen.setAttribute('aria-expanded', 'true'); c.note.focus(); };
     c.note.onblur = () => { if (!c.note.value.trim()) { c.note.hidden = true; c.pen.setAttribute('aria-expanded', 'false'); } };
-    c.note.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); c.note.blur(); } };
+    c.note.onkeydown = ev => {
+      if (ev.isComposing || !['Enter', 'Escape'].includes(ev.key)) return;
+      ev.preventDefault();
+      if (ev.key === 'Escape') c.note.value = watch.info(id)?.n || '';
+      c.pen.focus();
+    };
+    c.root.onanimationend = ev => { if (ev.target === c.root) c.root.classList.remove('just'); };
     c.adv = el('p', 'fw-do');                    // «¿y ahora qué?»: una línea según el estado
     // «Con la app cerrada» (Web Push): un interruptor por tx; la primera vez, antes, qué sale.
     // Ya activo: hasta cuándo y una prueba de verdad (la misma que en la vista de la tx).
@@ -266,7 +313,8 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
       }
       c.destination = destination;
     }
-    if (d.c && watch.fresh(d.id)) { c.root.classList.remove('just'); void c.root.offsetWidth; c.root.classList.add('just'); c.scroll = true; }
+    // Una confirmación no debe mover la hoja mientras se lee o se escribe.
+    if (d.c && watch.fresh(d.id)) c.root.classList.add('just');
     if (document.activeElement !== c.note) { if (c.note.value !== (d.n || '')) c.note.value = d.n || ''; c.note.hidden = !d.n; c.pen.setAttribute('aria-expanded', String(!!d.n)); }
   }
 
@@ -275,8 +323,8 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     const list = watch.cards(), n = list.length;
     set(ui.top, n ? T`${n} de ${watch.max} · solo en este navegador` : '');
     const delta = sinceVisit(list); set(ui.changes, delta); ui.changes.hidden = !delta;
-    ui.top.hidden = !n; ui.empty.hidden = !!n; ui.acts.hidden = !n;
-    ui.done.hidden = !list.some(d => d.c);
+    ui.top.hidden = !n; ui.empty.hidden = !!n;
+    const matches = filterList(list);
     if (!ui.editor.hidden && (ui.checks.length !== n || ui.checks.some(x => !watch.has(x.value)))) closeEditor();
     ui.add.hidden = !n || !ui.editor.hidden;
     paintGroups(list);
@@ -285,13 +333,13 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     for (const d of list) {
       let c = cards.get(d.id);
       if (!c) { c = card(d.id); cards.set(d.id, c); ui.list.append(c.root); }
+      c.root.hidden = !matches(d);
       paint(c, d); live.add(d.id);
     }
     for (const [id, c] of cards) if (!live.has(id)) { c.root.remove(); cards.delete(id); }
     // reordenar solo si hace falta y sin quitarle el foco a quien escribe una nota
     const want = list.map(d => cards.get(d.id).root), now = [...ui.list.children];
     if (want.some((r, i) => r !== now[i]) && !ui.list.contains(document.activeElement)) ui.list.replaceChildren(...want);
-    for (const c of cards.values()) if (c.scroll) { c.scroll = false; c.root.scrollIntoView({ block: 'nearest' }); }   // la recién confirmada, a la vista
   }
 
   const remember = () => { if (open) watch.remember(); };
@@ -305,7 +353,7 @@ export function createFollow({ tools, watch, openTx, say, next, save, search, co
     open(id) {
       if (!ui) ui = build();
       if (!tools.isOpen) tools.open();
-      open = true; update();
+      open = true; ui.mode = 0; update();
       tools.show(T`Siguiendo`, ui.root, () => { remember(); open = false; });
       const c = id && cards.get(id);
       if (c?.pb && !c.pb.hidden && !push.has(id) && !push.busy(id)) pushToggle(id, c);

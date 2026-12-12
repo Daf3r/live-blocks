@@ -1716,6 +1716,7 @@ export default {
   '▸ Próximo bloque (probable)': '▸ Prochain bloc (probable)',
   '◂ En cola': '◂ En file',
   'Sin confirmar': 'Non confirmée',
+  'No confirmadas': 'Non confirmées',
   'tu tx': 'ta tx',
   'Simulada: aquí caería': 'Simulée : elle tomberait ici',
   '🔥 con prisa': '🔥 pressée',

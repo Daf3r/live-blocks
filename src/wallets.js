@@ -215,7 +215,12 @@ export function createWallets({ store, server, get, tip, notify, say, openTx, qu
     r.pen.onclick = () => { r.ni.value = w.n || ''; r.ni.hidden = false; r.pen.setAttribute('aria-expanded', 'true'); r.ni.focus(); };
     r.ni.onchange = () => { w.n = cleanNote(r.ni.value); r.ni.value = w.n; if (w.keep) persist(); paintW(w); onChange?.(); };
     r.ni.onblur = () => { r.ni.hidden = true; r.pen.setAttribute('aria-expanded', 'false'); };
-    r.ni.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); r.ni.blur(); r.pen.focus(); } };
+    r.ni.onkeydown = ev => {
+      if (ev.isComposing || !['Enter', 'Escape'].includes(ev.key)) return;
+      ev.preventDefault();
+      if (ev.key === 'Escape') r.ni.value = w.n || '';
+      r.pen.focus();
+    };
     r.x.onclick = () => {
       const i = ws.indexOf(w);
       remove(w);

@@ -1723,6 +1723,7 @@ export default {
   '▸ Próximo bloque (probable)': '▸ Next block (likely)',
   '◂ En cola': '◂ In the queue',
   'Sin confirmar': 'Unconfirmed',
+  'No confirmadas': 'Unconfirmed',
   'tu tx': 'your tx',
   'Simulada: aquí caería': 'Simulated: it would land here',
   '🔥 con prisa': '🔥 in a rush',

@@ -255,6 +255,8 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     const u = { root: el('div', 'fw ad') };
     u.root.tabIndex = -1;
     u.top = el('p', 'fw-top');
+    u.jump = btn('fw-a ad-jump', '');
+    u.jump.onclick = () => u.addr.focus();
     u.stop = el('p', 'ad-stop'); u.stop.setAttribute('role', 'status');
     u.resume = el('div', 'ad-ask');
     u.empty = el('div', 'fw-empty', null, el('b', '', T`Aún no sigues ninguna dirección`),
@@ -265,7 +267,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     if (wl) wl.mount(u.wal, () => u.addr.focus());
     // añadir: la dirección (se comprueba aquí, sin red) y un nombre opcional
     u.addr = el('input', 'fw-n ad-in');
-    Object.assign(u.addr, { type: 'text', autocomplete: 'off', spellcheck: false, placeholder: T`bc1q…, bc1p…, 1… o 3…`, enterKeyHint: 'next' });
+    Object.assign(u.addr, { type: 'text', autocomplete: 'off', spellcheck: false, placeholder: T`bc1q…, bc1p…, 1… o 3…`, enterKeyHint: 'done' });
     u.addr.setAttribute('autocapitalize', 'off'); u.addr.setAttribute('autocorrect', 'off'); u.addr.id = 'ad-in';
     u.name = el('input', 'fw-n');
     Object.assign(u.name, { type: 'text', autocomplete: 'off', spellcheck: false, maxLength: NAME_MAX, placeholder: T`Nombre (opcional)`, enterKeyHint: 'done' });
@@ -289,13 +291,25 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       el('div', 'ad-row', null, lab(T`Nombre (opcional, solo en este navegador)`, u.name)[0], u.go), u.err, u.hint, u.off, u.ask, u.wask, u.priv);
     u.add.setAttribute('role', 'group'); u.add.setAttribute('aria-label', T`Añadir una dirección`);
     u.go.onclick = () => tryAdd();
-    u.addr.onkeydown = u.name.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); tryAdd(); } };
+    u.addr.onkeydown = u.name.onkeydown = ev => {
+      if (ev.isComposing || ev.key !== 'Enter') return;
+      ev.preventDefault();
+      tryAdd();
+    };
+    // La confirmación y la vista previa solo sirven para los datos que las abrieron.
+    const edited = () => {
+      seq++;
+      if (ask) { ask = null; u.ask.replaceChildren(); }
+      u.wask.replaceChildren();
+    };
+    u.name.oninput = edited;
     u.addr.oninput = () => {
+      edited();
       const v = u.addr.value, p = parseAddress(v);
       // una clave privada no se queda ni en la caja (tampoco dentro de un descriptor)
-      if (p.why === 'wif' || p.why === 'xprv' || secretIn(v)) { u.addr.value = ''; u.off.hidden = true; u.wask.replaceChildren(); err(whyText('xprv')); return; }
-      err(''); u.wask.replaceChildren();
-      const kk = !p.ok && keyKind(v), my = ++seq;
+      if (p.why === 'wif' || p.why === 'xprv' || secretIn(v)) { u.addr.value = ''; u.off.hidden = true; err(whyText('xprv')); return; }
+      err('');
+      const kk = !p.ok && keyKind(v), my = seq;
       u.off.hidden = !kk || flagOn();
       if (kk && flagOn()) {
         set(u.hint, '');
@@ -321,12 +335,13 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       clearTimeout(arm); arm = 0; u.wipe.textContent = T`Vaciar`; u.wipe.classList.remove('warn'); clear(); u.addr.focus();
     };
     u.bk = el('p', 'ad-how', T`No va en la copia de seguridad.`);
-    u.root.append(u.top, u.stop, u.resume, u.empty, u.list, u.wal, u.add, u.nf, u.how, u.acts, u.bk);
+    u.root.append(el('div', 'ad-head', null, u.top, u.jump), u.stop, u.resume, u.empty, u.list, u.wal, u.add, u.nf, u.how, u.acts, u.bk);
     return u;
   }
   const err = t => { if (!ui) return; set(ui.err, t); ui.err.hidden = !t; ui.addr.setAttribute('aria-invalid', String(!!t)); if (t) set(ui.hint, ''); };
 
   function tryAdd() {
+    if (ask) { ask = null; ui.ask.replaceChildren(); }
     const v = ui.addr.value, p = parseAddress(v), n = cleanNote(ui.name.value);
     if (secretIn(v)) { ui.addr.value = ''; err(whyText('xprv')); ui.addr.focus(); return; }
     // una clave o un descriptor: con el interruptor apagado, solo se dice; encendido, la tarjeta de antes de buscar
@@ -367,6 +382,9 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       el('p', 'pc-d', T`Verá tu IP y cada dirección una vez por minuto, con la app abierta: puede unirlas a sus pagos y su saldo. Con tu nodo (⚙ → Servidor) no lo ve nadie más.`),
       el('div', 'pc-a', null, yes, no));
     c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-label', title);
+    if (no) c.onkeydown = ev => {
+      if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
+    };
     return c;
   }
   function exportList() {
@@ -380,10 +398,13 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     inp.type = 'file'; inp.accept = '.json,application/json';
     inp.onchange = async () => {
       const f = inp.files?.[0];
-      if (!f) return;
+      if (!f || !open) return;
+      const current = ++seq;
       let got = null;
       try { if (f.size <= 200000) got = readListFile(JSON.parse(await f.text())); } catch { got = null; }
+      if (!open || current !== seq) return;
       if (!got?.length) { say?.(T`Ese archivo no es una lista de direcciones de live-blocks.`, 6000); return; }
+      ui.ask.replaceChildren(); ui.wask.replaceChildren();
       if (sv()?.pub) { ask = { kind: 'file', list: got }; paint(); ui?.ask.querySelector('button')?.focus(); return; }
       merge(got, false);
     };
@@ -410,7 +431,12 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     r.pen.onclick = () => { r.ni.value = w.n || ''; r.ni.hidden = false; r.pen.setAttribute('aria-expanded', 'true'); r.ni.focus(); };
     r.ni.onchange = () => { r.ni.value = setName(w.a, r.ni.value); paintRow(r, w); };
     r.ni.onblur = () => { r.ni.hidden = true; r.pen.setAttribute('aria-expanded', 'false'); };
-    r.ni.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); r.ni.blur(); r.pen.focus(); } };
+    r.ni.onkeydown = ev => {
+      if (ev.isComposing || !['Enter', 'Escape'].includes(ev.key)) return;
+      ev.preventDefault();
+      if (ev.key === 'Escape') r.ni.value = w.n || '';
+      r.pen.focus();
+    };
     r.x.onclick = () => {
       const i = list.indexOf(w);
       remove(w.a);
@@ -466,7 +492,9 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     if (!open || !ui) return;
     const u = ui, n = list.length, s = sv(), why = halted(), fo = flagOn(), nW = fo ? wl?.count || 0 : 0;
     set(u.top, n ? T`${n} de ${ADDR_MAX} · solo en este navegador` : '');
-    u.top.hidden = !n; u.empty.hidden = !!n || !!nW; u.acts.hidden = !n; u.bk.hidden = !n; u.how.hidden = !n && !nW;
+    u.top.hidden = !n; u.empty.hidden = !!n || !!nW; u.bk.hidden = !n; u.how.hidden = !n && !nW;
+    // El archivo permite recuperar la lista incluso cuando está vacía.
+    u.exp.hidden = u.wipe.hidden = !n;
     // con «Carteras (xpub)» encendido, la misma caja también acepta claves y descriptores
     set(u.ht, fo ? T`Añadir una dirección o una cartera` : T`Añadir una dirección`);
     u.add.setAttribute('aria-label', u.ht.textContent);
@@ -488,7 +516,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     // la tarjeta antes de añadir (o de cargar una lista) con el servidor público
     if (ask && !s?.pub) ask = null;
     if (ask && !u.ask.firstChild) {
-      const a = ask, cancel = () => { ask = null; u.ask.replaceChildren(); (a.kind === 'file' ? u.imp : u.addr).focus(); };
+      const a = ask, cancel = () => { ask = null; u.ask.replaceChildren(); paint(); (a.kind === 'file' ? u.imp : u.addr).focus(); };
       u.ask.append(pubCard({ goText: T`Seguir de todos modos`, cancel,
         text: a.kind === 'file' ? T`La lista trae ${a.list.length} direcciones.` : '',
         go: () => { ask = null; u.ask.replaceChildren(); if (a.kind === 'file') merge(a.list, true); else done(add(a.a, a.n, true)); } }));
@@ -497,7 +525,9 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
     set(u.priv, !s ? '' : (s.own ? T`Se consulta en ${s.name}, el servidor que elegiste, cada minuto con la app abierta.`
       : s.pub ? T`${s.name}, un servidor público, verá tu IP y la dirección cada minuto con la app abierta.`
         : T`Quien opera ${s.name} verá tu IP y la dirección, cada minuto con la app abierta.`) + ' ' + T`El nombre no sale de este navegador.`);
-    u.add.hidden = n >= ADDR_MAX && (!fo || !!wl?.full);
+    u.add.hidden = n >= ADDR_MAX && (!fo || !!wl?.full) && ask?.kind !== 'file';
+    u.jump.hidden = (!n && !nW) || u.add.hidden;
+    set(u.jump, u.ht.textContent);
     // avisos: el nivel elegido en Ajustes
     u.nf.hidden = (!n && !nW) || !notify?.supported || !avisos;
     if (!u.nf.hidden) set(u.nf, T`Avisos: ${avisos.name()}` + ' ›');
@@ -548,7 +578,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       if (!ui) ui = build();
       if (!tools.isOpen) tools.open();
       open = true; paint();
-      tools.show(T`Direcciones`, ui.root, () => { open = false; ask = null; ui?.ask.replaceChildren(); ui?.wask.replaceChildren(); });
+      tools.show(T`Direcciones`, ui.root, () => { open = false; ask = null; seq++; ui?.ask.replaceChildren(); ui?.wask.replaceChildren(); });
       // con el dedo, abrir el panel no saca el teclado: el foco, en el panel y no en la caja
       if (document.activeElement?.tagName === 'INPUT' && !matchMedia('(hover:hover) and (pointer:fine)').matches) ui.root.focus({ preventScroll: true });
       if (list.length && !running && Date.now() - last > 20000) schedule(300);   // al abrir, datos frescos

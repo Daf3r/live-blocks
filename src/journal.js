@@ -24,6 +24,7 @@ import { T, getLang } from './i18n.js';
 
 export const LOG_KEY = 'lb.log', LOG_MAX = 200, LOG_DAYS = 90, DAY = 86400000;
 export const KINDS = ['conf', 'review', 'pending', 'gone', 'in', 'inok', 'rbf', 'lost'];
+const ADDRESS_KINDS = ['in', 'inok', 'rbf', 'lost'];
 export const WINDOWS = [1, 7, 30];                       // hoy, 7 días, 30 días (días naturales, contando hoy)
 const STORE_MAX = 80000, MAX_SATS = 21e14, SKEW = 2 * 3600e3;
 const TXID = /^[0-9a-f]{64}$/, SHORT = /^[0-9A-Za-z]{2,12}…[0-9A-Za-z]{2,8}$/;
@@ -41,7 +42,7 @@ export function cleanEvent(x) {
   if (h != null) e.h = h;
   if (f != null && x.k === 'conf') e.f = f;
   if (w != null && x.k === 'conf') e.w = w;
-  if (['in', 'inok', 'rbf', 'lost'].includes(x.k)) {
+  if (ADDRESS_KINDS.includes(x.k)) {
     if (typeof x.a === 'string' && SHORT.test(x.a)) e.a = x.a;
     if (v != null) e.v = v;
   }
@@ -137,6 +138,13 @@ export function pastEvents(txs, addr, now = Date.now()) {
 // El día natural de un instante (ms) en una zona ('UTC', una IANA o undefined = la del sistema), como
 // número de días desde 1970: así «hoy», «7 días» y «30 días» son días de calendario, con sus cambios de hora.
 export function dayIndex(ms, zone) {
+  // Al escribir en el buscador del menú se cuenta la actividad reciente. La zona local
+  // no necesita formatear con Intl cada fecha para recuperar el día de calendario.
+  if (zone === undefined) {
+    const d = new Date(ms);
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
+  }
+  if (zone === 'UTC') return Math.floor(ms / DAY);
   const { ymd } = partsAt(Math.floor(ms / 1000), zone);
   return Date.UTC(Math.floor(ymd / 10000), Math.floor(ymd / 100) % 100 - 1, ymd % 100) / DAY;
 }
@@ -144,6 +152,12 @@ export function dayIndex(ms, zone) {
 export function inWindow(list, { now = Date.now(), zone, days = 7 } = {}) {
   const today = dayIndex(now, zone);
   return list.filter(e => { if (e.t > now + SKEW) return false; const d = today - dayIndex(e.t, zone); return d >= 0 && d < days; }).sort((a, b) => b.t - a.t);
+}
+// El mismo txid puede aparecer en las dos listas. El tipo identifica el origen.
+export function bySource(events) {
+  const txs = [], addrs = [];
+  for (const e of events) (ADDRESS_KINDS.includes(e.k) ? addrs : txs).push(e);
+  return { txs, addrs };
 }
 export function median(nums) {
   const a = (nums || []).filter(Number.isFinite).sort((x, y) => x - y), n = a.length;
@@ -194,7 +208,7 @@ export function fmtWait(s) {
   const d = Math.floor(m / 1440), h = Math.round((m % 1440) / 60);
   return h ? `${d} d ${h} h` : `${d} d`;
 }
-const and = parts => { try { return new Intl.ListFormat(getLang() === 'en' ? 'en' : 'es', { type: 'conjunction' }).format(parts); } catch { return parts.join(', '); } };
+const and = parts => { try { return new Intl.ListFormat(getLang(), { type: 'conjunction' }).format(parts); } catch { return parts.join(', '); } };
 // Una frase con todo el periodo, en texto llano (para leerla de un vistazo y para el lector de pantalla).
 export function summaryText(s, days) {
   const when = days === 1 ? T`Hoy` : T`En los últimos ${days} días`;
@@ -212,15 +226,19 @@ export function summaryText(s, days) {
 // dirección (o null: entonces, la dirección abreviada que se guardó).
 export function lineOf(e, name) {
   const who = name || e.a || T`una dirección`;
+  const payment = kind => {
+    const { title, body } = eventText({ kind, net: e.v, h: e.h }, who);
+    return { tag: title, text: body };
+  };
   switch (e.k) {
     case 'conf': return { tag: T`Tx confirmada`, text: [e.h ? T`En el bloque #${nf.format(e.h)}` : T`Confirmada`, e.w != null ? T`esperó ${fmtWait(e.w)}` : '', e.f != null ? T`fee ${nf.format(e.f)} sats` : ''].filter(Boolean).join(' · ') };
     case 'review': return { tag: T`Volviendo a comprobar`, text: T`La confirmación del bloque #${nf.format(e.h)} está en revisión.` };
     case 'pending': return { tag: T`Sin confirmar`, text: T`El servidor ya no confirma la inclusión en el bloque #${nf.format(e.h)}.` };
     case 'gone': return { tag: T`Fuera del mempool`, text: T`Una tx que seguías ya no está en el mempool: reemplazada (RBF) o descartada.` };
-    case 'in': return { tag: eventText({ kind: 'new', net: e.v }, who).title, text: eventText({ kind: 'new', net: e.v }, who).body };
-    case 'inok': return { tag: eventText({ kind: 'conf', net: e.v }, who).title, text: eventText({ kind: 'conf', net: e.v, h: e.h }, who).body };
-    case 'rbf': return { tag: eventText({ kind: 'replaced', net: e.v }, who).title, text: eventText({ kind: 'replaced', net: e.v }, who).body };
-    case 'lost': return { tag: eventText({ kind: 'gone', net: e.v }, who).title, text: eventText({ kind: 'gone', net: e.v }, who).body };
+    case 'in': return payment('new');
+    case 'inok': return payment('conf');
+    case 'rbf': return payment('replaced');
+    case 'lost': return payment('gone');
     default: return { tag: '', text: '' };
   }
 }

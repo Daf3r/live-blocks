@@ -12,7 +12,7 @@ import { T, onLang } from './i18n.js';
 import { nf, fmtUSD, fmtShort, isUtc } from './format.js';
 import { show } from './notify.js';
 import { fmtAmt } from './addrwatch.js';
-import { LOG_KEY, LOG_MAX, LOG_DAYS, WINDOWS, loadLog, saveLog, addEvent, confEvent, addrEvent, pastEvents, stats, perDay, fmtWait, summaryText, lineOf } from './journal.js';
+import { LOG_KEY, LOG_MAX, LOG_DAYS, WINDOWS, loadLog, saveLog, addEvent, confEvent, addrEvent, pastEvents, stats, bySource, perDay, fmtWait, summaryText, lineOf } from './journal.js';
 
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const btn = (cls, text, label) => { const b = el('button', cls, text); b.type = 'button'; if (label) { b.title = label; b.setAttribute('aria-label', label); } return b; };
@@ -26,7 +26,7 @@ const SHOW = 6;                                            // filas de «Lo últ
 // onChange(): algo cambió (para el menú) · quiet(): modo pantalla (la nota en la app, sin el txid)
 export function createRecap({ tools, store, usd, notify, say, openTx, name, has, openFollow, openAddrs, onChange, quiet }) {
   let state = loadLog(store.get(LOG_KEY));
-  let ui = null, open = false, days = 7, all = false, armWipe = 0, armOff = 0;
+  let ui = null, open = false, days = 7, all = false, source = 0, armWipe = 0, armOff = 0;
   const zone = () => (isUtc() ? 'UTC' : undefined);
 
   // ---------- el registro ----------
@@ -107,9 +107,20 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
     u.bk0 = el('span'); u.barS = el('section', 'rs-s', null, el('h3', '', T`Por día`), u.bars, el('p', 'rs-bk', null, u.bk0, el('span', '', T`hoy`)));
     // lo último, de más nuevo a más viejo
     u.list = el('ol', 'rs-l'); u.list.setAttribute('aria-label', T`Lo último, de más nuevo a más viejo`);
-    u.more = btn('fw-a'); u.more.setAttribute('aria-expanded', 'false');
-    u.more.onclick = () => { all = !all; paint(); };
-    u.lS = el('section', 'rs-s', null, el('h3', '', T`Lo último`), u.list, el('div', 'fw-acts', null, u.more));
+    u.filter = el('div', 'rs-log-filter');
+    u.filter.setAttribute('role', 'group'); u.filter.setAttribute('aria-label', T`Lo último`);
+    u.filters = [T`Todas`, T`Transacciones`, T`Direcciones`].map((label, i) => {
+      const button = btn('', label);
+      button.onclick = () => { if (i !== source) { source = i; all = false; paintList(u); } };
+      u.filter.append(button); return button;
+    });
+    u.more = btn('fw-a rs-more'); u.more.setAttribute('aria-expanded', 'false');
+    u.more.onclick = () => {
+      all = !all;
+      paintList(u, true);
+      u.list.children[all ? SHOW : 0]?.querySelector('button')?.focus();
+    };
+    u.lS = el('section', 'rs-s', null, el('h3', '', T`Lo último`), u.filter, u.list, el('div', 'fw-acts', null, u.more));
     // el registro: qué guarda, dónde, cuánto, apagarlo y borrarlo
     u.keep = seg(T`Guardar el registro`, [{ label: T`No`, run: () => keepOff() }, { label: T`Sí`, run: () => { clearArm(); if (state.off) setKeep(true); } }]);
     u.what = el('p', 'pf-n rs-n');
@@ -161,6 +172,17 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
     return li;
   }
 
+  function paintList(u, toggle = false) {
+    const events = u.sources[source];
+    u.filters.forEach((b, i) => b.setAttribute('aria-pressed', String(i === source)));
+    // Al ampliar o recoger, no repetir las cuentas ni reconstruir las seis primeras filas.
+    if (!toggle) u.list.replaceChildren(...(all ? events : events.slice(0, SHOW)).map(row));
+    else if (all) u.list.append(...events.slice(SHOW).map(row));
+    else while (u.list.children.length > SHOW) u.list.lastChild.remove();
+    u.more.hidden = events.length <= SHOW;
+    set(u.more, all ? T`Ver menos` : T`Ver todo (${events.length})`);
+    u.more.setAttribute('aria-expanded', String(all));
+  }
   function paint() {
     if (!open || !ui) return;
     const u = ui, now = Date.now(), z = zone(), s = stats(state.list, { now, zone: z, days }), h = has?.() || { txs: 0, addrs: 0 };
@@ -186,13 +208,11 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
     }
     // lo último
     u.lS.hidden = none || off || !s.n;
-    if (!u.lS.hidden) {
-      const rows = all ? s.events : s.events.slice(0, SHOW);
-      u.list.replaceChildren(...rows.map(row));
-      u.more.hidden = s.events.length <= SHOW;
-      set(u.more, all ? T`Ver menos` : T`Ver todo (${s.events.length})`);
-      u.more.setAttribute('aria-expanded', String(all));
-    }
+    const { txs, addrs } = bySource(s.events);
+    u.sources = [s.events, txs, addrs];
+    u.filter.hidden = !txs.length || !addrs.length;
+    if (u.filter.hidden) source = 0;
+    paintList(u);
     // el registro
     u.keep.bs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === (off ? 0 : 1))));
     set(u.what, off ? '' : T`Solo en este navegador: ${nf.format(state.list.length)} de ${LOG_MAX} novedades, ${LOG_DAYS} días como mucho. No va en la copia de seguridad.`);
@@ -221,14 +241,14 @@ export function createRecap({ tools, store, usd, notify, say, openTx, name, has,
     get note() {
       if (state.off) return T`apagado`;
       if (!state.list.length) return T`nada todavía`;
-      const n = stats(state.list, { now: Date.now(), zone: zone(), days: 7 }).n;
+      const n = perDay(state.list, { zone: zone(), days: 7 }).reduce((total, daily) => total + daily, 0);
       return !n ? T`nada en 7 días` : n === 1 ? T`1 novedad en 7 días` : T`${n} novedades en 7 días`;
     },
     open() {
       reload();
       if (!ui) ui = build();
       if (!tools.isOpen) tools.open();
-      open = true; all = false; paint();
+      open = true; all = false; source = 0; paint();
       tools.show(T`Tu actividad`, ui.root, () => { open = false; clearArm(); });
     },
     update: paint,

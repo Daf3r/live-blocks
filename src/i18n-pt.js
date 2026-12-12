@@ -1573,6 +1573,7 @@ export default {
   '▸ Próximo bloque (probable)': '▸ Próximo bloco (provável)',
   '◂ En cola': '◂ Na fila',
   'Sin confirmar': 'Não confirmada',
+  'No confirmadas': 'Não confirmadas',
   'tu tx': 'sua tx',
   'Simulada: aquí caería': 'Simulada: cairia aqui',
   '🔥 con prisa': '🔥 com pressa',

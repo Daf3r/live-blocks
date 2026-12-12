@@ -14,6 +14,14 @@ const NOW = U(2026, 12, 5, 10, 0);                 // 11:00 en Madrid, 05:00 en 
 const A = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4', SA = 'bc1qw508…8f3t4';
 const ev = (k, t, n, more = {}) => ({ k, t, id: id(n), ...more });
 
+test('el filtro de actividad separa por origen, incluso con un txid compartido o sin dirección', () => {
+  const list = ['review', 'in', 'pending', 'inok', 'gone', 'lost', 'conf', 'rbf'].map(k => ev(k, NOW, 1));
+  const { txs, addrs } = J.bySource(list);
+  assert.deepEqual(txs.map(x => x.k), ['review', 'pending', 'gone', 'conf']);
+  assert.deepEqual(addrs.map(x => x.k), ['in', 'inok', 'lost', 'rbf']);
+  assert.equal(txs[0], list[0]);
+});
+
 test('cleanEvent: tipo, hora y txid obligatorios; lo demás se queda solo si cuadra con el tipo', () => {
   assert.equal(cleanEvent(null), null);
   assert.equal(cleanEvent({ k: 'raro', t: NOW, id: id(1) }), null);

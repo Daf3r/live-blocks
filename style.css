@@ -639,8 +639,9 @@ body.klock .rec{display:none}
 .fw-rail{position:relative;height:5px;margin:4px 2px 2px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--line2) 0 calc(100%/var(--n,4) - 3px),transparent 0 calc(100%/var(--n,4)))}
 .fw-rail[hidden],.fw-l[hidden],.fw-w[hidden],.fw-ok[hidden],.fw-help[hidden]{display:none}
 .fw-rail::after{content:"";position:absolute;right:3px;top:0;bottom:0;width:calc(100%/var(--n,4) - 3px);border-radius:3px;background:rgba(247,147,26,.5)}
-.fw-rail i{position:absolute;z-index:1;left:var(--x,50%);top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--or);box-shadow:0 0 0 2px var(--panel),0 0 8px rgba(247,147,26,.7);transition:left .9s cubic-bezier(.3,.7,.2,1)}
-[data-st="stuck"] .fw-rail i{background:var(--amb);box-shadow:0 0 0 2px var(--panel)}
+.fw-rail i{position:absolute;z-index:1;inset:0;transform:translateX(var(--x,50%));transition:transform .45s ease-out}
+.fw-rail i::before{content:"";position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--or);box-shadow:0 0 0 2px var(--panel2)}
+[data-st="stuck"] .fw-rail i::before{background:var(--amb)}
 .fw-l{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;margin-top:6px;font:11px var(--mono);color:var(--dim)}
 .fw-l b{color:var(--fg);font-weight:600}
 .fw-w{margin-top:6px;font:12px/1.4 var(--sans);color:var(--dim)}[data-st="stuck"] .fw-w{color:var(--amb)}[data-st="gone"] .fw-w{color:var(--err2)}
@@ -2420,6 +2421,95 @@ main:has(#rp:not([hidden])) #block-data {visibility:hidden}
 .fw-list .fw-h{flex-wrap:wrap}.fw-list .fw-st{white-space:normal;overflow-wrap:anywhere;text-align:center}
 .fw-c[data-st="review"]{border-left-color:var(--amb)}[data-st="review"] .fw-st{color:var(--amb)}
 @media (pointer:coarse){.fw-editor,.fw-gr,.fw-group,.fw-change{font-size:13px}.fw-choices .fw-all{min-height:44px}}
+
+/* Herramientas personales. Tamaño de lectura y botones compartidos por las cuatro vistas. */
+#tools :is(.fw-follow,.ad,.rs,.rv) {
+  --read:calc(13px * var(--reading,1)); --small:calc(12px * var(--reading,1)); --tap:36px;
+  overflow-wrap:anywhere;min-width:0
+}
+#tools :is(.fw-follow,.ad,.rs,.rv) :is(.fw-a,.ad-tx,.pv-bb,.sgc button,.fw-pb) {
+  max-width:100%;min-height:var(--tap);font-size:var(--small);line-height:1.35;white-space:normal;overflow-wrap:anywhere
+}
+#tools :is(.fw-follow,.ad,.rs,.rv) :is(.fw-go,.rv-go):not([aria-disabled=true]) {
+  background:var(--or);color:var(--onor);border-color:var(--or);font-weight:700
+}
+#tools :is(.fw-follow,.ad,.rs,.rv) :is(button,summary):focus-visible {outline:2px solid var(--or2);outline-offset:1px}
+#tools :is(.fw-follow,.ad,.rs) :is(.fw-empty,.fw-gr,.fw-editor,.fw-do,.fw-w,.fw-help,.fw-ok,.fw-change,.fw-group,.ad-nm,.ad-l,.ad-b,.ad-ht,.rs-t,.rs-say,.rs-n,.rs-keep .tl-l) {font-size:var(--read);line-height:1.45}
+#tools :is(.fw-follow,.ad,.rs) :is(.fw-top,.fw-l,.ad-priv,.ad-how,.ad-a,.ad-s,.ad-hint,.ad-err,.rs-z,.rs-tm,.rs-i dt,.rs-sub,.rs-bk) {font-size:var(--small);line-height:1.4}
+#tools :is(.fw-follow,.ad,.rs) .fw-empty b {font-size:calc(16px * var(--reading,1));line-height:1.25;margin-bottom:8px}
+#tools :is(.fw-follow,.ad) .fw-top {font-family:var(--sans);padding:3px 2px 9px;color:var(--dim)}
+#tools :is(.fw-follow,.ad) .fw-list {gap:9px}
+#tools :is(.fw-follow,.ad) .fw-c {background:var(--panel2);padding:6px 11px 11px;min-width:0}
+#tools :is(.fw-follow,.ad) .fw-h {gap:3px}
+#tools :is(.fw-follow,.ad) :is(.fw-pen,.fw-x) {flex-basis:var(--tap);width:var(--tap);height:var(--tap);font-size:18px}
+#tools :is(.fw-follow,.ad) .fw-n {
+  padding:7px 10px;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;
+  font-size:var(--read);min-width:0;min-height:var(--tap)
+}
+#tools :is(.fw-follow,.ad) .fw-n:focus {border-color:var(--or);box-shadow:0 0 0 2px rgba(247,147,26,.15)}
+#tools .ad .fw-n[aria-invalid=true] {border-color:var(--err)}
+#tools .ad .ad-row {flex-wrap:wrap;gap:8px;margin-top:9px}
+#tools .ad .ad-row .ad-f {flex:1 1 11em}
+#tools .ad .ad-row input {margin-top:0}
+#tools .ad-add {padding:13px;background:var(--panel2)}
+#tools :is(.ad-head,.fw-head) {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
+#tools :is(.ad-head,.fw-head) .fw-top {padding-bottom:4px}
+#tools :is(.ad-head,.fw-head):has(button:not([hidden])) {margin-bottom:10px}
+#tools .ad-jump::before,#tools .fw-new-group::before {content:"+";color:var(--or);margin-right:.4em}
+#tools .ad-nm {font-weight:680;white-space:normal}
+#tools .ad-ty {font-size:calc(10px * var(--reading,1));white-space:normal}
+#tools .ad-b {border-top:1px solid var(--line2);padding-top:8px}
+#tools .ad .ad-a:not(.wl-k) {min-height:var(--tap);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line2)}
+#tools .ad .ad-a[aria-expanded=true] {color:var(--or2);user-select:text}
+#tools .fw-follow .fw-h {display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+#tools .fw-follow .fw-id {min-height:var(--tap);font-size:var(--read)}
+#tools .fw-follow .fw-id span {white-space:normal;text-align:left;overflow-wrap:anywhere}
+#tools .fw-follow .fw-st {grid-area:2/1/3/-1;justify-self:start;margin:0 0 4px;border:0;padding:0;font-size:var(--small);line-height:1.3;text-transform:none;letter-spacing:0;font-weight:660;text-align:left}
+#tools .fw-follow .fw-help summary {min-height:var(--tap);display:inline-flex;align-items:center;gap:6px}
+#tools .fw-follow .fw-group {margin-inline:0}
+#tools .fw-follow .fw-gr {align-items:center;gap:8px;padding:10px}
+#tools .fw-gr>div {flex:1 1 10em}
+#tools .fw-gr p {text-wrap:balance}
+#tools .fw-follow .fw-choices .fw-all {min-height:var(--tap)}
+#tools .fw-follow .fw-rail {overflow:clip;overflow-clip-margin:5px;margin:8px 3px 10px;pointer-events:none}
+#tools :is(.fw-filter,.rs-log-filter) {display:flex;gap:4px;margin:10px 0;padding:3px;background:var(--bg2);border-radius:10px}
+#tools :is(.fw-filter,.rs-log-filter) button {
+  flex:auto;min-width:0;min-height:var(--tap);display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;
+  background:none;border:1px solid transparent;border-radius:7px;color:var(--dim);padding:5px;
+  font:600 var(--small)/1.3 var(--sans);overflow-wrap:anywhere
+}
+#tools :is(.fw-filter,.rs-log-filter) button:disabled {color:var(--mute);cursor:default}
+#tools :is(.fw-filter,.rs-log-filter) button:enabled:hover {background:var(--panel2);color:var(--fg)}
+#tools :is(.fw-filter,.rs-log-filter) button[aria-pressed=true] {background:var(--panel2);border-color:var(--line2);color:var(--or2)}
+#tools .fw-filter b {font-weight:720}
+#tools .rs .rs-say {background:var(--panel2);padding:10px 12px;border-left:3px solid var(--or);border-radius:3px 9px 9px 3px;margin-inline:0}
+#tools .rs .rs-s h3 {color:var(--dim);font:670 var(--small)/1.3 var(--sans);letter-spacing:.06em}
+#tools .rs .rs-i {padding:10px;background:var(--panel2)}
+#tools .rs .rs-i dd.num {font-size:calc(17px * var(--reading,1));margin-top:5px}
+#tools .rs .rs-i:last-child:nth-child(odd) {grid-column:1/-1}
+#tools .rs .sgc {max-width:100%;flex-wrap:wrap}
+#tools .rs .sgc button {flex:auto}
+#tools .rs .sgc button:focus-visible {outline-offset:-3px;outline-color:currentColor}
+#tools .rs .rs-keep {flex-wrap:wrap}
+#tools .rs .rs-k {font-size:var(--small);letter-spacing:0;text-transform:none;font-weight:660}
+#tools .rs .rs-r {padding:10px 12px 5px;background:var(--panel2)}
+#tools .rs .rs-l {gap:8px;grid-template-columns:minmax(0,1fr)}
+#tools .rs .rs-rh {justify-content:space-between}
+#tools .rs .rs-bars {gap:4px;height:44px}
+body.large-type #tools :is(.fw-fields,.rs-g) {grid-template-columns:minmax(0,1fr)}
+body.large-type #tools :is(.fw-filter,.rs-log-filter,.rs-per) {flex-direction:column;width:100%}
+body.large-type #tools .rs-per button+button {border-left:0;border-top:1px solid var(--line2)}
+@media(max-width:380px) {
+  #tools .fw-gr>div {flex-basis:100%}
+  #tools :is(.fw-filter,.rs-log-filter) button {padding-inline:2px}
+}
+@media(pointer:coarse) {
+  #tools :is(.fw-follow,.ad,.rs,.rv) {--tap:44px}
+  #tools :is(.fw-follow,.ad) .fw-n {font-size:max(16px,var(--read))}
+}
+@media(forced-colors:active) {
+  #tools :is(.fw-filter,.rs-log-filter) button[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px}
+}
 
 /* Identidad, jerarquía y controles compartidos */
 html:not(.light) {
