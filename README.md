@@ -134,6 +134,20 @@ las piezas representadas. Si falta la plantilla completa, la vista identifica la
 las cifras agregadas disponibles mientras espera las transacciones. El tiempo hasta el próximo
 bloque es imprevisible.
 
+- Pulsa **Tarifa** para colorear el candidato por tarifa efectiva, antigüedad según el servidor,
+  entradas del último minuto, estabilidad o tipo. También puedes abrir `?layer=fee`, `age`, `recent`,
+  `stability` o `type`. El gris indica que falta información. Si hay varias marcas, la prioridad es
+  OP_RETURN, Taproot, SegWit v0 y otros. El menú da recuentos y la ficha de la pieza explica su color.
+  La cola y el bloque minado mantienen las tarifas. Cambiar de color conserva la posición y el tamaño.
+- El gráfico de **Renovado** cuenta entradas y salidas observadas en intervalos de dos segundos.
+  El porcentaje mide los vbytes que entraron en los segundos indicados y siguen en la plantilla.
+  El primer lote sirve de referencia. Un regreso cuenta si la pieza está entre las últimas 4.096
+  ausentes. El registro está en memoria y se reinicia al perder la plantilla, cambiar de servidor,
+  reanudar la escena o pasar al bloque siguiente.
+- **Descubre una transacción** se abre con la lupa junto al título o desde Herramientas → Transacciones.
+  Puedes elegir por tamaño, tarifa, tiempo observado, última entrada o movimientos. **Actualizar** toma
+  otra muestra. En el móvil, al tocar una pieza puedes elegir entre ella y hasta ocho vecinas de ese
+  instante. La lupa y el recorrido trabajan en el dispositivo. Abrir **Detalles** consulta el ID elegido.
 - **Volver a armar el candidato** es la flecha circular junto a Pausa. El borde del botón marca el
   avance. Las piezas se separan y encajan de nuevo con la misma plantilla. Las actualizaciones
   pendientes se aplican al terminar. Pulsa el mismo botón para saltar al presente en cualquier momento.
@@ -145,9 +159,12 @@ bloque es imprevisible.
   El relieve se adapta al espacio disponible y deja paso a los bordes al activar el contraste alto.
   Los totales incluyen todas las piezas representadas.
 - Al encajar una pieza se ilumina brevemente su entorno. Mueve el puntero sobre el mosaico para
-  producir una onda local. El color de cada pieza vuelve a indicar su tarifa.
+  producir una onda local. El color de cada pieza vuelve a la escala elegida.
 - Cuando se mina el bloque, se incorporan las diferencias con la plantilla observada. El bloque
   adquiere relieve y se desplaza a **Último minado** mientras empieza a armarse el siguiente.
+  Con la plantilla previa reciente del mismo servidor y el bloque completo, se iluminan las
+  incorporaciones y se resumen las coincidencias, las añadidas (+) y las que quedaron fuera (−).
+  La comparación excluye la coinbase.
 - **Pausa** congela el fotograma hasta que vuelvas o pasen diez minutos. También funciona la tecla `P`.
   Al volver continúa el movimiento desde donde quedó. Si se minó un bloque, la escena pasa al nuevo.
   El ahorro de energía y la preferencia de movimiento reducido desactivan las animaciones automáticas
@@ -761,6 +778,9 @@ y las cifras se quedan, con un reloj discreto. **Todo sigue funcionando**: toolt
 `←` `→`, informe, búsqueda, menú y alertas. En pantallas grandes todo crece a la vez (1080p ≈ ×1,25,
 4K ≈ ×2,45) y en vertical el pie va en dos filas. `f` (o el botón ⛶) pasa a **pantalla completa**.
 
+Al salir con **×** o `K` se cierra también la pantalla completa solicitada por la app.
+Si se activó desde el navegador con `F11`, usa la misma tecla o el menú del navegador para salir.
+
 En el Explorador, a los 30 s sin tocar nada empieza un **paseo**. Cada 20 s señala algo real que ya está cargado (la
 transacción más grande del bloque, la que más paga de las que esperan, el informe del bloque) y, al
 caer un bloque, el rótulo grande dice altura, pool, txs y fee mediana. No pide nada a la red y
@@ -1306,7 +1326,7 @@ Antes de desplegar tu propia copia:
 
 ### Qué se descarga al abrir
 
-La pantalla principal carga 20 módulos de JavaScript, unos 194 kB comprimidos con gzip.
+La pantalla principal carga 21 módulos de JavaScript, unos 189 kB comprimidos con gzip.
 `index.html` los adelanta con `modulepreload`. El resto se pide cuando se necesita.
 
 - **Al primer toque o tecla** llegan las herramientas, «Siguiendo», «Direcciones», «Tu actividad»,
