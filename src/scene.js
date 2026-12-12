@@ -418,11 +418,16 @@ export class Scene {
     this.tplAt = now; this.tplDirty = true;
     // Enorme (miles, p. ej. al reconectar): se reordena todo de una vez, deslizándose.
     if (!p.full && (p.added?.length || 0) + (p.removed?.length || 0) > 1500 && this.projMode) this.needCompact = true;
+    const patch = (e,t) => {
+      if (t.time > 0) e.time=t.time;
+      if (t.flags != null) e.flags=t.flags;
+      this.setRate(e,t.rate);
+    };
     const add = t => {
       if (this.blockIds.has(t.txid)) return;
       const e = this.pool.get(t.txid);
       if (!e) { this.spawn(t, true, this.isFresh(t) ? 'fresh' : 'promo'); d.in++; return; }
-      this.setRate(e, t.rate);
+      patch(e,t);
       if (e.gone) { e.gone = false; d.gone--; }
       if (!e.band) { e.band = true; d.in++; }
     };
@@ -448,7 +453,7 @@ export class Scene {
         for (const t of p.full) {
           if (this.blockIds.has(t.txid)) continue;
           const e = this.pool.get(t.txid);
-          if (e) { e.band = true; this.setRate(e, t.rate); } else this.spawn(t, true, 'intro');
+          if (e) { e.band = true; patch(e,t); } else this.spawn(t, true, 'intro');
         }
         for (const e of this.pool.values()) if (!ids.has(e.id) && !e.ghost) e.band = false;
       } else {
@@ -1053,7 +1058,7 @@ export class Scene {
         this.pool.delete(t.txid);
         this.release(e);
         if (e.mov) { e.mov = false; this.layers.pool.valid = false; }
-        e.fee = t.fee; e.vsize = t.vsize; e.value = t.value; e.rate = t.rate; e.col = feeCss(t.rate); if (t.flags != null) e.flags = t.flags;
+        e.fee = t.fee; e.vsize = t.vsize; e.value = t.value; e.rate = t.rate; e.col = feeCss(t.rate); if (t.flags != null) e.flags = t.flags; if (t.time > 0) e.time = t.time;
         e.fromPool = true; fromPool++;
         // una tx que sigues entra en el bloque: un hilo une unos segundos su sitio en la cola con el del bloque
         if (this.stars.includes(t.txid) && e.vis) {

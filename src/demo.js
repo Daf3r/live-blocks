@@ -27,7 +27,7 @@ export class DemoSource extends Emitter {
     const rate = Math.min(400, Math.max(0.1, Math.exp(Math.log(2.2) + gauss() * 1.25)));
     return { txid: randId(), vsize, fee: Math.round(vsize * rate), rate, value: Math.round(Math.random() ** 3 * 2e9),
              time: Math.floor(Date.now() / 1000 - ageSec),
-             flags: (Math.random() < 0.3 ? 1 : 0) + (Math.random() < 0.04 ? 131072 : 0) + (Math.random() < 0.05 ? 16777216 : 0) };      // marcas simuladas (RBF, CPFP, OP_RETURN), con la forma de las del servidor
+             flags: (r<.32 ? 16384 : r<.84 ? 4096 : 1024) + (Math.random() < 0.3 ? 1 : 0) + (Math.random() < 0.04 ? 131072 : 0) + (Math.random() < 0.05 ? 16777216 : 0) };      // marcas simuladas (RBF, CPFP, OP_RETURN), con la forma de las del servidor
   }
 
   meta(height, txs, ts) {

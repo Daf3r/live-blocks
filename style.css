@@ -3319,6 +3319,98 @@ body.large-type #rep>h2 b {display:block;white-space:nowrap;font-size:min(10.4cq
    alto a un lado, que se bajan con el dedo como en el móvil de pie (sheet.js). Todo dentro de los márgenes seguros:
    la isla y la esquina a los lados (59 px en un iPhone con isla) y la barra de inicio abajo (21 px).
    main.js (LAND, railFn) usa esta misma consulta: si cambia aquí, cambia allí. Modo pantalla: como estaba. */
+/* Color y actividad de la plantilla. La leyenda sigue la selección, también en reposo. */
+#a-square{position:relative}
+.a-wipe{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#a-verdict{color:var(--or2);font:600 clamp(11px,1.14cqw,20px)/1.35 var(--sans);text-wrap:balance;pointer-events:auto}
+.a-pool:has(#a-verdict:not([hidden])) .a-changes{display:none}
+#assembly .a-metrics>div{min-width:0}
+.a-metrics>div+div{border-left:1px solid var(--line2);padding-left:2.2cqw}
+.a-metrics small{display:block;color:var(--dim);font:550 min(2.6cqw,1.95cqh)/1.18 var(--sans);letter-spacing:0;margin-bottom:.2em}
+.a-metrics>div:last-child{text-align:right}
+#assembly #a-color,.layer-option{display:flex;align-items:center;gap:.68em;padding:.55em .78em;border:1px solid var(--line2);border-radius:9px;color:var(--fg);background:var(--bg2);font:550 clamp(12px,1.12cqw,18px)/1.2 var(--sans)}
+#assembly #a-color{margin-top:1em}
+#assembly #a-color:enabled:hover,.layer-option:hover,.layer-option[aria-pressed=true]{border-color:var(--or);color:var(--or2)}
+#assembly .a-chevron{height:.5em;width:.5em;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-.12em) rotate(45deg);margin:0 .16em}
+.a-chip{display:flex;flex:none;width:1.65em;height:1.02em;gap:1px;border-radius:.19em;overflow:hidden}
+.a-chip:empty{background:linear-gradient(115deg,#5353d5,#ad61ef 33%,#ff735b 65%,#ffe16c)}
+.a-chip i{flex:1}
+#a-key:not([hidden]),.layer-totals{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:.38em 1em;line-height:1.15}
+#a-key{font:550 clamp(10px,2.45cqw,16px) var(--sans);padding-top:var(--gap)}
+#a-key span,.layer-totals span{display:flex;align-items:center;gap:.38em;white-space:nowrap}
+#a-key i,.layer-totals i{height:.78em;width:.78em;border-radius:2px}
+.tip-layer{color:var(--fg);padding-top:.35em}
+.layer-head{display:flex;align-items:center;justify-content:space-between;gap:1em}
+.layer-close{font:500 24px var(--sans);padding:0;border:1px solid var(--line2);border-radius:50%;width:38px;height:38px;background:var(--s2);color:var(--fg);flex:none}
+.layer-option{width:100%;margin-top:.5em;text-align:left;padding:.77em;font-size:calc(15px * var(--reading,1))}
+.layer-option small{display:block;color:var(--dim);font-size:.87em;line-height:1.32;margin-top:.19em}
+.layer-option .a-chip{width:2.15em;height:1.6em}
+.layer-totals{margin:10px 0 16px;font:500 calc(12px * var(--reading,1)) var(--sans)}
+.a-changes{display:flex;flex-wrap:wrap;gap:.4em .85em;line-height:1.25}
+.a-changes strong{flex-basis:100%;font-weight:600;color:var(--fg)}
+#a-activity:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:.34em .5em;flex-wrap:wrap;width:min(92%,20vw);margin-top:.55em;color:var(--dim);font:500 clamp(11px,1.06cqw,18px)/1.2 var(--sans)}
+#a-spark{width:100%;height:min(5.1cqh,3.6cqw)}
+#a-rotation{color:var(--fg);font-weight:600}
+@media (orientation:landscape) and (min-width:701px),(orientation:landscape) and (max-height:520px) {
+  #a-flow{height:min(23cqh,14cqw)}
+  .live .a-wait{display:none}
+  .live .a-pool{padding-right:1vw}
+  .a-changes{font-size:min(1.23cqw,2.65cqh)}
+  .a-changes>span+span{padding-left:.8em}
+  body.live #assembly:has(#a-key:not([hidden])){--edge:min(43cqw,72cqh)}
+  .live.kiosk #assembly:has(#a-key:not([hidden])){--edge:min(47cqw,72cqh)}
+}
+@media (orientation:portrait),(max-width:700px) and (min-height:521px) {
+  #assembly #a-color{margin-top:0;grid-area:1/3;justify-self:end;font-size:clamp(11px,1.78cqh,15px);min-height:32px;position:relative}
+  #a-color:after{content:'';position:absolute;inset:-6px 0}
+  .a-pool{grid-template-columns:auto auto 1fr;grid-template-rows:auto auto minmax(0,1fr);row-gap:3px;padding-top:5px;font-size:clamp(14px,2.65cqh,23px)}
+  .a-changes{grid-area:2/1/3/4;justify-self:start;flex-wrap:nowrap;gap:.52em;font-size:clamp(11px,1.8cqh,15px)}
+  .a-changes strong{flex:none;color:var(--dim)}
+  .a-changes b{font-size:1.04em}
+  #a-verdict{grid-area:2/1/3/4;font-size:clamp(10px,1.76cqh,15px);background:var(--bg)}
+  .a-pool:has(#a-verdict:not([hidden])) #a-activity:not([hidden]){visibility:hidden}
+  #a-activity:not([hidden]){grid-area:2/3;background:var(--bg);justify-self:end;width:auto;margin:0;font-size:clamp(10px,1.78cqh,15px);flex-wrap:nowrap;gap:4px}
+  #a-spark{width:min(14vw,92px);height:1.38em}
+  #a-activity span{display:none}
+  #a-flow{grid-row:3}
+  .a-metrics small{font-size:2.88cqw}
+  #a-key:not([hidden]){gap:.35em .8em}
+  body.live #assembly{--edge:min(92cqw,100cqh - 283px,60cqh);--gap:clamp(5px,1.15cqh,11px);padding-bottom:1.55cqh}
+  .live .a-mined{margin-top:1.9cqh;padding-top:1.35cqh}
+  .live .a-pool{width:92cqw;justify-self:center}
+  body.live #assembly:has(#a-key:not([hidden])){--edge:min(92cqw,100cqh - 307px,58cqh)}
+  body.live.kiosk #assembly{--edge:min(92cqw,100cqh - 243px,69cqh)}
+  body.live.kiosk #assembly:has(#a-key:not([hidden])){--edge:min(92cqw,100cqh - 273px,66cqh)}
+}
+@media(max-width:760px) and (max-height:755px) and (orientation:portrait),(max-width:700px) and (min-height:521px) and (max-height:755px) {
+  body.live:not(.kiosk) #assembly{--edge:min(92cqw,max(126px,100cqh - 241px),65cqh)}
+  body.live:not(.kiosk) #assembly:has(#a-key:not([hidden])){--edge:min(92cqw,max(126px,100cqh - 262px),62cqh)}
+  .a-metrics>div+div{padding-left:1.2cqw}
+}
+@media (max-width:360px),(max-height:520px) and (orientation:landscape){
+  #a-activity:not([hidden]){display:none}
+  #assembly #a-color{font-size:11px;padding:.48em .61em}
+  #a-key:not([hidden]){font-size:10px;gap:.3em .54em}
+}
+@media (max-height:520px) and (orientation:landscape) {
+  #a-flow{height:15cqh}
+  body.live:not(.kiosk) #assembly{--edge:min(44cqw,71cqh)}
+  body.live #assembly:has(#a-key:not([hidden])),.live.kiosk #assembly:has(#a-key:not([hidden])){--edge:min(44cqw,67cqh)}
+  #assembly .a-metrics{min-width:0;margin-inline:-8px;font-size:max(8px,3.6cqw)}
+  #a-key{margin-inline:-10px}
+  #assembly #a-color{margin-top:.6em}
+  #assembly .a-metrics small{font-size:max(8px,2.75cqw)}
+  #assembly .a-metrics>div+div{padding-left:1.5cqw}
+  .a-changes{font-size:11px}
+  #assembly:has(#a-key:not([hidden])) .a-metrics small{display:none}
+}
+@media (max-width:560px) and (max-height:680px){
+  #assembly .a-metrics small{display:none}
+}
+body.live main:has(#rp:not([hidden])) #assembly :is(#a-activity,#a-color,.a-metrics small){display:none}
+body.live main:has(#rp:not([hidden])) #assembly .a-changes strong{display:none}
+body.live main:has(#rp:not([hidden])) #a-flow{grid-row:2/4}
+
 @media (orientation:landscape) and (max-height:520px) and (max-width:1000px){
   body:not(.kiosk){--lp-rw:clamp(200px,25vw,232px);--lp-r:env(safe-area-inset-right,0px);--lp-l:env(safe-area-inset-left,0px);--lp-b:env(safe-area-inset-bottom,0px);
     grid-template-columns:minmax(0,1fr) calc(var(--lp-rw) + var(--lp-r));grid-template-rows:auto auto auto minmax(0,1fr)}

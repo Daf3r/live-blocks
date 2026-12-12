@@ -41,6 +41,7 @@
 <link rel="modulepreload" href="src/format.js">
 <link rel="modulepreload" href="src/pack.js">
 <link rel="modulepreload" href="src/assembly.js">
+<link rel="modulepreload" href="src/block-layers.js">
 <link rel="modulepreload" href="src/moment.js">
 <link rel="modulepreload" href="src/grid.js">
 <link rel="modulepreload" href="src/script.js">
@@ -111,8 +112,11 @@
     <div class="a-pool">
       <h2>Mempool</h2>
       <b id="a-count">—</b><span class="a-wait">en espera</span>
+      <button id="a-color" type="button" aria-haspopup="dialog" aria-label="Color del candidato"><span class="a-chip"></span><b>Tarifa</b><i class="a-chevron"></i></button>
       <div id="a-flow"></div>
-      <div class="a-changes" title="Últimos cambios de la plantilla"><span><b id="a-in">—</b> <span id="a-arrivals">entraron</span></span><span><b id="a-out">—</b> <span id="a-departures">salieron</span></span></div>
+      <div class="a-changes" title="Últimos cambios de la plantilla"><strong>Candidato</strong><span><b id="a-in">—</b> <span id="a-arrivals">entraron</span></span><span><b id="a-out">—</b> <span id="a-departures">salieron</span></span></div>
+      <div id="a-verdict" role="status" hidden></div>
+      <div id="a-activity" hidden><canvas id="a-spark" width="240" height="48" role="img"></canvas><span>Renovado</span><b id="a-rotation" class="num"></b></div>
     </div>
     <div class="a-center">
       <div class="a-title">
@@ -129,7 +133,13 @@
       </div>
       <div id="a-square"><span id="a-empty">Conectando…</span></div>
       <progress id="a-fill" max="1000000" value="0" aria-label="Ocupación estimada del bloque"></progress>
-      <div class="a-metrics num"><span id="a-txs">— txs</span><span id="a-size">— kvB</span><span id="a-rate" title="Tarifa mínima estimada">— sat/vB</span><span id="a-pct">— %</span></div>
+      <div class="a-metrics num">
+        <div><small>Transacciones</small><span id="a-txs">— txs</span></div>
+        <div><small>Tamaño</small><span id="a-size">— kvB</span></div>
+        <div><small>Mínima</small><span id="a-rate" title="Tarifa mínima estimada">— sat/vB</span></div>
+        <div><small>Ocupación</small><span id="a-pct">— %</span></div>
+      </div>
+      <div id="a-key" hidden></div>
     </div>
     <div class="a-mined">
       <div class="a-previous"><h2>Último minado</h2><b id="a-last" class="num">#—</b></div>

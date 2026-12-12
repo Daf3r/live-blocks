@@ -4,8 +4,9 @@ import { pack, cellsFor } from './pack.js';
 import { legendRate } from './color.js';
 import { nf, fix, ago } from './format.js';
 import { T, getLang } from './i18n.js';
+import { createLayers } from './block-layers.js';
 import { createMoments } from './moment.js';
-import { matchesFilter } from './inspection.js';
+import { difference, matchesFilter } from './inspection.js';
 import { facet, smallFace, shine } from './tiles.js';
 
 const clamp = x => Math.min(1, Math.max(0, x));
@@ -16,7 +17,7 @@ const size = e => e.vsize || 0;
 const fund = 1e6;
 const buildMs = 2220, rewindMs = 1120, turnAt = 325, slow = 1.78;
 const manualMs = rewindMs+(buildMs-turnAt)*slow;
-const nextBuild = 1320, nextLabel = 1580, sealMs = 2320;
+const nextBuild = 1680, nextLabel = 1850, sealMs = 2800;
 
 // Las coordenadas son celdas, independientes de la pantalla. Al cambiar la plantilla
 // se conservan los huecos de las tx intactas. Solo se reempaqueta si ya no cabe una pieza.
@@ -189,6 +190,25 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   // La carga actual regula las estelas en directo. En cámara lenta, volver
   // al mismo instante debe recuperar los mismos trazos y ondas.
   let replayLag;
+  let colorDirty=true, timeAt=0, wipe, verdict, pulse=0;
+  // En el cambio de color se funde una sola copia del mosaico anterior.
+  // Se descarta en cuanto termina la transición, incluso si se cambia de nuevo.
+  function dissolve() {
+    wipe?.cancel();
+    if (!target || !lastMotion || frozen || scene.replay || sealed || scene.quality<2 || !cv.animate) return;
+    const tile=el('canvas','a-wipe');
+    tile.width=tile.height=Math.round(target.w*dpi);
+    tile.setAttribute('aria-hidden','true');
+    tile.getContext('2d').drawImage(cv,-Math.round(target.x*dpi),-Math.round(target.y*dpi));
+    $('square').append(tile);
+    wipe=tile.animate([{opacity:1,clipPath:'inset(0 0 0 0)'},{opacity:0,clipPath:'inset(0 0 0 100%)'}],
+      {duration:360,easing:'ease-out'});
+    wipe.onfinish=wipe.oncancel=()=>{tile.remove(); if (wipe?.effect?.target===tile) wipe=null;};
+  }
+  const layers=createLayers({el,loadFail,repaint:()=>{
+    colorDirty=moved=true;
+    dissolve();
+  }});
   const detailLag = () => observing ? replayLag : scene.lag;
   function record(data) {
     moments.push(clock,{board,block,before,waiting,flights,flow,target,meta:last?.meta,
@@ -281,7 +301,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const p = hits.find(h => h.e.id === tracking);
     if (!p || !camera) { lens.hidden = true; lensPos = null; return; }
     const inside = p.x >= target.x-1 && p.x <= target.x+target.w && p.y >= target.y-1 && p.y <= target.y+target.w;
-    const landing = confirmed ? sealed ? ease((clock-sealed-1500)/820) : 1 : 0;
+    const landing = confirmed ? sealed ? ease((clock-sealed-1280)/(sealMs-1280)) : 1 : 0;
     const full = Math.min(138, .32*cv.clientWidth, .38*cv.clientHeight, target.w*.56);
     const w = mix(full, Math.min(full,cube.w),landing);
     const zoom = Math.max(1.25, Math.min(4+10*landing,w*.56/p.s));
@@ -344,6 +364,15 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
           scene.block.meta?.height === last.meta.height + 1 && board?.tiles.size) sealed = now;
       else { sealed = 0; moments.reset(); }
       last = scene.block; block = mosaic(last.ents, sealed ? board : null);
+      verdict=null; wipe?.cancel();
+      const meta=last.meta;
+      if (!scene.replay && meta?.candidate && !meta.reorg && last.ents.length===meta.tx_count && last.ents[0]?.coinbase) {
+        const d=difference(meta.candidate,last.ents.map(e=>e.id),data.source);
+        if (d) {
+          block.predicted=meta.candidate.ids;
+          verdict={until:now+7500,source:data.source,matched:d.matched.length,extra:d.extra.length,left:d.waiting.length};
+        }
+      }
       if (sealed && milestone?.(last.meta)) block.milestone = true;
     }
     packAt = scene.lastPack;
@@ -366,6 +395,8 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     }
     queue = stream(waiting, flow, portrait);
     board = mosaic(next, newBlock ? null : before);
+    if (newBlock || partial || data.offline) layers.log.reset();
+    pulse=newBlock ? 0 : clamp(Math.log1p(data.delta?.in||0)/4);
     changed = now;
     if (newBlock || !board.tiles.size) { flights.clear(); pointer = null; buildAt = null; manual = false; }
     plan(now,motion,data.delta?.in || 0);
@@ -424,6 +455,19 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       if (t && !old) launch(t.e,poolPositions.get(id),false);
       else if (!t && old && queue.has(id)) launch(old.e,at(old,before,target),true);
     }
+    // El espacio restante se reparte entre la entrada de mayor tamaño,
+    // una salida hacia la cola y las piezas que siguen por tarifa.
+    if (flights.size < limit) {
+      let largest;
+      for (const {e} of board.tiles.values()) {
+        if ((!largest || size(e)>size(largest)) && !before.tiles.has(e.id) && !flights.has(e.id)) largest=e;
+      }
+      if (largest) launch(largest,poolPositions.get(largest.id),false);
+    }
+    if (flights.size < limit) for (const {e} of queue.values()) {
+      const old=before.tiles.get(e.id);
+      if (old && !flights.has(e.id)) { launch(e,at(old,before,target),true); break; }
+    }
     for (const {e} of board.tiles.values()) {
       if (flights.size >= limit) break;
       if (!before.tiles.has(e.id) && !flights.has(e.id)) launch(e,poolPositions.get(e.id),false);
@@ -476,6 +520,13 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     text('out', data.delta ? '−' + nf.format(out) : '—');
     text('arrivals', data.delta?.in === 1 ? T`entró` : T`entraron`);
     text('departures', out === 1 ? T`salió` : T`salieron`);
+    const recap=!frame && !scene.replay && verdict && verdict.source===data.source && clock<verdict.until;
+    $('verdict').hidden=!recap;
+    if (recap) {
+      const match=nf.format(verdict.matched), extra=nf.format(verdict.extra), left=nf.format(verdict.left);
+      text('verdict',T`Minado · ${match} en común · +${extra} · −${left}`);
+      $('verdict').title=T`${extra} añadidas y ${left} fuera del bloque respecto al último candidato observado.`;
+    }
     if (frame) return;
     const btn = $('pause'), title = data.paused ? T`Volver a lo vivo` : T`Pausar la escena`;
     btn.setAttribute('aria-pressed', String(data.paused)); btn.title = title; btn.setAttribute('aria-label',title);
@@ -520,7 +571,8 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   function heat(x,y,w,h,born) {
     const k = clamp(1-(lightTime-born)/2600);
     if (k <= 0) return;
-    c.globalAlpha = .36*k*k;
+    const energy=observing ? 0 : pulse*clamp(1-(lightTime-changed)/2300);
+    c.globalAlpha = (.27+.22*energy+.09*clamp(w/(26*dpi)))*k*k;
     c.fillStyle = '#fff1c1';
     c.fillRect(x,y,w,h);
     c.globalAlpha = 1;
@@ -548,7 +600,8 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const muted = !matchesFilter(e, scene.band, scene.pick);
     c.globalAlpha = muted ? .16*alpha : alpha;
     const detail = !muted && !e.unknown && !scene.outline && !!scene.quality;
-    body(x,y,w,h,e.unknown ? '#737684' : e.col,detail && alpha === 1,!gap);
+    const col = layers.marks && !observing && e.where!=='block' && layers.marks.get(e.id) || e.col;
+    body(x,y,w,h,e.unknown ? '#737684' : col,detail && alpha === 1,!gap);
     const outline = mark || e.id === tracking || e === hovered || e === scene.mark?.e || e === scene.ring?.e || key === e.id || scene.outline && !muted && Math.min(w,h) >= 7*dpi;
     if (detail && lighting && !outline && alpha === 1) {
       const gloss = p.s >= (scene.quality > 1 ? 15 : 32);
@@ -557,7 +610,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
         const t = gloss ? glint(x,y,w,h) : 0;
         shine(c,x,y,w,h,t);
         if (born != null) heat(x,y,w,h,born);
-        if (collecting) faces.push({x,y,w,h,col:e.col,gloss,born,joined:!gap,lit:t>0 && t<1});
+        if (collecting) faces.push({x,y,w,h,col,gloss,born,joined:!gap,lit:t>0 && t<1});
       }
     }
     if (light > .01 && !muted) {
@@ -723,7 +776,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     if (!waves.length) return paint(e,p,1,mark);
     let light = 0, sx = 0, sy = 0;
     for (const w of waves) {
-      const radius = Math.min(130,target.w*.23)*(1+(w.weight || 0)*.55);
+      const radius = Math.min(130,target.w*.23)*(1+(w.weight || 0)*.83);
       const x = p.x+p.s/2-w.x, y = p.y+p.s/2-w.y;
       if (Math.abs(x)>radius || Math.abs(y)>radius) continue;
       const d = Math.sqrt(x*x+y*y);
@@ -774,7 +827,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       for (const p of cached.hits) hits.push(p);
       return;
     }
-    const fade = saved && cached.moving && seal && elapsed >= 1210 ? 1-ease((elapsed-sealMs+180)/180) : 0;
+    const fade = saved && cached.moving && seal && elapsed >= 1560 ? 1-ease((elapsed-sealMs+180)/180) : 0;
     if (fade === 1) return moveLayer(r,1);
     if (seal && cached && !saved && !scene.band && !scene.pick && elapsed < 820) {
       const k = ease(elapsed/820), d = layer.width*k;
@@ -783,8 +836,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     }
     const start = hits.length;
     depth(r,lift,block);
-    const front = (elapsed-784)/404;
-    if (settle < 1) for (const t of before.tiles.values()) if (!block.tiles.has(t.e.id)) paint(t.e,at(t,before,target),1-settle);
+    const front = (elapsed-930)/570;
+    if (settle < 1) for (const t of before.tiles.values()) if (!block.tiles.has(t.e.id)) {
+      const p=at(t,before,target), d=settle*p.s*.4;
+      paint(t.e,{x:p.x+d,y:p.y+d+.016*target.w*settle,s:p.s-2*d},1-settle);
+    }
     for (const t of block.tiles.values()) {
       const from = settle < 1 && before.tiles.get(t.e.id), p = at(t,block,r);
       if (from) {
@@ -798,12 +854,14 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
         const dist = (t.x+t.y+t.s)/(2*block.edge);
         const crest = Math.max(0,1-7*Math.abs(front-dist));
         const band = seal && !scene.outline ? crest*(block.milestone ? .96 : .64) : 0;
-        paint(t.e,p,settle,false,band);
+        const extra=seal && block.predicted && !t.e.coinbase && !block.predicted.has(t.e.id);
+        const accent=extra && !scene.outline ? .8*Math.sin(Math.PI*clamp((elapsed-240)/1160)) : 0;
+        paint(t.e,p,settle,false,Math.max(accent,band));
       }
     }
     // Capturar tras el destello y antes de pintar el candidato siguiente.
     if (fade > 0) moveLayer(r,fade);
-    else if (clean && (!seal || elapsed >= 1210 && elapsed < nextBuild)) snapshot(r,start,seal,block);
+    else if (clean && (!seal || elapsed >= 1560 && elapsed < nextBuild)) snapshot(r,start,seal,block);
     else if (!seal || elapsed >= 820) cached = null;
   }
 
@@ -836,9 +894,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   function animate(now,motion,view) {
     const {board,before,flights,changed,sealed,buildAt,manual} = view;
     const elapsed = now-sealed, seal = !!sealed && elapsed < sealMs;
-    const transfer = seal ? ease((elapsed-990)/(sealMs-990)) : 1;
+    const transfer = seal ? ease((elapsed-1280)/(sealMs-1280)) : 1;
     stage.classList.toggle('sealing',seal);
-    const settle = seal ? ease(elapsed/800) : 1;
+    const settle = seal ? ease((elapsed-120)/810) : 1;
     let age = buildAge(now,buildAt,manual);
     if (age >= buildMs) age = null;
     if (manual && !observing) {
@@ -846,7 +904,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       progress.setAttribute('stroke-dashoffset',(100*(1-k)).toFixed(1));
     }
     const a = motion ? ease((now-changed)/540) : 1;
-    const lift = seal ? ease((elapsed-610)/480) : 1;
+    const lift = seal ? ease((elapsed-775)/595) : 1;
     const cinema = scene.quality && ((view.immersive ?? immersive) || scene.cinema);
     const arc = transfer*(1-transfer)*(cinema ? 1.25 : 1);
     const rise = Math.max(0,Math.min(target.w*.38,cube.y-.06*cube.w-target.y));
@@ -859,7 +917,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     // a su escala de destino antes de llegar al lateral.
     if (seal && scene.quality) {
       // El bloque se recoge hacia el centro y se eleva antes de trasladarse.
-      const press = .04*Math.sin(Math.PI*clamp((elapsed-360)/520))**2;
+      const press = .04*Math.sin(Math.PI*clamp((elapsed-475)/650))**2;
       const zoom = r.w*((cinema ? .055 : .012)*ease(elapsed/920)-press)*(1-transfer);
       r.x -= zoom*.53; r.y -= zoom*.47; r.w += zoom;
     }
@@ -913,6 +971,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   }
 
   function pause(on) {
+    if (!on && frozen) { layers.log.reset(); colorDirty=true; }
     const data = state();
     wall = null;
     frozen = on ? { ...data, ids:data.ids && new Set(data.ids) } : null;
@@ -926,6 +985,8 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     immersive = live.kiosk;
     if (replay?.moment) {
       if (!observing) {
+        layers.refresh(board,timeAt,getLang(),true);
+        layers.spark(board,timeAt,true);
         clear(); release(); cv.inert = true; observing = true; replayLag = scene.lag;
         cached = facts = pointer = null; status = '';
       }
@@ -951,7 +1012,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       return;
     }
     if (observing) {
-      cv.inert = observing = false; cached = facts = wall = null; status = '';
+      colorDirty=true; cv.inert = observing = false; cached = facts = wall = null; status = '';
       dirty = true; moved = true;
     }
     if (!frozen && wall != null) clock += Math.min(100, Math.max(0,stamp-wall));
@@ -986,6 +1047,19 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       refresh(now,data,motion);
       if (motion && !frozen && !replay) record(data);
     } else if (resized) queue = stream(waiting,flow,portrait);
+    if (fresh || update || colorDirty || wasSealed !== !!sealed || now > nextTick) {
+      if (!frozen && !data.offline) timeAt=Date.now();
+      if (data.offline || replay) layers.log.reset();
+      else if (!frozen && !partial && !data.holding) layers.log.observe(board,timeAt);
+      const off=!!replay;
+      $('color').inert=!!sealed;
+      if (colorDirty || fresh || update || wasSealed || layers.mode==='recent' || layers.mode==='age') {
+        const difference=layers.refresh(board,timeAt,getLang(),off);
+        if (colorDirty || difference || wasSealed && !sealed) moved=true;
+      }
+      layers.spark(board,timeAt,off || partial || data.offline);
+      colorDirty=false;
+    }
     if (fresh || update || now > nextTick || (replay && replayed !== (replay.displayCount ?? replay.n))) {
       labels(data,!!sealed && now-sealed < nextLabel);
       nextTick = now+950;
@@ -1076,10 +1150,12 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       const data = moments.latest;
       return data && data.id === scene.block.meta?.id && !reduce.matches && !scene.eco ? {data,stream} : null;
     },
-    forget() { moments.reset(); release(); },
-    recolor() { if (cached?.block === block) cached = null; facts = null; moved = true; },
+    activity:id=>layers.log.get(id),
+    layerInfo:e=>layers.info(e),
+    forget() { verdict=null; $('verdict').hidden=true; moments.reset(); layers.reset(); colorDirty=true; release(); },
+    recolor() { colorDirty=true; if (cached?.block === block) cached = null; facts = null; moved = true; },
     reset() {
-      moments.reset(); cv.inert = observing = false; status = '';
+      wipe?.cancel(); verdict=null; layers.reset(); colorDirty=true; moments.reset(); cv.inert = observing = false; status = '';
       faces.length = 0; recent.clear(); glow?.cancel(); lastGlow = -Infinity;
       release(); clear();
       dirty = true; board = last = before = facts = prevQueue = block = null;

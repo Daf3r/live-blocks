@@ -780,7 +780,7 @@ const candidate = new Candidate();
 let latestChange = null;
 if (demo) src.on('sample', list => { for (const t of list) if (!scene.has(t.txid)) scene.spawn(t, false, 'bulk', true, false); });
 let candidateAt = 0;
-src.on('projection-gap', () => { candidate.reset(); latestChange = null; });
+src.on('projection-gap', () => { candidate.reset(); latestChange = null; scene.assembly?.forget(); });
 src.on('projection', p => {
   candidate.update(p); candidateAt = Date.now();
   if (holding || paused) held.push(p); else { scene.applyProjection(p); if (!scaleTarget) colorTick(true); } });
@@ -2286,7 +2286,9 @@ function showTip(e, x, y) {
   const fresh = tip.hidden;
   tip.hidden = false;
   tip.replaceChildren(...tipNodes(e));
-  tip.style.setProperty('--c', e.col);
+  const layer=live && scene.assembly?.layerInfo(e);
+  if (layer) tip.appendChild(el('div','tip-layer',layer.label));
+  tip.style.setProperty('--c', layer?.col || e.col);
   if (fresh && !reduce.matches) { tip.classList.remove('in'); void tip.offsetWidth; tip.classList.add('in'); }
   placeTip(x, y);
   legendMark(e.coinbase || e.unknown ? null : e.rate);
@@ -3441,7 +3443,7 @@ addEventListener('keydown', ev => {
 if (kiosk) applyKiosk();
 
 document.addEventListener('keydown', ev => {
-  if (cfg.open || shot?.isOpen || $('a-journey')?.open) return;  // los diálogos gestionan sus teclas
+  if (cfg.open || shot?.isOpen || $('a-journey')?.open || $('a-picker')?.open) return;  // los diálogos gestionan sus teclas
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {   // paleta
     ev.preventDefault();
     if (tools.isOpen) tools.close(); else openMenu(true);
@@ -3515,7 +3517,7 @@ function landed(e,position,count) {
 }
 const assembly = createAssembly(scene, {
   el, loadFail, landed, milestone: m => hitosOf(m).length > 0,
-  state: () => ({ kiosk, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
+  state: () => ({ kiosk, source:host, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
     offline:!!offAt || connState === 'error', replaySecs:rp?.plan.secs || 0 }),
   reduce, box:cssBox, open:id => { if (!kLock) txv.open(id); },
   tip:(e,x,y) => showTip(e,x/pageZoom,y/pageZoom), hide:hideTip,
