@@ -411,7 +411,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   // De la coinbase no hay avance (su reparto no está en la escena), ni de lo que llegó sin tamaño.
   function sceneTx(c) {
     const e = scene.find(c.txid, false)?.e;
-    if (!e || e.ghost || e.coinbase || !(e.vsize > 0) || !(e.rate >= 0)) return null;
+    if (!e || e.unknown || e.ghost || e.coinbase || !(e.vsize > 0) || !(e.rate >= 0)) return null;
     return { ...demoTx(c), sim: false, pre: true };
   }
   const model = c => (demo ? demoTx(c) : c.tx ? view(c) : sceneTx(c));
@@ -896,7 +896,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
   }
   // Seguir / dejar de seguir (lista local, máx. 20)
   watchBtn.onclick = () => {
-    if (!cur?.tx) return;
+    if (!cur?.tx || scene.discrete) return;
+    setPreview(false);  // el aviso del servidor y las opciones de seguimiento van en la ficha completa
     if (server?.()?.pub && !watch?.has(cur.txid) && !cur.pubOk) {          // servidor público: primero se avisa
       cur.pubAsk = true; render(false);
       const w = body.querySelector('.pw'); w?.querySelector('.btn')?.focus({ preventScroll: true }); w?.scrollIntoView({ block: 'nearest' });

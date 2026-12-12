@@ -112,3 +112,15 @@ test('railCheck: solo reparte otra vez si la columna cambió', () => {
   assert.equal(n, 1, 'otros márgenes: otro reparto');
   assert.equal(s.W, -1);
 });
+
+
+test('móvil pequeño con el bloque ampliado: las filas altas siguen dentro y se aprovecha el ancho', () => {
+  for (const dpr of [1, 2, 3]) {
+    const s = sceneFor(320,409,null);
+    s.expanded = true; s.block.rows = 238; s.dpr = dpr;
+    s.computeRects();
+    assert.ok(s.blockRect.w > s.W * 0.68);
+    assert.ok(s.blockRect.y + s.blockRect.h <= s.H);
+    assert.ok(s.poolRect.y + s.poolRect.h < s.labels.block.y);
+  }
+});

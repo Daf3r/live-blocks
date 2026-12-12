@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createVideo } from '../src/video.js';
+import { blockTransactions } from '../src/inspection.js';
 
 function setup(t, support) {
   const labels = [], downloads = [], frames = [], inputs = [], pending = [];
@@ -155,14 +156,14 @@ test('la grabación de una llegada no hereda el modo de una repetición abierta'
 function arrival(t, summary, support = true) {
   const env = setup(t, support), notes = [], layouts = [];
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  const fallback = /function blockTransactions\(meta, txs\) \{[\s\S]*?\n\}/.exec(main)[0];
   const capture = /async function recordArrival\(meta\) \{[\s\S]*?\n\}/.exec(main)[0];
   env.scene.pool = new Map();
   env.scene.layout = txs => {
     layouts.push(txs);
     return { ordered: txs, pos: txs.flatMap((_, i) => [3 * i, 0, 3]), rows: 3 };
   };
-  const record = runInNewContext(fallback + '\n' + capture + '\nrecordArrival', {
+  const record = runInNewContext(capture + '\nrecordArrival', {
+    blockTransactions,
     video: env.video, scene: env.scene, summary, feeCss: () => '#fff', T: s => s[0], note: msg => notes.push(msg),
   });
   return { ...env, notes, layouts, record };
@@ -213,6 +214,7 @@ for (const support of [true, false]) {
     await record({ height: 124, extras: { medianFee: 7 } });
     assert.deepEqual(notes, []);
     assert.deepEqual(layouts[0].map(x => [x.vsize, x.rate]), [[200, 7], [177, 4], [200, 7]]);
+    assert.deepEqual(layouts[0].map(x => x.unknown), [true, false, true]);
     assert.ok(ids.every(x => x.unknown), 'el resumen que usa también la escena conserva su origen');
     assert.match(labels.join(' '), /#124.*Tamaños estimados/);
     assert.doesNotMatch(labels.join(' '), /coinbase|conocida|sin datos|Repetición/);

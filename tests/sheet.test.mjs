@@ -257,9 +257,9 @@ test('main.js: sheet.js llega con el primer toque (o poco después de abrir en u
   assert.doesNotMatch(read('src/sheet.js'), /innerHTML|insertAdjacentHTML|eval\(|new Function|localStorage|fetch\(/);
 });
 
-test('la página táctil: no se amplía ni rebota (salvo si ya está ampliada), campos de 16 px, sin selección en lo que se toca', () => {
-  const coarse = CSS.slice(CSS.indexOf('/* ---------- táctil: una app, no una página'));
-  assert.match(coarse, /^[^]*?@media \(pointer:coarse\)\{\n\s*html,body\{overscroll-behavior:none\}\n\s*html\{touch-action:pan-x pan-y;-webkit-tap-highlight-color:transparent;/);
+test('la página táctil permite zoom nativo en las hojas, sin rebote y con campos de 16 px', () => {
+  const coarse = CSS.slice(CSS.indexOf('/* ---------- táctil: controles y zoom'));
+  assert.match(coarse, /^[^]*?@media \(pointer:coarse\)\{\n\s*html,body\{overscroll-behavior:none\}\n\s*html\{touch-action:manipulation;-webkit-tap-highlight-color:transparent;/);
   assert.match(coarse, /html\.pz,html\.tkx\{touch-action:auto\}/, 'ampliada igualmente, o sin touch.js: el pellizco de la página vuelve');
   assert.match(MAIN, /document\.documentElement\.classList\.toggle\('tkx', TD\.mod === 'error' \|\| tBroken\);/);
   assert.match(MAIN, /catch \(e\) \{ TD\.mod = 'error'; tErr\(e\); syncTouch\(\); throw e; \}/);
@@ -273,8 +273,10 @@ test('la página táctil: no se amplía ni rebota (salvo si ya está ampliada), 
   for (const rule of block.split('\n').filter(l => /^[a-z#.]/i.test(l))) assert.match(rule, /^@media \((pointer:coarse|hover:none)\)/, rule);
   // el lienzo sigue igual: manipulation en reposo, none cuando touch.js manda
   assert.match(CSS, /#scene\{[^}]*touch-action:manipulation/); assert.match(CSS, /#scene\.tk\{touch-action:none\}/);
-  // y Safari: su pellizco de página (gesturestart) se queda en nada mientras la página está a 1×
-  assert.match(MAIN, /addEventListener\('gesturestart', ev => \{ if \(ev\.cancelable && !pageZoomed\(\)\) \{ ev\.preventDefault\(\);/);
+  // En Safari solo interceptamos el pellizco del mosaico, nunca el de un panel.
+  assert.doesNotMatch(MAIN, /(?:^|\s)addEventListener\('gesturestart'/m);
+  assert.match(MAIN, /\['gesturestart', 'gesturechange'\]\) cv\.addEventListener/);
+  assert.match(CSS, /#txv-body,#tools-body,#rep \{touch-action:pan-y pinch-zoom\}/);
   assert.match(MAIN, /root\.classList\.toggle\('pz', z\)/); assert.match(MAIN, /window\.visualViewport\?\.addEventListener\('resize', pz\); pz\(\);/);
   assert.match(MAIN, /if \(navigator\.maxTouchPoints > 0 && coarse\.matches\) \{\n\s*const root = document\.documentElement, pz = /, 'solo en pantallas táctiles');
 });

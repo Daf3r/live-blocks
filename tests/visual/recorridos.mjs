@@ -87,6 +87,19 @@ async function phone(width,height) {
   await p.close();
   console.log('Móvil',width,'ficha',h,'px');
 }
+async function resumeLive() {
+  const p = await open(1366,768,5);
+  await p.click('#first-ok');
+  await p.keyboard.press('p'); await p.waitForSelector('#pz:visible');
+  const h = await p.innerText('#blk-h');
+  await nextBlock(p); await nextBlock(p);
+  assert.equal(await p.innerText('#blk-h'), h);
+  assert.equal(await p.isVisible('#new-tip'),false);
+  const tip = await p.innerText('#s-height');
+  await p.keyboard.press('p');
+  await p.waitForFunction(t=>document.querySelector('#blk-h').innerText.includes(t), tip);
+  await p.close(); console.log('Pausa de dos bloques y vuelta a la punta');
+}
 async function desktop() {
   const p=await open(1366,768,6);
   await p.click('#first-ok'); await p.click('#blk-next');
@@ -216,6 +229,13 @@ async function touchAndText() {
   await p.click('#tools-x');
   await tapSquare(p); await shot(p,'grande');
   await p.click('#txv-details');
+  const nativeZoom = await p.evaluate(() => {
+    const body = document.querySelector('#txv-body');
+    const allowed = el => /auto|manipulation|pinch-zoom/.test(getComputedStyle(el).touchAction);
+    for (let el=body; el; el=el.parentElement) if (!allowed(el)) return false;
+    return body.dispatchEvent(new Event('gesturestart',{bubbles:true,cancelable:true}));
+  });
+  assert.ok(nativeZoom, 'los gestos de la ficha llegan al navegador');
   await shot(p,'texto');
   await p.click('#txv-x');
   await p.click('#tools-btn');
@@ -233,6 +253,6 @@ async function touchAndText() {
 try {
   await offline(); await touchAndText(); await advanced();
   for (const [w,h] of [[390,844],[320,568]]) await phone(w,h);
-  await desktop();
+  await resumeLive(); await desktop();
   assert.deepEqual(errors,[]);
 } finally { if (errors.length) console.error(errors); await browser.close(); }

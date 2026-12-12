@@ -24,6 +24,32 @@ export function difference(snapshot, txids, source) {
   return { matched, waiting: [...waiting], extra };
 }
 
+// Con una lista de txids se puede dibujar el bloque, pero no deducir las tarifas de sus txs.
+// Los valores de relleno son solo para el dibujo y nunca sustituyen la respuesta original.
+export function blockTransactions(meta, txs, pool) {
+  if (!txs[0]?.unknown) return txs;
+  return txs.map(t => {
+    if (!t.unknown) return t;
+    const e = pool.get(t.txid);
+    if (e && !e.ghost && !e.dead && e.vsize > 0 && Number.isFinite(e.rate)) {
+      return { ...t, fee: e.fee, vsize: e.vsize, value: e.value, rate: e.rate, unknown: false };
+    }
+    return { ...t, fee: null, value: null, vsize: 200, rate: meta.extras?.medianFee ?? 1 };
+  });
+}
+
+// El aviso de minado, los hitos y los pagos del mismo bloque comparten una señal.
+export function chimeGate() {
+  const recent = new Set();
+  return height => {
+    if (height == null) return true;
+    if (recent.has(height)) return false;
+    recent.add(height);
+    if (recent.size > 20) recent.delete(recent.values().next().value);
+    return true;
+  };
+}
+
 export function shouldHold({ kiosk, history, report, replay, detail, expanded, blockZoom }) {
   return !kiosk && !!(history || report || replay || detail || expanded || blockZoom);
 }
@@ -34,8 +60,10 @@ export function ranked(items, band, pick, key) {
   for (const e of items) {
     if (e.dead || e.ghost || !e.vis || e.coinbase) continue;
     total++;
+    if (e.unknown && (band || pick)) continue;
     if ((!band || (e.rate >= band.lo && e.rate < band.hi)) && (!pick || pick(e))) rows.push(e);
   }
-  rows.sort((a, b) => key === 'time' ? (a.time || Infinity) - (b.time || Infinity) : b[key] - a[key]);
+  rows.sort((a, b) => Number(!!a.unknown) - Number(!!b.unknown) ||
+    (key === 'time' ? (a.time || Infinity) - (b.time || Infinity) : b[key] - a[key]));
   return { rows, total };
 }

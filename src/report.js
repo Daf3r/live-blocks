@@ -140,7 +140,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
       b.onclick = () => onPool(pool);
       rows.push(row(T`Pool`, b, all > 1 ? el('small', '', T`${mine} de los últimos ${all}`) : ''));
     }
-    rows.push(row(T`Recompensa`, fmtBTC(sub + (fees || 0)), fees != null ? el('small', '', T`subsidio ${fix(sub / 1e8, 3)} + fees ${fix(fees / 1e8, fees >= 1e7 ? 3 : 4)}`) : ''));
+    rows.push(row(T`Recompensa`, fees == null ? '—' : fmtBTC(sub + fees), fees != null ? el('small', '', T`subsidio ${fix(sub / 1e8, 3)} + fees ${fix(fees / 1e8, fees >= 1e7 ? 3 : 4)}`) : ''));
     if (w != null) {
       const pct = Math.min(100, w / 4e4), bar = el('i', 'bar', null, el('i'));
       bar.firstChild.style.setProperty('width', pct + '%');
@@ -158,7 +158,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     // las tres más grandes (por vbytes), sin la coinbase: salen de la maqueta, cuando ya está
     const txs = meta.thumb?.ordered, list = el('ol', 'big');
     if (txs?.length > 1) {
-      const top = txs.slice(1).filter(t => num(t.vsize) && !t.unknown).sort((a, b) => b.vsize - a.vsize).slice(0, 3);
+      const top = txs.some(t => t.unknown) ? [] : txs.slice(1).filter(t => num(t.vsize)).sort((a, b) => b.vsize - a.vsize).slice(0, 3);
       for (const t of top) {
         const sq = el('i', 'sq'), b = el('button', '', null, sq, el('code', '', short(t.txid)), el('span', 'num', fmtSize(t.vsize)), el('span', 'num', `${fmtRate(t.rate)} sat/vB`));
         sq.style.setProperty('background', feeCss(t.rate));
@@ -173,7 +173,7 @@ export function createReport({ box, onTx, onPool, pools, onClose, compare, hitos
     } else list.append(el('li', 'none', T`Cargando el bloque…`));
     const vs = compare && el('button', 'vs-go', T`Comparar con otro bloque…`);
     if (vs) { vs.type = 'button'; vs.onclick = () => { compare.set(meta.height > 0 ? meta.height - 1 : 1); render(meta, hl); box.scrollTop = 0; body.querySelector('[data-k="p"]:not(:disabled),[data-k="b"]')?.focus({ preventScroll: true }); }; }
-    const again = replay && txs?.length > 1 && el('button', 'vs-go', T`Ver cómo se llenó ▸`);
+    const again = replay && txs?.length > 1 && !txs.some(t => t.unknown) && el('button', 'vs-go', T`Ver cómo se llenó ▸`);
     if (again) { again.type = 'button'; again.title = T`Repite en el cubo la llegada de sus txs, unas 30 veces más deprisa`; again.onclick = () => replay(meta); }
     body.replaceChildren(el('dl', '', null, ...rows), el('h3', '', T`Las 3 más grandes`), list, again || '', comparison(meta, txs), verify ? verifyNode(meta) : '', vs || '');
   }

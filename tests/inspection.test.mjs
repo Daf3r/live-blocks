@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Candidate, difference, ranked, shouldHold } from '../src/inspection.js';
+import { Candidate, difference, ranked, shouldHold, blockTransactions, chimeGate } from '../src/inspection.js';
 
 test('candidato completo, cambios, copia independiente y sin coinbase', () => {
   const c = new Candidate();
@@ -51,4 +51,33 @@ test('una plantilla demasiado grande se descarta hasta volver a tener una comple
   assert.equal(c.take(0, 'uno'), null);
   c.update({full:[{txid:'y'}]});
   assert.deepEqual([...c.take(1, 'uno').ids], ['y']);
+});
+
+
+test('los txid solos no inventan un coste ni pasan el filtro de tarifa por su color de relleno', () => {
+  const raw = ['cb','p','q'].map(txid=>({unknown:true,txid,fee:0,vsize:0,rate:0}));
+  const pool = new Map([['p',{vsize:250,fee:1000,rate:4}]]);
+  const meta = {extras:{medianFee:8}};
+  const txs = blockTransactions(meta,raw,pool);
+  assert.ok(raw.every(t=>t.unknown && !t.vsize));
+  assert.equal(txs[1].unknown,false);
+  assert.equal(txs[1].vsize,250);
+  assert.equal(txs[2].unknown,true);
+  assert.equal(txs[2].fee,null);
+  assert.equal(txs[2].value,null);
+  const sample = txs.slice(1).map(e=>({...e,vis:true}));
+  assert.deepEqual(ranked(sample, null, null, 'rate').rows.map(t=>t.txid),['p','q']);
+  assert.equal(ranked(sample, {lo:7,hi:9}, null, 'rate').rows.length,0);
+  assert.deepEqual(blockTransactions(meta,txs,new Map()),txs);
+});
+
+test('un solo sonido por bloque aunque coincidan varias confirmaciones, el bloque y un hito', () => {
+  const signal = chimeGate();
+  assert.ok(signal(100));
+  assert.equal(signal(100),false);
+  assert.ok(signal(101));
+  assert.equal(signal(100),false);
+  assert.ok(signal(null));
+  assert.ok(signal(null)); // si faltan datos no se da por hecho que se trata del mismo bloque
+  assert.equal(signal(101),false);
 });

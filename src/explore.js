@@ -44,7 +44,7 @@ export function explore({ scene, tools, pick, apply, openTx, say, star, second, 
   const label = e => masked ? T`Transacción` : short(e.id);
   function copy(e) {
     const {id, rate, fee, vsize, time, flags, where, vis, band, col} = e;
-    return {id, rate, fee, vsize, time, flags, where, vis, band, col, stamp:where === 'block' ? scene.block.meta?.timestamp : null};
+    return {id, rate, fee, vsize, time, flags, where, vis, band, col, unknown:e.unknown, stamp:where === 'block' ? scene.block.meta?.timestamp : null};
   }
   const sources = {
     pool:[...scene.pool.values()].filter(e=>e.vis && !e.dead && !e.ghost).map(copy),
@@ -73,7 +73,7 @@ export function explore({ scene, tools, pick, apply, openTx, say, star, second, 
       const x = action('×',()=>{ selected.splice(i,1); paintComparison(); render(); list.querySelector('button')?.focus(); });
       x.setAttribute('aria-label',T`Quitar ${key}`);
       const cell = el('div','xp-cell',null,el('b','',key+' · '+label(e)),x,
-        el('strong','num',fmtRate(e.rate)+' sat/vB'), el('span','num',fmtSize(e.vsize)),
+        el('strong','num',e.unknown ? T`Dato no disponible` : fmtRate(e.rate)+' sat/vB'), el('span','num',e.unknown ? '—' : fmtSize(e.vsize)),
         el('span','num',e.fee != null ? nf.format(e.fee)+' sats' : '—'),el('span','',status(e)));
       cell.style.setProperty('--tile',e.col);
       compare.append(cell);
@@ -98,7 +98,7 @@ export function explore({ scene, tools, pick, apply, openTx, say, star, second, 
       const tile = el('i');
       tile.style.setProperty('--tile', feeCss(e.rate));
       const age = e.time ? nf.format(Math.max(0,Math.floor(((e.stamp || time) - e.time)/60)))+' min' : '—';
-      btn.append(tile, el('code','',label(e)), el('span','num',sort==='time' ? age : fmtSize(e.vsize)),el('strong','num',fmtRate(e.rate)+' sat/vB'));
+      btn.append(tile, el('code','',label(e)), el('span','num',e.unknown ? '—' : sort==='time' ? age : fmtSize(e.vsize)),el('strong','num',e.unknown ? '—' : fmtRate(e.rate)+' sat/vB'));
       btn.onfocus = btn.onmouseenter = () => { scene.labelsOn = [[e.id, String(i+1)]]; scene.dirty = true; };
       btn.onblur = btn.onmouseleave = () => badges(selected);
       const letter = index >= 0 ? (index ? 'B':'A') : selected.length ? 'B':'A';

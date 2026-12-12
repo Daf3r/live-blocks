@@ -190,7 +190,7 @@ export function createWatch({ src, scene, store, demo, proj, tip, blockMs, fligh
     const away = document.hidden || !document.hasFocus();
     const body = [masked() ? '' : w.n || short(w.id), height > 0 ? T`bloque #${nf.format(height)}` : '', took(w)].filter(Boolean).join(' · ');
     const sent = notifyOn() && away ? show(T`Transacción confirmada`, { body, tag: w.id, requireInteraction: true, vibrate: [200, 100, 200], data: { tx: w.id } }) : Promise.resolve({ ok: false });
-    sent.then(r => ping?.(w.id, { away, shown: !!r.ok }), () => ping?.(w.id, { away, shown: false }));
+    sent.then(r => ping?.(w.id, { away, height, shown: !!r.ok }), () => ping?.(w.id, { away, height, shown: false }));
   }
   function endParty() {
     if (flight()) { partyT = setTimeout(endParty, 1500); return; }

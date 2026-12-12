@@ -275,7 +275,9 @@ export class Scene {
       // propia, y el mosaico empieza justo bajo su línea de estado; abajo, el cubo a 12 px de la cadena
       const inline = this.inline = narrow && W <= 520;
       const gap = low ? 16 : GAP_V, pad = low || inline ? 12 : PAD;
-      const w = W - 2 * PAD, top = inline ? LABEL_IN : LABEL + (low ? 0 : TICK_V), avail = H - top - gap - D - pad;
+      // Bloque ampliado: la cabecera de la cola queda en una sola fila.
+      const top = inline ? (this.expanded ? 28 : LABEL_IN) : LABEL + (low ? 0 : TICK_V);
+      const w = W - 2 * PAD, avail = H - top - gap - D - pad;
       let area = Math.min(w - D, 300, Math.max(Math.min(low ? 84 : 96, avail * 0.4), avail * (low ? 0.27 : 0.36)));      // el cubo, algo más de un tercio del alto (bajo: algo más de un cuarto)
       // Móvil: la escala del mosaico va a saltos (medios píxeles físicos), así que el reparto se ajusta al
       // salto: el cubo cede lo justo (nunca por debajo de un quinto del alto; en un teléfono de pie, del 18 %) para que el próximo bloque
@@ -308,7 +310,7 @@ export class Scene {
     // comunes) miden lo mismo y no aparecen vetas por redondeo
     // (por debajo de 2 píxeles físicos por celda el ajuste se comería demasiado bloque: escala exacta)
     const d2 = 2 * this.dpr, raw = cell * Math.min(1, BLOCK_COLS / rows);
-    this.bcell = raw * this.dpr >= 2 ? Math.floor(raw * d2 + 1e-6) / d2 : Math.max(0.25, raw);
+    this.bcell = !(v && this.expanded) && raw * this.dpr >= 2 ? Math.floor(raw * d2 + 1e-6) / d2 : Math.max(0.25, raw);
     const P = this.poolRect;
     // en vertical el mempool tiene escala propia: ~1 MvB más un 30 % de holgura (cola y texto);
     // si el ajuste a medio píxel le quitara mucho (pantallas de densidad 1), se ajusta a cuartos
@@ -1123,6 +1125,7 @@ export class Scene {
         if (stale) { this.kill(stale); killed = true; }
         e = this.makeEnt(t); e.fromPool = false;
       }
+      e.unknown = !!t.unknown;
       e.where = 'block'; e.band = true; e.vis = true; e.hold = 0; e.ta = 1; e.spawn = null; e.vx = e.vy = 0; e.z = 1; e.fcol = '#fff'; e.fd = 1.6; e.quiet = false;
       e.cells = pos[3 * i + 2]; e.gx = pos[3 * i]; e.gy = pos[3 * i + 1];
       if (i === 0) { e.col = COINBASE; e.coinbase = true; }
