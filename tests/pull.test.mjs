@@ -224,7 +224,8 @@ test('main.js: pull.js llega con el primer toque (nunca al abrir ni con la panta
   assert.equal((MAIN.match(/import\('\.\/pull\.js'\)/g) || []).length, 1);
   assert.match(MAIN, /const arm = ev => \{\n\s*if \(kLock\) return;\n\s*removeEventListener\('touchstart', arm, opt\);\n\s*import\('\.\/pull\.js'\)\.then\(m => \{ m\.createPull\(\{ zones, can, busy: pullBusy, live: \(\) => gotData && lastStatus\?\.state === 'ok', retry: \(\) => src\.retryNow\(\), say: note, still: \(\) => reduce\.matches, first: ev, log: pgLog\('pull'\) \}\); PG\.mods\.pull = 'ok'; \},\n\s*\(\) => \{ PG\.mods\.pull = 'error'; addEventListener\('touchstart', arm, opt\); \}\);/);
   assert.match(MAIN, /\n  addEventListener\('touchstart', arm, opt\);\n\}/);
-  const app = MAIN + fs.readFileSync(new URL('../src/settings.js', import.meta.url), 'utf8');
+  const app = MAIN + ['settings','server-view'].map(name =>
+    fs.readFileSync(new URL('../src/' + name + '.js', import.meta.url), 'utf8')).join('\n');
   assert.equal((app.match(/location\.reload\(\)/g) || []).length, 4, 'main.js no recarga por el gesto: eso es de reload(), que antes pregunta');
   assert.match(MAIN, /const zones = \[document\.querySelector\('body>header'\), \$\('off'\), \$\('lnk'\), \$\('watch'\), document\.querySelector\('\.legend'\)\]/, 'ni el lienzo ni la cadena de bloques');
   const busy = /const pullBusy = \(\) => (.+\n.+);\n/.exec(MAIN)[1];
