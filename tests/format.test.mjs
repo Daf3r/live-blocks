@@ -47,7 +47,7 @@ test('quién llama a fmtVsize: siempre con un tamaño en vB', () => {
     const src = fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
     for (const m of src.matchAll(/fmtVsize\(((?:[^()]|\([^()]*\))*)\)/g)) uses.push(f + ': ' + m[1]);
   }
-  const known = /^(S\.mem\.vsize|w \/ 4|f\.vb|s\.vs|m\.vsize|vsize|mem\.vsize|Math\.min\(p\.blockVSize, 1e6\))$/;
+  const known = /^(S\.mem\.vsize|q\*1e6|w \/ 4|f\.vb|s\.vs|m\.vsize|vsize|mem\.vsize|Math\.min\(p\.blockVSize, 1e6\))$/;
   assert.deepEqual(uses.filter(u => !known.test(u.slice(u.indexOf(': ') + 2))), []);
   assert.ok(uses.length >= 12, `usos encontrados: ${uses.length}`);
 });
