@@ -26,6 +26,7 @@ const STYLES = () => [
   ['marimba', T`Marimba`, T`Notas de madera, cálidas: suben y se quedan en un acorde`],
   ['calm', T`Calma`, T`Acordes suaves que se abren despacio y se apagan solos, sin golpe`],
   ['min', T`Mínimo`, T`Toques cortos y secos, para enterarte sin música`],
+  ['ambient', T`Ambient`, T`Cristal estéreo. Las piezas grandes suenan más graves y cada una se oye donde encaja.`],
 ];
 
 // Wake Lock: solo con la página a la vista (el navegador la suelta al ocultarla) y solo si hay una tx esperando.

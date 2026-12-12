@@ -35,6 +35,13 @@ export function cfgView(context) {
       };
       seg.append(b); });
     row.append(el('span', 'tl-l', it.label), seg);
+    if (it.hint) {
+      row.classList.add('quality');
+      const hint = el('small', 'pf-n', it.hint);
+      hint.id = 'quality-help';
+      row.setAttribute('aria-describedby',hint.id);
+      row.append(hint);
+    }
     return row;
   }));
   const draw = () => {
@@ -95,16 +102,22 @@ export function cfgView(context) {
   return { box, go };
 }
 
-export const preferences = ({ setLanguage, eco, ecoAuto, maxDetail, quality, setZone, hc, setHc, cine, setCine }) => [
+export const preferences = ({ setLanguage, eco, ecoAuto, balanced, maxDetail, quality, setZone, hc, setHc, cine, setCine }) => [
   { label: T`Idioma`, options: [
     { label: 'Español', lang: 'es', on: getLang() === 'es', run: () => setLanguage('es') },
     { label: 'English', lang: 'en', on: getLang() === 'en', run: () => setLanguage('en') },
     { label: 'Português', lang: 'pt', on: getLang() === 'pt', run: () => setLanguage('pt') },
     { label: 'Français', lang: 'fr', on: getLang() === 'fr', run: () => setLanguage('fr') }] },
-  { label: T`Ahorro de energía`, options: [
-    { label: T`Auto`, on: !eco && !maxDetail, run: () => quality('auto') },
-    { label: T`Detalle`, on: maxDetail, run: () => quality('detail') },
-    { label: T`Sí`, on: eco, run: () => quality('eco'), title: T`30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '') }] },
+  { label: T`Calidad gráfica`, kw:T`Ahorro de energía`+' '+T`Detalle`,
+    hint: eco ? T`30 fotogramas por segundo, sin la luz del corte ni cometas` + (ecoAuto ? T`. Encendido porque tu navegador pide ahorrar datos` : '')
+      : balanced ? T`Mantiene el relieve y reduce los reflejos y las estelas.`
+      : maxDetail ? T`Más detalle en las piezas y en el minado. Consume más energía.`
+      : T`Los efectos se ajustan a la fluidez de tu pantalla.`,
+    options: [
+      { label:T`Auto`, on:!eco && !maxDetail && !balanced, run:()=>quality('auto') },
+      { label:T`Económica`, on:eco, run:()=>quality('eco') },
+      { label:T`Equilibrada`, on:!eco && balanced, run:()=>quality('balanced') },
+      { label:T`Cinemática`, on:!eco && maxDetail, run:()=>quality('detail') }] },
   { label: T`Hora`, options: [
     { label: T`Local`, on: !isUtc(), run: () => setZone(false) },
     { label: 'UTC', on: isUtc(), run: () => setZone(true), title: T`Las imágenes para compartir van siempre en UTC` }] },

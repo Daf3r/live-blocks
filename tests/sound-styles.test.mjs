@@ -1,4 +1,4 @@
-// node --test tests/sound-styles.test.mjs — los estilos de sonido (lb.snd): la tabla (cuatro estilos, cada
+// node --test tests/sound-styles.test.mjs — los estilos de sonido (lb.snd): la tabla (cinco estilos, cada
 // uno con sus cinco avisos, el clásico tal cual), y la señal de cada aviso de cada estilo sintetizada de
 // verdad con tests/helpers/audio-render.mjs (sin sala ni compresor): empieza y acaba en cero, sin
 // continua, sin saltos, sin recorte y con margen, en la franja que da un móvil, con la duración y la
@@ -36,8 +36,8 @@ const isLfo = o => o.outs[0]?.outs[0] instanceof Param;
 const voices = ctx => ctx.made.filter(n => n instanceof Osc && !isLfo(n));
 const hits = ctx => ctx.made.filter(n => n instanceof Src && !(n instanceof Osc));
 
-test('cuatro estilos, el clásico por defecto, y lo que no es un estilo no cuenta', () => {
-  assert.deepEqual(STYLES, ['classic', 'marimba', 'calm', 'min']);
+test('cinco estilos, el clásico por defecto, y lo que no es un estilo no cuenta', () => {
+  assert.deepEqual(STYLES, ['classic', 'marimba', 'calm', 'min', 'ambient']);
   assert.equal(DEF_STYLE, 'classic');
   for (const s of STYLES) assert.equal(readStyle(s), s);
   for (const bad of [null, undefined, '', 'Classic', 'pad', 'constructor', '__proto__', 'toString', '<script>', 3, {}]) assert.equal(readStyle(bad), 'classic', String(bad));
@@ -168,6 +168,7 @@ const WANT = {
   marimba: { block: [2, 3, -12.5, -10.5], conf: [1, 1.8, -14.7, -12.7], hito: [0.6, 1.1, -16.5, -14.5], comet: [0.3, 0.9, -22.5, -20.5], test: [0.8, 1.5, -15, -13] },
   calm: { block: [2.8, 3.6, -13, -11], conf: [1.4, 2.2, -14.5, -12.5], hito: [0.7, 1.2, -16, -14], comet: [0.4, 0.9, -23, -21], test: [1, 1.6, -13.5, -11.5] },
   min: { block: [0.5, 0.9, -18, -16], conf: [0.3, 0.6, -20, -18], hito: [0.12, 0.4, -24, -21.5], comet: [0.06, 0.2, -30.5, -28], test: [0.3, 0.6, -20.5, -18.5] },
+  ambient: { block:[2.5,3,-13.5,-11.5], conf:[1.4,1.9,-15.5,-13.5], hito:[.7,1,-17.5,-15.5], comet:[.45,.85,-24,-22], test:[1,1.6,-14.5,-12.5] },
 };
 test('cada aviso dura y suena lo que le toca: el bloque manda, tu tx es más ligera, el hito breve y el cometa discreto', () => {
   const f = x => x.toFixed(1);

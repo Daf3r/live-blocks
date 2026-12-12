@@ -4,6 +4,14 @@
 // SAME: lo que se escribe igual en los dos idiomas (nombres propios, unidades, siglas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Cristal estéreo. Las piezas grandes suenan más graves y cada una se oye donde encaja.": "Stereo glass tones. Larger tiles sound lower and each plays where it lands.",
+  "Calidad gráfica": "Graphics quality",
+  "Económica": "Eco",
+  "Equilibrada": "Balanced",
+  "Cinemática": "Cinematic",
+  "Mantiene el relieve y reduce los reflejos y las estelas.": "Keeps the bevels with fewer reflections and trails.",
+  "Más detalle en las piezas y en el minado. Consume más energía.": "More detail on tiles and during mining. Uses more power.",
+  "Los efectos se ajustan a la fluidez de tu pantalla.": "Effects adapt to the frame rate of your display.",
   "Al encajar": "On landing",
   "Con el sonido activo, un toque suave al entrar un grupo de piezas. Como máximo uno cada 3 s.": "When sound is on, a soft tap marks a group of arrivals. At most once every 3 s.",
   "por llegada · pausas breves": "by arrival · shorter pauses",
@@ -2425,6 +2433,7 @@ export default {
   'Alejar': 'Zoom out',
 };
 export const SAME = [
+  "Ambient",
 
 
   "— txs",

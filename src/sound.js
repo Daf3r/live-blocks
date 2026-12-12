@@ -209,8 +209,22 @@ const MIN = {
     notes: [tap(D5, 0, 0.13, 0.8, -0.15), tap(A5, 0.11, 0.3, 0.75, 0.15)],
     noise: [0, 0.11].map(t => click(t)) }),
 };
+// Ambient: un acorde abierto de re que se arma de izquierda a derecha.
+const crystal = (f,t,d,lvl,pan=0,tim='glass',a=.014) => ({f,t,d,lvl,pan,tim,a});
+const AMBIENT = {
+  block: () => ({gain:.482,send:.48,notes:[
+    crystal(D5,0,2.55,.7,-.16,'soft'), crystal(A5,.065,2.1,.59,.17),
+    crystal(D6,.15,1.7,.46), crystal(E6,.37,1.2,.29,.16,'soft',.07)]}),
+  conf: () => ({gain:.43,send:.39,notes:[
+    crystal(A5,0,1.34,.64,-.09,'soft'), crystal(B5,.09,1.18,.51,.09), crystal(Fs6,.215,1.37,.41)]}),
+  hito: () => ({gain:.456,send:.32,notes:[
+    crystal(Fs5,0,.85,.69,0,'soft'), crystal(D6,.09,.64,.46)]}),
+  comet: v => ({gain:.414,send:.44,notes:[crystal([A5,B5,D6][v%3],0,.66,[.62,.57,.5][v%3],.1,'soft',.027)]}),
+  test: () => ({gain:.568,send:.38,notes:[
+    crystal(D5,0,1.38,.65,-.18,'soft'), crystal(A5,.084,1.2,.55,.18), crystal(D6,.19,1,.4)]})
+};
 // lb.snd: qué estilo suena. Se guarda solo si no es el de siempre.
-const SCORES = { classic: VOICES, marimba: MARIMBA, calm: CALM, min: MIN };
+const SCORES = { classic: VOICES, marimba: MARIMBA, calm: CALM, min: MIN, ambient: AMBIENT };
 export const STYLES = Object.keys(SCORES);
 export const DEF_STYLE = 'classic';
 export const readStyle = v => (STYLES.includes(v) ? v : DEF_STYLE);
@@ -328,7 +342,14 @@ export function createBus(ctx) {
 }
 
 // La entrada de un lote es un acento de la escena, independiente de los avisos.
-function landing(style,variant) {
+function landing(style,variant,tile) {
+  if (style === 'ambient') {
+    const size = Math.max(100,Number(tile?.vsize) || 260);
+    const pitch = [D6,B5,A5,Fs5,D5][Math.min(4,Math.floor(Math.log2(size/100)))];
+    const pan = Number.isFinite(tile?.position) ? Math.max(-.42,Math.min(.42,(tile.position-.5)*.84)) : 0;
+    const busy = Math.min(1,Math.max(0,(tile?.count || 1)/18));
+    return {gain:.074+.036*busy,send:.26,notes:[crystal(pitch,0,.57,1,pan,'glass',.017)]};
+  }
   const f = [D5,A5,Fs5,E5,B5,Fs5][variant % 6];
   const [tim,d,a] = {classic:['wood',.28,.003], marimba:['mar',.36,.003],
     calm:['soft',.54,.045], min:['tick',.14,.004]}[readStyle(style)];
@@ -337,8 +358,8 @@ function landing(style,variant) {
 
 // Programa un aviso en un contexto de audio (el real o un OfflineAudioContext, para medirlo).
 // dest: un bus de createBus() o un nodo cualquiera (sin sala). Devuelve { dur (s), duck(t), stop(t) } o null.
-export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, gain = 1, style = DEF_STYLE } = {}) {
-  const v = kind === 'landing' ? landing(style,variant) : score(kind, variant, style);
+export function schedule(ctx, dest, kind, at = ctx.currentTime, { variant = 0, gain = 1, style = DEF_STYLE, tile } = {}) {
+  const v = kind === 'landing' ? landing(style,variant,tile) : score(kind, variant, style);
   if (!v) return null;
   const nodes = [], srcs = [], mk = n => { nodes.push(n); return n; };
   const base = v.gain * gain, bus = mk(ctx.createGain());
@@ -428,12 +449,18 @@ const HOLD = 1.5;                                                // lo que dura 
 // admit(kind, now) → null (no suena) o { at, gain, duck: [...], kill: [...] }; add() apunta el que suena.
 export function createMixer() {
   const live = [], last = {};
+  let since;
   return {
     live,
     admit(kind, now) {
       for (let i = live.length - 1; i >= 0; i--) if (live[i].end <= now || live[i].h?.done) live.splice(i, 1);
       const p = PRIO[kind] ?? 0;
-      if (now - (last[kind] ?? -Infinity) < (GAP[kind] ?? 0)) return null;
+      let gap = GAP[kind] ?? 0;
+      if (kind === 'landing') {
+        if (last.landing == null || now-last.landing > 75) since = now;
+        if (now-since >= 180) gap = now-since >= 600 ? 8 : 5;
+      }
+      if (now - (last[kind] ?? -Infinity) < gap) return null;
       const louder = live.filter(v => PRIO[v.kind] > p && now < v.t0 + HOLD);
       if ((louder.length && p === 0) || (kind === 'landing' && live.length)) return null;
       let at = now;
@@ -528,7 +555,7 @@ export function createSound({ store, locked }) {
   addEventListener('pageshow', back);
 
   // que suene un aviso ya admitido (o forzado: la prueba y «Escuchar» cortan lo que suene)
-  function start(kind, forced) {
+  function start(kind, forced, tile) {
     // en Firefox, si la salida estaba en reposo, el aviso espera 0,13 s: lo que tarda su compresor la
     // primera vez que le llega el cebo (ver prime() en createBus)
     const now = Math.max(ctx.currentTime + (GECKO && bus && !plugged ? 0.13 : 0.03), WARM);
@@ -540,7 +567,7 @@ export function createSound({ store, locked }) {
     for (const v of plan.duck) v.h?.duck(plan.at);
     plug(true);
     const variant = kind === 'comet' ? comets++ : kind === 'landing' ? beat++ : 0;
-    const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant, gain: plan.gain, style });
+    const h = schedule(ctx, bus || ctx.destination, kind, plan.at, { variant, gain: plan.gain, style, tile });
     if (h) mixer.add(kind, plan.at, plan.at + h.dur, h);
     unplugLater();
     return h;
@@ -597,11 +624,11 @@ export function createSound({ store, locked }) {
     get ring() { return ring; },
     setRing(v) { ring = !!v && !!session; if (ring) store.set('lb.ring', '1'); else store.del('lb.ring'); applySession(); },
     // hidden: también con la pestaña oculta (el aviso de tu tx cuando no se pudo mostrar una notificación)
-    play(kind, { hidden = false } = {}) {
+    play(kind, { hidden = false, tile } = {}) {
       if (kind === 'landing' && (!landings || document.hidden)) return false;
       if (!on || locked?.() || (document.hidden && !hidden)) return false;
       if (!ctx || ctx.state !== 'running') { missed++; if (ctx && !stale) resume(); emit(); return false; }   // 'blocked': lo dice la interfaz
-      try { return !!start(kind, false); } catch (e) { fail('play', e); return false; }
+      try { return !!start(kind, false, tile); } catch (e) { fail('play', e); return false; }
     },
     // «Probar sonido»: con tu gesto, la prueba (o el aviso que digas) suena y se mide
     async test(kind = 'test') {

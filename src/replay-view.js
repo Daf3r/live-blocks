@@ -6,7 +6,7 @@ import { T } from './i18n.js';
 
 // La repetición observada comparte la barra con la reconstrucción por hora o
 // tarifa. Solo esta última filtra las piezas del bloque por orden de entrada.
-export function openReplay({scene,live,clip,host,reduce,note,el,ready,landed}) {
+export function openReplay({scene,live,clip,host,reduce,note,el,ready,landed,sceneScale}) {
   const $ = id => document.getElementById(id);
   const block = scene.block;
   if (clip) clip = momentPlayer(clip.data,clip.stream);
@@ -27,7 +27,10 @@ export function openReplay({scene,live,clip,host,reduce,note,el,ready,landed}) {
     else {
       const before = scene.replay.n;
       scene.setReplay(rp.p);
-      if (!force && scene.replay.n > before && rp.p < 1) landed?.();
+      if (!force && scene.replay.n > before && rp.p < 1) {
+        const e = scene.replay.sorted[before];
+        landed?.(e,scene.assembly?.pan(e),scene.replay.n-before);
+      }
     }
     const {n,changes} = scene.replay, end = rp.p >= 1, now = performance.now();
     if (!force && !end && now - (rp.shownAt || 0) < 100) return;      // la barra y la cuenta, 10 veces por segundo: el cubo, cada fotograma
@@ -70,6 +73,7 @@ export function openReplay({scene,live,clip,host,reduce,note,el,ready,landed}) {
     const focus = chapters.contains(document.activeElement);
     instant = observed;
     scene.replay.moment = observed ? clip : null;
+    sceneScale?.();
     rpBox.classList.toggle('instant',observed);
     chapters.replaceChildren();
     switchBack = compare = null;

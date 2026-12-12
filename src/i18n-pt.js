@@ -5,6 +5,13 @@
 // SAME: lo que se escribe igual que en español (nombres propios, unidades, siglas y palabras idénticas).
 // tests/i18n.test.mjs vigila que no falte ni sobre ninguna clave.
 export default {
+  "Cristal estéreo. Las piezas grandes suenan más graves y cada una se oye donde encaja.": "Cristal em estéreo. Peças maiores soam mais graves e cada uma soa onde se encaixa.",
+  "Calidad gráfica": "Qualidade gráfica",
+  "Económica": "Econômica",
+  "Cinemática": "Cinematográfica",
+  "Mantiene el relieve y reduce los reflejos y las estelas.": "Mantém o relevo e reduz os reflexos e rastros.",
+  "Más detalle en las piezas y en el minado. Consume más energía.": "Mais detalhes nas peças e na mineração. Consome mais energia.",
+  "Los efectos se ajustan a la fluidez de tu pantalla.": "Os efeitos se adaptam à fluidez da tela.",
   "Al encajar": "Ao encaixar",
   "Con el sonido activo, un toque suave al entrar un grupo de piezas. Como máximo uno cada 3 s.": "Com o som ligado, um toque suave marca a chegada de um grupo de peças. No máximo uma vez a cada 3 s.",
   "por llegada · pausas breves": "por chegada · pausas curtas",
@@ -2220,6 +2227,8 @@ export default {
   'Alejar': 'Afastar',
 };
 export const SAME = [
+  "Ambient",
+  "Equilibrada",
   "Relé de avisos",
   "Resultados · {}",
 

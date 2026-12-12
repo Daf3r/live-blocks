@@ -165,11 +165,18 @@ export function flightDuration(cells,arrivals,seed) {
   return 790+Math.min(260,cells*22)+130*seed-175*clamp(arrivals/80);
 }
 
-export function createAssembly(scene, { state, box, reduce, open, tip, hide, landed }) {
+export function createAssembly(scene, { state, box, reduce, open, tip, hide, landed, milestone }) {
   const $ = id => document.getElementById('a-' + id);
   const stage = document.getElementById('assembly');
   const cv = document.getElementById('assembly-canvas'), c = cv.getContext('2d');
-  const text = (key, value) => { if ($(key).textContent !== value) $(key).textContent = value; };
+  const text = (key, value) => {
+    const node = $(key);
+    if (node.textContent === value) return;
+    if ((key === 'last' || key === 'height') && lastMotion && !observing && !scene.replay && scene.quality) {
+      node.animate?.([{opacity:.45,translate:'0 .16em'},{opacity:1,translate:'0 0'}],{duration:290,easing:'ease-out'});
+    }
+    node.textContent = value;
+  };
   let board, block, last, projected, flow, target, cube, portrait, dpi, dirty = true;
   let partial, replayed, replayP, facts, prior, frozen;
   let packAt, changed = 0, sealed = 0, nextTick = 0, status = '', key, hovered;
@@ -306,6 +313,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
           scene.block.meta?.height === last.meta.height + 1 && board?.tiles.size) sealed = now;
       else { sealed = 0; moments.reset(); }
       last = scene.block; block = mosaic(last.ents, sealed ? board : null);
+      if (sealed && milestone?.(last.meta)) block.milestone = true;
     }
     packAt = scene.lastPack;
     projected = !!data.ids;
@@ -330,6 +338,23 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     changed = now;
     if (newBlock || !board.tiles.size) { flights.clear(); pointer = null; buildAt = null; manual = false; }
     plan(now,motion,data.delta?.in || 0);
+    if (newBlock || !motion || scene.replay) recent.clear();
+    else if (before?.tiles.size && buildAt == null) {
+      for (const [id,time] of recent) if (!board.tiles.has(id) || now-time >= 2600) recent.delete(id);
+      for (const id of board.tiles.keys()) {
+        if (recent.size >= 128) break;
+        if (!before.tiles.has(id) && !flights.has(id)) recent.set(id,now);
+      }
+    }
+    // Un halo por lote, detrás del plano. Sin sombras por celda.
+    if (motion && !scene.replay && !scene.outline && scene.quality === 2 && !frozen &&
+        (sealed || !newBlock && flights.size && now-lastGlow > 2200)) {
+      lastGlow = now;
+      const color = block.milestone && sealed ? '#ffd49159' : immersive ? '#f69f363d' : '#f69f3626';
+      glow?.cancel();
+      glow = $('square').animate?.([{}, {boxShadow:'0 0 '+(sealed ? 70 : 38)+'px '+color,offset:.32}, {}],
+        {duration:sealed ? 1650 : 2100,easing:'ease-in-out'});
+    }
     for (const id of poolPositions.keys()) if (!queue.has(id)) poolPositions.delete(id);
   }
 
@@ -440,25 +465,48 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     return t.dest;
   }
 
-  // En reposo solo se repintan las caras grandes que toca la luz.
-  const faces = [];
-  let lighting = false, sweep, collecting = false, relief = 0;
+  // Luz de llegada. Solo guardamos piezas que acabamos de ver entrar.
+  const recent = new Map(), faces = [];
+  let glow, lastGlow = -Infinity;
+  let lighting = false, collecting = false, relief = 0, lightTime, sweep;
   function reflect(now) {
+    lightTime = now;
     sweep = (now % 9200) / 3400;
   }
   function glint(x,y,w,h) {
     return sweep - ((x+w*.5)/dpi-target.x + ((y+h*.5)/dpi-target.y)*.55)/target.w;
   }
+  function body(x,y,w,h,col,detail,joined) {
+    if (detail && w >= 5 && h >= 5 && w < 12 && h < 12 && (portrait ? y : x) >= relief) {
+      smallFace(c,x,y,w,h,col);
+      return;
+    }
+    const joint = joined && w > 1 && h > 1 ? .35 : 0;
+    c.fillStyle = col;
+    c.fillRect(x,y,w-joint,h-joint);
+    if (detail && w >= 12 && h >= 12) facet(c,x,y,w,h);
+  }
+  function heat(x,y,w,h,born) {
+    const k = clamp(1-(lightTime-born)/2600);
+    if (k <= 0) return;
+    c.globalAlpha = .36*k*k;
+    c.fillStyle = '#fff1c1';
+    c.fillRect(x,y,w,h);
+    c.globalAlpha = 1;
+  }
+  // En reposo se actualizan solo las caras tocadas por la luz.
   function polish(now) {
     reflect(now);
     c.globalAlpha = 1;
     for (const f of faces) {
-      const {x,y,w,h} = f, t = glint(x,y,w,h);
-      if (!f.lit && (t <= 0 || t >= 1)) continue;
-      c.fillStyle = f.col;
-      c.fillRect(x,y,w,h);
-      facet(c,x,y,w,h);
+      const {x,y,w,h} = f, t = f.gloss ? glint(x,y,w,h) : 0;
+      if (!f.lit && f.born == null && (t <= 0 || t >= 1)) continue;
+      body(x,y,w,h,f.col,true,f.joined);
       shine(c,x,y,w,h,t);
+      if (f.born != null) {
+        heat(x,y,w,h,f.born);
+        if (now-f.born >= 2600) f.born = null;
+      }
       f.lit = t > 0 && t < 1;
     }
   }
@@ -468,22 +516,17 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const w = Math.max(1, Math.round((p.x+p.s)*dpi)-x-gap), h = Math.max(1, Math.round((p.y+p.s)*dpi)-y-gap);
     const muted = !matchesFilter(e, scene.band, scene.pick);
     c.globalAlpha = muted ? .16*alpha : alpha;
-    const detail = !muted && !e.unknown && !scene.outline && !scene.eco;
-    if (detail && alpha === 1 && w >= 5 && h >= 5 && w < 12 && h < 12 && (portrait ? y : x) >= relief) {
-      smallFace(c,x,y,w,h,e.col);
-    } else {
-      // A 2–3 px, el borde ocupa una fracción del último píxel de cada lado.
-      const joint = !gap && w > 1 && h > 1 ? .35 : 0;
-      c.fillStyle = e.unknown ? '#737684' : e.col;
-      c.fillRect(x,y,w-joint,h-joint);
-    }
+    const detail = !muted && !e.unknown && !scene.outline && !!scene.quality;
+    body(x,y,w,h,e.unknown ? '#737684' : e.col,detail && alpha === 1,!gap);
     const outline = mark || e === hovered || e === scene.mark?.e || e === scene.ring?.e || key === e.id || scene.outline && !muted && Math.min(w,h) >= 7*dpi;
-    if (detail && w >= 12 && h >= 12) {
-      facet(c,x,y,w,h);
-      if (lighting && !outline && p.s >= 15) {
-        const t = glint(x,y,w,h);
+    if (detail && lighting && !outline && alpha === 1) {
+      const gloss = p.s >= (scene.quality > 1 ? 15 : 32);
+      const born = !observing && recent.size ? recent.get(e.id) : null;
+      if (gloss || born != null) {
+        const t = gloss ? glint(x,y,w,h) : 0;
         shine(c,x,y,w,h,t);
-        if (collecting) faces.push({x,y,w,h,col:e.col,lit:t>0 && t<1});
+        if (born != null) heat(x,y,w,h,born);
+        if (collecting) faces.push({x,y,w,h,col:e.col,gloss,born,joined:!gap,lit:t>0 && t<1});
       }
     }
     if (light > .01 && !muted) {
@@ -545,7 +588,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   }
   function river(now,motion,progress,{queue,prevQueue,flights,poolPositions}) {
     queueStart = hits.length;
-    const tails = motion && detailLag() < 25;
+    const tails = motion && scene.quality > 1 && detailLag() < 25;
     for (const p of queue.values()) {
       const e = p.e, id = e.id;
       const prev = poolPositions.get(id);
@@ -571,7 +614,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   function trail(f,end,p,t) {
     const dt = (portrait ? 105 : 125)/f.ms, tail = pathAt(f.from,end,f.gate,t-dt);
     const w = Math.min(6,.33*p.s);
-    if (detailLag() > 24) {
+    if (scene.quality < 2 || detailLag() > 24) {
       line(tail,p,w*.55,f.e.col,.64);
       return;
     }
@@ -605,7 +648,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       const shown = matchesFilter(f.e,scene.band,scene.pick);
       if (!f.back && t >= 1 && !f.landed && !observing) {
         f.landed = true;
-        if (shown) landed?.();
+        if (shown) {
+          if (recent.size < 128) recent.set(id,now);
+          landed?.(f.e,(end.x+end.s/2-target.x)/target.w,flights.size);
+        }
       }
       const p = pathAt(f.from,end,f.gate,t);
       f.pos = p;
@@ -637,16 +683,16 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       const k = (now-f.start-f.ms)/600;
       if (f.back || k < 0 || k >= 1 || !matchesFilter(f.e,scene.band,scene.pick)) continue;
       const p = f.pos || at(board.tiles.get(id),board,target);
-      out.push({ x:p.x+p.s/2,y:p.y+p.s/2,k });
-      if (out.length >= (detailLag() > 24 ? 1 : 3)) break;
+      out.push({ x:p.x+p.s/2,y:p.y+p.s/2,k,weight:clamp(p.s/38) });
+      if (out.length >= (scene.quality < 2 || detailLag() > 24 ? 1 : 3)) break;
     }
     return out;
   }
   function ripple(e,p,waves,mark=false) {
     if (!waves.length) return paint(e,p,1,mark);
-    const radius = Math.min(130,target.w*.23);
     let light = 0, sx = 0, sy = 0;
     for (const w of waves) {
+      const radius = Math.min(130,target.w*.23)*(1+(w.weight || 0)*.55);
       const x = p.x+p.s/2-w.x, y = p.y+p.s/2-w.y;
       if (Math.abs(x)>radius || Math.abs(y)>radius) continue;
       const d = Math.sqrt(x*x+y*y);
@@ -672,7 +718,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const g = layer.getContext('2d');
     g.clearRect(0,0,side,side);
     g.drawImage(cv,-x,-y);
-    cached = {block,r,x,y,moving,eco:scene.eco,hits:hits.slice(start)};
+    cached = {block,r,x,y,moving,quality:scene.quality,hits:hits.slice(start)};
   }
 
   function moveLayer(r,alpha) {
@@ -690,7 +736,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   function mined(r,lift,seal,elapsed,settle,{block,before}) {
     const clean = !scene.band && !scene.pick && !scene.outline &&
       ![hovered?.id,key,scene.mark?.e?.id,scene.ring?.e?.id].some(id => id && block.tiles.has(id));
-    const saved = clean && cached?.block === block && cached.eco === scene.eco;
+    const saved = clean && cached?.block === block && cached.quality === scene.quality;
     if (saved && !seal && !cached.moving) {
       c.globalAlpha = 1;
       c.drawImage(layer,cached.x,cached.y);
@@ -706,6 +752,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     }
     const start = hits.length;
     depth(r,lift,block);
+    const front = (elapsed-784)/404;
     if (settle < 1) for (const t of before.tiles.values()) if (!block.tiles.has(t.e.id)) paint(t.e,at(t,before,target),1-settle);
     for (const t of block.tiles.values()) {
       const from = settle < 1 && before.tiles.get(t.e.id), p = at(t,block,r);
@@ -717,7 +764,9 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
           paint(t.e,p,settle);
         } else paint(t.e,interpolate(origin,p,settle));
       } else {
-        const band = seal ? .66*Math.max(0,1-6*Math.abs((elapsed-852)/306 - (t.x+t.y)/(2*block.edge))) : 0;
+        const dist = (t.x+t.y+t.s)/(2*block.edge);
+        const crest = Math.max(0,1-7*Math.abs(front-dist));
+        const band = seal && !scene.outline ? crest*(block.milestone ? .96 : .64) : 0;
         paint(t.e,p,settle,false,band);
       }
     }
@@ -767,7 +816,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     }
     const a = motion ? ease((now-changed)/540) : 1;
     const lift = seal ? ease((elapsed-610)/480) : 1;
-    const cinema = view.immersive ?? immersive;
+    const cinema = scene.quality && ((view.immersive ?? immersive) || scene.cinema);
     const arc = transfer*(1-transfer)*(cinema ? 1.25 : 1);
     const rise = Math.max(0,Math.min(target.w*.38,cube.y-.06*cube.w-target.y));
     const r = {
@@ -777,8 +826,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     };
     // En pantalla completa el bloque se acerca al tomar relieve y vuelve
     // a su escala de destino antes de llegar al lateral.
-    if (cinema && seal) {
-      const zoom = r.w*.045*ease(elapsed/920)*(1-transfer);
+    if (seal && scene.quality) {
+      // El bloque se recoge hacia el centro y se eleva antes de trasladarse.
+      const press = .04*Math.sin(Math.PI*clamp((elapsed-360)/520))**2;
+      const zoom = r.w*((cinema ? .055 : .012)*ease(elapsed/920)-press)*(1-transfer);
       r.x -= zoom*.53; r.y -= zoom*.47; r.w += zoom;
     }
     const waves = motion && !seal && age == null ? impulses(now,view) : [];
@@ -877,9 +928,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const now = clock, motion = !reduce.matches && !scene.eco && !data.offline;
     const wasBuilding = buildAt != null, wasSealed = !!sealed;
     if (lastMotion && !motion) moments.reset();
+    if (glow && (!motion || frozen || replay || scene.outline || scene.quality < 2)) { glow.cancel(); glow = null; }
     lastMotion = motion;
     if (!motion || scene.replay) {
-      flights.clear(); pointer = null; buildAt = null; manual = false; sealed = 0;
+      recent.clear(); flights.clear(); pointer = null; buildAt = null; manual = false; sealed = 0;
     }
     // Conservar una plantilla durante el armado. Terminar antes de aplicar el lote
     // pendiente para que ese lote no vuelva a arrancar la transición de minado.
@@ -895,7 +947,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       (projected !== !!data.ids || packAt !== scene.lastPack);
     const fresh = !last || (!frozen || scene.replay) && (last !== scene.block || repack);
     const closing = !!sealed && now-sealed < nextLabel;
-    const next = [data.paused, data.holding, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.eco, scene.replay, scene.replay?.changes, replaySecs, closing, getLang()];
+    const next = [data.paused, data.holding, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.quality, scene.replay, scene.replay?.changes, replaySecs, closing, getLang()];
     const update = !status || next.some((v,i) => v !== status[i]);
     if (update) facts = null;
     status = next;
@@ -982,6 +1034,10 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     return p && { x:p.x+p.s/2 + cv.parentNode.offsetLeft, y:p.y+p.s/2, s:p.s };
   }
   return { frame, pause, position, follow, release,
+    pan(e) {
+      const t = block?.tiles.get(e?.id);
+      return t ? (t.x + (block.edge-block.cols+t.s)/2)/block.edge : .5;
+    },
     // Barra y cifras usan el mismo avance, incluso si la escena dibuja a 30 Hz.
     syncReplay() { if (block && last === scene.block) metrics(state(),false); },
     replay() {
@@ -992,7 +1048,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     recolor() { if (cached?.block === block) cached = null; facts = null; moved = true; },
     reset() {
       moments.reset(); cv.inert = observing = false; status = '';
-      faces.length = 0;
+      faces.length = 0; recent.clear(); glow?.cancel(); lastGlow = -Infinity;
       release(); clear();
       dirty = true; board = last = before = facts = prevQueue = block = null;
       hits = []; waiting = []; cached = wall = pressed = null;

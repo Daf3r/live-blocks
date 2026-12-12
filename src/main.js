@@ -311,27 +311,42 @@ renderBand();
 // mercado está plano. Se recalcula cada pocos segundos, con histéresis para que no baile.
 const NICE = [0.1, 0.15, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500, 700, 1000];
 let scaleRaf = 0, scaleAt = 0, scaleTarget = null;
+function historicalScale() {
+  return scene.block.meta && (scene.block.meta.id !== chain[0]?.id || scene.replay && !scene.replay.moment);
+}
 function marketScale() {
   const rs = [], next = [];
-  for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) {
+  const history = historicalScale();
+  if (history) {
+    for (const e of scene.block.ents) if (!e.coinbase && !e.unknown && e.rate > 0) rs.push(e.rate);
+  } else for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) {
     rs.push(e.rate);
     if (e.band && !e.gone && !e.unknown) next.push(e.rate);
   }
   let lo, hi;
-  const r = proj[0]?.feeRange;
-  if (rs.length >= (r?.length > 1 ? 300 : 40)) { rs.sort((a, b) => a - b); lo = rs[Math.floor(rs.length * 0.03)]; hi = rs[Math.floor(rs.length * 0.97)]; }
+  const r = !history && proj[0]?.feeRange;
+  if (rs.length >= (history ? 2 : r?.length > 1 ? 300 : 40)) { rs.sort((a, b) => a - b); lo = rs[Math.floor(rs.length * 0.03)]; hi = rs[Math.floor(rs.length * 0.97)]; }
   else { if (!(r?.length > 1)) return null; lo = r[0]; hi = r[r.length - 2]; }   // aún con pocas txs a la vista: el próximo bloque estimado
   lo = Math.max(NICE[0], Math.min(lo, 250)); hi = Math.min(NICE[NICE.length - 1], Math.max(hi, lo));
   if (hi / lo < 4) { const mid = Math.sqrt(lo * hi); lo = Math.max(NICE[0], mid / 2); hi = lo * 4; }   // nunca menos de ×4 de extremo a extremo
   let a = NICE[0], b = NICE[NICE.length - 1];
   for (const n of NICE) if (n <= lo * 1.0001) a = n;
   for (let i = NICE.length - 1; i >= 0; i--) if (NICE[i] >= hi * 0.9999) b = NICE[i];
-  if (scaleTarget) {                                // histéresis: un extremo solo se mueve si el mercado se aparta de verdad
+  if (!history && scaleTarget) {                    // histéresis: un extremo solo se mueve si el mercado se aparta de verdad
     const [ca, cb] = scaleTarget, up = NICE[NICE.indexOf(ca) + 1], down = NICE[NICE.indexOf(cb) - 1];
     if (lo >= ca * 0.92 && lo < up * 1.12) a = ca;
     if (hi <= cb * 1.08 && hi > down * 0.88) b = cb;
   }
-  return [a, b, feeFocus(next,a,b)];
+  return [a, b, feeFocus(history ? rs : next,a,b)];
+}
+// En una reconstrucción o al viajar en el tiempo, calcular la escala sobre
+// el bloque visible. El clip del minado conserva la referencia en vivo.
+function sceneScale() {
+  if (colorMode !== 'auto') return;
+  scaleTarget = null;
+  const m = marketScale();
+  scaleAt = performance.now();
+  scaleTo(...(m || [FEE_MIN,FEE_MAX,null]),true);
 }
 // Todo lo que lleva color de fee en el DOM se repinta con la escala nueva (la escena va aparte).
 function applyColors() {
@@ -406,7 +421,7 @@ function autoColor() {
 function colorTick(force = false) {
   if (paused || scene.replay || dragT != null) return;
   autoColor();
-  if (colorMode !== 'auto' || scaleRaf) return;
+  if (colorMode !== 'auto' || scaleRaf || historicalScale()) return;
   const now = performance.now();
   if (!force && (now - scaleAt < 5000 || scene.flight || holding || document.hidden)) return;
   const m = marketScale();
@@ -897,6 +912,7 @@ let feedTimer = 0, grp = null;
 // · Contraste (lb.contrast): bordes y textos más marcados y cada tx con su contorno.
 // · Cámara (lb.cine): al sellarse un bloque nuevo, la escena se acerca a él un momento y vuelve (cineShot).
 const ecoAuto = navigator.connection?.saveData === true || matchMedia('(prefers-reduced-data: reduce)').matches;
+let balanced = store.get('lb.detail') === 'balanced' && !ecoAuto;
 let discrete = false, maxDetail = store.get('lb.detail') === '1' && !ecoAuto, comfy = store.get('lb.comfy') === '1';
 let textSize = [125,150,200].includes(+store.get('lb.text')) ? +store.get('lb.text') : 100;
 function reading() {
@@ -904,6 +920,7 @@ function reading() {
   document.body.classList.toggle('large-type',textSize >= 150);
   document.documentElement.style.setProperty('--reading',String(textSize/100));
   scene.detail = maxDetail;
+  scene.balanced = balanced;
 }
 function shield(on) {
   discrete = on;
@@ -930,20 +947,22 @@ let eco = ecoAuto || store.get('lb.eco') === '1', hc = store.get('lb.contrast') 
 setUtc(store.get('lb.utc') === '1');
 const applyPrefs = () => { if (eco && scene.replay?.moment) scene.stopReplay(); scene.eco = eco; scene.setOutline(hc); document.documentElement.classList.toggle('hc', hc); };
 function quality(mode) {
-  maxDetail = !ecoAuto && mode === 'detail';
-  if (maxDetail) store.set('lb.detail','1'); else store.del('lb.detail');
+  if (ecoAuto) { if (mode !== 'eco') note(T`Tu navegador pide ahorrar datos: se queda encendido.`); return; }
+  balanced = mode === 'balanced';
+  maxDetail = mode === 'detail';
+  if (maxDetail || balanced) store.set('lb.detail',balanced ? 'balanced' : '1'); else store.del('lb.detail');
   reading(); setEco(mode === 'eco');
 }
-function setEco(on) { if (!on && ecoAuto) { note(T`Tu navegador pide ahorrar datos: se queda encendido.`); return; } eco = !!on; if (eco) store.set('lb.eco', '1'); else store.del('lb.eco'); applyPrefs(); syncComets(); }
+function setEco(on) { eco = !!on; if (eco) store.set('lb.eco', '1'); else store.del('lb.eco'); applyPrefs(); syncComets(); }
 function setHc(on) { hc = !!on; if (hc) store.set('lb.contrast', '1'); else store.del('lb.contrast'); applyPrefs(); }
-function setCine(on) { cine = !!on; if (cine) store.set('lb.cine', '1'); else store.del('lb.cine'); if (!cine) cineStop(); }
+function setCine(on) { scene.cinema = cine = !!on; if (cine) store.set('lb.cine', '1'); else store.del('lb.cine'); if (!cine) cineStop(); }
 // La cámara usa la lupa (scene.setZoom, sin minimapa): se acerca al bloque recién sellado, espera y
 // vuelve. No actúa con «reducir movimiento», con la pantalla bloqueada o en modo pantalla, con la
 // escena en pausa, ni si hay una lupa, una repetición, una tx o el informe abiertos. Cualquier gesto la corta.
 let cineRun = null;
 function cineStop() { if (!cineRun) return; cineRun = null; if (scene.zoom?.quiet) scene.setZoom(null); }
 function cineShot() {
-  if (live || !cine || cineRun || reduce.matches || kLock || kiosk || paused || document.hidden || scene.zoom || rp || txv.isOpen || report?.isOpen || tools.isOpen || pinned) return;
+  if (live || !cine || eco || cineRun || reduce.matches || kLock || kiosk || paused || document.hidden || scene.zoom || rp || txv.isOpen || report?.isOpen || tools.isOpen || pinned) return;
   const run = cineRun = { t0: performance.now() }, IN = 1100, HOLD = 1500, OUT = 1000, Z = 0.6;
   const ease = k => k * k * (3 - 2 * k);
   const tick = now => {
@@ -993,7 +1012,7 @@ async function setLanguage(l) {
   syncSwLang(store.get('lb.lang')).catch(() => {});      // el idioma de los push de sw.js (solo en este navegador)
   if (params.has('lang')) { params.delete('lang'); const q = new URLSearchParams(location.search); q.delete('lang'); history.replaceState(history.state, '', pageUrl(q)); }
 }
-const prefItems = () => M.settings.preferences({ setLanguage, eco, ecoAuto, maxDetail, quality, setZone, hc, setHc, cine, setCine });
+const prefItems = () => M.settings.preferences({ setLanguage, eco, ecoAuto, balanced, maxDetail, quality, setZone, hc, setHc, cine, setCine });
 const lookItems = () => M.settings.appearance({
   discrete, shield, comfy, textSize, theme, setTheme, colorMode, setColorMode, pal, setPal,
   setComfy(on) {
@@ -1012,7 +1031,7 @@ const sceneItems = () => M.settings.effects({ haptic, setHaptic, hitos, setHitos
 let comets = store.get('lb.comets') !== '0';
 const syncComets = () => { scene.comets = comets && !demo && !kLock && !eco; };
 function setComets(on) { comets = !!on; if (comets) store.del('lb.comets'); else store.set('lb.comets', '0'); syncComets(); }
-syncComets(); applyPrefs();
+scene.cinema = cine; syncComets(); applyPrefs();
 scene.onComet = (e, why, med) => {
   if (kLock || document.hidden) return;
   sound?.play('comet');
@@ -1406,8 +1425,10 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
       if (my === token) { made = scene.layout(txs); await new Promise(r => setTimeout(r)); }
       if (my !== token) { stash(meta, txs); return; }
     }
+    const restoreScale = !animate && historicalScale();
     const r = scene.setBlock(meta, txs, { animate: animate && meta === viewing, first, layout: made });
     meta.thumb = r;
+    if (restoreScale || historicalScale()) sceneScale();
     fetched.delete(meta.id); delete meta.raw;
     if (!chain.includes(meta)) { kept.delete(meta.id); kept.set(meta.id, r); cap(kept, 3); }
     meta.fees = txs.some((t, i) => i && (t.unknown || t.fee == null)) ? null : txs.slice(1).reduce((sum, t) => sum + t.fee, 0);
@@ -1576,11 +1597,11 @@ async function startReplay() {
   const block = scene.block;
   const mod = await import('./replay-view.js').catch(loadFail);
   if (!mod || kLock || rp || block !== scene.block) return;
-  rp = mod.openReplay({ scene, live, clip:live && assembly.replay(), host, reduce, note, el, landed,
+  rp = mod.openReplay({ scene, live, clip:live && assembly.replay(), host, reduce, note, el, landed, sceneScale,
     ready() { if (live) assembly.release(); report?.close(); unpin(); } });
 }
 $('first-replay').addEventListener('focus', () => import('./replay-view.js').catch(() => {}));
-scene.onReplay = () => { const prev = rp; rp = null; prev?.close(); };
+scene.onReplay = () => { const prev = rp; rp = null; prev?.close(); sceneScale(); };
 reduce.addEventListener('change', () => { if (reduce.matches && rp) scene.stopReplay(); });
 let repFrom = null, backReport = null, backList = null;
 function dockReport(on) {
@@ -3432,11 +3453,11 @@ function linkStrip() {
 linkStrip();
 
 // Cambiar de vista no reinicia la fuente, la plantilla ni el historial.
-function landed() {
-  if (sound?.landings && !paused && !offAt && connState !== 'error' && !privateScreen() && !scene.eco && !reduce.matches) sound.play('landing');
+function landed(e,position,count) {
+  if (sound?.landings && !paused && !offAt && connState !== 'error' && !privateScreen() && !scene.eco && !reduce.matches) sound.play('landing',{tile:{vsize:e?.vsize,position,count}});
 }
 const assembly = createAssembly(scene, {
-  landed,
+  landed, milestone: m => hitosOf(m).length > 0,
   state: () => ({ kiosk, ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
     offline:!!offAt || connState === 'error', replaySecs:rp?.plan.secs || 0 }),
   reduce, box:cssBox, open:id => { if (!kLock) txv.open(id); },

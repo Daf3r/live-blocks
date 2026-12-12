@@ -1,6 +1,22 @@
 // Máscaras neutras compartidas. El centro de la pieza mantiene el color de su tarifa.
 // Se reutilizan las texturas sin crear sombras ni filtros por transacción.
 let face, gleam;
+
+// Cambiar solo tras una carga sostenida. Recuperar un nivel requiere más
+// tiempo que perderlo para no alternar calidades dentro de una misma ráfaga.
+export function adaptiveDetail() {
+  let level = 2, slow = 0, fast = 0;
+  return ms => {
+    if (ms <= 0 || ms >= 200) return level;
+    slow = ms > 24 ? slow+ms : Math.max(0,slow-ms);
+    fast = ms < 20 ? fast+ms : Math.max(0,fast-ms*3);
+    if (slow > 900 || fast > 4200) {
+      level = Math.max(0,Math.min(2,level+(slow > 900 ? -1 : 1)));
+      slow = fast = 0;
+    }
+    return level;
+  };
+}
 function texture(w,h,stops) {
   const tile = document.createElement('canvas');
   tile.width = w; tile.height = h;

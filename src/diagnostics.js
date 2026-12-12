@@ -45,7 +45,7 @@ export function diagText({ src, demo, base, connState, chain, scene, theme, pal,
   // El WebSocket sin nombres ni direcciones: intentos, aperturas, cierres y pérdidas, con el código del último cierre y hace
   // cuánto pasó cada cosa (para saber si es la red, iOS que suspende la app o el servidor).
   function diagWs() {
-    const d = src.health().wsd || {}, a = t => (t ? Math.round((d.now - t) / 1000) : '-');
+    const d = h.wsd || {}, a = t => (t ? Math.round((d.now - t) / 1000) : '-');
     return `WS: tries=${d.tries | 0} open=${d.opens | 0}/${a(d.openAt)}s close=${d.closes | 0}/${a(d.closeAt)}s code=${d.code ?? '-'} lost=${d.lost | 0}/${a(d.lostAt)}s msg=${a(d.alive)}s hid=${+document.hidden}`;
   }
   function diagView() {

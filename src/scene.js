@@ -1,4 +1,4 @@
-import { facet } from './tiles.js';
+import { facet, adaptiveDetail } from './tiles.js';
 import { feeCss, feeGlow } from './color.js';
 import { pack, cellsFor, BLOCK_COLS } from './pack.js';
 import { Grid } from './grid.js';
@@ -106,6 +106,8 @@ export class Scene {
     this.stats = { band: 0, bandVsize: 0, out: 0, hidden: 0 };
     this.layers = { pool: makeLayer(), block: makeLayer() };
     this.poolMoving = 0; this.blockMoving = 0;
+    this.budget = adaptiveDetail();
+    this.quality = 2;
     this.lag = 16;                // ms por fotograma (media móvil)
     this.dirty = true; this.poolDirty = false; this.afterBlock = false; this.lastPack = 0;
     this.t0 = performance.now(); this.last = this.t0;
@@ -1206,6 +1208,12 @@ export class Scene {
     // cuánto está tardando de verdad cada fotograma (media móvil, sin contar parones): si el
     // equipo no llega, lo accesorio (estelas del vuelo) se aligera antes de perder fluidez
     if (raw > 0 && raw < 250) this.lag += (raw - this.lag) * 0.12;
+    const quality = this.eco ? 0 : this.detail ? 2 : this.balanced ? 1 : this.budget(raw);
+    if (quality !== this.quality) {
+      this.quality = quality;
+      this.layers.pool.valid = this.layers.block.valid = false;
+      this.dirty = true;
+    }
     if (this.queue.length) this.flushQueue(now);
     if (this.due.length) this.flushDue(now);
     if (this.fitWanted && this.canFit()) this.applyFit();
@@ -1351,7 +1359,7 @@ export class Scene {
       const h = e.s / 2, x0 = Math.round((e.x - h) * d), y0 = Math.round((e.y - h) * d);
       const w = Math.round((e.x + h) * d) - x0, g = e.s * d > 3.6 ? 1 : 0;
       c.fillRect(x0, y0, Math.max(1, w - g), Math.max(1, w - g));
-      if (!this.eco && !O && w >= (this.detail ? 12 : Math.max(14, 9 * d)) && !off && a > 0.6) facet(c,x0,y0,w-g,w-g);
+      if (this.quality && !O && w >= (this.detail ? 12 : Math.max(14, 9 * d)) && !off && a > 0.6) facet(c,x0,y0,w-g,w-g);
       if (O && w >= 9 && !off && a > 0.6) (lines ||= []).push(x0, y0, w - g);        // (las apagadas de la cola, sin relieve)
       if (e.flash > 0.02 && !flat) (flashes ||= []).push(e);
     }
@@ -1546,7 +1554,7 @@ export class Scene {
       if (e.col !== col) c.fillStyle = col = e.col;
       const g = w > 3 ? Math.min(gap, w >> 2 || 1) : 0, q = Math.max(1, w - g);
       c.fillRect(x0, y0, q, q);
-      if (!this.eco && !O && q >= 9 && !off && a > 0.6) facet(c,x0,y0,q,q);
+      if (this.quality && !O && q >= 9 && !off && a > 0.6) facet(c,x0,y0,q,q);
       if (O && q >= 9 && !off && a > 0.6) (lines ||= []).push(x0, y0, q);
     }
     if (lines) {
@@ -1856,7 +1864,7 @@ export class Scene {
   drawFlyers(c) {
     const d = this.dpr, fl = this.flyers;
     // estelas: tres pasadas en modo aditivo… si el equipo va holgado (≈ 60 fps); si no, una o ninguna
-    const passes = this.lag > 27 ? 0 : this.lag > 21 ? 1 : TRAIL.length;
+    const passes = !this.quality || this.lag > 27 ? 0 : this.quality === 1 || this.lag > 21 ? 1 : TRAIL.length;
     c.globalCompositeOperation = 'lighter';
     for (let p = 0; p < passes; p++) {
       const [lag, alpha, sc] = TRAIL[p];
