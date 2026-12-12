@@ -514,6 +514,7 @@ export class Scene {
 
   // La escala de color ha cambiado (color.js, setScale): todo lo pintado toma su color nuevo.
   recolor() {
+    this.assembly?.recolor();
     for (const e of this.pool.values()) e.col = feeCss(e.rate);
     for (const e of this.block.ents) if (!e.coinbase) e.col = feeCss(e.rate);
     if (this.faceRates) this.faces = this.faceRates.map(feeCss);

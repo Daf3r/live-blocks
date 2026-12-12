@@ -134,16 +134,23 @@ las piezas representadas. Si falta la plantilla completa, la vista identifica la
 las cifras agregadas disponibles mientras espera las transacciones. El tiempo hasta el próximo
 bloque es imprevisible.
 
-- **Volver a armar el candidato** es la flecha circular junto a Pausa. Las piezas se separan y
-  encajan de nuevo. La plantilla sigue recibiendo actualizaciones. Pulsa el mismo botón para ver
-  el candidato completo al instante.
-- Al llegar una transacción se ilumina brevemente la zona donde encaja. Mueve el puntero sobre el
-  mosaico para producir una onda local. El color de cada pieza vuelve a indicar su tarifa.
+- **Volver a armar el candidato** es la flecha circular junto a Pausa. El borde del botón marca el
+  avance. Las piezas se separan y encajan de nuevo con la misma plantilla. Las actualizaciones
+  pendientes se aplican al terminar. Pulsa el mismo botón para saltar al presente en cualquier momento.
+- Si llegan muchas transacciones a la vez, unas pocas trazan el recorrido desde la cola y las demás
+  aparecen en su celda. La vista reduce las estelas y los vuelos simultáneos cuando el navegador
+  tarda más en dibujar. Los totales incluyen todas las piezas representadas.
+- Al encajar una pieza se ilumina brevemente su entorno. Mueve el puntero sobre el mosaico para
+  producir una onda local. El color de cada pieza vuelve a indicar su tarifa.
+- Cuando se mina el bloque, se incorporan las diferencias con la plantilla observada. El bloque
+  adquiere relieve y se desplaza a **Último minado** mientras empieza a armarse el siguiente.
 - **Pausa** congela el fotograma hasta que vuelvas o pasen diez minutos. También funciona la tecla `P`.
+  Al volver continúa el movimiento desde donde quedó. Si se minó un bloque, la escena pasa al nuevo.
   El ahorro de energía y la preferencia de movimiento reducido desactivan las animaciones automáticas
   y ocultan el botón de armado.
-- Toca un cuadrado y elige **Lupa** para seguirlo mientras esté visible. En PC también puedes usar
-  la rueda. Toca la lupa o pulsa `Esc` para cerrarla.
+- Toca un cuadrado y elige **Lupa** para seguirlo mientras esté visible. El toque abre la pieza que
+  había bajo el dedo al empezar a pulsar, incluso si se mueve. En PC también puedes usar la rueda.
+  Toca la lupa o pulsa `Esc` para cerrarla.
 - **Repetir** reconstruye el último bloque por hora de llegada si hay datos suficientes. En su defecto
   ordena las transacciones por tarifa y lo indica en los controles. Usa la barra, los capítulos o la velocidad.
 - **Cambios** aparece en la repetición si la página observó la plantilla reciente del mismo servidor antes
@@ -1239,7 +1246,7 @@ Antes de desplegar tu propia copia:
 
 ### Qué se descarga al abrir
 
-La pantalla principal carga 19 módulos de JavaScript, unos 193 kB comprimidos con gzip.
+La pantalla principal carga 18 módulos de JavaScript, unos 193 kB comprimidos con gzip.
 `index.html` los adelanta con `modulepreload`. El resto se pide cuando se necesita.
 
 - **Al primer toque o tecla** llegan las herramientas, «Siguiendo», «Direcciones», «Tu actividad»,
@@ -1312,6 +1319,7 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/tools.js` – menú Herramientas (fichas, pestañas, filtro) y paleta `Ctrl+K`
 - `src/advisor.js` – asesor de fee «¿Cuánto pago?»
 - `src/alerts.js` – «Aviso de comisión»: avisos de fee locales (umbral, histéresis y notificación)
+- `src/platform.js` – detección de iOS, instalación y estado del permiso de notificaciones
 - `src/notify.js` – permiso de notificaciones, notificación de prueba, `show()` (primero vía `sw.js`,
   si no directa, con un resultado comprobado) y qué puede llegar en cada plataforma, con tests
 - `src/swlang.js` – copia `lb.lang` en IndexedDB (base `lb`) para que `sw.js` escriba los push en tu

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mosaic, drift, pathAt } from '../src/assembly.js';
+import { mosaic, drift, pathAt, cascade, flightLimit } from '../src/assembly.js';
 import { cellsFor } from '../src/pack.js';
 
 const tx = (i,vsize=140,rate=10) => ({ id:i.toString(16).padStart(64,'0'), vsize, rate });
@@ -88,5 +88,40 @@ test('un vuelo conserva origen, tamaño y destino aunque el reloj salte al volve
     assert.equal(mid.x,(a.x+2*gate.x+b.x)/4);
     assert.equal(mid.y,(a.y+2*gate.y+b.y)/4);
     assert.ok(mid.s > Math.max(a.s,b.s));
+  }
+});
+
+test('el frente de armado se puede invertir y todas las piezas acaban en su celda',()=>{
+  const tiles = mosaic(Array.from({length:2000},(_,i)=>tx(i*7919,80+(i*17)%600)));
+  for (const vertical of [true,false]) {
+    const r = {x:16,y:50,w:vertical ? 358 : 570}, unit = r.w/tiles.edge;
+    let started = 0, settled = 0;
+    for (const t of tiles.tiles.values()) {
+      const dest = Object.freeze({x:r.x+t.x*unit,y:r.y+t.y*unit,s:t.s*unit});
+      const at = time=>cascade(t,tiles,r,dest,time,vertical);
+      assert.equal(at(0),null);
+      const mid = at(1110);
+      if (mid) {
+        started++;
+        if (mid === dest) settled++;
+        else {
+          assert.ok(mid.alpha>=0 && mid.alpha<=1 && mid.s>0 && mid.light>=0 && mid.light<=1);
+          assert.ok(vertical ? mid.y<dest.y : mid.x<dest.x);
+        }
+      }
+      assert.deepEqual(at(2220),dest);
+      assert.deepEqual(at(1110),mid);
+    }
+    assert.ok(settled>0 && started>settled && started<tiles.tiles.size);
+  }
+});
+
+test('una ráfaga tiene menos vuelos en móvil y reduce las estelas con fotogramas lentos',()=>{
+  assert.equal(flightLimit(550,false,16.7),7);
+  assert.equal(flightLimit(358,true,16.7),4);
+  for (const portrait of [true,false]) {
+    assert.ok(flightLimit(220,portrait,16.7)<=3);
+    assert.ok(flightLimit(550,portrait,26)<=3);
+    assert.equal(flightLimit(550,portrait,40),2);
   }
 });

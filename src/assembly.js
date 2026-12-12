@@ -11,7 +11,9 @@ const mix = (a, b, t) => a + (b - a) * t;
 const side = e => cellsFor(e.vsize || 140);
 const size = e => e.vsize || 0;
 const fund = 1e6;
-const buildMs = 2220;
+const buildMs = 2220, rewindMs = 1120, turnAt = 325, slow = 1.78;
+const manualMs = rewindMs+(buildMs-turnAt)*slow;
+const nextBuild = 1320, nextLabel = 1580, sealMs = 2320;
 
 // Las coordenadas son celdas, independientes de la pantalla. Al cambiar la plantilla
 // se conservan los huecos de las tx intactas. Solo se reempaqueta si ya no cabe una pieza.
@@ -77,7 +79,7 @@ function stream(list, r, portrait) {
   const width = portrait ? r.h : r.w, breadth = portrait ? r.w : r.h;
   const unit = portrait ? Math.min(4,Math.max(2.5,width/19)) : Math.min(width/78,breadth/38);
   const points = new Map();
-  for (let i = list.length-1; i >= 0 && points.size < 110 && i >= list.length-300; i--) {
+  for (let i = list.length-1; i >= 0 && points.size < 110; i--) {
     const e = list[i], hash = parseInt(e.id.slice(-8),16) >>> 0;
     const u = (hash % 65536) / 65536, v = (hash >>> 16) / 65536;
     const s = Math.max(3.5, Math.min(10, side(e)) * unit * (1.28 - u*.65));
@@ -117,16 +119,41 @@ export function pathAt(from,end,gate,t) {
   };
 }
 
-// El frente se apoya en la pared opuesta a la cola. Cada pieza viaja una sola
-// vez y termina en las coordenadas exactas del mosaico.
-function cascade(t,m,r,p,age,vertical) {
-  const along = (vertical ? t.y : t.x)/m.edge, across = (vertical ? t.x : t.y)/m.edge;
-  const delay = 1280*(1-along) + 115*Math.sin(across*8) + 200*phase(t.e.id);
-  const k = clamp((age-delay)/620);
-  if (k === 0) return null;
-  const d = 1-k, f = d*d*(1+2*k), s = p.s*(.35+.65*k);
-  const h = (.5+(across-.5)*.45)*r.w;
-  return { x:mix(p.x,r.x+(vertical?h:-.12*r.w),f), y:mix(p.y,r.y+(vertical?-10:h),f), s, k };
+// Un frente curvo recorre la plantilla en franjas. La misma función al revés
+// permite desarmarla sin aleatoriedad ni discontinuidades al cambiar de pantalla.
+function schedule(t,m,vertical) {
+  const along = ((vertical ? t.y : t.x)+t.s/2)/m.edge;
+  const across = ((vertical ? t.x : t.y)+t.s/2)/m.edge;
+  const u = phase(t.e.id), bend = Math.sin(across*7+along*2);
+  return {
+    vertical, across, bend, lead:.085+.095*u,
+    delay:1250*(1-along) + 66*(1+bend) + 86*u,
+    duration:630+Math.min(115,t.s*6)
+  };
+}
+
+export function cascade(t,m,r,p,age,vertical,cue=schedule(t,m,vertical)) {
+  const k = clamp((age-cue.delay)/cue.duration);
+  if (!k) return null;
+  if (k === 1) return p;
+  const f = 1-ease(k), arc = k*(1-k);
+  const lane = (.5+(cue.across-.5)*.78+.12*arc*cue.bend)*r.w;
+  const lead = vertical ? .27*p.s : -r.w*cue.lead;
+  const light = Math.max(0,1-((k-.88)/.12)**2);
+  const s = p.s*(1-.54*f) + Math.min(1.4,p.s*.08)*light;
+  return {
+    x:mix(p.x+p.s/2,r.x+(vertical ? lane : lead),f)-s/2,
+    y:mix(p.y+p.s/2,r.y+(vertical ? lead : lane),f)-s/2,
+    s, alpha:ease(k*2.15), light:light*.38
+  };
+}
+
+// Solo unas pocas piezas atraviesan la escena. Las demás aparecen directamente
+// en su celda con la misma transición que los cambios de la plantilla.
+export function flightLimit(width,portrait,lag) {
+  if (lag > 30) return 2;
+  if (width < 280 || lag > 22) return 3;
+  return portrait ? 4 : 7;
 }
 
 export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
@@ -135,25 +162,31 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   const cv = document.getElementById('assembly-canvas'), c = cv.getContext('2d');
   const text = (key, value) => { if ($(key).textContent !== value) $(key).textContent = value; };
   let board, block, last, projected, flow, target, cube, portrait, dpi, dirty = true;
-  let partial, replayed, replayN, facts, prior, frozen;
+  let partial, replayed, replayP, facts, prior, frozen;
   let packAt, changed = 0, sealed = 0, nextTick = 0, status = '', key, hovered;
-  let queue = new Map(), before, prevQueue, hits = [], active, moved;
-  let tracking = null, buildAt = null, clock = 0, queueStart = 0, pointer;
+  let waiting = [], queue = new Map(), before, prevQueue, hits = [], active, moved;
+  let lensPos, tracking = null, buildAt = null, clock = 0, wall, queueStart = 0, pointer, pressed;
   const flights = new Map(), poolPositions = new Map();
-  const rebuild = $('rebuild');
+  const rebuild = $('rebuild'), progress = $('progress');
   let manual = false;
   function buildAge(now) {
     if (buildAt == null) return null;
     const dt = now-buildAt;
     if (!manual) return dt;
-    return dt < 0 ? buildMs*ease(-dt/900) : dt/1.65;
+    // Invertir el avance con las primeras piezas aún visibles en la entrada.
+    return dt < 0 ? mix(turnAt,buildMs,ease(-dt/rewindMs)) : turnAt+dt/slow;
   }
   rebuild.onclick = () => {
     if (frozen || scene.replay || scene.eco || reduce.matches || !board?.tiles.size || sealed) return;
-    clear(); release(); flights.clear(); pointer = null;
+    clear(); release(); pointer = null;
+    for (const [id,f] of flights) {
+      const tile = board.tiles.get(id);
+      if (tile && f.pos) tile.entry = f.pos;
+    }
+    flights.clear();
     // Retrocede desde la plantilla visible. El segundo toque salta al presente.
     manual = !manual;
-    buildAt = manual ? clock+900 : null;
+    buildAt = manual ? clock+rewindMs : null;
     moved = true;
   };
   function rebuildState(motion) {
@@ -166,16 +199,16 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   const lens = $('lens'), glass = lens.querySelector('canvas');
   function release() {
     const was = !!tracking;
-    tracking = null; lens.hidden = true;
+    lensPos = tracking = null; lens.hidden = true;
     return was;
   }
   function follow(id) {
     if (!hits.some(p => p.e.id === id)) return false;
-    clear(); tracking = id; moved = true;
+    clear(); lensPos = null; tracking = id; moved = true;
     return true;
   }
   // La lupa recorta el mismo fotograma, incluso durante el viaje al bloque minado.
-  function magnify() {
+  function magnify(motion) {
     const p = hits.find(h => h.e.id === tracking);
     if (!p) { release(); return; }
     const inside = p.x >= target.x-1 && p.x <= target.x+target.w && p.y >= target.y-1 && p.y <= target.y+target.w;
@@ -185,8 +218,14 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     if (glass.width !== n) { glass.width = glass.height = n; lens.style.width = w+'px'; }
     const left = inside ? target.x : 3, top = inside ? target.y : 3;
     const right = inside ? left+target.w : cv.clientWidth-3, bottom = inside ? top+target.w : cv.clientHeight-3;
-    lens.style.left = Math.max(left,Math.min(right-w,x-w/2))+'px';
-    lens.style.top = Math.max(top,Math.min(bottom-w,y-w/2))+'px';
+    const toX = Math.max(left,Math.min(right-w,x-w/2));
+    const toY = Math.max(top,Math.min(bottom-w,y-w/2));
+    if (motion && lensPos) {
+      const k = 1-Math.exp(-(clock-lensPos.time)/48);
+      lensPos.x = mix(lensPos.x,toX,k); lensPos.y = mix(lensPos.y,toY,k);
+    } else lensPos = { x:toX,y:toY };
+    lensPos.time = clock;
+    lens.style.transform = `translate3d(${lensPos.x}px,${lensPos.y}px,0)`;
     const g = glass.getContext('2d');
     g.clearRect(0,0,n,n);
     g.imageSmoothingEnabled = false;
@@ -221,57 +260,83 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   }
 
   function refresh(now, data, motion) {
-    const next = [], waiting = [];
+    const next = [], pool = [];
     for (const e of scene.pool.values()) {
       if (e.dead || e.gone || e.ghost || e.where !== 'pool') continue;
       if (e.band && (!data.ids || data.ids.has(e.id))) next.push(e);
-      else waiting.push(e);
+      else pool.push(e);
     }
-    const newBlock = last !== scene.block, resized = dirty;
+    const newBlock = last !== scene.block;
     if (newBlock) {
       if (motion && !scene.replay && last?.meta && scene.block.meta?.height === last.meta.height + 1 && board?.tiles.size) sealed = now;
       else sealed = 0;
       last = scene.block; block = mosaic(last.ents, sealed ? board : null);
     }
-    if (dirty) { layout(); sealed = 0; }
     packAt = scene.lastPack;
     projected = !!data.ids;
     partial = !projected || next.length !== data.ids.size;
     before = board; prevQueue = queue;
+    // Si se mina en pleno armado, reconciliar desde lo que estaba en pantalla.
+    // Celdas normalizadas para que el origen también sobreviva a un giro.
+    if (sealed && (buildAt != null || flights.size)) {
+      const tiles = new Map();
+      for (const p of hits) if (board.tiles.has(p.e.id)) {
+        tiles.set(p.e.id,{e:p.e,x:(p.x-target.x)/target.w,y:(p.y-target.y)/target.w,s:p.s/target.w});
+      }
+      before = {tiles,edge:1,cols:1};
+    }
+    waiting = pool.slice(-300);
     queue = stream(waiting, flow, portrait);
     board = mosaic(next, newBlock ? null : before);
     changed = now;
-    plan(now,motion,resized);
+    if (newBlock || !board.tiles.size) { flights.clear(); pointer = null; buildAt = null; manual = false; }
+    plan(now,motion);
     for (const id of poolPositions.keys()) if (!queue.has(id)) poolPositions.delete(id);
   }
 
-  function plan(now, motion, resized) {
-    if (!motion || resized || sealed || scene.replay || !board.tiles.size) {
-      flights.clear(); poolPositions.clear(); pointer = null; buildAt = null; manual = false;
-    }
+  function plan(now, motion) {
     if (!motion || scene.replay || !board.tiles.size) return;
-    if (!before?.tiles.size || sealed) buildAt = now + (sealed ? 1550 : 0);
-    if (manual || buildAt != null && buildAge(now) < buildMs) return;
-    for (const [id,f] of flights) {
-      if (f.back ? !queue.has(id) : !board.tiles.has(id)) flights.delete(id);
+    if (sealed || !before?.tiles.size) {
+      buildAt = now + (sealed ? nextBuild : 0);
+      return;
     }
+    const turns = new Map();
+    for (const [id,f] of flights) {
+      if (f.back ? !queue.has(id) : !board.tiles.has(id)) {
+        turns.set(id,f.pos);
+        flights.delete(id);
+      }
+    }
+    const limit = flightLimit(target.w,portrait,scene.lag);
     let n = 0;
     function launch(e,from,back) {
-      const u = phase(e.id), size = Math.min(26,Math.max(7,side(e)*2));
+      if (flights.size >= limit) return;
+      const u = phase(e.id), size = Math.min(22,Math.max(6,side(e)*1.7));
       const gate = portrait
         ? { x:flow.x+flow.w*(.22+.56*u), y:flow.y+flow.h }
         : { x:flow.x+flow.w, y:flow.y+flow.h*(.15+.7*u) };
       if (!from) from = { x:flow.x+flow.w*(portrait?u:0), y:flow.y+flow.h*(portrait?0:u), s:size };
-      const wait = Math.min(460,60*n++);
-      flights.set(e.id,{ e,from,gate,back,start:now+wait,ms:800+u*270 });
+      const turn = turns.get(e.id);
+      const wait = turn ? 0 : n*(portrait ? 115 : 85)+u*52;
+      flights.set(e.id,{ e,from:turn || from,gate,back,start:now+wait,
+        fade:!turn && !back && !prevQueue.has(e.id), ms:820+size*6+175*u });
+      n++;
+    }
+    // Prioridad a una pieza que ya se estaba siguiendo o estaba en el aire.
+    for (const id of new Set([tracking,...turns.keys()])) {
+      if (!id) continue;
+      const t = board.tiles.get(id), old = before.tiles.get(id);
+      if (t && !old) launch(t.e,poolPositions.get(id),false);
+      else if (!t && old && queue.has(id)) launch(old.e,at(old,before,target),true);
     }
     for (const {e} of board.tiles.values()) {
-      if (before.tiles.has(e.id)) continue;
-      if (n < 72) launch(e,poolPositions.get(e.id),false);
+      if (flights.size >= limit) break;
+      if (!before.tiles.has(e.id) && !flights.has(e.id)) launch(e,poolPositions.get(e.id),false);
     }
     for (const {e} of queue.values()) {
+      if (flights.size >= limit) break;
       const prev = before.tiles.get(e.id);
-      if (prev && n < 96) launch(e,at(prev,before,target),true);
+      if (prev && !flights.has(e.id)) launch(e,at(prev,before,target),true);
     }
   }
 
@@ -319,8 +384,19 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     const btn = $('pause'), title = data.paused ? T`Volver a lo vivo` : T`Pausar la escena`;
     btn.setAttribute('aria-pressed', String(data.paused)); btn.title = title; btn.setAttribute('aria-label',title);
     btn.disabled = !data.height;
-    $('report').disabled = !m || closing;
-    $('replay').disabled = !m || closing || !!scene.flight || last.ents.length < 2;
+    $('report').disabled = !m || closing || data.holding;
+    $('replay').disabled = !m || closing || data.holding || !!scene.flight || last.ents.length < 2;
+  }
+
+  // Cada mosaico conserva sus propios destinos mientras el rectángulo no cambie.
+  // Las ondas y los vuelos usan posiciones temporales y nunca modifican el destino.
+  function destination(t,m) {
+    if (t.box !== target) {
+      t.box = target;
+      t.dest = at(t,m,target);
+      t.dest.e = t.e;
+    }
+    return t.dest;
   }
 
   function paint(e, p, alpha = 1, mark = false, light = 0) {
@@ -339,20 +415,45 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
       c.strokeStyle = '#fff'; c.lineWidth = 1.5*dpi;
       c.strokeRect(x,y,w,h);
     }
-    if (alpha > .65 || tracking === e.id) hits.push({ x:p.x,y:p.y,s:p.s,e });
+    if (alpha > .65 || tracking === e.id) hits.push(p.e === e ? p : { x:p.x,y:p.y,s:p.s,e });
   }
 
-  function depth(r, k) {
+  // El canto prolonga el color de las piezas del borde. Se calcula una vez
+  // por bloque en coordenadas de la cuadrícula, también al cambiar de escala.
+  function edges(m) {
+    const top = [], right = [];
+    for (const t of m.tiles.values()) {
+      for (let i=t.x; i<t.x+t.s; i++) if (!top[i] || t.y < top[i].y) top[i] = t;
+      for (let j=t.y; j<t.y+t.s; j++) if (!right[j] || t.x > right[j].x) right[j] = t;
+    }
+    return [top,right];
+  }
+
+  function depth(r,k) {
     if (!k || !block.tiles.size) return;
     const {x,y,w} = r, d = .06*w*k;
-    c.save(); c.scale(dpi,dpi); c.globalAlpha = 1;
-    c.fillStyle = last.ents[Math.floor(last.ents.length*.03)]?.col || '#555';
-    c.beginPath(); c.moveTo(x,y); c.lineTo(x+d,y-d); c.lineTo(x+w+d,y-d); c.lineTo(x+w,y); c.fill();
-    c.fillStyle = '#0004'; c.fill();
-    c.fillStyle = last.ents.at(-1)?.col || '#555';
-    c.beginPath(); c.moveTo(x+w,y); c.lineTo(x+w+d,y-d); c.lineTo(x+w+d,y+w-d); c.lineTo(x+w,y+w); c.fill();
-    c.fillStyle = '#0006'; c.fill();
-    c.restore();
+    const [top,right] = block.edges ||= edges(block);
+    function plane(row,side) {
+      c.save(); c.scale(dpi,dpi); c.globalAlpha = 1;
+      if (side) c.transform(1,-1,0,1,x+w,y);
+      else c.transform(1,0,-1,1,x,y);
+      const unit = w/block.edge;
+      for (let i=0; i<row.length;) {
+        const t = row[i], a = i*unit;
+        do i++; while (i<row.length && t === row[i]);
+        c.fillStyle = t?.e.col || '#686878';
+        if (side) c.fillRect(0,a,d,i*unit-a);
+        else c.fillRect(a,-d,i*unit-a,d);
+      }
+      const shade = side ? c.createLinearGradient(0,0,d,0) : c.createLinearGradient(0,0,0,-d);
+      shade.addColorStop(0,side ? '#14092170' : '#fff3');
+      shade.addColorStop(1,side ? '#10041cbc' : '#41112866');
+      c.fillStyle = shade;
+      if (side) c.fillRect(0,0,d,w);
+      else c.fillRect(0,-d,w,d);
+      c.restore();
+    }
+    plane(top,false); plane(right,true);
   }
 
   // Las estelas son trazos continuos, sin cuadrados extra ni zonas de interacción.
@@ -367,13 +468,16 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     queueStart = hits.length;
     for (const p of queue.values()) {
       const e = p.e, id = e.id;
-      const locked = (hovered === e || key === id) && poolPositions.get(id);
-      const pos = motion ? locked || drift(p,flow,now) : p;
+      const prev = poolPositions.get(id);
+      const locked = motion && prev && (hovered === e || key === id);
+      const time = locked ? prev.time : now-(prev?.offset || 0);
+      const pos = motion ? drift(p,flow,time) : { ...p };
+      pos.time = time; pos.offset = now-time;
       poolPositions.set(id,pos);
       if (flights.has(id)) continue;
       const alpha = motion ? .7+.3*(pos.front ?? 1) : 1;
-      if (motion && !locked && pos.front > .55 && pos.s >= 6 && matchesFilter(e,scene.band,scene.pick)) {
-        const tail = drift(p,flow,now-130);
+      if (motion && scene.lag < 25 && !locked && pos.front > .55 && pos.s >= 6 && matchesFilter(e,scene.band,scene.pick)) {
+        const tail = drift(p,flow,time-115);
         line(tail,pos,Math.max(1,pos.s*.45),e.col,.18*pos.front);
         line(tail,pos,1,e.col,.55*pos.front);
       }
@@ -382,38 +486,60 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     c.globalAlpha = 1;
   }
 
-  function fly(now) {
+  // La estela sigue el tramo recién recorrido. Se afina en la cola y se
+  // acorta al frenar. En una ráfaga basta un trazo por transacción.
+  function trail(f,end,p,t) {
+    const dt = (portrait ? 105 : 125)/f.ms, tail = pathAt(f.from,end,f.gate,t-dt);
+    const w = Math.min(6,.33*p.s);
+    if (scene.lag > 24) {
+      line(tail,p,w*.55,f.e.col,.64);
+      return;
+    }
+    const mid = pathAt(f.from,end,f.gate,t-dt/2);
+    const x = p.x+p.s/2, y = p.y+p.s/2, a = tail.x+tail.s/2, b = tail.y+tail.s/2;
+    const len = Math.hypot(x-a,y-b);
+    if (len < 1) return;
+    const dx = (b-y)/len, dy = (x-a)/len;
+    const mx = 2*mid.x+mid.s-(x+a)/2, my = 2*mid.y+mid.s-(y+b)/2;
+    c.save(); c.scale(dpi,dpi);
+    const fill = c.createLinearGradient(a,b,x,y);
+    fill.addColorStop(0,'transparent'); fill.addColorStop(.7,f.e.col); fill.addColorStop(1,'#fff');
+    c.globalAlpha = .78; c.fillStyle = fill;
+    c.beginPath(); c.moveTo(a,b);
+    c.quadraticCurveTo(mx,my,x+dx*w,y+dy*w);
+    c.lineTo(x-dx*w,y-dy*w); c.quadraticCurveTo(mx,my,a,b); c.fill();
+    c.strokeStyle = '#fff'; c.globalAlpha = .52; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(a,b); c.quadraticCurveTo(mx,my,x,y); c.stroke();
+    c.restore();
+  }
+
+  function fly(now,blend) {
     for (const [id,f] of flights) {
       const t = (now-f.start)/f.ms;
-      const end = f.back ? poolPositions.get(id) : at(board.tiles.get(id),board,target);
-      if ((t >= 1 && f.back) || t > 1.75) {
+      let end = f.back ? poolPositions.get(id) : at(board.tiles.get(id),board,target);
+      const old = !f.back && blend < 1 && before.tiles.get(id);
+      if (old) end = interpolate(at(old,before,target),end,blend);
+      if ((t >= 1 && f.back) || t > 1.65) {
         flights.delete(id); paint(f.e,end); continue;
       }
       const shown = matchesFilter(f.e,scene.band,scene.pick);
       const p = pathAt(f.from,end,f.gate,t);
-      if (shown && t > 0 && t < 1) {
-        // La estela sigue la curva y se acorta al frenar la pieza.
-        let b = p;
-        for (let j=1;j<=10;j++) {
-          const a = pathAt(f.from,end,f.gate,t-j*.018);
-          const k = 1-j/11;
-          line(a,b,p.s*.58*k,'#110c22',.48*k);
-          line(a,b,p.s*.4*k,f.e.col,.9*k);
-          line(a,b,1.35,'#fff',.85*k);
-          b = a;
-        }
-      }
+      f.pos = p;
+      const alpha = f.fade ? ease(t*7) : 1;
+      if (shown && t > 0 && t < 1) trail(f,end,p,t);
+      // Al caer, una compresión muy breve alrededor del centro. La pieza
+      // conserva su área real y el color vuelve a la tarifa de la plantilla.
+      const impact = f.back ? 0 : Math.max(0,1-((t-1.04)/.13)**2);
+      const d = impact*Math.min(1.6,.1*p.s);
+      p.x += d; p.y += d; p.s -= 2*d;
+      paint(f.e,p,alpha,false,.72*impact);
       if (shown && t > 0) {
-        const k = clamp((t-1)/.65);
-        c.globalAlpha = .9*(1-k); c.lineWidth = 1.8*dpi; c.strokeStyle = '#15101e';
-        c.strokeRect((p.x-1)*dpi,(p.y-1)*dpi,(p.s+1)*dpi,(p.s+1)*dpi);
-        if (t >= 1) {
-          const d = 3+ease(k)*Math.min(34,target.w*.06);
-          c.strokeStyle = '#fff'; c.globalAlpha = .8*(1-k)**2;
-          c.strokeRect((p.x-d)*dpi,(p.y-d)*dpi,(p.s+d*2)*dpi,(p.s+d*2)*dpi);
-        }
+        const k = ease((t-.86)/(f.back ? .14 : .45));
+        const x = (p.x-.5)*dpi, y = (p.y-.5)*dpi, w = p.s*dpi;
+        c.globalAlpha = ease(t*10)*(1-k);
+        c.lineWidth = 2.6*dpi; c.strokeStyle = '#100b1baf'; c.strokeRect(x,y,w,w);
+        c.lineWidth = 1.15*dpi; c.strokeStyle = '#fff'; c.strokeRect(x,y,w,w);
       }
-      paint(f.e,p,1,shown && t >= 0 && t < 1.5);
     }
     c.globalAlpha = 1;
   }
@@ -426,130 +552,222 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     for (const [id,f] of flights) {
       const k = (now-f.start-f.ms)/600;
       if (f.back || k < 0 || k >= 1 || !matchesFilter(f.e,scene.band,scene.pick)) continue;
-      const p = at(board.tiles.get(id),board,target);
+      const p = f.pos || at(board.tiles.get(id),board,target);
       out.push({ x:p.x+p.s/2,y:p.y+p.s/2,k });
-      if (out.length >= 4) break;
+      if (out.length >= (scene.lag > 24 ? 1 : 3)) break;
     }
     return out;
   }
-  function ripple(p,waves) {
+  function ripple(e,p,waves,mark=false) {
+    if (!waves.length) return paint(e,p,1,mark);
     const radius = Math.min(130,target.w*.23);
-    let light = 0;
+    let light = 0, sx = 0, sy = 0;
     for (const w of waves) {
       const x = p.x+p.s/2-w.x, y = p.y+p.s/2-w.y;
       if (Math.abs(x)>radius || Math.abs(y)>radius) continue;
       const d = Math.sqrt(x*x+y*y);
       if (d < 1 || d >= radius) continue;
       const amp = Math.max(0,1-Math.abs(w.k*1.3-d/radius-.08)*4.5)*(1-w.k);
-      if (amp <= 0) continue;
-      const shift = Math.min(4,p.s*.47)*amp/d;
-      p.x += x*shift; p.y += y*shift;
-      light = Math.max(amp,light);
+      if (amp <= light) continue;
+      const shift = Math.min(3,p.s*.38)*ease(amp)/d;
+      sx = x*shift; sy = y*shift; light = amp;
     }
-    return light;
+    paint(e,light ? {x:p.x+sx,y:p.y+sy,s:p.s} : p,1,mark,light*.88);
   }
 
+  const far = (a,b) => Math.abs(a.x-b.x)+Math.abs(a.y-b.y) > target.w*.11;
   const interpolate = (a,b,k) => ({ x:mix(a.x,b.x,k),y:mix(a.y,b.y,k),s:mix(a.s,b.s,k) });
-  function draw(now, motion, replaySecs) {
-    hits = [];
-    c.clearRect(0,0,cv.width,cv.height);
-    if (scene.replay) {
-      stage.classList.remove('sealing');
-      const { n, sorted, changes, p, at:times } = scene.replay;
-      const playing = motion && replaySecs && !changes && p < 1;
-      for (let i = 0; i < n; i++) {
-        const e = sorted[i];
-        const extra = changes && !e.coinbase && !last.meta.candidate.ids.has(e.id);
-        const pos = at(block.tiles.get(e.id),block,target);
-        const k = playing ? ease((p-times[i])*replaySecs/.36) : 1;
-        if (k < 1) pos.y -= (1-k)*Math.min(pos.y-target.y, .17*target.w);
-        paint(e,pos,changes && !extra ? .16 : .4+.6*k,extra,1-k);
-      }
+  // Una sola capa para el bloque anterior, el traslado y la miniatura en reposo.
+  // Al escalar el conjunto no parpadean los huecos de un píxel entre las piezas.
+  const layer = document.createElement('canvas');
+  let cached;
+  function snapshot(r,start,moving) {
+    const x = Math.floor(r.x*dpi)-1, y = Math.floor((r.y-.06*r.w)*dpi)-1;
+    const side = Math.ceil(r.w*dpi*1.06)+3;
+    if (layer.width !== side) layer.width = layer.height = side;
+    const g = layer.getContext('2d');
+    g.clearRect(0,0,side,side);
+    g.drawImage(cv,-x,-y);
+    cached = {block,r,x,y,moving,hits:hits.slice(start)};
+  }
+
+  function moveLayer(r,alpha) {
+    const from = cached.r, scale = r.w/from.w;
+    const x = r.x*dpi+(cached.x-from.x*dpi)*scale;
+    const y = r.y*dpi+(cached.y-from.y*dpi)*scale;
+    c.globalAlpha = alpha;
+    c.drawImage(layer,x,y,layer.width*scale,layer.height*scale);
+    // Las zonas de toque siguen a la imagen durante todo el trayecto.
+    if (alpha === 1) for (const p of cached.hits) {
+      hits.push({e:p.e,x:r.x+(p.x-from.x)*scale,y:r.y+(p.y-from.y)*scale,s:p.s*scale});
+    }
+  }
+
+  function mined(r,lift,seal,elapsed,settle) {
+    const clean = !scene.band && !scene.pick && !scene.outline &&
+      ![hovered?.id,key,scene.mark?.e?.id,scene.ring?.e?.id].some(id => id && block.tiles.has(id));
+    const saved = clean && cached?.block === block;
+    if (saved && !seal && !cached.moving) {
       c.globalAlpha = 1;
-      return !!playing;
+      c.drawImage(layer,cached.x,cached.y);
+      for (const p of cached.hits) hits.push(p);
+      return;
     }
-    const elapsed = now-sealed, seal = sealed && motion && elapsed < 2900;
-    const transfer = seal ? ease((elapsed-1050)/1250) : 1;
-    stage.classList.toggle('sealing',!!seal && elapsed < 2250);
-    const settle = seal ? ease(elapsed/800) : 1;
-    if (!motion || buildAge(now) > buildMs) { buildAt = null; manual = false; }
-    if (!motion) flights.clear();
-    const age = buildAge(now);
-    const a = motion ? ease((now-changed)/540) : 1;
-    const lift = seal ? ease((elapsed-610)/480) : 1;
-    const r = { x:mix(target.x,cube.x,transfer), y:mix(target.y+target.w*.06*lift,cube.y,transfer),
-                w:mix(target.w*(1-.06*lift),cube.w,transfer) };
-    const waves = motion && !seal && age == null ? impulses(now) : [];
-    const flying = flights.size > 0;
-    if (!seal && a < 1 && before && age == null) {
-      for (const t of before.tiles.values()) if (!board.tiles.has(t.e.id) && !queue.has(t.e.id)) paint(t.e,at(t,before,target),1-a);
+    const fade = saved && seal ? 1-ease((elapsed-sealMs+180)/180) : 0;
+    if (fade === 1) return moveLayer(r,1);
+    if (seal && cached && !scene.band && !scene.pick && elapsed < 820) {
+      const k = ease(elapsed/820), d = layer.width*k;
+      c.globalAlpha = 1-k;
+      c.drawImage(layer,cached.x+d*(portrait ? .25 : .08),cached.y+d*.77,layer.width-d*.64,layer.height-d*.64);
     }
-    if (age == null || age >= 0) for (const t of board.tiles.values()) {
-      if (flights.has(t.e.id)) continue;
-      const end = at(t,board,target);
-      if (age != null) {
-        const p = cascade(t,board,target,end,age,portrait);
-        if (p) paint(t.e,p,.15+.85*p.k);
-      } else if (a === 1 || !before) paint(t.e,end,1,false,ripple(end,waves));
-      else {
-        const old = before.tiles.get(t.e.id);
-        if (old) {
-          const pos = interpolate(at(old,before,target),end,a);
-          paint(t.e,pos,1,old.rate !== t.rate,ripple(pos,waves));
-        }
-        else paint(t.e,end,a);
-      }
-    }
+    const start = hits.length;
     depth(r,lift);
     if (settle < 1) for (const t of before.tiles.values()) if (!block.tiles.has(t.e.id)) paint(t.e,at(t,before,target),1-settle);
     for (const t of block.tiles.values()) {
       const from = settle < 1 && before.tiles.get(t.e.id), p = at(t,block,r);
       if (from) {
         const origin = at(from,before,target);
-        if (Math.hypot(p.x-origin.x,p.y-origin.y) > target.w*.08) {
+        if (far(p,origin) && tracking !== t.e.id) {
           // Una reconciliación grande se funde. Miles de cruces a la vez ocultan las entradas.
           paint(from.e,origin,1-settle);
           paint(t.e,p,settle);
         } else paint(t.e,interpolate(origin,p,settle));
       } else {
-        const band = seal ? Math.max(0,1-6*Math.abs((elapsed-800)/600 - (t.x+t.y)/(2*block.edge))) : 0;
+        const band = seal ? .66*Math.max(0,1-6*Math.abs((elapsed-852)/306 - (t.x+t.y)/(2*block.edge))) : 0;
         paint(t.e,p,settle,false,band);
       }
     }
+    // Capturar tras el destello y antes de pintar el candidato siguiente.
+    if (fade > 0) moveLayer(r,fade);
+    else if (clean && (!seal || elapsed >= 1210 && elapsed < nextBuild)) snapshot(r,start,seal);
+    else if (!seal || elapsed >= 820) cached = null;
+  }
+
+  function draw(now, motion, replaySecs) {
+    hits.length = 0;
+    c.clearRect(0,0,cv.width,cv.height);
+    if (scene.replay) {
+      stage.classList.remove('sealing');
+      const { n, sorted, changes, p, at:times } = scene.replay;
+      const animate = motion && replaySecs && !changes && p < 1;
+      for (let i = 0; i < n; i++) {
+        const e = sorted[i];
+        const extra = changes && !e.coinbase && !last.meta.candidate.ids.has(e.id);
+        const pos = at(block.tiles.get(e.id),block,target);
+        const k = animate ? ease((p-times[i])/Math.min(1-times[i],.4/replaySecs)) : 1;
+        if (k < 1) {
+          if (portrait) pos.y -= (1-k)*Math.min(pos.y-target.y, .16*target.w);
+          else pos.x -= (1-k)*Math.min(pos.x-target.x, .16*target.w);
+        }
+        paint(e,pos,changes && !extra ? .16 : .4+.6*k,extra,1-k);
+      }
+      c.globalAlpha = 1;
+      return false;
+    }
+    const elapsed = now-sealed, seal = !!sealed;
+    const transfer = seal ? ease((elapsed-990)/(sealMs-990)) : 1;
+    stage.classList.toggle('sealing',seal);
+    const settle = seal ? ease(elapsed/800) : 1;
+    const age = buildAge(now);
+    if (manual) {
+      const k = (now-buildAt+rewindMs)/manualMs;
+      progress.setAttribute('stroke-dashoffset',(100*(1-k)).toFixed(1));
+    }
+    const a = motion ? ease((now-changed)/540) : 1;
+    const lift = seal ? ease((elapsed-610)/480) : 1;
+    const arc = transfer*(1-transfer);
+    const rise = Math.max(0,Math.min(target.w*.38,cube.y-.06*cube.w-target.y));
+    const r = {
+      x:mix(target.x,cube.x,transfer) + (portrait ? target.w*arc*.52 : 0),
+      y:mix(target.y+target.w*.06*lift,cube.y,transfer) - (portrait ? 0 : arc*rise),
+      w:mix(target.w/(1+.06*lift),cube.w,transfer)
+    };
+    const waves = motion && !seal && age == null ? impulses(now) : [];
+    const flying = flights.size > 0;
+    if (!seal && a < 1 && before && age == null) {
+      for (const t of before.tiles.values()) if (!board.tiles.has(t.e.id) && !flights.has(t.e.id)) paint(t.e,destination(t,before),1-a);
+    }
+    if (age == null || age >= 0) for (const t of board.tiles.values()) {
+      if (flying && flights.has(t.e.id)) continue;
+      const end = destination(t,board);
+      if (age != null) {
+        if (t.cue?.vertical !== portrait) t.cue = schedule(t,board,portrait);
+        const p = cascade(t,board,target,end,age,portrait,t.cue);
+        if (!p) continue;
+        if (t.entry) {
+          const k = ease((now-buildAt+rewindMs)/240);
+          if (k < 1) { paint(t.e,interpolate(t.entry,p,k)); continue; }
+          t.entry = null;
+        }
+        paint(t.e,p,p.alpha,false,p.light);
+      } else if (a === 1 || !before) ripple(t.e,end,waves);
+      else {
+        const old = before.tiles.get(t.e.id);
+        if (old) {
+          const start = destination(old,before);
+          if (start.x === end.x && start.y === end.y && start.s === end.s) {
+            ripple(t.e,end,waves,old.rate !== t.rate);
+          } else if (far(start,end) && tracking !== t.e.id) {
+            paint(t.e,start,1-a);
+            paint(t.e,end,a);
+          } else {
+            ripple(t.e,interpolate(start,end,a),waves,old.rate !== t.rate);
+          }
+        }
+        else paint(t.e,end,a);
+      }
+    }
+    mined(r,lift,seal,elapsed,settle);
     river(now,motion,a);
-    fly(now);
-    if (!seal) sealed = 0;
+    fly(now,a);
     return seal || a < 1 || age != null || flying || waves.length > 0;
   }
 
   function pause(on) {
     const data = state();
-    frozen = on ? { ...data, ids:data.ids && new Set(data.ids), clock } : null;
+    wall = null;
+    frozen = on ? { ...data, ids:data.ids && new Set(data.ids) } : null;
   }
 
-  function frame(now) {
+  // El reloj visual no consume el tiempo en pausa ni el de una pestaña suspendida.
+  // La fuente de datos sí sigue al día y puede traer un bloque nuevo al volver.
+  function frame(stamp) {
     const live = state(), data = frozen || live;
     const replaySecs = live.replaySecs;
-    if (frozen && !scene.replay) now = frozen.clock;
-    clock = now;
-    const motion = !reduce.matches && !scene.eco && !data.offline;
-    const frozenFlight = sealed && motion && now-sealed < 2900;
-    const fresh = dirty || last !== scene.block || (!frozenFlight && !frozen &&
-      (projected !== !!data.ids || packAt !== scene.lastPack));
-    const closing = !!sealed && motion && now-sealed < 1700;
-    const next = [data.paused, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.block.ents[1]?.col, scene.replay, scene.replay?.changes, replaySecs, closing, getLang()];
+    if (!frozen && wall != null) clock += Math.min(100, Math.max(0,stamp-wall));
+    wall = stamp;
+    const now = clock, motion = !reduce.matches && !scene.eco && !data.offline;
+    const wasBuilding = buildAt != null, wasSealed = !!sealed;
+    if (!motion || scene.replay) {
+      flights.clear(); pointer = null; buildAt = null; manual = false; sealed = 0;
+    }
+    // Conservar una plantilla durante el armado. Terminar antes de aplicar el lote
+    // pendiente para que ese lote no vuelva a arrancar la transición de minado.
+    if (sealed && now-sealed >= sealMs) sealed = 0;
+    if (buildAt != null && buildAge(now) >= buildMs) { buildAt = null; manual = false; }
+    const resized = dirty;
+    if (resized) {
+      layout(); flights.clear(); poolPositions.clear(); pointer = lensPos = cached = null;
+    }
+    // Durante la descarga ya se conocen los ids del próximo candidato, pero
+    // Scene aún tiene la cola anterior. No cruzar dos alturas en el mismo mosaico.
+    const repack = !data.holding && !sealed && buildAt == null &&
+      (projected !== !!data.ids || packAt !== scene.lastPack);
+    const fresh = !last || (!frozen || scene.replay) && (last !== scene.block || repack);
+    const closing = !!sealed && now-sealed < nextLabel;
+    const next = [data.paused, data.holding, data.height, data.delta, scene.band, scene.pick, scene.outline, scene.mark?.e, scene.ring?.e, scene.flight, motion, scene.replay, scene.replay?.changes, replaySecs, closing, getLang()];
     const update = !status || next.some((v,i) => v !== status[i]);
     if (update) facts = null;
     status = next;
-    const wasBuilding = buildAt != null, wasSealed = !!sealed;
     if (fresh) refresh(now,data,motion);
+    else if (resized) queue = stream(waiting,flow,portrait);
     if (fresh || update || now > nextTick || (scene.replay && replayed !== scene.replay.n && (now > nextTick-860 || Math.abs(replayed-scene.replay.n)>99))) {
-      labels(data,!!sealed && motion && now-sealed < 1700);
+      labels(data,!!sealed && now-sealed < nextLabel);
       nextTick = now+950;
     }
     if (!board) return;
-    if (fresh || update || moved || (!data.paused && active) || scene.replay?.n !== replayN) {
-      replayN = scene.replay?.n;
+    if (resized || fresh || update || moved || (!data.paused && active) || scene.replay?.p !== replayP) {
+      replayP = scene.replay?.p;
       active = draw(now,motion,replaySecs);
       if (fresh || update || wasBuilding !== (buildAt != null) || wasSealed !== !!sealed || manual !== rebuild.classList.contains('running')) rebuildState(motion);
       moved = false;
@@ -560,7 +778,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
         Math.ceil(flow.w*dpi)+4, Math.ceil(flow.h*dpi)+4);
       river(now,true,1);
     } else return;
-    if (tracking) magnify();
+    if (tracking) magnify(motion);
   }
 
   function coords(ev) {
@@ -573,6 +791,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   function clear() {
     hovered = key = null; moved = true; hide(); cv.style.cursor = '';
   }
+  // Una pieza puede haberse desplazado cuando el navegador emite el clic.
+  cv.onpointerdown = ev => {
+    pressed = ev.isPrimary && ev.button === 0 ? { id:hit(ev)?.e.id, x:ev.clientX, y:ev.clientY } : null;
+  };
+  cv.onpointercancel = () => { pressed = null; };
   cv.onpointermove = ev => {
     if (tracking) return;
     const pos = coords(ev);
@@ -591,8 +814,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
   };
   cv.onpointerleave = cv.onblur = clear;
   cv.onclick = ev => {
-    const p = hit(ev); clear(); release();
-    if (p) open(p.e.id);
+    const start = pressed;
+    pressed = null; clear(); release();
+    if (start && Math.hypot(start.x-ev.clientX,start.y-ev.clientY) > 10) return;
+    const id = start ? start.id : hit(ev)?.e.id;
+    if (id) open(id);
   };
   cv.onkeydown = ev => {
     if (ev.key === 'Escape') return clear();
@@ -610,10 +836,15 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide }) {
     const p = hits.find(h => h.e === e);
     return p && { x:p.x+p.s/2 + cv.parentNode.offsetLeft, y:p.y+p.s/2, s:p.s };
   }
-  return { frame, pause, position, follow, release, reset() {
-    release();
-    clear(); dirty = true; board = last = before = facts = prevQueue = block = null;
-    hits = []; sealed = 0; manual = false; buildAt = pointer = null; queue.clear(); flights.clear(); poolPositions.clear();
-    stage.classList.remove('sealing');
-  } };
+  return { frame, pause, position, follow, release,
+    recolor() { if (cached?.block === block) cached = null; moved = true; },
+    reset() {
+      release(); clear();
+      dirty = true; board = last = before = facts = prevQueue = block = null;
+      hits = []; waiting = []; cached = wall = pressed = null;
+      sealed = 0; manual = false; buildAt = pointer = null;
+      queue.clear(); flights.clear(); poolPositions.clear();
+      stage.classList.remove('sealing');
+    }
+  };
 }

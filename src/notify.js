@@ -3,12 +3,12 @@
 // viva la página (en el móvil, poco: al bloquear la pantalla la congela).
 import { T } from './i18n.js';
 import { syncSwLang } from './swlang.js';
+import { ua, can, ios, standalone, perm, installWay } from './platform.js';
+export { ios, standalone, perm, installWay };
 
 const TESTED = 'lb.ntest';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const nav = typeof navigator === 'undefined' ? null : navigator;
-const can = () => typeof Notification === 'function';
-export const perm = () => (can() ? Notification.permission : 'unsupported');
 
 // El service worker (sw.js) solo muestra notificaciones y abre la app al tocarlas: no cachea ni
 // intercepta nada. Se registra al activar los avisos (con tu clic) y se reutiliza después. Al
@@ -69,8 +69,6 @@ export function permHelp(p, pl, uaStr = ua) {
 }
 
 // iPhone y iPad: en Safari normal una página no tiene notificaciones; solo con la app añadida a la pantalla de inicio.
-const ua = nav ? nav.userAgent : '';
-export const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav?.maxTouchPoints || 0) > 1);
 export const needsInstall = () => ios && !can();
 export const installHelp = () => T`En iPhone y iPad: Compartir → Añadir a pantalla de inicio, y abre la app desde ahí.`;
 
@@ -82,13 +80,7 @@ export function platform({ ua = '', maxTouchPoints = 0, standalone = false, noti
   if (/Mobile|Silk|Kindle/.test(ua)) return 'mobile';
   return notification || sw ? 'desktop' : 'none';
 }
-// ¿Abierta como app (desde la pantalla de inicio o instalada)?
-export const standalone = () => typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || nav?.standalone === true);
 export const here = () => platform({ ua, maxTouchPoints: nav?.maxTouchPoints || 0, standalone: standalone(), notification: can(), sw: !!nav?.serviceWorker });
-// «Instalar app» (Ajustes → App). Ya instalada: nada. Si el navegador ofrece su diálogo (beforeinstallprompt:
-// Android y Chromium de escritorio): 'prompt'. En iPhone y iPad solo se puede a mano, desde Compartir: 'ios'.
-// En los demás (Firefox, Safari de Mac) no hay forma que la página pueda ofrecer: nada.
-export const installWay = ({ standalone = false, ios = false, prompt = false } = {}) => (standalone ? null : prompt ? 'prompt' : ios ? 'ios' : null);
 // Sin notificaciones en este navegador: el aviso se queda dentro de la página.
 export const noNotify = () => T`Este navegador no tiene notificaciones: el aviso se queda dentro de la página.`;
 // Dónde mirar si se mostró pero no la ves (la página no puede saber lo que hace el sistema con ella).

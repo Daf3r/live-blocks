@@ -131,15 +131,45 @@ async function movement(width,height) {
   await p.waitForSelector('#a-pause[aria-pressed=true]');
   const image = () => p.locator('#assembly-canvas').evaluate(cv=>cv.toDataURL());
   const frame = await image();
-  await p.waitForTimeout(1250);
+  const remaining = async()=>Number(await p.getAttribute('#a-progress','stroke-dashoffset'));
+  const stopped = await remaining();
+  assert.ok(stopped>0 && stopped<100);
+  await p.waitForTimeout(3100); // más de lo que faltaba para terminar
   assert.ok(frame===await image(),'la pausa conserva el mismo fotograma');
+  assert.equal(await remaining(),stopped);
+  await p.setViewportSize({width:width-15,height});
+  await p.waitForTimeout(120);
   await p.keyboard.press('p');
+  await p.waitForSelector('#a-pause[aria-pressed=false]');
+  await p.waitForTimeout(180);
+  assert.ok(await rebuild.evaluate(el=>el.matches('.running:enabled')),'retoma el armado al salir de una pausa larga');
+  const resumed = await remaining();
+  assert.ok(resumed<stopped && resumed>stopped-20,'ni salta ni vuelve al principio después de redimensionar');
+  await p.setViewportSize({width,height});
   await p.waitForSelector('#a-rebuild:not(.running):enabled');
   assert.ok(await pixels()>full*.65,'el candidato ha vuelto a armarse');
   await rebuild.click();
   await p.waitForSelector('#a-rebuild.running');
   await rebuild.click();
   await p.waitForSelector('#a-rebuild:not(.running):enabled');
+  // Un dedo quieto sobre la cola debe abrir la pieza que se tocó.
+  const selected = await p.evaluate(async()=>{
+    const cv = document.querySelector('#assembly-canvas'), r = cv.getBoundingClientRect();
+    const {pool,assembly} = window.__scene;
+    const pieces = [...pool.values()].filter(e=>!e.band).map(e=>({e,p:assembly.position(e)})).filter(v=>v.p);
+    const {e,p} = pieces.find(({p})=>p.s>5 && !pieces.some(({p:b})=>b!==p &&
+      Math.abs(p.x-b.x)<b.s/2+1 && Math.abs(p.y-b.y)<b.s/2+1));
+    const event = type=>cv.dispatchEvent(new PointerEvent(type,{isPrimary:true,pointerType:'touch',
+      clientX:r.left+p.x,clientY:r.top+p.y,bubbles:true}));
+    event('pointerdown');
+    await new Promise(resolve=>setTimeout(resolve,510));
+    event('pointerup'); event('click');
+    return e.id;
+  });
+  await p.waitForSelector('#txv');
+  await p.waitForSelector('#txv-id[data-id]',{state:'attached'});
+  assert.equal(await p.getAttribute('#txv-id','data-id'),selected);
+  await p.click('#txv-x');
   await p.emulateMedia({reducedMotion:'reduce'});
   await rebuild.waitFor({state:'hidden'});
   await p.emulateMedia({reducedMotion:'no-preference'});
@@ -160,6 +190,8 @@ async function mine() {
   await p.waitForSelector('#assembly:not(.sealing) #a-replay:enabled');
   await p.waitForFunction(()=>document.querySelector('#a-height').textContent==='#900.002');
   assert.equal(await p.innerText('#a-last'),'#900.001');
+  await p.waitForSelector('#a-rebuild:enabled',{timeout:3500});
+  await shot(p,'siguiente');
   const size = await p.evaluate(()=>window.__scene.block.ents.reduce((s,e)=>s+e.vsize,0));
   assert.ok(size<=1e6,'la demo reserva sitio para la coinbase y las transacciones privadas');
   await p.click('#a-replay');
@@ -170,6 +202,13 @@ async function mine() {
   await shot(p,'cambios');
   await p.click('#rp-play');
   assert.equal(await changes.getAttribute('aria-pressed'),'false');
+  await p.waitForFunction(()=>window.__scene.replay.p>.06);
+  await p.click('#rp-play');
+  await p.waitForSelector('#rp-play[title="Seguir la repetición"]');
+  const snap = () => p.locator('#assembly-canvas').evaluate(cv=>cv.toDataURL());
+  const paused = await snap();
+  await p.waitForTimeout(370);
+  assert.ok(paused===await snap(),'la repetición conserva las piezas en tránsito al pausar');
   await p.close();
   console.log('Minado, candidato siguiente y diferencias con la plantilla observada');
 }

@@ -2637,6 +2637,8 @@ body:not(.live) #assembly,body.kiosk #modes,body:not(.live) #modes button:not(:f
 body.live :is(.plabel,#feed,#flow,#thermo,.ghost,#pool-empty,#block-data,#deep,#flash,#toast,#zc,#zm,#pz),
 body.live>header .tagline,body.live>header .stats,body.live>header :is(#api-label,#donate-l){display:none!important}
 .live #scene{visibility:hidden}
+.live #blk-msg{inset:0!important;width:auto!important;height:auto!important}
+.live #blk-msg>div{max-width:min(88%,360px);background:var(--bg2)}
 .live main.shake{animation:none}
 html:not(.light) body.live{--bg:#06070a;--bg2:#0e0f14;--fg:#f7f7f9;--or:#ff922b}
 body.live>header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:clamp(9px,1.5vh,20px) max(2vw,env(safe-area-inset-right)) clamp(9px,1.5vh,20px) max(2vw,env(safe-area-inset-left));background:var(--bg2)}
@@ -2699,7 +2701,8 @@ body.live>header #search:focus-within .q-i{left:21px}
 #assembly #a-rebuild:not([hidden])+#a-pause{margin-left:0}
 #assembly #a-rebuild{color:var(--or)}
 #assembly #a-rebuild:disabled{color:var(--mute)}
-#assembly #a-rebuild.running svg{display:none}
+#assembly #a-rebuild.running svg:first-child,#assembly #a-rebuild:not(.running) svg:last-child{display:none}
+#assembly #a-rebuild.running svg:last-child{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);pointer-events:none}
 #a-rebuild.running::before{content:'';width:.75em;aspect-ratio:1;border-radius:2px;background:currentColor}
 .a-title button::after{content:'';position:absolute;inset:-4px -3px}
 #assembly #a-pause svg{fill:currentColor;stroke:none}
@@ -2732,7 +2735,11 @@ body:not(.paused) #a-pause path+path,.paused #a-pause path:first-child{display:n
 .live.kiosk.idle #assembly :is(.a-pool>*,.a-title,.a-metrics,.a-previous,.a-by,#a-fill){opacity:0}
 @media(prefers-reduced-motion:no-preference){
   .live.kiosk #assembly :is(.a-pool>*,.a-title,.a-metrics,.a-previous,.a-by,#a-fill){transition:opacity .45s}
-  #a-fill::-webkit-progress-value{transition:width .45s}
+  body:not(.paused) #a-fill::-webkit-progress-value{transition:width .45s}
+  #assembly button:not(#a-lens),#modes button{transition:color .16s,border-color .16s,background-color .16s,transform .14s}
+  #assembly button:enabled:not(#a-lens):active{transform:scale(.94)}
+  #a-rebuild svg:first-child{transition:transform .34s cubic-bezier(.2,.8,.25,1)}
+  @media(hover:hover){#a-rebuild:enabled:hover svg:first-child{transform:rotate(-35deg)}}
 }
 /* Historial. Las miniaturas sin transacciones conocidas muestran percentiles reales. */
 body.live:not(.kiosk)>footer{display:flex;background:var(--bg2);padding:clamp(6px,1.3vh,20px) 0 clamp(6px,1.3vh,20px) 2vw;gap:2vw;align-items:center}
@@ -2871,8 +2878,11 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   #assembly.sealing :is(#a-fill,.a-metrics){visibility:hidden}
 }
 @media(prefers-reduced-motion:no-preference){
-  .live .a-mined{transition:opacity .25s}
+  .live .a-mined{transition:opacity .28s}
   #assembly.sealing .a-mined{opacity:0}
+  .a-mined :is(.a-previous,.a-by,.a-actions){transition:transform .28s}
+  #assembly.sealing .a-mined :is(.a-previous,.a-by,.a-actions){transform:translateY(5px)}
+  #a-square{transition:outline-color .25s}
 }
 .live:has(#rp:not([hidden]))>footer{display:none!important}
 .live main:has(#rp:not([hidden])) #a-fill::-webkit-progress-value{transition:none}
@@ -2911,7 +2921,7 @@ body.live .txv #txv-lens:not([hidden]){display:inline-flex;align-items:center;ju
   .a-title,.a-metrics{width:204px;min-width:0;margin-inline:calc(50% - 102px)}
   .a-metrics{font-size:9px}
 }
-#assembly #a-lens{position:absolute;z-index:1;display:block;aspect-ratio:1;border:2px solid var(--or);border-radius:10px;box-shadow:0 6px 25px #0006;background:var(--bg);padding:0;overflow:hidden}
+#assembly #a-lens{position:absolute;top:0;left:0;z-index:1;display:block;aspect-ratio:1;border:2px solid var(--or);border-radius:10px;box-shadow:0 6px 25px #0006;background:var(--bg);padding:0;overflow:hidden}
 #a-lens canvas{width:100%;height:100%;display:block}
 #a-lens i{position:absolute;top:2px;right:2px;font:20px/24px var(--sans);width:24px;background:#101116d9;color:#fff;border-radius:6px}
 .live #rp-chapters [aria-pressed=true]{background:var(--or);color:var(--onor)}

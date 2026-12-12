@@ -7,6 +7,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const base = 'http://localhost:3000', node = base + '/nodo-local';
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 const id = 'ab'.repeat(32), hash = 'cd'.repeat(32), replacement = 'ef'.repeat(32);
+const slowHash = '99'.repeat(32);
+let completeBlock;
 const height = 922000, timestamp = Math.floor(Date.now()/1000);
 const block = { id:hash, height, timestamp, weight:1600, tx_count:2 };
 const page = await browser.newPage({viewport:{width:390,height:844},locale:'es',hasTouch:true,isMobile:true,reducedMotion:'reduce'});
@@ -38,6 +40,11 @@ try {
     if (path==='/blocks/tip/height') return reply(height);
     if (path==='/mempool') return reply({count:1,vsize:150});
     if (path==='/v1/fees/recommended') return reply({fastestFee:4,hourFee:1});
+    if (path.includes(slowHash) && path.endsWith('/summary')) {
+      completeBlock = () => reply([{txid:'11'.repeat(32),vsize:250,fee:0},
+        {txid:'33'.repeat(32),vsize:150,fee:800}]);
+      return;
+    }
     if (path.endsWith('/summary')) return reply([
       {txid:'01'.repeat(32),vsize:250,fee:0}, {txid:pending?'23'.repeat(32):id,vsize:150,fee:450}]);
     if (path.endsWith('/status')) { checks++; return reply(status); }
@@ -77,6 +84,24 @@ try {
   await page.waitForFunction(()=>document.querySelector('#a-txs').textContent==='0 txs');
   assert.equal(await page.innerText('#a-empty'),'Sin transacciones');
   console.log('Resumen, plantilla, pausa, cambio de tarifa, resincronización y bloque vacío');
+  // La plantilla del siguiente bloque se adelanta a la descarga de este.
+  // Una actualización aún por empaquetar no debe vaciar el mosaico anterior.
+  send({sequence:18,blockTransactions:[[first,800,150],[second,400,200]]});
+  await page.waitForFunction(()=>document.querySelector('#a-txs').textContent==='2 txs');
+  send({sequence:19,delta:{changed:[[second,7]]}});
+  ws.send(JSON.stringify({block:{...block,id:slowHash,height:height+1}}));
+  send({sequence:20,blockTransactions:[['55'.repeat(32),900,300]]});
+  await page.waitForSelector('#blk-msg:visible');
+  await page.waitForTimeout(550);
+  assert.equal(await page.innerText('#a-txs'),'2 txs');
+  assert.equal(await page.innerText('#a-last'),'#922.000');
+  assert.ok(await page.isDisabled('#a-report'));
+  await completeBlock();
+  await page.waitForSelector('#blk-msg',{state:'hidden'});
+  await page.waitForFunction(()=>document.querySelector('#a-last').textContent==='#922.001');
+  await page.waitForFunction(()=>document.querySelector('#a-txs').textContent==='1 tx');
+  assert.equal(await page.innerText('#a-size'),'300 vB');
+  console.log('Descarga lenta con la plantilla de la altura siguiente ya recibida');
   await page.goto(base+'/?lang=es&tx='+id);
   const badge = page.locator('#txv-badge');
   await page.waitForSelector('#txv-watch[aria-pressed=true]:visible');

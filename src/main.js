@@ -6,8 +6,7 @@ import { BLOCK_COLS } from './pack.js';
 import { FEE_MIN, FEE_MAX, feeColor, feeCss, rgb, feePos, feePosAbs, posFee, setScale, scale, legendGradient, legendTicks, setPalette } from './color.js';
 import { milestones, pickHito, oddBlock, oddText } from './hitos.js';
 import { poolIndex } from './calc.js';
-import { perm as notifyPerm, installWay, standalone, ios } from './notify.js';
-import { icon } from './icons.js';
+import { perm as notifyPerm, installWay, standalone, ios } from './platform.js';
 import { syncSwLang, forgetSwLang } from './swlang.js';
 import { createStore, wipeBrowser } from './store.js';
 import { DEFAULT_API, PUBLIC_API, hostOf, serverInfo } from './servers.js';
@@ -54,14 +53,14 @@ const store = createStore({ locked: () => kLock, onFail: k => { if (!saveSaid &&
 const once = load => { let p = null; return () => (p ||= Promise.resolve().then(load).catch(e => { p = null; throw e; })); };
 const loadFail = () => note(T`No se pudo cargar. Reintenta.`, 6000);
 const UI = {
-  pip: () => import('./pip.js'), trend: () => import('./trend.js'),
+  icons: () => import('./icons.js'), pip: () => import('./pip.js'), trend: () => import('./trend.js'),
   sound: () => import('./sound.js'), learn: () => import('./learn.js'), tools: () => import('./tools.js'),
   watch: () => import('./watch.js'), backup: () => import('./follow-calc.js'),
   push: () => import('./push.js'), pushcard: () => import('./pushcard.js'), avisos: () => import('./avisos.js'), follow: () => import('./follow.js'),
   recap: () => import('./recap.js'), addrs: () => import('./addrs.js'), addr: () => import('./addr.js'), addrwatch: () => import('./addrwatch.js'), alerts: () => import('./alerts.js'),
 };
 // lo que esos importan a su vez: pedido ya, a la par, y no en cascada
-const UI_DEPS = [() => import('./seal.js'), () => import('./verify.js'), () => import('./journal.js'), () => import('./besthour.js'), () => import('./learn-text.js')];
+const UI_DEPS = [() => import('./notify.js'), () => import('./seal.js'), () => import('./verify.js'), () => import('./journal.js'), () => import('./besthour.js'), () => import('./learn-text.js')];
 const NEEDS = ['lb.watch', 'lb.sound', 'lb.ring', 'lb.push', 'lb.wake', 'lb.addr', 'lb.xpub', 'lb.alert', 'lb.learn'];
 const uiMods = once(async () => {
   const names = Object.keys(UI), mods = await Promise.all([...names.map(k => UI[k]()), ...UI_DEPS.map(f => f())]);
@@ -1088,7 +1087,7 @@ function cfgView() {
   // la app: ayuda, recargar (la PWA de iPhone no tiene gesto de recarga), diagnóstico e instalar si el navegador lo ofrece
   const way = installNow();
   const inst = way === 'prompt' ? act(T`Instalar app`, async () => { await installApp(); inst.remove(); }, T`Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)`)
-    : way === 'ios' ? el('p', 'cf-inst', null, el('b', '', T`Instalar app`), icon('share', 18), el('span', '', tr(IOS_ADD))) : null;
+    : way === 'ios' ? el('p', 'cf-inst', null, el('b', '', T`Instalar app`), M.icons.icon('share', 18), el('span', '', tr(IOS_ADD))) : null;
   const own = push?.can && !demo ? M.avisos.relayPref(push) : null;          // «Tu propio servidor de avisos» (se construye una vez: lo escrito no se pierde)
   box.append(...[
     sec('gen', T`General`, srvB, gen),
@@ -1538,7 +1537,7 @@ async function showBlock(meta, { animate = false, first = false } = {}) {
     if (my !== token) return;
     scene.setLoading(true);
     blkMsg(T`Descargando ${meta.tx_count ? txsN(meta.tx_count) : T`el bloque`}…`);
-  }, animate ? 0 : 400);
+  }, live ? 900 : animate ? 0 : 400);
   try {
     // un bloque ya maquetado (está en la cadena con su miniatura) ni se vuelve a pedir ni se
     // vuelve a ordenar y empaquetar: se monta con la maqueta guardada
@@ -3696,8 +3695,8 @@ linkStrip();
 
 // Cambiar de vista no reinicia la fuente, la plantilla ni el historial.
 const assembly = createAssembly(scene, {
-  state: () => ({ ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, delta:latestChange, estimate:proj[0],
-    offline:!!offAt || connState === 'error', replaySecs:rp?.playing ? rp.plan.secs : 0 }),
+  state: () => ({ ids:candidate.ids, count:mem?.count, height:viewing?.height, paused, holding, delta:latestChange, estimate:proj[0],
+    offline:!!offAt || connState === 'error', replaySecs:rp?.plan.secs || 0 }),
   reduce, box:cssBox, open:id => { if (!kLock) txv.open(id); },
   tip:(e,x,y) => showTip(e,x/pageZoom,y/pageZoom), hide:hideTip,
 });
