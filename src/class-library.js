@@ -1,6 +1,15 @@
 // Se carga únicamente al abrir el aula. Mismo orden que LANGS.
 import {getLang,LANGS} from './i18n.js';
 export const words={
+  classScript: ["Guion","Script","Roteiro","Cours"],
+  classExit: ["Salir","Exit","Sair","Quitter"],
+  classNext: ["Siguiente taller","Next workshop","Próxima oficina","Atelier suivant"],
+  classPicture: ["Ver ejemplo","Show example","Ver exemplo","Voir l’exemple"],
+  classActivity: ["Actividad","Activity","Atividade","Activité"],
+  classIndex: ["Ver talleres","Show workshops","Ver oficinas","Voir les ateliers"],
+  classCollapse: ["Ocultar talleres","Hide workshops","Ocultar oficinas","Masquer les ateliers"],
+  classSearch: ["Buscar taller e idioma","Find a workshop or language","Buscar oficina e idioma","Chercher un atelier ou une langue"],
+  classAgain: ["Reiniciar este taller","Restart this workshop","Reiniciar esta oficina","Recommencer cet atelier"],
   path: ["Nivel","Level","Nível","Niveau"],
   d0: ["Descubrir","Discover","Descobrir","Découvrir"],
   d1: ["Comprender","Understand","Compreender","Comprendre"],

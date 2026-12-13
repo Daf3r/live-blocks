@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {lessons} from '../../src/class-curriculum.js';
-import {paths,workshopPage} from '../../src/class-workshops.js';
+import {lessonPlan,classPage} from '../../src/class-plan.js';
 const {chromium,webkit}=createRequire(import.meta.url)('playwright');
 const browser=process.env.BROWSER==='webkit'?await webkit.launch({executablePath:process.env.WEBKIT_PATH}):await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 const dir=process.argv[2], base='http://localhost:3000/', errors=[];
@@ -28,74 +28,112 @@ async function run(width,height,lang){
         if(!r.width||r.left<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)wide.push([b.id,r.x,r.bottom]);
       }
       const canvas=document.querySelector('.cl-surface canvas[role=img]');
-      if(!canvas.getAttribute('aria-label')||canvas.getBoundingClientRect().height<100)wide.push('canvas');
+      if(!canvas.getAttribute('aria-label')||canvas.closest('.cl-surface').getBoundingClientRect().height<100)wide.push('canvas');
       return wide;
     });
     assert.deepEqual(issues,[],name+' '+JSON.stringify(issues));
     if(dir&&save)await p.screenshot({path:dir+'/'+width+'-'+name+'.png'});
   }
   try{
-    await p.goto(base+'?demo=1&learn=guide&lang='+(lang?'en':'es'));
+    await p.goto(base+'?demo=1&learn=center&lang='+(lang?'en':'es'));
+    await key('step-1').waitFor();
+    const open=async id=>{
+      if(mobile)await click('topic');
+      await click('topic-'+id);
+      assert.equal(await p.locator('.cl-pop[open]').count(),0);
+    };
+    // Usar los controles del DOM para recorrer todas las combinaciones sin esperar
+    // dos fotogramas de Playwright por pulsación. Las actividades usan clic real.
+    const press=id=>key(id).evaluate(b=>{
+      if(!b.getClientRects().length||b.disabled)throw Error('Oculto '+b.id);
+      b.click();
+    });
     for(const lesson of lessons){
-      await click('work-'+lesson.id);
-      await click('teach');
-      await click('explore');
-      assert.equal(await p.locator('button[id^="cl-scene-"]').count(),paths[lesson.id].length);
-      for(const activity of [lesson.activity,lesson.second])assert.ok((await key('work-lab-'+activity).innerText()).length>2);
-      await click('scene-0');
-      for(const [i,name] of paths[lesson.id].entries()){
-        const page=workshopPage({lesson,lang},{i,trial:0,numbers:false},1);
-        await click('teach');
-        assert.equal(await key('title').innerText(),page.question);
+      await open(lesson.id);
+      const plan=lessonPlan(lesson.id,60),work={lesson,lang,minutes:60};
+      assert.equal(await p.locator('.cl-steps button').count(),plan.length);
+      for(const [i,entry] of plan.entries()){
+        const name=lesson.id+'-'+entry.key;
+        const page=classPage(work,{i,trial:0,numbers:false},1);
+        await press('teach');
+        assert.equal(await key('title').textContent(),page.question);
         await check(name,true);
-        for(let n=0;n<page.attempts;n++)await click('next');
+        for(let n=0;n<page.attempts;n++)await press('next');
         assert.equal(await feedback.textContent(),page.result);
         await check(name+'-revealed');
-        await click('practice');
-        for(let n=0;!page.custom&&n<page.attempts;n++)await click('next');
+        await press('practice');
+        if(!page.custom&&!page.direct)for(let n=0;n<page.attempts;n++)await press('next');
         assert.equal(await feedback.textContent(),page.ask);
         await check(name+'-practice');
-        await click('answer-'+(1-page.correct));
+        await press('answer-'+(1-page.correct));
         assert.ok((await feedback.textContent()).includes(page.hint));
-        await click('answer-'+page.correct);
+        await press('answer-'+page.correct);
         assert.equal(await feedback.textContent(),page.result);
         await check(name+'-solved');
-        if(i<page.count-1)await click('next');
+        if(page.followUp){
+          const team=classPage(work,{i,trial:0,team:true});
+          await press('next');
+          assert.equal(await key('title').textContent(),team.question);
+          await check(name+'-team',true);
+          if(team.lists){
+            for(const n of [7,8,9])await click('token-A'+n);
+            assert.equal(await p.locator('.cl-lists button[aria-pressed=true]').count(),3);
+            await click('teach');
+            assert.equal(await p.locator('.cl-lists button[aria-pressed=true]').count(),0);
+            await click('practice');
+            assert.equal(await p.locator('.cl-lists button[aria-pressed=true]').count(),3);
+          }
+          await press('why');
+          assert.equal(await feedback.textContent(),team.hint);
+          await press('next');
+          assert.equal(await feedback.textContent(),team.result);
+          await press('teach');
+          assert.equal(await feedback.textContent(),team.ask);
+          await press('next');
+          await check(name+'-compare');
+          if(team.lists)assert.equal(await p.locator('.cl-lists button.cl-unique').count(),2);
+          assert.equal(await feedback.textContent(),team.result);
+          await press('prev');
+          assert.equal(await key('title').textContent(),page.question);
+          await press('next');
+          assert.equal(await feedback.textContent(),team.result);
+          await press('practice');
+        }
+        if(i<page.count-1)await press('next');
       }
-      // La actividad puede ocupar la pizarra completa o abrirse encima.
-      await click('next');
-      if(await p.locator('.cl-pop[open]').count())await click('return');
-      else await click('lab');
-      await p.locator('.cl-work-board').waitFor();
-      assert.ok(await feedback.evaluate(n=>n.classList.contains('cl-ok')));
-      await click('topic');
-      assert.ok(await key('work-'+lesson.id).evaluate(n=>n.classList.contains('cl-continue')));
-      console.log(width,lesson.id,'OK');
+      for(const field of ['demonstrate','extend']){
+        await click('step-'+(plan.findIndex(p=>p.field===field)+1));
+        await click('activity');
+        if(await p.locator('.cl-pop[open]').count())await click('return');
+        else await click('lab');
+        await p.locator('.cl-work-board').waitFor();
+        assert.ok(await feedback.evaluate(n=>n.classList.contains('cl-ok')));
+      }
+      console.log(width,lesson.id,plan.length,'OK');
     }
-    await click('work-lightning');
-    await click('explore');await click('scene-1');await click('teach');
-    await click('why');await p.locator('.cl-help').waitFor();await click('return');
+    await click('step-2');await click('teach');
+    await click('why');await key('side-guide').waitFor();await click('work-board');
     await click('tools');
     const ink=p.locator('.cl-surface canvas:last-child');
     await ink.click();
     assert.ok(await key('undo').isEnabled());
-    await click('back-guide');await click('work-board');await click('tools');
+    await click('practice');await click('step-3');await open('mempool');await open('lightning');
+    assert.equal(await key('step-3').getAttribute('aria-current'),'step');
+    await click('step-2');await click('teach');await click('tools');
     assert.ok(await key('undo').isEnabled());
     await click('options');await click('share');
     const url=await p.locator('.cl-pop input').inputValue();
-    assert.equal(url,base+'?demo=1&learn=work-lightning&lang='+(lang?'en':'es')+'#practice-2');
+    assert.equal(url,base+'?demo=1&learn=work-lightning&lang='+(lang?'en':'es')+'#practice-60-2');
     await p.locator('.cl-qr').waitFor();
     await p.goto(url);
     await p.locator('.cl-work-board').waitFor();
     assert.equal(await key('practice').getAttribute('aria-pressed'),'true');
-    assert.match(await p.locator('.cl-progress').textContent(),/2 \/ 3/);
+    assert.match(await p.locator('.cl-progress').textContent(),/2 \/ 8/);
     assert.equal(new URL(p.url()).hash,'');
     await click('teach');await click('tools');
     assert.ok(await key('undo').isDisabled());
-    await click('back-guide');
-    for(let i=0;i<6;i++)await click('work-next');
-    await click('work-lightning');
-    assert.match(await p.locator('.cl-progress').textContent(),/1 \/ 3/);
+    await click('step-8');await click('next');await click('next');
+    assert.equal(await key('topic-bitcoin').getAttribute('aria-current'),'page');
   }finally{await p.close();}
 }
 try{

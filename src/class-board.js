@@ -203,7 +203,7 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
   }
   function refresh(animate=false){
     const story=s.topic==='intro'||s.scene;
-    const key=(s.work?'work-'+s.work.lesson.id:s.topic)+'-'+s.i+'-'+(story?s.trial:s.topic==='fit'?slot(s.i,s.reveal):s.topic==='build'?s.picks.join(''):s.topic==='traffic'?s.level+'-'+s.rate:'');
+    const key=s.work?'work-'+s.work.lesson.id+'-'+s.scene.key+(s.team?'-team':''):s.topic+'-'+s.i+'-'+(story?s.trial:s.topic==='fit'?slot(s.i,s.reveal):s.topic==='build'?s.picks.join(''):s.topic==='traffic'?s.level+'-'+s.rate:'');
     if(key!==inkKey){pointer=drag=laser=null;inkKey=key;}
     if(!s.teach||s.tool!=='laser')laser=null;
     const live=s.topic==='live';

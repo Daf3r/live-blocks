@@ -2,15 +2,9 @@ import {label as l} from './class-library.js';
 import {word as t} from './class-text.js';
 import {getLang} from './i18n.js';
 import {fix,trim0,nf} from './format.js';
-import {lessons,readings,phases,workshopMatches} from './class-curriculum.js';
+import {lessons,workshopMatches} from './class-curriculum.js';
 import {icon} from './icons.js';
 
-const headings={
-  intro:['Pregunta de apertura','Start with a question'],concept:['Explicación','Explain'],
-  demonstrate:['En la pizarra','On the board'],pair:['En equipo','In teams'],
-  extend:['Segundo experimento','Second experiment'],discuss:['Defiende tu respuesta','Defend your answer'],
-  exit:['Comprobación final','Exit question']
-};
 export function journeyIcon(){
   const ns='http://www.w3.org/2000/svg';
   function svg(tag,attrs,parent){
@@ -34,24 +28,14 @@ export function journeyIcon(){
   return art;
 }
 
-export function teaching({el,button,show,block,row,primary,text,note,label,state,output,select,launch,workshops,backGuide,demo,center,plan,invite,freeBoard}){
-  let lang=getLang()==='en'?1:0,minutes=45,lesson=lessons[4],step=0;
+export function teaching({el,button,show,block,row,primary,text,note,label,state,output,select,workshops,backGuide,center,plan,invite,freeBoard}){
+  let lang=getLang()==='en'?1:0,minutes=60,lesson=lessons[4];
   let query='',scroll=0;
-  const progress=new Map();
-  function changeTime(n){
-    const current=phases(minutes)[step].field;
-    minutes=n;
-    step=position(current);
-  }
-  function position(field){
-    const steps=phases(minutes),i=steps.findIndex(p=>p.field===field);
-    return i<0?steps.length-1:i;
-  }
   function durations(onChange){
     const times=row(...[30,45,60].map(n=>{
       const b=button('minutes-'+n,n+' min',()=>{
         if(n===minutes)return;
-        changeTime(n);
+        minutes=n;
         for(const choice of times.children)select(choice,choice===b);
         onChange?.();
       });
@@ -74,16 +58,16 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
     link.href=new URL('../talleres-'+(lang?'en':'es')+'.pdf',import.meta.url).href;
     link.download='Live-Blocks-'+(lang?'workshops':'talleres')+'.pdf';return link;
   }
+  function toBoard(guide=false,restore=true){
+    backGuide.hidden=false;
+    workshops.open({lesson,lang,minutes},guide,restore);
+  }
   function begin(next){
     lesson=next;
-    step=position(progress.get(lesson.id)||'intro');
-    toBoard();
-  }
-  function toBoard(){
-    backGuide.hidden=false;
-    workshops.open({lesson,lang});
+    toBoard(false,false);
   }
   function libraryView(restore=false){
+    const initialLang=lang,initialMinutes=minutes;
     const input=el('input');
     input.type='search';input.id='cl-find';input.value=query;input.autocomplete='off';
     input.placeholder=l('findWorkshop');input.setAttribute('aria-label',input.placeholder);
@@ -109,7 +93,8 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
     const body=block();
     const pop=show(l('teachers'),body);
     pop.classList.add('cl-library');
-    backTo(pop,center,l('home'));
+    if(restore)backTo(pop,()=>{minutes=initialMinutes;lang=initialLang;pop.close();},l('openBoard'));
+    else backTo(pop,center,l('home'));
     body.append(filters,list,empty,tools);
     const heading=pop.querySelector('h2');
     heading.append(count);
@@ -129,10 +114,10 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
           const b=button('work-'+d.id,d.title[lang],()=>{scroll=pop.scrollTop;begin(d);});
           const caption=b.querySelector('span');
           caption.lang=lang?'en':'es';
-          const current=progress.get(d.id), scene=workshops.position(d.id);
+          const scene=workshops.position(d.id,minutes);
           const description=el('small','',d.question[lang]);
-          if(scene||current){
-            const at=scene?t('step')+' '+scene:(position(current)+1)+' / '+phases(minutes).length;
+          if(scene){
+            const at=t('step')+' '+scene;
             description.textContent=l('resumeWorkshop')+' · '+at;
             description.lang=getLang();
             b.classList.add('cl-continue');
@@ -165,63 +150,6 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
       last?.focus({preventScroll:true});
       last?.scrollIntoView({block:'nearest'});
     }
-  }
-  function resume(){
-    backGuide.hidden=false;
-    const steps=phases(minutes);
-    const body=block(), times=durations(resume), copy=el('div','cl-script'), reading=el('details','cl-explain',null,el('summary','',l('read')));
-    copy.lang=lang?'en':'es';
-    const all=el('details','cl-explain',null,el('summary','',l('fullGuide')));
-    const pop=show(lesson.title[lang],body);
-    pop.querySelector('h2').lang=lang?'en':'es';
-    pop.classList.add('cl-workshop');
-    backTo(pop,toBoard,l('openBoard'));
-    const value=field=>lesson[field][lang];
-    for(const key of lesson.sources){
-      const [name,language,href]=readings[key], a=el('a','',name+' · '+language.toUpperCase()+' ↗');
-      a.href=href;a.rel='noopener noreferrer';a.target='_blank';reading.append(a);
-    }
-    for(const [i,p] of steps.entries()){
-      const b=button('phase-'+i,p.from+'–'+p.to+' min · '+headings[p.field][lang],()=>{step=i;all.open=false;draw();});
-      all.append(b,text(value(p.field)));
-    }
-    all.lang=lang?'en':'es';
-    function leave(){
-      progress.delete(lesson.id);workshops.finish(lesson.id);backGuide.hidden=true;libraryView(true);
-    }
-    function draw(){
-      const {field,from,to}=steps[step];
-      if(step)progress.set(lesson.id,field);else progress.delete(lesson.id);
-      const before=button('work-prev',t('prev'),()=>{step--;draw();},'prev');
-      const next=primary('work-next',field==='exit'?l('finish'):t('next'),()=>{
-        if(step===steps.length-1)leave();else{step++;draw();}
-      },'go');
-      const position=state(from+'–'+to+' min · '+(step+1)+' / '+steps.length);
-      const heading=label(headings[field][lang]);
-      const bar=el('progress');bar.max=minutes;bar.value=to;bar.setAttribute('aria-label',headings[field][lang]);
-      before.disabled=step===0;
-      const actions=row(before,next);
-      copy.replaceChildren(bar,position,heading,text(value(field)));
-      if(['concept','demonstrate'].includes(field)){
-        copy.append(el('details','cl-explain',null,el('summary','',l('cheat')),text(value('simple'))));
-      }
-      if(field==='intro')copy.append(note(l('reminder')));
-      if(field==='exit')copy.append(el('details','cl-explain',null,el('summary','',l('solution')),text(value('answer'))));
-      const key=field==='extend'?lesson.second:['intro','concept'].includes(field)?'board':lesson.activity;
-      if(field!=='exit'&&key!=='board'){
-        const name=key==='live'&&demo?t('demo'):['live','traffic','nodes','privacy'].includes(key)?t(key):l(key);
-        copy.append(button('run',name,()=>launch(key),'board'));
-      }
-      if(lesson.id==='mempool'&&field==='demonstrate'){
-        copy.append(button('alternative',t('fit'),()=>launch('fit'),'replay'));
-      }
-      copy.append(actions);
-      heading.tabIndex=-1;heading.focus({preventScroll:true});pop.scrollTop=0;
-    }
-    const goal=note(lesson.goal[lang]);goal.lang=copy.lang;
-    body.append(times,goal,copy,button('work-board',l('openBoard'),toBoard,'board'),all,reading,
-      row(button('work-index',l('index'),()=>libraryView(true),'book'),download()));
-    draw();
   }
   function mini(key){
     const body=block(),result=output();
@@ -270,5 +198,8 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
     }
     show(l(key),body);
   }
-  return {library:libraryView,resume,toBoard,mini,workshop(id){begin(lessons.find(d=>d.id===id)||lessons[4]);}};
+  return {library:libraryView,toBoard,mini,download,durations,
+    resume(){toBoard(true);},
+    configure(length,language=lang){minutes=length;lang=language;},
+    workshop(id){begin(lessons.find(d=>d.id===id)||lessons[4]);}};
 }

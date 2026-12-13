@@ -15,7 +15,7 @@ async function run(width,height,lang){
   const snap=async name=>{
     await p.waitForTimeout(100);
     if(dir)await p.screenshot({path:dir+'/'+name+width+'.png'});
-    const wide=await p.evaluate(()=>[...document.querySelectorAll('.cl-pop,.cl-pop button,.cl-filters,.cl-catalog,.cl-script,.cl-find')]
+    const wide=await p.evaluate(()=>[...document.querySelectorAll('.cl-pop,.cl-pop button,.cl-filters,.cl-catalog,.cl-side-guide,.cl-find,.cl-head,.cl-work-board,.cl-bottom,.cl-slide,.cl-steps,.cl-actions')]
       .filter(n=>n.clientWidth>0&&n.scrollWidth>n.clientWidth+2).map(n=>[n.id||n.className,n.scrollWidth,n.clientWidth]));
     assert.deepEqual(wide,[],name+width+' '+JSON.stringify(wide));
   };
@@ -25,8 +25,10 @@ async function run(width,height,lang){
   if(lang==='fr')await p.addInitScript(()=>localStorage.setItem('lb.theme','light'));
   try{
     await p.goto('http://localhost:3000/?demo=1&learn=center&lang='+lang);
-    await key('featured').waitFor();await snap('centro');
-    await click('home-teachers');await key('find').waitFor();await snap('talleres');
+    await key('step-7').waitFor();await snap('centro');
+    assert.equal(await p.locator('.cl-pop[open]').count(),0);
+    const catalog=async()=>{await click('options');await click('catalog');await key('find').waitFor();};
+    await catalog();await snap('talleres');
     assert.equal(await p.locator('.cl-catalog button').count(),lessons.length);
     assert.equal(await key('find').evaluate(n=>document.activeElement===n),false);
     if(width<=960){
@@ -37,28 +39,40 @@ async function run(width,height,lang){
     await click('minutes-60');await click('script-1');
     await key('find').fill('mineria');
     assert.equal(await p.locator('.cl-catalog button').count(),1);
-    await key('find').press('Enter');await p.locator('.cl-work-board').waitFor();
+    await key('find').press('Enter');await key('topic-mining').waitFor();
     assert.equal(await key('title').evaluate(n=>n.closest('[lang]').lang),'en');
-    await snap('mineria');await click('back-guide');
-    assert.equal(await key('minutes-60').getAttribute('aria-pressed'),'true');
-    await click('work-next');await click('work-next');await snap('guion');
-    await p.keyboard.press('Escape');await click('topic');await key('find').waitFor();
+    await snap('mineria');await click('why');
+    assert.equal(await key('length-60').getAttribute('aria-pressed'),'true');
+    await click('phase-demonstrate');
+    assert.equal(await key('step-3').getAttribute('aria-current'),'step');
+    if(width<=960)await click('why');
+    await snap('guion');
+    await p.keyboard.press('Escape');await catalog();
     assert.equal(await key('find').inputValue(),'mineria');
-    await click('work-mining');await click('back-guide');assert.match(await p.locator('.cl-script .cl-state').innerText(),/3 \/ 7/);
-    await click('work-index');await key('find').fill('zzque');
-    await p.locator('.cl-library .cl-note:visible').waitFor();
-    await click('clear-find');await click('script-0');
-    await click('work-lightning');await click('topic');
-    assert.equal(await key('work-lightning').evaluate(n=>document.activeElement===n),true);
-    await click('return');await click('featured');await snap('pizarra');await click('back-guide');await click('work-next');await click('work-next');await snap('mempool');
-    await click('run');await click('back-guide');
-    assert.match(await p.locator('.cl-script .cl-state').innerText(),/3 \/ 7/);
-    await click('minutes-30');assert.match(await p.locator('.cl-script .cl-state').innerText(),/3 \/ 5/);
-    await click('work-index');await click('return');await click('home-self');await click('close');
+    assert.ok(await key('work-mining').evaluate(n=>n.classList.contains('cl-continue')));
+    await key('find').fill('zzque');await p.locator('.cl-library .cl-note:visible').waitFor();
+    await click('clear-find');await click('script-0');await click('work-lightning');
+    await catalog();
+    assert.ok(await key('work-lightning').evaluate(n=>document.activeElement===n));
+    await click('return');await click('options');await click('open-center');await click('featured');await snap('pizarra');
+    await click('step-3');await click('activity');await click('back-guide');
+    assert.equal(await key('step-3').getAttribute('aria-current'),'step');
+    await click('length-30');assert.equal(await p.locator('.cl-steps button').count(),5);
+    await click('length-45');assert.equal(await p.locator('.cl-steps button').count(),6);
+    await click('length-60');await click('phase-discuss');
+    if(width>960)await click('work-board');
+    await click('practice');await snap('mempool');
+    await click('why');
+    assert.ok((await key('feedback').textContent()).length>12);
+    await click('teach');await click('why');await click('length-30');
+    assert.equal(await key('step-5').getAttribute('aria-current'),'step');
+    await click('work-board');
+    await click('close');
     await p.waitForSelector('#classroom',{state:'detached'});
     if(width===390){
-      await p.locator('#view-learn').click();await key('featured').waitFor();
-      await click('featured');await click('topic');await click('return');
+      await p.locator('#view-learn').click();await key('step-5').waitFor();
+      assert.equal(await key('step-5').getAttribute('aria-current'),'step');
+      await click('topic');await p.keyboard.press('Escape');
       await p.keyboard.press('Escape');await p.waitForSelector('#classroom',{state:'detached'});
       assert.ok(await p.locator('#view-learn').evaluate(n=>n===document.activeElement));
     }

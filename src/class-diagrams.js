@@ -1,6 +1,50 @@
 // Ilustraciones propias para el aula. El tablero lógico de 226 × 100 y sus
 // dos centros (50 y 176) son comunes a los doce talleres y al curso de mempool.
-export function drawWorkshop({key,lang},u,art){
+function drawChoices({options,correct},u,{ctx,box,text,pay,check,amber,sky,mint,line,base,fg}){
+  options.forEach((value,i)=>{
+    const x=i?176:50,active=i===correct,accent=i?sky:amber;
+    ctx.save();
+    if(!active)ctx.globalAlpha*=1-u*.42;
+    const fill=ctx.createLinearGradient(0,6,0,94);
+    fill.addColorStop(0,accent);fill.addColorStop(1,base);
+    box(x-48,6,96,88,6,base);
+    ctx.save();ctx.globalAlpha*=.13;
+    box(x-48,6,96,88,6,fill);ctx.restore();
+    box(x-48,6,96,88,6,null,u&&active?mint:line,u&&active?1.4:.7);
+    pay(x,31,25+u*(active?4:0),i?'B':'A',accent);
+    if(u){ctx.save();ctx.globalAlpha*=u;check(x+32,22,active);ctx.restore();}
+    const words=value.split(' ');
+    if(value.length>14&&words.length>1){
+      let cut=1;
+      for(let j=2;j<words.length;j++){
+        if(Math.abs(words.slice(0,j).join(' ').length-value.length/2)<Math.abs(words.slice(0,cut).join(' ').length-value.length/2))cut=j;
+      }
+      text(x,60,words.slice(0,cut).join(' '),9,fg,86);
+      text(x,74,words.slice(cut).join(' '),9,fg,86);
+    }else text(x,66,value,10,fg,86);
+    ctx.restore();
+  });
+}
+function drawTeam({columns},u,{ctx,box,path,text,fg,line,sub,amber,sky,mint}){
+  columns.forEach(([label,data,outcome],i)=>{
+    const x=i?176:50,accent=i?sky:amber;
+    box(x-49,3,98,94,6,null,line);
+    text(x,18,label,8.4,sub,87);
+    text(x,39,data,12,accent,89);
+    path([[x-41,56],[x+41,56]],line);
+    if(u){
+      ctx.save();ctx.globalAlpha*=u;
+      text(x,76,outcome,10,mint,88);ctx.restore();
+    }else{
+      text(x,76,'?',12,fg);
+    }
+  });
+}
+
+export function drawWorkshop(page,u,art){
+  if(page.team)return drawTeam(page,u,art);
+  if(page.challenge)return drawChoices(page,u,art);
+  const {key,lang}=page;
   const {ctx,box,path,text,tile,pay,check,route,cube,tone,fg,sub,base,line,orange,dark,amber,sky,mint,rose}=art;
   const at=u===1;
   const label=(es,en)=>lang?en:es;

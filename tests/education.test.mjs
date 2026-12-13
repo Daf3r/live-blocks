@@ -5,6 +5,7 @@ import {classQR} from '../src/class-qr.js';
 import {lessons,readings,phases,workshopMatches} from '../src/class-curriculum.js';
 import {words} from '../src/class-library.js';
 import {paths,practiceLink,workshopPage} from '../src/class-workshops.js';
+import {lessonPlan,classPage,classPracticeLink,practiceEntry,classProgress} from '../src/class-plan.js';
 import {LANGS} from '../src/i18n.js';
 import {bump,exercise,itinerary,lengths,variant} from '../src/class-exercises.js';
 import {chapters,firstStep} from '../src/class-model.js';
@@ -180,4 +181,121 @@ test('la sala solo admite decisiones acotadas y una selección por conexión y r
   send(a,[2,1]);assert.deepEqual(teacher.messages.at(-1).totals,[0,1,0]);
   await room.webSocketClose(teacher);
   assert.equal(a.readyState,3);assert.equal(b.readyState,3);
+});
+
+test('doce clases de distinta duración con cierre, laboratorios, casos y respuesta razonada',()=>{
+  for(const [minutes,total] of [[30,66],[45,78],[60,90]]){
+    let count=0;
+    for(const lesson of lessons){
+      const plan=lessonPlan(lesson.id,minutes);
+      count+=plan.length;
+      assert.deepEqual([...new Set(plan.map(p=>p.field))],phases(minutes).map(p=>p.field));
+      assert.equal(new Set(plan.map(p=>p.key)).size,plan.length);
+      for(const lang of [0,1]){
+        const work={lesson,minutes,lang};
+        for(const [i,{field,key}] of plan.entries()){
+          const a=classPage(work,{i,trial:0});
+          assert.equal(a.key,key);
+          assert.equal(a.count,plan.length);
+          if(!a.challenge)continue;
+          assert.equal(a.activity,field==='extend'?lesson.second:lesson.activity);
+          assert.equal(a.options.length,2);
+          assert.notEqual(a.options[0],a.options[1]);
+          for(const v of [a.question,a.lead,a.result,a.ask,a.hint,a.action,a.options[a.correct],...a.captions]){
+            assert.ok(v?.trim()&&!v.includes('undefined'),lesson.id+'/'+field+' '+v);
+          }
+          if(field==='exit'){
+            assert.equal(a.lead,lesson.exit[lang]);
+            assert.equal(a.result,lesson.answer[lang]);
+          }
+        }
+      }
+    }
+    assert.equal(count,total);
+  }
+});
+test('cada QR abre el mismo caso en simulación, incluso con planes cortos o enlaces anteriores',()=>{
+  const origin='https://live-blocks.polarzero.dev';
+  for(const lesson of lessons){
+    const id=lesson.id;
+    for(const minutes of [30,45,60]){
+      const work={lesson,minutes,lang:1},plan=lessonPlan(id,minutes);
+      for(const [index] of plan.entries()){
+        const url=classPracticeLink(origin,'/?tx=secret#class-0123',work,index);
+        assert.equal(url,origin+'/?demo=1&learn=work-'+id+'&lang=en#practice-'+minutes+'-'+(index+1));
+        assert.ok(url.length<=106);
+        assert.deepEqual(practiceEntry(id,new URL(url).hash),{index,minutes});
+      }
+      for(const index of [-1,.1,plan.length])assert.equal(classPracticeLink(origin,'/',work,index),null);
+      assert.equal(classPracticeLink(origin,'//other.test',work,0),null);
+    }
+    for(const [index] of paths[id].entries())assert.deepEqual(practiceEntry(id,'#practice-'+(index+1)),{index,minutes:60});
+  }
+  for(const hash of ['#practice-3','#practice-30-6','#practice-91-1','#practice-0','#practice-45-2xxx','#practice-60-9']){
+    assert.equal(practiceEntry('mempool',hash),null);
+  }
+  assert.equal(practiceEntry('__proto__','#practice-1'),null);
+});
+test('explicar, practicar, cambiar de taller y acortar la clase no mezclan los intentos',()=>{
+  const records=classProgress(),work={lesson:lessons[4],minutes:60,lang:0};
+  const s={work,teach:true,trial:1,reveal:true,i:5};
+  s.scene=classPage(work,s);
+  records.save(s,'');
+  assert.equal(records.position('mempool',60),'6 / 7');
+  assert.equal(records.restore(work,false).reveal,false);
+  assert.equal(records.restore(work,true,1).reveal,false);
+  assert.equal(records.restore({...work,lesson:lessons[0]},true).i,0);
+  work.minutes=30;
+  assert.equal(records.restore(work,true).i,4);
+  assert.equal(records.restore(work,true).reveal,false);
+  work.minutes=60;
+  assert.equal(records.restore(work,true).reveal,true);
+  records.save({...s,teach:false,reveal:false,trial:0},'try');
+  assert.equal(records.restore(work,false).answer,'try');
+  assert.equal(records.restore(work,true).answer,'');
+  records.clear('mempool');
+  assert.equal(records.position('mempool',60),null);
+  assert.equal(records.restore(work,false).i,0);
+});
+
+test('las 24 rondas en equipo muestran los datos y reservan los resultados para después de comparar',()=>{
+  for(const [minutes,total] of [[30,0],[45,12],[60,24]]){
+    let count=0;
+    for(const lesson of lessons){
+      const plan=lessonPlan(lesson.id,minutes);
+      for(const [i,{field}] of plan.entries()){
+        const work={lesson,minutes,lang:0};
+        const url=classPracticeLink('https://live-blocks.polarzero.dev','/',work,i,true);
+        if(!['extend','discuss'].includes(field)){
+          assert.equal(url,null);continue;
+        }
+        count++;
+        assert.deepEqual(practiceEntry(lesson.id,new URL(url).hash),{minutes,index:i,team:true});
+        assert.ok(classQR(url));
+        for(const lang of [0,1]){
+          work.lang=lang;
+          const initial={i,trial:0,team:true};
+          const a=classPage(work,initial);
+          const b=classPage(work,{...initial,trial:1,reveal:true});
+          assert.ok(a.team&&a.columns.length===2);
+          for(const [j,c] of a.columns.entries()){
+            assert.equal(c.length,3);
+            assert.equal(a.captions[j+2],c[1]);
+            assert.equal(b.captions[j+2],c[1]+' · '+c[2]);
+          }
+          assert.ok(a.question&&a.lead&&a.ask&&a.hint&&a.result);
+          const basic=classPage(work,{i,trial:0});
+          assert.ok(basic.followUp);
+          const records=classProgress();
+          records.save({work,teach:true,scene:basic,trial:1,reveal:true},'');
+          records.save({work,teach:true,scene:b,trial:1,reveal:true},'');
+          assert.equal(records.restore(work,true).team,true);
+          assert.equal(records.restore(work,false).team,true);
+          assert.equal(records.restore(work,false).reveal,false);
+          assert.equal(records.restore(work,true,i,false).team,false);
+        }
+      }
+    }
+    assert.equal(count,total);
+  }
 });

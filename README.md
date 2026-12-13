@@ -76,6 +76,8 @@ Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican c
 |---|---|
 | `https://live-blocks.polarzero.dev` | en vivo, con la instancia del autor (y `mempool.space` de respaldo) |
 | `…/?demo=1` | mempool y bloques simulados, sin servidor |
+| `…/?learn=center&lang=es` | abrir la pizarra de los doce talleres |
+| `…/?learn=guide&lang=es` | buscar taller, idioma y duración |
 | `…/?learn=class&lang=es` | explicar la mempool desde cero y después pasar al directo |
 | `…/?demo=1&learn=intro&lang=es` | practicar el viaje de un pago con ejemplos ficticios |
 | `…/?learn=live&lang=es` | abrir directamente la pizarra del nodo actual |
@@ -241,8 +243,9 @@ bloque es imprevisible.
 
 ### Centro educativo
 
-[Aprender](https://live-blocks.polarzero.dev/?learn=center&lang=es) da acceso directo al
-taller de la mempool y a tres recorridos.
+[Aprender](https://live-blocks.polarzero.dev/?learn=center&lang=es) abre la pizarra en el taller de la
+mempool. En PC elige otro taller en el lateral. En móvil desliza la fila de talleres
+o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opciones**.
 
 - **Aprender a mi ritmo**. Elige Descubrir para ejemplos cortos con fichas, Comprender para
   seguir el viaje de Ana o Profundizar para ver cifras y reglas. En cada tema, **Explorar el
@@ -253,18 +256,16 @@ taller de la mempool y a tres recorridos.
   en español e inglés con versiones de 30, 45 y 60 minutos, preguntas de apertura, fuentes,
   actividad, respuesta y regreso al punto del guion. Se pueden imprimir en
   [español](talleres-es.pdf) o [inglés](talleres-en.pdf). Cada ficha enlaza su taller mediante QR.
-  Busca en ambos idiomas con o sin tildes. Cada taller abre una pizarra con una pregunta,
-  un ejemplo y una acción por paso. Hay 30 escenas en total. En **Explicar** puedes dibujar,
-  consultar la guía docente y mostrar el resultado al grupo. En **Practicar** puedes responder,
-  pedir una pista y volver a intentar. **Explorar el tema** permite saltar a otro paso o
-  abrir una de las dos actividades del taller.
-  Usa **Volver al guion** para ajustar la duración o seguir el plan de clase. La flecha del
-  guion o Escape te devuelve a la pizarra. **Talleres** recupera el catálogo, la búsqueda y el
-  avance de cada taller mientras sigas en Aprender. En móvil, el botón de ajustes del catálogo
-  lleva a las herramientas de clase. Los tiempos suponen participación del grupo.
-  La interfaz general sigue en cuatro idiomas.
-  Desde **Opciones** puedes compartir el ejercicio de ese paso con un QR. El enlace abre la
-  [práctica individual en simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-lightning&lang=es#practice-2).
+  En **Opciones** puedes buscar en ambos idiomas con o sin tildes y elegir el nivel.
+  Los doce talleres completos reúnen 90 pasos con 30 escenas ilustradas y 60 casos.
+  Las 24 rondas de trabajo en equipo forman parte de los pasos de experimento y debate.
+  En **Explicar** puedes dibujar, abrir el **Guion** y revelar la explicación al grupo.
+  En **Practicar** puedes pedir una pista y volver a intentarlo. Al cambiar de modo se
+  conserva el paso, con intentos independientes. Pulsa los números para saltar entre pasos.
+  Las flechas del teclado retroceden y avanzan. Pulsa 1 o 2 para responder cuando hay dos opciones.
+  **Actividad** abre el laboratorio relacionado. Vuelve a la pizarra para retomar la clase.
+  Desde **Opciones** puedes compartir el ejercicio exacto mediante un QR. El enlace abre la
+  [práctica individual en simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-lightning&lang=es#practice-60-2).
   No incluye anotaciones, respuestas ni códigos de aula.
 - **Laboratorio**. [La red en clase](https://live-blocks.polarzero.dev/?demo=1&learn=network&lang=es)
   reparte siete papeles. La cartera propone una tarifa, tres nodos eligen políticas y conexión,
@@ -274,16 +275,37 @@ taller de la mempool y a tres recorridos.
   construcción de bloques y [nueve bloques históricos](https://live-blocks.polarzero.dev/?demo=1&learn=timeline&lang=es)
   de 2020, 2023 y 2024. Los datos agregados proceden de mempool.space y se incluyen en el sitio.
 
+#### Cómo organizar la clase
+
+Elige 30, 45 o 60 minutos en **Guion**. Cada opción cambia las actividades disponibles.
+Los tiempos incluyen resolver en parejas, contrastar datos y explicar el resultado.
+
+| Actividad | Tiempo | Planes |
+|---|---|---|
+| Apertura con una pregunta | 3 min | Todos |
+| Explicación con ejemplos | 6 min | Todos |
+| Laboratorio y predicción | 8 min | Todos |
+| Ejercicio en parejas | 9 min | Todos |
+| Experimento y reto en equipo | 15 min | 45 y 60 min |
+| Debate y reto en equipo | 15 min | 60 min |
+| Cierre y comprobación | 4 min | Todos |
+
+En un tramo de 15 minutos, dedica 3 a la predicción, 8 al reto y 4 a contrastar los razonamientos.
+Después de la primera respuesta, **Reto en equipo** presenta dos condiciones distintas en la
+pizarra. Cada equipo trabaja un lado y defiende su resultado antes de pulsar **Comparar resultados**.
+Los ejercicios abiertos también pueden resolverse de forma individual y sin abrir una sala.
+
 #### Taller de la mempool
 
 [Empezar en vivo](https://live-blocks.polarzero.dev/?learn=work-mempool&lang=es) o
 [ensayar con una simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-mempool&lang=es).
-En la pizarra localiza el pago P y compara las dos piezas del segundo paso. Pulsa **Abrir
-actividad** para ver la mempool, o entra directamente desde **Explorar el tema**.
+En la pizarra localiza el pago P y compara las dos piezas del segundo paso. En el paso 3, pulsa
+**Actividad** para abrir la mempool.
 En **Explicar**, pulsa **Fijar**, cambia de tarifa a antigüedad y abre **Predecir el bloque**. La predicción
 elige dos piezas de la misma captura. El resultado solo se contrasta con un bloque sucesor
 verificable de la misma fuente. Si no llega a tiempo, usa **El último hueco**. Vuelve al guion
-para probar dos niveles de demanda y contrastar las listas de dos nodos sin perder la captura.
+para probar dos niveles de demanda sin perder la captura. En el [reto del paso 6](https://live-blocks.polarzero.dev/?demo=1&learn=work-mempool&lang=es#practice-60-6-team),
+tacha los pagos del bloque en cada lista. Compara cuántos quedan y cuáles comparten los nodos.
 Al reanudar el directo se descarta la predicción.
 
 #### Aula compartida opcional
@@ -317,7 +339,7 @@ una pregunta, «¿Qué es la mempool?». Sigue el pago de Ana a Leo y resuelve o
 puedes [ensayar con una red simulada](https://live-blocks.polarzero.dev/?demo=1&learn=class&lang=es)
 o [abrir la práctica individual](https://live-blocks.polarzero.dev/?demo=1&learn=intro&lang=es).
 
-En **Temas** elige un capítulo, un taller o la vista en vivo. Puedes saltar a una pregunta
+Abre **Temas** desde las opciones del taller para elegir un capítulo, un laboratorio o la vista en vivo. Puedes saltar a una pregunta
 concreta y volver a la actividad que dejaste abierta.
 
 | Tema y enlace a su práctica | Pregunta para el grupo | Clase de 60 min | Clase de 90 min |
@@ -370,10 +392,10 @@ muestra puede seguir pendiente.
 
 La historia y los talleres simplifican el trabajo de los mineros y las reglas de los
 nodos. Sus resultados sirven para discutir decisiones en clase. El QR individual se genera localmente
-y abre la primera escena del tema o taller actual. Desde el directo abre *El último hueco*.
-Cada dispositivo avanza por su cuenta. El enlace contiene solo demo, actividad, idioma y, en su caso, nivel.
-Las capturas, elecciones y anotaciones se mantienen en memoria y se descartan al cerrar
-la pizarra. La app sigue recibiendo los datos de la vista subyacente. Antes de proyectar
+y abre el ejercicio del taller o el inicio del tema del curso. Desde el directo abre *El último hueco*.
+Cada dispositivo avanza por su cuenta. El enlace indica simulación, actividad e idioma y puede
+indicar nivel, duración, paso y ronda. Al cerrar la pizarra se descartan capturas, elecciones y
+anotaciones. Solo se recuerda el último taller, su posición, duración, idioma y modo hasta recargar la página. La app sigue recibiendo los datos de la vista subyacente. Antes de proyectar
 conviene silenciar las notificaciones del sistema.
 
 ### La escena del Explorador
@@ -1715,6 +1737,8 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
   cartera, el ritmo medido, las pausas y los avisos
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
 - `src/classroom.js` y `classroom.css` – vista Aprender, sesiones de clase y controles
+- `src/class-plan.js` y `src/class-studio.js` – guion, duración, navegación y avance por modo
+- `src/class-cases.js` y `src/class-teams.js` – casos guiados y retos de equipo en español e inglés
 - `src/class-board.js` y `src/class-model.js` – pizarra, muestra del nodo y ejercicios simulados
 - `src/class-journey.js` – escenas del viaje de un pago y sus descripciones accesibles
 - `src/class-qr.js` y `src/class-text.js` – QR local y textos de aula en cuatro idiomas

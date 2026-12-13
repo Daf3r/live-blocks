@@ -25,7 +25,7 @@ async function open(width,height,lang='es',lesson='',every=100){
     assert.equal(await p.locator('#classroom-style').count(),0);
     await p.locator('#view-learn').focus();
     await p.keyboard.press('Enter');
-    await click(p,'home-teachers');await click(p,'free-board');
+    await click(p,'options');await click(p,'catalog');await click(p,'free-board');
   }
   await p.waitForSelector('#classroom[open]');
   return p;

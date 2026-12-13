@@ -1,6 +1,18 @@
 // Iconos propios (trazo fino, 24×24), creados con el DOM: nada de innerHTML ni de archivos aparte.
 const NS = 'http://www.w3.org/2000/svg';
 const ICONS = {
+  classCheck: ['M4 12l5 5L20 6'],
+  classBolt: ['M14 2 4 14h7l-1 8 10-12h-7z'],
+  classPrivacy: ['M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+  classMine: ['M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10'],
+  classTraffic: ['M4 20v-4M9 20v-9m5 9V7m5 13V3'],
+  classNodes: ['M12 7a2.5 2.5 0 1 1 .01 0M5 20a2.5 2.5 0 1 1 .01 0M19 20a2.5 2.5 0 1 1 .01 0M11 7l-5 8m7-8 5 8M8 18h8'],
+  classPool: ['M3 4h6v6H3zM13 4h8v8h-8zM3 14h9v6H3zM16 16h5v4h-5z'],
+  classSend: ['M3 7h17m-5-5 5 5-5 5M21 17H4m5-5-5 5 5 5'],
+  classSafe: ['M12 3 4 6v5q0 6 8 10 8-4 8-10V6zM8 12l3 3 5-6'],
+  classBitcoin: ['M20.8 12a8.8 8.8 0 1 1-17.6 0 8.8 8.8 0 1 1 17.6 0M9 8h4a2 2 0 0 1 0 4H9h5a2 2 0 1 1 0 4H9m1-8v8m1.1-9v1m2-1v1m-2 8v1m2-1v1'],
+  classExit: ['M10 4H4v16h6M10 12h11m-5-5 5 5-5 5'],
+  classMenu: ['M3 4h18v16H3zM10 4v16M6.5 8h.1m-.1 4h.1m-.1 4h.1'],
   board: ['M3 4h18v13H3zM12 17v4m-5 0 5-4 5 4M6 12l4-4 3 3 4-4'],
   hand: ['M6 12V6a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 0 1 3.2 0v6-3a1.6 1.6 0 0 1 3.2 0v7a7 7 0 0 1-7 7h-.5a7 7 0 0 1-5.7-3L2 13a1.65 1.65 0 0 1 2.7-1.9L6 13'],
   point: ['M4 3l6 18 2.8-7.7L21 10z'],

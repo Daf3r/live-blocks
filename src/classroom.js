@@ -7,7 +7,8 @@ import { createBoard } from './class-board.js';
 import { word as t } from './class-text.js';
 import { storyView, storyWord } from './class-journey.js';
 import { classLink, topics, course, chapters, firstStep, journeySteps, topicFor, tasks, slot, snapshot, resultOf, examplePair, packResult, offers, traffic } from './class-model.js';
-import { paths,practiceLink,workshopPage } from './class-workshops.js';
+import { classPage, classPracticeLink, practiceEntry, classProgress } from './class-plan.js';
+import { createStudio } from './class-studio.js';
 import { lessons } from './class-curriculum.js';
 import { activities } from './class-activities.js';
 import { label as l } from './class-library.js';
@@ -40,13 +41,16 @@ function buttons(el) {
 const change=(b,text)=>{b.querySelector('span').textContent=text;if(b.hasAttribute('aria-label')){b.title=text;b.setAttribute('aria-label',text);}};
 const pressed=(button,on)=>button.setAttribute('aria-pressed',String(on));
 
+let lastClass=null;
 export async function open({el,lesson,read,demo,reduce}) {
   const special=lessons.some(d=>lesson==='work-'+d.id)||['center','guide','workshop','units','channel','safe','network','timeline','assessment','packs','classify','lab','boost','join'].includes(lesson);
   const entry=special?lesson:null;
   if(special)lesson=entry==='join'?'intro':'class';
   let depth=Number(/^#level-([012])$/.exec(location.hash)?.[1]??1);
   const join=entry==='join'&&demo?/^#class-([0-9a-f]{32})$/.exec(location.hash)?.[1]:null;
-  let startPractice=entry?.startsWith('work-')&&demo?Number(/^#practice-([1-9])$/.exec(location.hash)?.[1]||0):0;
+  let startPractice=entry?.startsWith('work-')&&demo?practiceEntry(entry.slice(5),location.hash):null;
+  let pending=entry==='center'?lastClass:null;
+  const records=classProgress();
   if(join||startPractice||/^#level-[012]$/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
   const s={topic:topicFor(lesson),teach:lesson==='class'||topicFor(lesson)==='live',trial:0,i:Math.max(0,firstStep(lesson)),reveal:false,numbers:depth===2,
     marked:[],frame:null,held:false,zoom:false,layer:'fee',spot:'',tool:'point',picks:[],level:1,rate:2};
@@ -60,7 +64,7 @@ export async function open({el,lesson,read,demo,reduce}) {
   const root=el('div','cl-root');
   const demoLabel=el('b','cl-state');
   const brand=el('div','cl-brand',null,el('span','logo',null,...Array.from({length:4},()=>el('i'))),el('b','','LIVE·BLOCKS'));
-  const select=button('topic',t('library'),()=>s.work?extras.teacher.library(true):showContents(),'book');
+  const select=button('topic',t('library'),()=>s.work?studio.toggle():showContents(),'book');
   const options=button('options',t('options'),showOptions,'settings');
   for(const b of [select,options])b.setAttribute('aria-haspopup','dialog');
   const exp=button('teach',t('teach'),()=>role(true),'board');
@@ -144,7 +148,7 @@ export async function open({el,lesson,read,demo,reduce}) {
   },'pen');
   tools.id='cl-pens';draw.setAttribute('aria-controls',tools.id);
   const status=el('div','cl-feedback');status.setAttribute('role','status');status.setAttribute('aria-atomic','true');
-  const back=button('prev',t('prev'),()=>{s.i--;resetStep();paintUI(true);focusAction();},'prev');
+  const back=button('prev',t('prev'),()=>{if(s.work)return s.team?goStep(s.i,false,false):goStep(s.i-1);s.i--;resetStep();paintUI(true);focusAction();},'prev');
   const rewind=button('rewind',t('rewind'),()=>{resetStep();paintUI();focusAction();},'replay',true);
   status.id='cl-feedback';
   const choice=ids.map((_,i)=>button('answer-'+i,'',()=>respond(i)));
@@ -167,7 +171,7 @@ export async function open({el,lesson,read,demo,reduce}) {
   },'book');
   const challenge=button('challenge',t('caseBtn'),()=>extras.challenge(course[s.i].n),'quiz');
   challenge.setAttribute('aria-haspopup','dialog');
-  const explore=button('explore',l('explore'),()=>s.work?exploreWorkshop():extras.lesson(course[s.i].n),'layers');
+  const explore=button('explore',l('explore'),()=>extras.lesson(course[s.i].n),'layers');
   const support=el('div','cl-support',null,draw,more,explore,challenge,lab);
   const tray=el('div','cl-tray',null,liveTools,support,tools);
   const tap=el('div','cl-meta',null,legend,readout,row);
@@ -187,23 +191,17 @@ export async function open({el,lesson,read,demo,reduce}) {
     role,demo,plan:showPlan,
     board:name=>{activePanel?.close();switchTo('intro',firstStep(name));focusAction();},
     workshops:{
-      open(work){
-        activePanel?.close();
-        if(startPractice>paths[work.lesson.id].length)startPractice=0;
-        switchTo('workshop',startPractice?startPractice-1:undefined,false,work);
-        startPractice=0;
-        focusAction();
+      open(work,guide,restore){
+        activePanel?.close();studio.closeMobile();
+        const mode=startPractice?false:pending?.teach??(restore?records.lastMode(work.lesson.id):undefined)??s.teach;
+        switchTo('workshop',startPractice?.index??pending?.index,false,work,mode);
+        pending=startPractice=null;
+        if(guide&&s.teach)studio.showGuide();
+        else focusAction();
       },
-      position(id){
-        const state=s.work?.lesson.id===id?s:saved.get('work-'+id);
-        return state&&(state.i||state.trial)?(state.i+1)+' / '+paths[id].length:null;
-      },
-      finish(id){
-        const key='work-'+id;
-        if(pageId()===key)switchTo('intro');
-        if(inLab==='workshop'){inLab=false;paintUI();}
-        saved.delete(key);
-        board.clear(key);
+      position(id,minutes){
+        records.save(s,answer);
+        return records.position(id,minutes);
       }
     },
     printCase:showChallenge,register:b=>head.insertBefore(b,modes),teach:()=>s.teach});
@@ -212,6 +210,18 @@ export async function open({el,lesson,read,demo,reduce}) {
   const home=button('center',l('home'),extras.center,'book',true);
   head.insertBefore(home,select);
   head.insertBefore(levelButton,modes);head.insertBefore(laboratory,modes);
+  const studio=createStudio({el,button,dialog,root,head,top,area,select,exit,more,draw,progress,marker:demoLabel,
+    tray,status,foot,actions,rewind,back,next,choice,s,extras,records,jump:goStep,changeDuration,
+    togglePayment(id){
+      s.crossed=s.crossed.includes(id)?s.crossed.filter(v=>v!==id):[...s.crossed,id];
+      paintUI();
+    },
+    reset(){
+      records.clear(s.work.lesson.id);
+      board.clear();resetStep();s.i=0;s.team=false;studio.closeMobile();paintUI();focusAction();
+    },
+    showHint(){answer=answer==='hint'?'':'hint';paintUI();}
+  });
   document.body.append(dialog);
   let board;
   try{
@@ -220,13 +230,16 @@ export async function open({el,lesson,read,demo,reduce}) {
     document.addEventListener('fullscreenchange',onFull);
     if(s.topic==='live')tick();
     paintUI();
+    if(pending)extras.teacher.configure(pending.minutes,pending.lang);
+    if(startPractice)extras.teacher.configure(startPractice.minutes);
     if(entry==='join')extras.invite(null,join||'');
-    else if(entry==='center')extras.center(true);
+    else if(entry==='center')extras.teacher.workshop(pending?.id||'mempool');
     else if(entry)extras.launch(entry==='boost'?'fees':entry);
     const interval=setInterval(tick,1150);
     try { await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true})); }
     finally { clearInterval(interval); }
   } finally {
+    if(s.work)lastClass={id:s.work.lesson.id,minutes:s.work.minutes,index:s.i,team:s.team,teach:s.teach,lang:s.work.lang};
     document.removeEventListener('fullscreenchange',onFull);
     activePanel?.close();board?.stop();
     if(previous&&document.fullscreenElement===document.documentElement)await document.exitFullscreen().catch(()=>{});
@@ -241,13 +254,32 @@ export async function open({el,lesson,read,demo,reduce}) {
       s.i?'rateWhy':'largerWhy',s.i?'again':'compare'];
   }
   function resetStep(){
-    answer='';s.reveal=false;s.trial=0;s.spot='';s.tool='point';drawing=false;
+    answer='';s.reveal=false;s.trial=0;s.spot='';s.tool='point';s.crossed=[];drawing=false;
   }
   function fresh(){
     s.i=0;resetStep();s.picks=[];s.level=1;s.rate=2;
   }
+  function loadStep(step,team){
+    const {answer:feedback,...state}=records.restore(s.work,s.teach,step,team);
+    Object.assign(s,state);answer=feedback;
+  }
+  function goStep(i,keepGuide=false,team){
+    if(!keepGuide)studio.beforeStep();
+    records.save(s,answer);
+    resetStep();loadStep(i,team);paintUI();
+    if(!keepGuide)focusAction();
+  }
+  function changeDuration(n){
+    records.save(s,answer);
+    s.work.minutes=n;extras.teacher.configure(n,s.work.lang);
+    resetStep();loadStep();paintUI();
+  }
   function role(teach){
     if(s.teach===teach)return;
+    if(s.work){
+      studio.closeMobile();records.save(s,answer);
+      s.teach=teach;resetStep();loadStep(s.i);paintUI();return;
+    }
     s.teach=teach;resetStep();
     if(s.topic==='live'){
       s.i=0;
@@ -255,21 +287,21 @@ export async function open({el,lesson,read,demo,reduce}) {
     }
     paintUI();
   }
-  function pageId(){return s.work?'work-'+s.work.lesson.id:s.topic;}
-  function switchTo(topic,step,fromUnit=false,work=null){
+  function switchTo(topic,step,fromUnit=false,work=null,mode=s.teach){
     inLab=fromUnit;
     const {i,picks,rate,level,reveal,teach,trial}=s;
-    saved.set(pageId(),{i,picks,rate,level,reveal,teach,trial,answer});
-    s.work=work;
+    if(s.work)records.save(s,answer);
+    else saved.set(s.topic,{i,picks,rate,level,reveal,teach,trial});
+    s.work=work;s.team=false;
     s.topic=work?'workshop':topicFor(topic);
     fresh();
-    const prior=saved.get(pageId());
-    if(work)s.teach=startPractice?false:prior?.teach??teach;
+    if(work){
+      s.teach=mode;loadStep(step,startPractice?.team??pending?.team);dialog.scrollTop=0;paintUI();return;
+    }
+    const prior=saved.get(s.topic);
     if(prior){
-      const {answer:feedback,...state}=prior;
-      Object.assign(s,state,{teach:s.teach});
-      if(prior.teach!==s.teach)resetStep();
-      else if(work)answer=feedback;
+      Object.assign(s,prior,{teach});
+      if(prior.teach!==teach)resetStep();
     }
     if(step!=null){s.i=step;resetStep();}
     dialog.scrollTop=0;
@@ -324,8 +356,9 @@ export async function open({el,lesson,read,demo,reduce}) {
   }
   function onPiece(p) {
     if(s.topic==='intro'||s.work){
-      if(s.scene?.custom&&!s.teach){
-        if(['receive','reuse'].includes(s.scene.key)&&(p.x<=100||p.x>=126))respond(p.x<100?0:1);
+      if(s.scene?.team)return;
+      if(!s.teach&&(s.scene?.custom||s.scene?.direct)){
+        if((s.scene.challenge||['pool','receive','reuse'].includes(s.scene.key))&&(p.x<=100||p.x>=126))respond(p.x<100?0:1);
         return;
       }
       if(p.missed&&!s.trial){answer='wrongSide';paintUI();return;}
@@ -356,7 +389,7 @@ export async function open({el,lesson,read,demo,reduce}) {
       if(s.work&&!actions.contains(document.activeElement))choice[index].focus({preventScroll:true});
       keepVisible();return;
     }
-    if(s.scene?.custom)s.trial=1;
+    if(s.scene)s.trial=s.scene.attempts;
     s.reveal=true;answer='success';s.spot='';paintUI(true);
     focusAction();
   }
@@ -366,7 +399,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     if(actions.contains(active))active.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function focusAction(){
-    const target=next.hidden?choice.find(b=>!b.hidden):next;
+    const target=s.scene?.lists&&!s.reveal?root.querySelector('.cl-lists button'):next.hidden?choice.find(b=>!b.hidden):next;
     (target||select).focus({preventScroll:true});
     keepVisible();
   }
@@ -375,10 +408,13 @@ export async function open({el,lesson,read,demo,reduce}) {
       const attempts=s.scene?.attempts??journeySteps(s.i);
       if(s.trial<attempts){
         s.trial++;s.tool='point';drawing=false;answer='';
-        s.reveal=s.teach&&s.trial===attempts;
+        s.reveal=(s.teach||s.team)&&s.trial===attempts;
         paintUI(true);
-      }else if(s.work&&s.reveal&&s.i===s.scene.count-1){
-        extras.launch(s.work.lesson.activity);return;
+      }else if(s.work&&s.reveal){
+        if(s.scene.followUp)goStep(s.i,false,true);
+        else if(s.i+1<s.scene.count)goStep(s.i+1);
+        else extras.teacher.workshop(lessons[(lessons.indexOf(s.work.lesson)+1)%lessons.length].id);
+        return;
       }else if(s.reveal&&shortStep()!==null){
         const to=shortStep();
         if(to<0){showPlan();return;}
@@ -415,10 +451,10 @@ export async function open({el,lesson,read,demo,reduce}) {
     const dual=topic==='nodes'||topic==='privacy', qa=live&&!teach;
     const ended=fit&&i===4, data=tasks[topic], above=frame?.partial;
     const hasFrame=!!frame;
-    const page=s.scene=s.work?workshopPage(s.work,s,depth):null;
+    const page=s.scene=s.work?classPage(s.work,s,depth):null;
     item=page?[null,page.options,page.correct]:lessonTask();
     const intro=topic==='intro'||!!page,step=page||(intro?course[i]:null);
-    root.classList.toggle('cl-work-board',!!page);
+    if(!page)studio.leave();
     change(select,page?l('workshops'):t('library'));
     for(const node of [top,caption,status,...choice,pic])node.lang=page?(page.lang?'en':'es'):getLang();
     if(!page)next.lang=getLang();
@@ -431,7 +467,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     numbers.hidden=dual||congestionMode||intro&&!['changeBack','feeRate'].includes(step.key);
     plan.hidden=!teach;
     change(levelButton,l('d'+depth));
-    explore.hidden=!intro;
+    explore.hidden=!intro||!!page;
     predict.hidden=!live||!teach;predict.disabled=!frame||stale&&!held;
     root.classList.toggle('cl-student',!teach);
     demoLabel.textContent=page?page.title+' · '+page.example:live?[demo?t('sim'):'',stale&&!held?t('offline'):held?t('capture')+' · '+fmtHM(frame.at,true):demo?'':t('now')].filter(Boolean).join(' · '):t(topic)+' · '+t('sim');
@@ -466,7 +502,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     surface.classList.toggle('cl-draw',teach&&s.tool!=='point');
     surface.classList.toggle('cl-zoomed',live&&s.zoom);
     surface.querySelector('.cl-dir').hidden=intro||topic==='privacy'||live&&s.zoom;
-    caption.hidden=live&&s.zoom;
+    caption.hidden=!!page?.challenge||live&&s.zoom;
     empty.hidden=!live||hasFrame;
     empty.textContent=t(stale?'offline':'loading');
     // Alternativa al dibujo para lector de pantalla. Los botones permiten responder sin arrastrar.
@@ -569,58 +605,27 @@ export async function open({el,lesson,read,demo,reduce}) {
   function renderWorkshop(page,animate){
     const {trial,reveal,teach,i}=s;
     const done=trial===page.attempts;
-    const choosing=!teach&&!reveal&&(page.custom||done);
-    const text=reveal?page.result+(depth===2?' '+page.deep:''):
-      choosing?(answer==='try'?page.word('try')+' '+page.hint+' ':'')+page.ask:
+    const choosing=!page.team&&!teach&&!reveal&&(page.custom||page.direct||done);
+    const text=reveal?page.result+(depth===2&&page.deep?' '+page.deep:''):
+      answer==='hint'?page.hint:
+      page.team?page.ask:
+      choosing?answer==='try'?page.word('try')+' '+page.hint:page.ask:
       answer?page.word(answer):page.middle||'';
-    status.hidden=!text;status.classList.toggle('cl-ok',reveal);
+    status.hidden=false;status.classList.toggle('cl-ok',reveal);
     if(status.textContent!==text)status.textContent=text;
     foot.hidden=actions.hidden=false;
     back.hidden=i===0;
-    rewind.hidden=!trial&&!answer;
+    rewind.hidden=!trial&&!answer&&!s.crossed.length;
     choice.forEach((b,n)=>{
       b.hidden=!choosing||n>=page.options.length;
-      if(!b.hidden)change(b,page.options[n]);
+      if(!b.hidden)change(b,(page.challenge?ids[n]+' · ':'')+page.options[n]);
     });
     next.hidden=choosing;
-    next.lang=done?getLang():status.lang;
-    if(!choosing)change(next,!done?page.action:i===page.count-1?l('openActivity'):t('next'));
-    surface.classList.toggle('cl-ready',!done&&(!choosing||['receive','reuse'].includes(page.key)));
+    next.lang=done&&!page.followUp?getLang():status.lang;
+    if(!choosing)change(next,!done?page.action:page.followUp||(i===page.count-1?l('classNext'):t('next')));
+    surface.classList.toggle('cl-ready',!page.team&&!done&&(!choosing||page.challenge||['pool','receive','reuse'].includes(page.key)));
+    studio.refresh(page);
     board.refresh(animate);
-  }
-  function workshopHelp(){
-    const {lesson,lang}=s.work, page=s.scene;
-    const fold=(name,body)=>el('details','',null,el('summary','',name),el('p','',body));
-    const body=el('div','cl-help');
-    body.lang=lang?'en':'es';
-    if(s.teach)body.append(el('b','',page.word('askGroup')),el('p','',page.ask),
-      fold(page.word('reply'),page.result),fold(page.word('experiment'),lesson.pair[lang]));
-    else body.append(el('p','',page.hint));
-    body.append(fold(page.word('extra'),page.deep));
-    panel(t(s.teach?'teaching':'lessonHelp'),[body]);
-  }
-  function exploreWorkshop(){
-    const {lesson,lang}=s.work;
-    const scenes=el('div','cl-options');
-    const pop=panel(lesson.title[lang],[scenes]);
-    pop.querySelector('h2').lang=lang?'en':'es';
-    for(let i=0;i<s.scene.count;i++){
-      const page=workshopPage(s.work,{...s,i,trial:0},depth);
-      const b=button('scene-'+i,(i+1)+' · '+page.question,()=>{
-        pop.close();
-        if(s.i!==i){s.i=i;resetStep();paintUI();}
-        focusAction();
-      });
-      b.lang=lang?'en':'es';
-      if(i===s.i)b.setAttribute('aria-current','step');
-      scenes.append(b);
-    }
-    for(const name of [lesson.activity,lesson.second]){
-      const caption=name==='live'&&demo?t('demo'):['live','traffic','nodes','privacy'].includes(name)?t(name):l(name);
-      scenes.append(button('work-lab-'+name,caption,()=>extras.launch(name),'layers'));
-    }
-    scenes.append(button('work-level',l('path')+' · '+l('d'+depth),()=>extras.levels(),'layers'),
-      button('work-all',l('index'),()=>extras.teacher.library(true),'book'));
   }
   function renderStory(animate){
     const {trial,i,reveal,teach}=s, done=trial===journeySteps(i);
@@ -725,11 +730,20 @@ export async function open({el,lesson,read,demo,reduce}) {
   function showOptions(){
     const group=el('div','cl-options',null,big,s.work?button('topics',t('library'),showContents,'book'):plan,share,
       button('invite-group',l('group'),()=>extras.invite(),'qr'),full);
+    if(s.work){
+      const {lesson}=s.work;
+      const name=s.scene.activity===lesson.second?lesson.activity:lesson.second;
+      const caption=name==='live'&&demo?t('demo'):['live','traffic','nodes','privacy'].includes(name)?t(name):l(name);
+      group.prepend(button('catalog',l('classSearch'),()=>extras.teacher.library(true),'book'),
+        button('work-level',l('path')+' · '+l('d'+depth),()=>extras.levels(),'layers'));
+      group.append(button('other-lab',caption,()=>extras.launch(name),'board'),
+        button('all-labs',l('lab'),extras.hub,'board'),button('open-center',l('home'),extras.center,'book'));
+    }
     const pop=panel(t('options'),[group]);
     group.onclick=e=>{if(full.contains(e.target))pop.close();};
   }
   function showHelp(){
-    if(s.work){workshopHelp();return;}
+    if(s.work)return studio.showGuide();
     const {topic,teach,i}=s, story=topic==='intro', key=story?course[i].key:titleFor(topic);
     const fold=(label,body)=>el('details','',null,el('summary','',label),el('p','',body));
     const guide=el('div','cl-help');
@@ -773,7 +787,7 @@ export async function open({el,lesson,read,demo,reduce}) {
   }
   function showCode(){
     if(s.work){
-      const url=practiceLink(location.origin,location.pathname,s.work,s.i);
+      const url=classPracticeLink(location.origin,location.pathname,s.work,s.i,s.team);
       if(!url)return;
       const [graphic,link,copy]=qrControls(url,s.scene.question);
       panel(t('handout'),[el('strong','',s.scene.question),graphic,link,el('p','',l('workshopShare')),copy]);

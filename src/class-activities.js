@@ -37,7 +37,7 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
   const badge=button('room-status',l('group'),()=>invite(),'qr');
   const backGuide=button('back-guide',l('backGuide'),()=>teacher.resume(),'book');
   badge.hidden=backGuide.hidden=true;register(badge);register(backGuide);
-  const teacher=teaching({el,button,show,block,row,primary,text,note,label,state,output,select,launch,workshops,backGuide,demo,
+  const teacher=teaching({el,button,show,block,row,primary,text,note,label,state,output,select,workshops,backGuide,
     center:()=>center(fromStart),plan,invite:()=>invite(),freeBoard:()=>board('intro')});
   function show(title,body){
     const p=panel(title,[body]);
@@ -125,7 +125,7 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     keep.focus();
   }
   dialog.querySelector('#cl-close').onclick=requestExit;
-  dialog.oncancel=e=>{e.preventDefault();requestExit();};
+  dialog.oncancel=e=>{if(e.defaultPrevented)return;e.preventDefault();requestExit();};
   window.addEventListener('pagehide',stop);
   dialog.addEventListener('close',()=>{stop();window.removeEventListener('pagehide',stop);},{once:true});
   function listen(pop,fn){
@@ -489,5 +489,5 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     })));
     render();return pop;
   }
-  return {center,hub,levels,lesson,launch,challenge,invite,predict,teacher,resetPrediction(){prediction=null;}};
+  return {demo,center,hub,levels,lesson,launch,challenge,invite,predict,teacher,resetPrediction(){prediction=null;}};
 }
