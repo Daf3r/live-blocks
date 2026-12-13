@@ -111,7 +111,21 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     if(['units','safe','channel'].includes(key))return teacher.mini(key);
     openTopic(key);
   }
-  function stop(){room?.close();room=null;badge.hidden=true;update=null;}
+  function protect(e){e.preventDefault();e.returnValue=true;}
+  function stop(){
+    window.removeEventListener('beforeunload',protect);
+    room?.close();room=null;badge.hidden=true;update=null;
+  }
+  function requestExit(){
+    if(!room?.connected||room.guest){dialog.close();return;}
+    const keep=primary('keep',l('keepRoom'),()=>pop.close());
+    const close=button('end',l('stop'),()=>{stop();dialog.close();});
+    const pop=show(l('group'),block(text(l('confirmEnd')),row(keep,close)));
+    pop.querySelector('#cl-return').hidden=true;
+    keep.focus();
+  }
+  dialog.querySelector('#cl-close').onclick=requestExit;
+  dialog.oncancel=e=>{e.preventDefault();requestExit();};
   window.addEventListener('pagehide',stop);
   dialog.addEventListener('close',()=>{stop();window.removeEventListener('pagehide',stop);},{once:true});
   function listen(pop,fn){
@@ -123,10 +137,13 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     const loading=show(l('group'),text(l('connecting')));
     loading.addEventListener('close',()=>{if(room&&!room.connected)stop();},{once:true});
     room=session(code,event=>{
-      if(event==='failure'||event==='ended'){
+      if(['failure','ended','roomFull','roomGone'].includes(event)){
         const current=room.guest||loading.open||dialog.querySelector('.cl-room[open]');
         stop();
-        if(current)show(l('group'),block(text(l(event)),button('try-room',t('again'),()=>invite(back,code)),go('lab')));
+        if(current){
+          const retry=event!=='roomGone'&&button('try-room',t('again'),()=>connect(code,back));
+          show(l('group'),block(text(l(event)),retry,go('lab')));
+        }
         else {
           badge.hidden=false;
           badge.querySelector('span').textContent=l(event);
@@ -136,12 +153,15 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
       }
       badge.hidden=false;badge.querySelector('span').textContent=l('group')+' · '+room.n;
       badge.setAttribute('aria-label',badge.textContent);
-      if(event==='start')return invite(back);
+      if(event==='start'){
+        window.addEventListener('beforeunload',protect);
+        return invite(back);
+      }
       if(room.guest&&event==='activity')return guest();
       update?.(event);
     });
   }
-  function invite(back,code){
+  function invite(back,code,resume=false){
     if(room?.guest)return guest();
     const body=block();
     const pop=show(l('group'),body);
@@ -156,14 +176,21 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     notice();listen(pop,notice);
     const controls=qr(url,l('group'));
     const end=button('end',l('stop'),()=>{stop();pop.close();});
-    body.append(count,...controls.filter(Boolean),note(l('explain')),row(back?primary('start-poll',l('vote'),back):go('network'),end));
+    if(resume){
+      pop.querySelector('#cl-return').hidden=true;
+      pop.oncancel=e=>{e.preventDefault();back();};
+    }
+    body.append(count,...controls.filter(Boolean),note(l('explain')),row(back?primary('start-poll',l(resume?'returnPoll':'vote'),back):go('network'),end));
   }
 
   function tally(target,a,options){
     target.replaceChildren();
     if(!room||!same(room.a,a)||!room.totals.length)return;
     const total=room.totals.reduce((x,v)=>x+v,0);
-    target.append(note(l('poll')+' · '+total+' / '+room.n));
+    // Los papeles se escogen en cada móvil. La sala desconoce el tamaño del equipo activo.
+    const caption=a[0]===0?l('poll')+' · '+total+'   ·   '+l('count')+' · '+room.n:
+      l(room.atClose!=null?'closedVotes':'poll')+' · '+total+' / '+(room.atClose??room.n);
+    target.append(note(caption));
     if(total)room.totals.forEach((v,i)=>{
       const bar=el('meter');bar.max=total;bar.value=v;bar.setAttribute('aria-label',options[i]);
       target.append(el('div','cl-vote',null,el('span','',options[i]),bar,el('b','num',String(v))));
@@ -201,7 +228,7 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
           select(b,room.vote===i);
         });
         feedback.textContent=end!==null?l('actual')+' · '+q.options[end]+(quiz?' · '+q.why:''):
-          room.vote!==null?l('voted'):turn&&!q.result?l('respond'):'';
+          room.vote!==null?l('voted'):q.result?'':turn?l('respond'):l('waitTurn')+' '+q.names[q.active]+'.';
         if(end!==null)tally(stats,a,q.options);
       }
       refresh();listen(pop,refresh);
@@ -226,7 +253,7 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
       const caption=l('sim')+' · '+m.phase+' '+l('of')+' 4';
       const heading=note(caption+(path.length?' · '+m.names[m.active]+' · '+m.rate+' sat/vB':''));
       const tools=row(button('reset',l('restart'),()=>{path=[];draw();},'replay'),
-        button('invite',l(room?'group':'invite'),()=>invite(network),'qr'));
+        button('invite',l(room?'group':'invite'),()=>invite(network,undefined,!!room),'qr'));
       tools.classList.add('cl-scene-tools');
       const graph=diagram(m);graph.setAttribute('aria-hidden','false');graph.setAttribute('role','img');
       graph.setAttribute('aria-label',m.names.join(', ')+(m.detail.length?'. '+m.detail.join('. '):''));
@@ -296,9 +323,17 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
           sharing=true;render(true);
         },'qr');
         if(room&&sharing){
-          room.post(a);body.append(stats);
+          body.append(stats);
+          if(resume&&same(a,room.a)){
+            tally(stats,a,q.options);
+            if(room.end!==null){
+              resolved=true;goNext.hidden=false;
+              options.forEach((b,j)=>{select(b,j===room.end);b.disabled=true;});
+              setFeedback(reason,true,q.why);
+            }
+          }else room.post(a);
           listen(pop,()=>tally(stats,a,q.options));
-          body.append(button('see-invite',l('group'),()=>invite(()=>render(true)),'qr'));
+          body.append(button('see-invite',l('group'),()=>invite(()=>render(true),undefined,true),'qr'));
         }else body.append(poll);
       }
       if(!final)body.append(button('sheet',l('sheet'),()=>printCase(chapters[n]),'book'));

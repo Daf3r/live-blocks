@@ -4,7 +4,7 @@
 import {joinCode,validActivity,optionCount} from '../src/class-protocol.js';
 const reject=status=>new Response(null,{status,headers:{'Cache-Control':'no-store'}});
 export default {
-  fetch(request,env){
+  async fetch(request,env){
     const url=new URL(request.url), h=request.headers;
     if(request.method!=='GET'||url.search||!['/aula/v1/create','/aula/v1/join'].includes(url.pathname))return reject(404);
     if(h.get('Origin')!==url.origin)return reject(403);
@@ -14,7 +14,16 @@ export default {
     if(host?!!protocol:!/^lb15-[0-9a-f]{32}$/.test(protocol))return reject(400);
     const code=host?crypto.randomUUID().replaceAll('-',''):protocol.slice(5);
     const room=env.AULA.get(env.AULA.idFromName(code));
-    return room.fetch('https://aula/'+(host?'create':'join'),{headers:{Upgrade:'websocket',Code:code}});
+    const response=await room.fetch('https://aula/'+(host?'create':'join'),{headers:{Upgrade:'websocket',Code:code}});
+    // El navegador oculta el estado HTTP de un WebSocket rechazado. Si no hay plaza,
+    // avisa y cierra en el Worker sin registrar otra conexión en el aula.
+    if(!host&&(response.status===429||response.status===410)){
+      const [client,server]=Object.values(new WebSocketPair());
+      server.accept();
+      server.close(response.status===429?4001:4002);
+      return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':protocol}});
+    }
+    return response;
   }
 };
 const send=(ws,data)=>{try{ws.send(JSON.stringify(data));}catch{/* se retira al cerrar */}};
@@ -40,7 +49,7 @@ export class Aula {
       server.serializeAttachment({host:false});
       this.sync(server);
     }
-    this.tally();
+    this.tally({joined:server});
     return new Response(null,{status:101,webSocket:client,headers:host?{}:{'Sec-WebSocket-Protocol':'lb15-'+code}});
   }
   sync(ws){
@@ -49,19 +58,27 @@ export class Aula {
     const {seq,a,end}=state;
     send(ws,{seq,a,end});
   }
-  tally(){
-    const t=this.teacher();
-    if(!t)return;
-    const {seq,a,end}=t.deserializeAttachment();
-    const group=this.students(), totals=Array(optionCount(a)).fill(0);
+  votes(seq,a,group){
+    const totals=Array(optionCount(a)).fill(0);
     for(const ws of group){
       const v=ws.deserializeAttachment();
       if(v.seq===seq&&v.vote<totals.length)totals[v.vote]++;
     }
-    const data={seq,totals,n:group.length};
+    return totals;
+  }
+  tally({joined,reveal}={}){
+    const t=this.teacher();
+    if(!t)return;
+    const {seq,a,end,result}=t.deserializeAttachment();
+    const group=this.students();
+    const data={seq,n:group.length,totals:result?.totals??this.votes(seq,a,group)};
+    if(result)data.atClose=result.n;
     send(t,data);
     // Las predicciones del grupo quedan ocultas en los móviles hasta cerrar la ronda.
-    if(end!==null)for(const w of group)send(w,data);
+    if(end!==null){
+      if(reveal)for(const w of group)send(w,data);
+      else if(joined)send(joined,data);
+    }
   }
   webSocketMessage(ws,msg){
     const t=this.teacher();
@@ -76,9 +93,12 @@ export class Aula {
       if(Array.isArray(value)&&value.length===2&&value[0]===9){
         if(state.end!==null||!Number.isInteger(value[1])||value[1]<0||value[1]>=optionCount(state.a))return;
         state.end=value[1];
+        // El resultado de la ronda ya no depende de quién siga conectado.
+        const group=this.students();
+        state.result={n:group.length,totals:this.votes(state.seq,state.a,group)};
       }else{
         if(!validActivity(value))return;
-        state.a=value;state.seq++;state.end=null;
+        state.a=value;state.seq++;state.end=null;delete state.result;
       }
       ws.serializeAttachment(state);
       this.sync(ws);
@@ -90,7 +110,7 @@ export class Aula {
       ws.serializeAttachment({host:false,seq,vote});
       send(ws,{seq,vote});
     }
-    this.tally();
+    this.tally({reveal:state.end!==null});
   }
   webSocketClose(ws){
     if(ws.deserializeAttachment()?.host)return this.finish();

@@ -12,7 +12,7 @@ export function invitation(code,lang){
 
 export function session(code,change){
   const guest=code!=null;
-  const state={guest,connected:false,seq:0,n:0,totals:[],vote:null,a:null,end:null};
+  const state={guest,connected:false,seq:0,n:0,atClose:null,totals:[],vote:null,a:null,end:null};
   const url=new URL('/aula/v1/'+(guest?'join':'create'),location.origin);
   url.protocol=location.protocol==='https:'?'wss:':'ws:';
   let socket,closed=false;
@@ -22,7 +22,12 @@ export function session(code,change){
     if(socket)socket.close();
     state.connected=false;
   }
-  function failed(){if(!closed){const was=state.connected;close();change(was?'ended':'failure');}}
+  function failed(event){
+    if(closed)return;
+    const was=state.connected;
+    close();
+    change(was?'ended':event?.code===4001?'roomFull':event?.code===4002?'roomGone':'failure');
+  }
   const timeout=setTimeout(failed,10000);
   function send(v){
     if(!closed&&socket?.readyState===1)socket.send(JSON.stringify(v));
@@ -45,11 +50,11 @@ export function session(code,change){
       if(!Number.isInteger(data.seq)||data.seq<state.seq)return;
       if('a' in data){
         if(data.a!==null&&!validActivity(data.a))return failed();
-        if(state.seq!==data.seq){state.vote=null;state.totals=[];}
+        if(state.seq!==data.seq){state.vote=null;state.totals=[];state.atClose=null;}
         state.a=data.a;state.seq=data.seq;state.end=data.end;
         change('activity');
       }else if(data.seq===state.seq&&Array.isArray(data.totals)){
-        state.totals=data.totals;state.n=data.n;
+        state.totals=data.totals;state.n=data.n;state.atClose=data.atClose??null;
         change('totals');
       }else if(data.seq===state.seq&&Number.isInteger(data.vote)){
         state.vote=data.vote;change('vote');

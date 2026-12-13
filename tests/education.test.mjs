@@ -130,7 +130,16 @@ test('la sala solo admite decisiones acotadas y una selección por conexión y r
   assert.deepEqual(teacher.messages.at(-1).totals,[1,0,1]);
   assert.ok(!a.messages.some(m=>m.totals));
   send(teacher,[9,2]);assert.deepEqual(a.messages.at(-1).totals,[1,0,1]);
+  const count=a.messages.length;
+  await room.webSocketClose(b);
+  assert.deepEqual(teacher.messages.at(-1),{seq:1,n:1,atClose:2,totals:[1,0,1]});
+  assert.equal(a.messages.length,count);
+  b.readyState=1;b.data={host:false};
+  room.sync(b);room.tally({joined:b});
+  assert.deepEqual(b.messages.at(-1),{seq:1,n:2,atClose:2,totals:[1,0,1]});
+  assert.equal(a.messages.length,count);
   send(teacher,[0]);send(a,[1,2]);assert.deepEqual(teacher.messages.at(-1).totals,[0,0,0]);
+  assert.ok(!('atClose' in teacher.messages.at(-1)));
   send(a,[2,1]);assert.deepEqual(teacher.messages.at(-1).totals,[0,1,0]);
   await room.webSocketClose(teacher);
   assert.equal(a.readyState,3);assert.equal(b.readyState,3);

@@ -284,12 +284,19 @@ El QR de **Compartir ejercicio** abre una práctica independiente. Para votar, s
 pide a los participantes que pulsen **Entrar en la sala**. El profesor puede cambiar de reto
 sin repartir otro enlace. Los papeles se eligen voluntariamente. El voto es consultivo y el
 docente toma la decisión en el simulador. Hay un voto por conexión y ronda, con un máximo
-de 60 participantes. Los totales incluyen las conexiones activas. Quien tenga el enlace
-puede entrar mientras la sala esté abierta. No sirve para exámenes vinculados a una identidad.
+de 60 participantes, además del docente. Durante una votación abierta cuentan las conexiones
+activas. Si te desconectas en esa fase, vuelve a entrar con la invitación y vota de nuevo.
+Los papeles se eligen en el dispositivo. En la simulación se ven por separado los votos y
+las conexiones totales. Al cerrar un reto o verificar una predicción, se fija el recuento
+de esa ronda, aunque alguien salga. Se puede volver a mostrar el QR sin reiniciar el reto.
+Quien tenga el enlace puede entrar mientras haya plazas y la sala siga abierta.
+No sirve para exámenes vinculados a una identidad.
 
 El enlace de invitación lleva un código aleatorio en el fragmento. El cliente lo retira de la
 barra al abrirlo y lo usa en la negociación del canal con este mismo origen. Los controles
-del profesor pertenecen a la conexión que creó la sala. Al cerrar esa conexión, abandonar la
+del profesor pertenecen a la conexión que creó la sala. Se pide confirmación al salir de la
+pizarra, y se solicita al navegador que avise antes de recargar. El aviso depende del navegador.
+Al perder o cerrar esa conexión, abandonar la
 pizarra o llegar a dos horas, la sala termina. Para cursos largos abre otra sala en la sesión
 siguiente. Si no se dispone de servidor, las actividades funcionan en una sola pantalla.
 
