@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chapters,course,firstStep,schedule,journeySteps,queueTrial,draws,proofFits,payment,rival,snapshot, resultOf, examplePair, slot, packResult, traffic, topics, tasks, topicFor, classLink } from '../src/class-model.js';
 import { storyView,storyWord } from '../src/class-journey.js';
@@ -99,7 +100,20 @@ test('el QR del alumno lleva un ejercicio limpio y de tamaño acotado',()=>{
     assert.equal(qr.length,37);
     assert.ok(qr.every(row=>row.length===37&&row.every(v=>typeof v==='boolean')));
   }
-  assert.equal(classQR('x'.repeat(107)),null);
+  assert.equal(classQR('x'.repeat(106)).length,37);
+  assert.equal(classQR('x'.repeat(107)).length,41);
+  assert.equal(classQR('é'.repeat(68)),null);
+});
+
+test('QR docente de 134 bytes en un origen largo, con el código solo en el fragmento',()=>{
+  const link='https://'+'p'.repeat(55)+'.test/?demo=1&learn=join&lang=es#class-'+'1'.repeat(32);
+  const qr=classQR(link);
+  assert.equal(qr.length,41);
+  assert.ok(qr.every(row=>row.length===41&&row.every(v=>typeof v==='boolean')));
+  // Referencia independiente generada con qrcode 1.5.4, modo byte, versión 6-L y máscara 0.
+  const sum=createHash('sha256').update(Buffer.from(qr.flat())).digest('hex');
+  assert.equal(sum,'5e535b7e7b07c4252615f3758724dd4911e24775aa2612f88df3a67fbe87b059');
+  assert.equal(classQR(link+'x'),null);
 });
 
 test('el viaje presenta conceptos antes de las cifras y distingue clase y práctica',()=>{

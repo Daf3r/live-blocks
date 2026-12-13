@@ -1,5 +1,6 @@
-// QR para la URL pública del ejercicio. Versión 5-L, un solo bloque
-// Reed-Solomon, modo byte y máscara 0. Sin imágenes ni peticiones externas.
+// Modo byte, nivel L, máscara 0. V5 usa un bloque de 108 datos y 26 de paridad.
+// V6 permite compartir enlaces largos (p. ej., un dominio de ensayo) con dos
+// bloques iguales de 68 + 18. No se acortan enlaces ni se envían a otro servidor.
 function product(a,b) {
   let r=0;
   while(b) {
@@ -9,35 +10,45 @@ function product(a,b) {
   }
   return r;
 }
-function encode(bytes) {
-  const bits=[];
-  const add=(v,n)=>{while(n) bits.push((v>>--n)&1);};
-  add(4,4);add(bytes.length,8);
-  for (const b of bytes) add(b,8);
-  add(0,4);
-  for (let n=0;bits.length<108*8;n++) add(n%2?17:236,8);
+function parity(data,size) {
   let poly=[1],pow=1;
-  for (let i=0;i<26;i++) {
+  for (let i=0;i<size;i++) {
     const next=poly.concat(0);
     for (let j=0;j<poly.length;j++) next[j+1]^=product(poly[j],pow);
     poly=next;pow=product(pow,2);
   }
-  const ecc=new Uint8Array(26);
-  for(let i=0;i<864;i+=8) {
-    const b=bits.slice(i,i+8).reduce((v,bit)=>v*2+bit,0)^ecc[0];
-    ecc.copyWithin(0,1);ecc[25]=0;
-    for (let k=0;k<26;k++) ecc[k]^=product(poly[k+1],b);
+  const ecc=new Uint8Array(size);
+  for (const value of data) {
+    const b=value^ecc[0];
+    ecc.copyWithin(0,1);ecc[size-1]=0;
+    for (let k=0;k<size;k++) ecc[k]^=product(poly[k+1],b);
   }
-  for (const v of ecc) add(v,8);
+  return ecc;
+}
+function encode(bytes,long) {
+  const data=new Uint8Array(long?136:108);
+  // Indicador de modo (4 bits), longitud (8), mensaje, terminador (4) y relleno.
+  data[0]=0x40|(bytes.length>>4);
+  data[1]=bytes.length<<4;
+  bytes.forEach((b,i)=>{data[i+1]|=b>>4;data[i+2]=b<<4;});
+  for(let i=bytes.length+2;i<data.length;i++)data[i]=(i-bytes.length)%2?17:236;
+  const blocks=long?[data.subarray(0,68),data.subarray(68)]:[data];
+  const bits=[];
+  // Primero los datos intercalados, después la paridad de cada bloque, también intercalada.
+  for(const group of [blocks,blocks.map(b=>parity(b,long?18:26))]){
+    for(let i=0;i<group[0].length;i++)for(const b of group){
+      for(let j=7;j>=0;j--)bits.push((b[i]>>j)&1);
+    }
+  }
   return bits;
 }
 export function classQR(url) {
   const bytes=new TextEncoder().encode(url);
-  if(bytes.length>106)return null;
-  const bits=encode(bytes), n=37, grid=Array.from({length:n},()=>Array(n).fill(null));
+  if(bytes.length>134)return null;
+  const long=bytes.length>106, bits=encode(bytes,long), n=long?41:37, grid=Array.from({length:n},()=>Array(n).fill(null));
   const set=(x,y,dark)=>{if(x>=0&&x<n&&y>=0&&y<n)grid[y][x]=!!dark;};
   for(let i=0;i<n;i++){set(6,i,!(i%2));set(i,6,!(i%2));}
-  for (const [x,y,r] of [[3,3,4],[33,3,4],[3,33,4],[30,30,2]]) {
+  for (const [x,y,r] of [[3,3,4],[n-4,3,4],[3,n-4,4],[n-7,n-7,2]]) {
     for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
       const d=Math.max(Math.abs(a),Math.abs(b));
       set(x+a,y+b,r===4?d!==2&&d!==4:d!==1);
