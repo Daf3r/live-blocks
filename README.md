@@ -1,20 +1,25 @@
-<h1 align="center">live-blocks</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/firma-oscuro.svg">
+    <img src="brand/firma-claro.svg" alt="Live·Blocks" width="320">
+  </picture>
+</h1>
 
 <p align="center">
-  <strong>Bitcoin en vivo: del mempool al bloque.</strong><br>
-  Cada cuadrado es una transacción. Mira cómo se arma el bloque candidato y descubre cuáles entran en el bloque minado.
+  <strong>Bitcoin, bloque a bloque.</strong><br>
+  Cada cuadrado es una transacción. Seguí su recorrido desde la cola de espera hasta un bloque.
 </p>
 
 <p align="center">
-  <a href="https://live-blocks.polarzero.dev"><strong>▶ Probarlo en vivo</strong></a> ·
+  <a href="https://live-blocks.polarzero.dev"><strong>Ver Bitcoin en vivo</strong></a> ·
   <a href="https://live-blocks.polarzero.dev/?demo=1">Demo sin servidor</a> ·
-  <a href="https://live-blocks.polarzero.dev/?learn=class&amp;lang=es">Pizarra de clase</a> ·
+  <a href="https://live-blocks.polarzero.dev/?demo=1&amp;learn=center&amp;lang=es">Probar una clase</a> ·
   <a href="https://live-blocks.polarzero.dev/?lang=en">English UI</a> ·
   <a href="docs/tour.mp4">Vídeo (34 s)</a>
 </p>
 
 <p align="center">
-  <img src="docs/hero.webp" width="900" alt="Live Blocks en escritorio con la cola, el bloque candidato y el último bloque minado"><br>
+  <img src="docs/hero.webp" width="900" alt="Live·Blocks en escritorio con la cola, el bloque candidato y el último bloque minado"><br>
   <sub>Vista En vivo en modo demo. La plantilla estima qué podría incluir el próximo bloque.</sub>
 </p>
 
@@ -72,9 +77,12 @@ Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican c
 
 ## Probarlo en 10 segundos
 
+La raíz abre la visualización en vivo. La firma de la cabecera abre una presentación aparte en español o inglés, sin copiar la consulta ni el fragmento que estés viendo. Las dos portadas ofrecen el directo y una clase con datos simulados. [Guía de marca, pruebas y vuelta atrás](docs/marca.md).
+
 | | |
 |---|---|
 | `https://live-blocks.polarzero.dev` | en vivo, con la instancia del autor (y `mempool.space` de respaldo) |
+| `…/es/` y `…/en/` | portadas para compartir, con tarjeta social en el idioma elegido |
 | `…/?demo=1` | mempool y bloques simulados, sin servidor |
 | `…/?learn=center&lang=es` | abrir la pizarra de los doce talleres |
 | `…/?learn=guide&lang=es` | buscar taller, idioma y duración |
@@ -1520,9 +1528,9 @@ reorgs, timeouts y errores en español.
 Para que un aviso llegue con la app cerrada tiene que mandarlo alguien desde fuera: el servidor de
 avisos ([relay/](relay/README.md)), por el servicio push de tu navegador. Es opcional y tx a tx; sin
 activarlo no hay ni una petición más. La tabla compara un diseño corriente (JSON por https a un
-servidor detrás de Cloudflare, que guarda lo que recibe) con lo que hace live-blocks.
+servidor detrás de Cloudflare, que guarda lo que recibe) con lo que hace Live·Blocks.
 
-| Quién | Diseño corriente | live-blocks | Lo que no se puede evitar |
+| Quién | Diseño corriente | Live·Blocks | Lo que no se puede evitar |
 |---|---|---|---|
 | **Tu navegador** | la lista de txs con aviso y un secreto para borrarlas | lo mismo (`lb.push`; `lb.relay` si pones tu servidor). Nada sale sin tu clic, ni siquiera la petición de la clave | — (es tuyo; «Borrar mis datos locales» lo borra aquí y en el servidor) |
 | **Cloudflare** (delante del servidor; termina el TLS) | tu IP, hora, `User-Agent`, la operación (por la ruta) y, en claro, el txid, tu suscripción push y el secreto | tu IP, hora, `User-Agent`, que pides `/v1/key` o `/v1/op` y paquetes de tamaño fijo (1.638 y 540 bytes). Ni txid, ni suscripción, ni secreto, ni qué operación: van sellados para una clave que solo tiene el servidor. No puede hacerse pasar por él: la app lleva su clave fijada | que usas el servicio, desde qué IP y cuándo; y, por la secuencia, cuándo activas (una activación es `/v1/key` y luego `/v1/op`) |
@@ -1604,8 +1612,8 @@ de despliegue en [relay/README.md](relay/README.md). La web solo los ofrece si `
 Antes de desplegar tu propia copia:
 
 - El **servidor por defecto es la instancia del autor**. Cámbialo por el tuyo en `DEFAULT_API`
-  (`src/main.js`) o usa `https://mempool.space`.
-- `og:url`, `og:image`, `twitter:image` y `canonical` de `index.html` apuntan al dominio del autor.
+  (`src/servers.js`) o usa `https://mempool.space`.
+- `og:url`, `og:image`, `twitter:image` y `canonical` de `index.html`, `es/index.html` y `en/index.html` apuntan al sitio oficial. Revisa también el sello público en `src/brand.js`.
 - El **servidor de avisos** es el del autor: en `src/push.js`, pon en `RELAY` y `RELAY_KEYS` los de tu
   relé, o deja `RELAY_KEYS = []` (sin avisos con la app cerrada).
 
@@ -1636,6 +1644,7 @@ Con Playwright y Chromium disponibles, sirve la copia local en el puerto 3000 co
 `python3 -m http.server 3000 --bind 127.0.0.1`. En otra terminal, desde este directorio, ejecuta
 
 ```sh
+NODE_PATH=$(npm root -g) node tests/visual/portada.mjs
 NODE_PATH=$(npm root -g) node tests/visual/en-vivo.mjs /tmp/live-blocks-vivo
 NODE_PATH=$(npm root -g) node tests/visual/piezas.mjs /tmp/live-blocks-piezas
 NODE_PATH=$(npm root -g) node tests/visual/inmersivo.mjs /tmp/live-blocks-inmersivo
@@ -1662,8 +1671,9 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/assembly.js` – disposición estable del candidato, cola, minado, lupa y repetición de la vista En vivo
 - `docs/` – capturas, vídeo del README y notas de investigación del panel «Privacidad» (`analisis-de-cadena.md`, `herramientas-privacidad.md`). No se publican con el sitio (`.assetsignore`)
 - `_headers` – cabeceras de seguridad y caché para Cloudflare Pages
-- `favicon.svg` (y `favicon-1…3.svg`, sus versiones según la congestión), `apple-touch-icon.png`, `og.jpg` – iconos e imagen de vista previa del enlace
-- `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app
+- `brand/`, `es/`, `en/` y `src/brand.js` – firmas, tarjetas sociales, presentaciones y sello de las exportaciones
+- `favicon.svg`, `favicon-1…3.svg` según la congestión, variantes PNG y `apple-touch-icon.png` – iconos del sitio
+- `manifest.webmanifest`, `manifest-en.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable.png` – para instalarla como app
   («Añadir a pantalla de inicio»), con dos atajos a enlaces que ya existen (`?screen=1` y `?demo=1`).
   Sin red no se abre: no cachea la página ni la API.
 - `sw.js` – service worker mínimo, solo para notificaciones (en móvil una página no puede crearlas
