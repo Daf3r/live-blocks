@@ -25,6 +25,7 @@ async function open(width,height,lang='es',lesson='',every=100){
     assert.equal(await p.locator('#classroom-style').count(),0);
     await p.locator('#view-learn').focus();
     await p.keyboard.press('Enter');
+    await click(p,'home-teachers');await click(p,'free-board');
   }
   await p.waitForSelector('#classroom[open]');
   return p;
@@ -233,6 +234,8 @@ async function challenges(){
     const link=by(p,'challenge-'+n);
     if(!await link.isVisible())await p.locator('.cl-index summary').nth(n).click();
     await link.press('Enter');
+    await p.waitForSelector('.cl-problem');
+    await by(p,'sheet').press('Enter');
     await p.waitForSelector('.cl-case');
     await fits(p,'reto '+n);
     const before=await by(p,'condition').innerText();

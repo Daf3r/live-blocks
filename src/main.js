@@ -3721,7 +3721,7 @@ async function openClassroom(lesson = 'class') {
     }
   } catch (error) { loadFail(); }
 }
-$('view-learn').onclick = () => openClassroom();
+$('view-learn').onclick = () => openClassroom('center');
 $('view-live').onclick = () => { scene.stopReplay(); setLive(true); };
 $('view-explorer').onclick = () => {
   setLive(false);

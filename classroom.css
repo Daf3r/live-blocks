@@ -281,3 +281,158 @@
 #classroom .cl-case #cl-case-more{justify-self:center;background:var(--or2);color:var(--onor);flex-direction:row-reverse}
 #classroom .cl-timing ol{padding:0 .5em;margin:0 0 .8em;list-style:none}
 #classroom .cl-timing li{display:grid;grid-template-columns:4em 1fr;gap:.4em;padding:.34em 0}
+
+/* Laboratorio: los ejemplos comparten la paleta, los controles y el tamaño de
+   texto de la pizarra. La ilustración responde al estado de la red de juguete. */
+#classroom{--cl-purple:#c084fc}
+:root.light #classroom,body.light #classroom{--cl-purple:#773ab1}
+#classroom #cl-track,#classroom #cl-lab-menu{color:var(--dim)}
+#classroom #cl-room-status{color:var(--ok);background:var(--panel2)}
+#classroom .cl-quick{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#classroom .cl-quick button{background:var(--panel2);padding-inline:.5em;min-width:0}
+#classroom .cl-quick button span{overflow-wrap:anywhere}
+#classroom .cl-pop.cl-activity{width:min(38em,94vw);font:inherit;padding:1.4em;border-radius:17px;background:var(--bg2);
+  border:1px solid color-mix(in srgb,var(--fg) 28%,var(--bg2));overflow-wrap:anywhere;scrollbar-width:thin}
+#classroom .cl-activity h2{font-size:1.6em;line-height:1.16;margin:0 auto .8em;text-wrap:balance}
+#classroom .cl-activity .cl-flow{display:grid;grid-template-columns:minmax(0,1fr);gap:1em;align-content:start;margin-bottom:.9em}
+#classroom .cl-activity .cl-flow>*{min-width:0}
+#classroom .cl-activity .cl-flow :is(p,strong){margin:0;text-wrap:pretty;white-space:pre-line;color:var(--fg)}
+#classroom .cl-activity .cl-flow p.cl-note,#classroom .cl-activity p.cl-note{font-size:.93em;color:var(--dim)}
+#classroom .cl-activity :is(button,select){min-height:44px;background:var(--panel2);border-color:var(--line2);max-width:100%}
+#classroom .cl-activity select{border-color:var(--dim);padding:.5em}
+#classroom .cl-activity select:focus-visible{outline:3px solid var(--or2)}
+#classroom .cl-activity button.cl-primary{background:var(--or2);border-color:transparent;color:var(--onor)}
+#classroom .cl-primary svg{order:1}
+#classroom .cl-activity .cl-primary:hover{filter:brightness(1.08)}
+#classroom .cl-activity button[aria-pressed=true]{color:var(--or2);border-color:var(--or2)}
+#classroom .cl-activity .cl-plan button{background:none;border:0;border-bottom:1px solid var(--line2)}
+#classroom .cl-activity .cl-plan button[aria-current]{background:var(--panel2)}
+#classroom .cl-activity .cl-times{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#classroom .cl-activity .cl-times button{padding-inline:.15em}
+#classroom .cl-flex,#classroom .cl-answers{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.65em}
+#classroom .cl-answers{align-items:stretch}
+#classroom .cl-answers button{flex:1 1 7.5em;padding:.8em .6em;min-height:3em;font-size:1.05em}
+#classroom .cl-activity .cl-message{font:710 1.28em/1.26 var(--sans);letter-spacing:-.02em;text-wrap:balance}
+#classroom .cl-problem .cl-state+p,#classroom .cl-facts{padding:1.15em;border-radius:12px;background:var(--panel2);font-variant-numeric:tabular-nums}
+#classroom .cl-activity .cl-problem .cl-state+p{font-weight:600;font-size:1.11em}
+#classroom .cl-activity .cl-answer{white-space:pre-line;line-height:1.55;text-wrap:pretty}
+#classroom .cl-activity .cl-answer p{margin-block:.5em}
+#classroom .cl-ok,#classroom .cl-answer.cl-ok{color:var(--ok)}
+#classroom :is(.cl-answer,.cl-stats):empty{display:none}
+#classroom .cl-activity .cl-qr{margin:0 auto}
+#classroom .cl-activity .cl-explain{text-align:left}
+#classroom .cl-activity .cl-explain p{padding:0 .55em 1em}
+#classroom .cl-levels button[id^=cl-depth-]{flex-direction:column;align-items:start;gap:.2em;text-align:left;padding:1em}
+#classroom .cl-levels button[id^=cl-depth-] span{font-size:1.12em}
+#classroom .cl-activity .cl-sequence{padding-left:1.8em;text-align:left;line-height:1.8}
+#classroom .cl-facts{display:grid;grid-template-columns:1fr auto;gap:.6em;text-align:left}
+#classroom .cl-facts dd{text-align:right;font-size:.95em}
+#classroom .cl-vote{display:grid;grid-template-columns:1fr 1fr 2em;gap:.6em;text-align:left;align-items:center;margin-top:.48em}
+#classroom .cl-vote meter{width:100%;accent-color:var(--or2)}
+#classroom .cl-activity.cl-network{width:min(43em,95vw);padding:1.45em 1.55em 1.25em}
+#classroom .cl-network::backdrop{background:color-mix(in srgb,var(--bg2) 93%,transparent);backdrop-filter:blur(9px)}
+#classroom .cl-network h2{font:780 2.25em/1.12 var(--sans);margin:0 1em .25em;letter-spacing:-.035em}
+#classroom .cl-network #cl-return{position:absolute;top:.7em;right:.7em;border:none;background:transparent;font-size:1.16em}
+#classroom .cl-network .cl-flow{gap:.96em;margin:0}
+#classroom .cl-network .cl-flow>.cl-note{font-weight:540;font-size:1.08em}
+#classroom .cl-map{display:block;width:100%;height:auto;max-height:36vh;overflow:visible;margin:.55em 0 .8em;color:var(--fg)}
+#classroom .cl-map text{font:680 17px var(--sans);letter-spacing:-.25px}
+#classroom .cl-map .cl-wire{color:var(--dim)}
+#classroom .cl-map .current rect{stroke:var(--or2)}
+#classroom .cl-map .current text{font-weight:800}
+#classroom .cl-network .cl-message{font-size:1.39em}
+#classroom .cl-network .cl-answers button{font-size:1.2em;min-height:3em;padding-inline:.5em;border:1px solid var(--dim);border-radius:11px}
+#classroom .cl-network .cl-scene-tools{border-top:1px solid var(--line2);padding-top:1.15em;margin-top:.7em}
+#classroom .cl-scene-tools button{border-color:color-mix(in srgb,var(--fg) 40%,var(--bg2))}
+@media(prefers-reduced-motion:no-preference){
+  #classroom .cl-map .current{animation:cl-arrive .32s ease-out}
+  @keyframes cl-arrive{from{opacity:.33}}
+}
+@media(max-width:1000px){
+  #classroom .cl-head :is(#cl-track,#cl-lab-menu){display:none}
+}
+@media(max-width:600px){
+  #classroom .cl-activity.cl-pop{padding:1.1em .95em;font-size:max(16px,1em)}
+  #classroom .cl-activity .cl-times{grid-template-columns:repeat(auto-fit,minmax(4.25em,1fr));gap:.4em}
+  #classroom .cl-network h2{font-size:1.55em}
+  #classroom .cl-network #cl-return{top:.15em;right:.15em}
+  #classroom .cl-activity .cl-answers button{font-size:1em;flex-basis:100%;padding:.7em}
+  #classroom .cl-activity .cl-flow{gap:.8em}
+  #classroom .cl-network .cl-message{font-size:1.26em}
+  #classroom .cl-facts{padding:.85em .7em;grid-template-columns:1fr 1.15fr;font-size:.91em;align-items:center}
+  #classroom .cl-map text{font-size:19px}
+  #classroom .cl-scene-tools button{padding-inline:.55em}
+  #classroom .cl-head #cl-room-status{order:4;width:100%}
+  #classroom .cl-quick button{font-size:.92em}
+  #classroom .cl-activity .cl-plan button{grid-template-columns:5.7em 1fr}
+}
+@media(max-width:360px){
+  #classroom .cl-quick button svg{display:none}
+  #classroom .cl-activity .cl-plan button{display:flex;flex-wrap:wrap;align-items:start;justify-content:start}
+  #classroom .cl-activity .cl-plan button small{width:100%}
+}
+
+
+/* Centro educativo y guiones */
+#classroom .cl-home::backdrop{backdrop-filter:blur(14px);background:rgba(0,0,0,.83)}
+#classroom .cl-activity.cl-home{width:min(36em,94vw);padding:1.8em 1.55em 1.28em}
+#classroom .cl-home h2{font-size:2.24em;font-weight:800;margin:0 .7em .24em;letter-spacing:-.04em}
+#classroom .cl-home #cl-return{position:absolute;right:.6em;top:.52em;background:transparent;border:none;font-size:1.2em}
+#classroom .cl-home .cl-flow{gap:0;margin:0}
+#classroom .cl-home .cl-flow>.cl-note{font-size:1.13em;color:var(--dim)}
+#classroom .cl-home .cl-journey-icon{display:block;margin:1.48em auto;width:84%;max-height:15vh}
+#classroom .cl-home .cl-home-item{min-height:5.1em;background:transparent;border:none;border-top:1px solid var(--line2);
+  border-radius:0;display:grid;grid-template-columns:3.6em 1fr 1.2em;text-align:left;gap:.75em;padding:.92em .5em}
+#classroom .cl-home-item svg:first-child{color:var(--or2);width:2.96em;height:2.96em}
+#classroom .cl-home-item svg:last-child{transform:rotate(180deg)}
+#classroom .cl-home .cl-home-item span{font:720 1.35em/1.2 var(--sans);letter-spacing:-.022em}
+#classroom .cl-home-item small{display:block;margin-top:.23em;font:480 .8em/1.35 var(--sans);color:var(--dim);letter-spacing:0}
+#classroom .cl-home .cl-flex{padding-top:1.17em;border-top:1px solid var(--line2);justify-content:space-around}
+#classroom .cl-home .cl-flex button{font-size:1.02em;border:0;background:transparent;padding-inline:5px}
+#classroom .cl-home :is(.cl-flex button,.cl-home-item):hover{background:var(--panel2)}
+#classroom .cl-chapters summary{text-align:left}
+#classroom .cl-chapters button,#classroom .cl-workshop details button{
+  display:flex;border:none;text-align:left;justify-content:flex-start;width:100%;padding:.6em .8em;margin-block:.4em;font-weight:550}
+#classroom .cl-chapters button b{color:var(--or2);padding-inline-end:.5em}
+#classroom .cl-script{display:grid;gap:.85em;padding:1em 0;border-bottom:1px solid var(--line2)}
+#classroom .cl-script p{text-align:left;font-size:1.1em;line-height:1.54}
+#classroom .cl-script progress{width:100%;height:6px;accent-color:var(--or2)}
+#classroom .cl-script .cl-flex button{flex:auto}
+#classroom .cl-workshop details a{display:block;min-height:44px;padding:.65em;color:var(--or2)}
+#classroom .cl-workshop #cl-return-guide,#classroom .cl-home #cl-return-guide{display:none}
+#classroom #cl-back-guide,#classroom #cl-return-guide{color:var(--or2)}
+#classroom .cl-balance{display:grid;grid-template-columns:repeat(10,1fr);gap:.24em}
+#classroom .cl-balance i{display:block;aspect-ratio:1;border-radius:4px;background:var(--cl-purple)}
+#classroom .cl-balance i.ana{background:var(--or2)}
+@media(max-width:1160px){#classroom .cl-head #cl-center{display:none}}
+@media(max-width:600px){
+  #classroom .cl-activity.cl-home{padding:1.48em .88em .86em}
+  #classroom .cl-home h2{font-size:1.58em}
+  #classroom .cl-home #cl-return{top:.15em;right:.1em}
+  #classroom .cl-home .cl-flow>.cl-note{font-size:1em;text-wrap:balance}
+  #classroom .cl-home .cl-home-item{grid-template-columns:2.44em 1fr 1em;padding-inline:.32em}
+  #classroom .cl-home .cl-home-item svg:first-child{width:2.16em;height:2.16em}
+  #classroom .cl-home .cl-home-item span{font-size:1.14em}
+  #classroom .cl-home .cl-flex{padding-top:.6em;gap:0}
+  #classroom .cl-home .cl-flex button{font-size:.89em;padding-inline:3px}
+  #classroom .cl-head #cl-back-guide{order:5;width:100%}
+}
+@media(max-height:600px) and (orientation:landscape){
+  #classroom .cl-home .cl-journey-icon{margin:.6em auto}
+  #classroom .cl-home .cl-home-item{min-height:3em;padding-block:.45em}
+}
+@media(min-width:800px) and (min-height:700px){
+  #classroom:not(.cl-large) .cl-home.cl-activity{font-size:clamp(17px,min(2.25vw,2.48vh),30px)}
+  #classroom:not(.cl-large) .cl-network.cl-activity{font-size:clamp(16px,min(2.2vw,2.5vh),30px)}
+  #classroom .cl-activity.cl-workshop{font-size:max(17px,1em)}
+}
+#classroom .cl-graph{min-width:0;display:grid;place-items:center}
+#classroom .cl-portrait{display:none}
+#classroom .cl-graph .cl-map{max-height:33vh}
+#classroom .cl-graph .cl-map text{font-size:16px}
+#classroom .cl-graph .cl-map .cl-wire{color:var(--fg)}
+@media(max-width:610px){
+  #classroom .cl-graph .cl-map{display:none}
+  #classroom .cl-portrait{display:block;width:min(100%,345px);color:var(--fg)}
+  #classroom .cl-portrait text{font:650 14px var(--sans)}
+}

@@ -5,3 +5,7 @@ CONTRIBUTING.md
 docs/
 relay/
 wrangler.jsonc
+
+worker/
+.wrangler/
+.gitignore

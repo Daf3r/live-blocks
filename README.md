@@ -25,12 +25,12 @@
 
 Web estática: HTML + canvas 2D + módulos ES, **sin dependencias ni build**, con licencia MIT.
 Área = vbytes, color = fee en sat/vB; naranja sobre negro. *Tick tock, next block.* Inspirada en
-[Bitfeed](https://github.com/bitfeed-project/bitfeed). Solo habla con el servidor de mempool que tú
-elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, sin terceros.
+[Bitfeed](https://github.com/bitfeed-project/bitfeed). En vivo consulta el servidor de mempool elegido.
+Las salas compartidas y los avisos push son opcionales y tienen sus propios servicios.
 
 > **English.** Live Bitcoin, **from mempool to block**: every square is a transaction (area = vbytes,
-> colour = fee in sat/vB). A static site with no dependencies and no build; it only talks to the
-> mempool server you choose. Zoom into the mempool, replay how a block filled up, verify a block
+> colour = fee in sat/vB). The static app requires no build or dependencies. Group polls and
+> optional push alerts use separate services. Zoom into the mempool, replay how a block filled up, verify a block
 > (proof of work + Merkle root) in your own browser, follow a transaction until it confirms. The
 > interface is in **Spanish, English, Portuguese and French**: it follows your browser's language, and
 > you can switch it in Tools → Settings → Preferences → Language (or with `?lang=en`, `?lang=pt`,
@@ -239,6 +239,54 @@ bloque es imprevisible.
   máximo detalle. El navegador puede solicitar ahorro de datos. La preferencia de movimiento reducido
   se respeta también al enfocar, desplazar y sellar el bloque.
 
+### Centro educativo
+
+[Aprender](https://live-blocks.polarzero.dev/?learn=center&lang=es) abre tres recorridos.
+
+- **Aprender a mi ritmo**. Elige Descubrir para ejemplos cortos con fichas, Comprender para
+  seguir el viaje de Ana o Profundizar para ver cifras y reglas. En cada tema, **Explorar el
+  tema** abre una lectura breve y prácticas relacionadas. El reto propone dos variantes con
+  tres opciones y pistas. El reto final mezcla los ocho temas y propone repasar los errores.
+  Las respuestas y el progreso son locales y duran lo que dure la pizarra.
+- **Preparar una clase**. [Doce guiones](https://live-blocks.polarzero.dev/?learn=guide&lang=es)
+  en español e inglés con versiones de 30, 45 y 60 minutos, preguntas de apertura, fuentes,
+  actividad, respuesta y regreso al punto del guion. Se pueden imprimir en
+  [español](talleres-es.pdf) o [inglés](talleres-en.pdf). Cada ficha enlaza su taller mediante QR.
+  Tiempos orientativos con participación del grupo. La interfaz general sigue en cuatro idiomas.
+- **Laboratorio**. [La red en clase](https://live-blocks.polarzero.dev/?demo=1&learn=network&lang=es)
+  reparte siete papeles. La cartera propone una tarifa, tres nodos eligen políticas y conexión,
+  dos mineros forman propuestas y la tienda decide si espera. El ganador es aleatorio con
+  potencias iguales. El taller comprueba si hay pago confirmado, gasto doble o un pago omitido.
+  También hay un canal Lightning simplificado, seguridad, unidades, RBF y CPFP, orden de un pago,
+  construcción de bloques y [nueve bloques históricos](https://live-blocks.polarzero.dev/?demo=1&learn=timeline&lang=es)
+  de 2020, 2023 y 2024. Los datos agregados proceden de mempool.space y se incluyen en el sitio.
+
+#### Taller de la mempool
+
+[Empezar en vivo](https://live-blocks.polarzero.dev/?learn=work-mempool&lang=es) o
+[ensayar con una simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-mempool&lang=es).
+Pulsa **Fijar**, cambia de tarifa a antigüedad y abre **Predecir el bloque**. La predicción
+elige dos piezas de la misma captura. El resultado solo se contrasta con un bloque sucesor
+verificable de la misma fuente. Si no llega a tiempo, usa **El último hueco**. Vuelve al guion
+para probar dos niveles de demanda y contrastar las listas de dos nodos sin perder la captura.
+Al reanudar el directo se descarta la predicción.
+
+#### Aula compartida opcional
+
+El QR de **Compartir ejercicio** abre una práctica independiente. Para votar, selecciona
+**Aula compartida → Crear sala** o **Invitar al grupo** desde una actividad. Proyecta ese QR y
+pide a los participantes que pulsen **Entrar en la sala**. El profesor puede cambiar de reto
+sin repartir otro enlace. Los papeles se eligen voluntariamente. El voto es consultivo y el
+docente toma la decisión en el simulador. Hay un voto por conexión y ronda, con un máximo
+de 60 participantes. Los totales incluyen las conexiones activas. Quien tenga el enlace
+puede entrar mientras la sala esté abierta. No sirve para exámenes vinculados a una identidad.
+
+El enlace de invitación lleva un código aleatorio en el fragmento. El cliente lo retira de la
+barra al abrirlo y lo usa en la negociación del canal con este mismo origen. Los controles
+del profesor pertenecen a la conexión que creó la sala. Al cerrar esa conexión, abandonar la
+pizarra o llegar a dos horas, la sala termina. Para cursos largos abre otra sala en la sesión
+siguiente. Si no se dispone de servidor, las actividades funcionan en una sola pantalla.
+
 ### Aprender con una pizarra
 
 Abre **Aprender** en la barra de vistas o busca **Pizarra interactiva** en Herramientas.
@@ -261,9 +309,8 @@ concreta y volver a la actividad que dejaste abierta.
 | [Confirmaciones](https://live-blocks.polarzero.dev/?demo=1&learn=chain&lang=es) | ¿Qué pasa si el nodo elige otra rama? | 45–50 | 70–80 |
 | [Privacidad y pruebas](https://live-blocks.polarzero.dev/?demo=1&learn=evidence&lang=es) | ¿Qué se puede afirmar sobre un pago y su destinatario? | 50–60 | 80–90 |
 
-Cada tema propone **dos casos** para discutir. Pulsa **Reto** al terminar la última escena
-o **Reto en dos rondas** en el índice. Después de responder, pulsa **Cambiar el caso** para
-ver qué cambia al modificar las condiciones. **Ver cifras** permite abrir las cuentas en
+Cada tema propone **dos variantes** para discutir. Los ejemplos de la primera guía se conservan en **Casos de la guía impresa**. Pulsa **Reto** al terminar la última escena
+o **Reto en dos rondas** en el índice. Después de acertar, pulsa **Siguiente** para practicar otra variante. **Ver cifras** permite abrir las cuentas en
 las escenas de comisiones.
 
 En **Explicar**, abre **Guía docente** para elegir una pregunta, una respuesta o una actividad
@@ -272,7 +319,7 @@ reintentos. Las acciones se pueden hacer con botones y teclado. El dibujo tiene 
 que cambia con el ejercicio. **Opciones** permite ampliar el texto, compartir por QR y proyectar
 a pantalla completa.
 
-El **Plan de clase** de **Temas** u **Opciones** propone 60 o 90 minutos. En **Guía docente →
+El **Plan de clase** de **Temas** u **Opciones** incluye recorridos de 15, 30, 60, 90 y 120 minutos y un curso de 4, 5 o 6 horas. La tabla anterior describe los dos planes centrales. En **Guía docente →
 Tiempo de este tema** se desglosan los minutos de explicación, taller y reto. Son orientativos.
 Al final de un tema puedes abrir el taller sugerido y usar **Volver al tema** para recuperar
 la pizarra. La clase larga incluye una visita al directo y actividades por parejas. Todos los
@@ -300,9 +347,9 @@ servidor y se conserva la continuidad de la cadena. Una pieza que deja de verse 
 muestra puede seguir pendiente.
 
 La historia y los talleres simplifican el trabajo de los mineros y las reglas de los
-nodos. Sus resultados sirven para discutir decisiones en clase. El QR se genera localmente
+nodos. Sus resultados sirven para discutir decisiones en clase. El QR individual se genera localmente
 y abre la primera escena del tema o taller actual. Desde el directo abre *El último hueco*.
-Cada dispositivo avanza por su cuenta. El enlace contiene solo demo, actividad e idioma.
+Cada dispositivo avanza por su cuenta. El enlace contiene solo demo, actividad, idioma y, en su caso, nivel.
 Las capturas, elecciones y anotaciones se mantienen en memoria y se descartan al cerrar
 la pizarra. La app sigue recibiendo los datos de la vista subyacente. Antes de proyectar
 conviene silenciar las notificaciones del sistema.
@@ -1228,6 +1275,14 @@ reorgs, timeouts y errores en español.
 
 ## Privacidad
 
+- **Aula compartida** usa un canal WebSocket del propio sitio únicamente al crear una sala o
+  aceptar una invitación. El servidor procesa el código de actividad, las opciones, los votos y,
+  en predicciones, altura, tamaño y tarifa de dos ejemplos. No recibe anotaciones, nombres ni
+  identificadores de transacciones por este canal. Cloudflare termina TLS y puede ver IP, tráfico
+  y contenido. El Worker conserva los datos de sesión en los adjuntos temporales de los sockets
+  y programa una alarma de cierre. No registra resultados en tablas. Las fuentes educativas
+  externas se consultan únicamente si se abre el enlace.
+
 - **Ajustes → Avisos** muestra un ejemplo sin solicitar permiso. Por defecto, los avisos son
   genéricos. Si eliges detalles, en la pantalla bloqueada podrían verse notas, nombres, importes
   o una parte del ID. Un push detallado muestra solo el ID abreviado y la altura. **Conexiones**
@@ -1484,7 +1539,10 @@ con `/^[0-9a-f]{64}$/`, respuestas con tamaño máximo y listas acotadas (un ser
 
 ## Ejecutar y desplegar
 
-No hay build. En local, cualquier servidor estático vale:
+Para la web y las prácticas individuales basta un servidor estático. Para votar en grupo
+usa `npx wrangler dev` en local o Workers Builds con la configuración de `wrangler.jsonc`.
+El Worker se reserva para `/aula/v1/*` y usa un Durable Object de tipo SQLite por sala.
+El resto de los archivos se sirven como recursos estáticos. Para desarrollo sin salas puedes usar
 
 ```bash
 python3 -m http.server 8000   # y abre http://localhost:8000
@@ -1493,7 +1551,7 @@ python3 -m http.server 8000   # y abre http://localhost:8000
 **Cloudflare Pages**: conecta el repositorio, deja el *build command* vacío y pon `/` como
 *output directory*. Cada push a la rama conectada redespliega. `_headers` aplica las cabeceras de
 arriba; otros servidores lo ignoran (copia las cabeceras a tu nginx o similar). `.assetsignore` deja
-`tests/`, `.github/`, `docs/`, `relay/` y `CONTRIBUTING.md` fuera de lo que se publica (con Cloudflare Workers Builds; en otros servidores, no copies esas carpetas). `wrangler.jsonc` describe el sitio para Workers Builds y deja que cada PR tenga su vista previa (`wrangler preview`).
+`tests/`, `.github/`, `docs/`, `relay/`, `worker/` y `CONTRIBUTING.md` fuera de lo que se publica (con Cloudflare Workers Builds; en otros servidores, no copies esas carpetas). `wrangler.jsonc` describe el sitio para Workers Builds y deja que cada PR tenga su vista previa (`wrangler preview`).
 
 **Avisos con la app cerrada** (opcional): el servidor de avisos es un proceso Node aparte, con su guía
 de despliegue en [relay/README.md](relay/README.md). La web solo los ofrece si `RELAY_KEYS`
