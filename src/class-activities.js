@@ -37,7 +37,8 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
   const badge=button('room-status',l('group'),()=>invite(),'qr');
   const backGuide=button('back-guide',l('backGuide'),()=>teacher.resume(),'book');
   badge.hidden=backGuide.hidden=true;register(badge);register(backGuide);
-  const teacher=teaching({el,button,show,block,row,primary,text,note,label,state,output,select,launch,board,backGuide,demo,center});
+  const teacher=teaching({el,button,show,block,row,primary,text,note,label,state,output,select,launch,board,backGuide,demo,
+    center:()=>center(fromStart),plan,invite:()=>invite(),freeBoard:()=>board('intro')});
   function show(title,body){
     const p=panel(title,[body]);
     p.classList.add('cl-activity');
@@ -48,19 +49,28 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     pop.prepend(button('return',t('back'),()=>pop.close(),'cross',true));
   }
   function focus(n){n.tabIndex=-1;n.focus({preventScroll:true});n.closest('dialog')?.scrollTo(0,0);}
-  function center(){
+  let fromStart=false;
+  function center(initial=false){
+    fromStart=initial===true;
     const menu=block(note(l('journey')),journeyIcon());
     const pop=show(l('home'),menu);
     pop.classList.add('cl-home');corner(pop);
-    const openTeachers=()=>{role(true);teacher.library(plan,()=>invite(),()=>board('intro'));};
+    if(fromStart&&!room){
+      pop.querySelector('#cl-return').onclick=()=>dialog.close();
+      pop.oncancel=e=>{e.preventDefault();dialog.close();};
+    }
+    const openTeachers=()=>{role(true);teacher.library();};
     const start=()=>{role(false);board('intro');};
-    for(const [name,symbol,action] of [['self','book',start],['teachers','board',openTeachers],['lab','layers',hub]]){
+    const featured=primary('featured',l('featured'),()=>{role(true);teacher.workshop('mempool');},'go');
+    menu.append(featured);
+    for(const [name,symbol,action] of [['teachers','board',openTeachers],['self','book',start],['lab','layers',hub]]){
       const b=button('home-'+name,l(name),action,symbol);
       b.classList.add('cl-home-item');
+      b.removeAttribute('aria-label');
       b.querySelector('span').append(el('small','',l(name+'Desc')));
       b.append(icon('prev',16));menu.append(b);
     }
-    menu.append(row(button('home-level',l('path')+' · '+l('d'+level()),()=>levels(center),'layers'),
+    menu.append(row(button('home-level',l('path')+' · '+l('d'+level()),()=>levels(()=>center(fromStart)),'layers'),
       button('home-live',t(demo?'demo':'live'),()=>{role(true);openTopic('live');},'pulse')));
   }
   function levels(back){
@@ -97,7 +107,7 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     if(key==='center')return center();
     if(key.startsWith('work-'))return teacher.workshop(key.slice(5));
     if(key==='workshop')return teacher.workshop();
-    if(key==='guide'){role(true);return teacher.library(plan,()=>invite(),()=>board('intro'));}
+    if(key==='guide'){role(true);return teacher.library();}
     if(['units','safe','channel'].includes(key))return teacher.mini(key);
     openTopic(key);
   }

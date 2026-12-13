@@ -2,7 +2,8 @@ import {label as l} from './class-library.js';
 import {word as t} from './class-text.js';
 import {getLang} from './i18n.js';
 import {fix,trim0,nf} from './format.js';
-import {lessons,readings,phases} from './class-curriculum.js';
+import {lessons,readings,phases,workshopMatches} from './class-curriculum.js';
+import {icon} from './icons.js';
 
 const headings={
   intro:['Pregunta de apertura','Start with a question'],concept:['Explicación','Explain'],
@@ -33,63 +34,145 @@ export function journeyIcon(){
   return art;
 }
 
-export function teaching({el,button,show,block,row,primary,text,note,label,state,output,select,launch,board,backGuide,demo,center}){
+export function teaching({el,button,show,block,row,primary,text,note,label,state,output,select,launch,board,backGuide,demo,center,plan,invite,freeBoard}){
   let lang=getLang()==='en'?1:0,minutes=45,lesson=lessons[4],step=0;
-  let actions;
-  function languages(redo){
-    return row(...['Español','English'].map((v,i)=>{
-      const b=button('script-'+i,v,()=>{lang=i;redo();});select(b,i===lang);return b;
+  let query='',scroll=0;
+  const progress=new Map();
+  function changeTime(n){
+    const current=phases(minutes)[step].field;
+    minutes=n;
+    step=position(current);
+  }
+  function position(field){
+    const steps=phases(minutes),i=steps.findIndex(p=>p.field===field);
+    return i<0?steps.length-1:i;
+  }
+  function durations(onChange){
+    const times=row(...[30,45,60].map(n=>{
+      const b=button('minutes-'+n,n+' min',()=>{
+        if(n===minutes)return;
+        changeTime(n);
+        for(const choice of times.children)select(choice,choice===b);
+        onChange?.();
+      });
+      select(b,minutes===n);
+      return b;
     }));
+    times.classList.add('cl-durations');
+    times.setAttribute('role','group');times.setAttribute('aria-label',t('duration'));
+    return times;
+  }
+  function backTo(pop,fn,title){
+    const b=pop.querySelector('#cl-return');
+    b.onclick=()=>fn();
+    b.title=title;b.setAttribute('aria-label',title);
+    pop.oncancel=e=>{e.preventDefault();fn();};
+    pop.prepend(b);
   }
   function download(){
     const link=el('a','cl-guide',l('print')+' · '+(lang?'EN':'ES')+' ↓');
     link.href=new URL('../talleres-'+(lang?'en':'es')+'.pdf',import.meta.url).href;
     link.download='Live-Blocks-'+(lang?'workshops':'talleres')+'.pdf';return link;
   }
-  function library(plan,invite,start){
-    actions={plan,invite,start};
-    libraryView();
+  function begin(next){
+    lesson=next;
+    step=position(progress.get(lesson.id)||'intro');
+    resume();
   }
-  function begin(next){lesson=next;step=0;backGuide.hidden=false;resume();}
-  function libraryView(){
-    const list=el('div','cl-chapters');
-    const featured=primary('featured',l('featured'),()=>begin(lessons[4]),'pulse');
-    for(let i=0;i<3;i++){
-      const details=el('details','',null,el('summary','',l('guideGroup'+i)));
-      lessons.slice(i*4,i*4+4).forEach((d,index)=>{
-        const b=button('work-'+d.id,d.title[lang],()=>begin(d));
-        b.lang=lang?'en':'es';b.prepend(el('b','num',String(i*4+index+1).padStart(2,'0')));
-        details.append(b);
+  function libraryView(restore=false){
+    const input=el('input');
+    input.type='search';input.id='cl-find';input.value=query;input.autocomplete='off';
+    input.placeholder=l('findWorkshop');input.setAttribute('aria-label',input.placeholder);
+    const clear=button('clear-find',l('clearSearch'),()=>{input.value='';search();input.focus();},'cross',true);
+    const field=el('div','cl-find',null,icon('search',20),input,clear);
+    const list=el('div','cl-catalog'),empty=note(l('noWorkshop'));
+    const count=el('span','num');count.setAttribute('role','status');
+    const langBar=row(...['Español','English'].map((v,i)=>{
+      const b=button('script-'+i,v,()=>{
+        lang=i;
+        for(const other of langBar.children)select(other,b===other);
+        tools.lastElementChild.replaceWith(download());
+        render();
       });
-      details.ontoggle=()=>{if(details.open)for(const other of list.children)if(other!==details)other.open=false;};
-      list.append(details);
-    }
-    const langBar=languages(libraryView);
+      b.lang=i?'en':'es';b.setAttribute('aria-label',v);select(b,i===lang);return b;
+    }));
     langBar.setAttribute('role','group');langBar.setAttribute('aria-label',l('guideLang'));
-    const body=block(langBar,note('12 '+l('guide').toLowerCase()+' · 30 / 45 / 60 min'),featured,list);
-    if(actions)body.append(row(button('free-board',l('guideBoard'),actions.start,'board'),
-      button('general-plan',t('plan'),actions.plan,'clock'),button('create-room',l('group'),actions.invite,'qr')));
-    body.append(download());
-    show(l('teachers'),body).querySelector('#cl-return').onclick=center;
+    const tools=row(button('free-board',l('guideBoard'),freeBoard,'board'),
+      button('general-plan',t('plan'),plan,'clock'),button('create-room',l('group'),invite,'qr'),download());
+    tools.classList.add('cl-teacher-tools');
+    const filters=el('div','cl-filters',null,field,langBar,durations());
+    // La búsqueda se añade después de abrir el diálogo para no invocar el teclado móvil.
+    const body=block();
+    const pop=show(l('teachers'),body);
+    pop.classList.add('cl-library');
+    backTo(pop,center,l('home'));
+    body.append(filters,list,empty,tools);
+    const heading=pop.querySelector('h2');
+    heading.append(count);
+    const jump=button('class-tools',l('classTools'),()=>{
+      tools.firstElementChild.focus({preventScroll:true});
+      tools.scrollIntoView({block:'nearest'});
+    },'settings',true);
+    pop.prepend(el('div','cl-catalog-head',null,pop.querySelector('#cl-return'),heading,jump));
+    function render(){
+      let hits=0;
+      list.replaceChildren();
+      for(let i=0;i<3;i++){
+        const group=el('section','',null,el('h3','',l('guideGroup'+i)));
+        for(const [j,d] of lessons.slice(i*4,i*4+4).entries()){
+          if(!workshopMatches(d,query))continue;
+          hits++;
+          const b=button('work-'+d.id,d.title[lang],()=>{scroll=pop.scrollTop;begin(d);});
+          const caption=b.querySelector('span');
+          caption.lang=lang?'en':'es';
+          const current=progress.get(d.id);
+          const description=el('small','',d.question[lang]);
+          if(current){
+            const k=position(current);
+            description.textContent=l('resumeWorkshop')+' · '+(k+1)+' / '+phases(minutes).length;
+            description.lang=getLang();
+            b.classList.add('cl-continue');
+          }
+          caption.append(description);
+          b.prepend(el('b','num',String(i*4+j+1).padStart(2,'0')));
+          b.append(icon('prev',16));
+          group.append(b);
+        }
+        if(group.childElementCount>1)list.append(group);
+      }
+      count.textContent=String(hits);
+      empty.hidden=hits>0;
+      list.hidden=hits===0;
+    }
+    function search(){query=input.value;scroll=0;render();}
+    input.oninput=search;
+    input.onkeydown=e=>{
+      if(e.key==='Enter'&&list.querySelectorAll('button').length===1){
+        e.preventDefault();list.querySelector('button').click();
+      }
+      if(e.key==='Escape'&&input.value){e.preventDefault();clear.click();}
+    };
+    render();
+    pop.querySelector('#cl-return').focus({preventScroll:true});
+    pop.scrollTop=0;
+    if(restore===true){
+      pop.scrollTop=scroll;
+      const last=list.querySelector('#cl-work-'+lesson.id);
+      last?.focus({preventScroll:true});
+      last?.scrollIntoView({block:'nearest'});
+    }
   }
   function resume(){
     backGuide.hidden=false;
     const steps=phases(minutes);
-    const body=block(), times=row(), copy=el('div','cl-script'), reading=el('details','cl-explain',null,el('summary','',l('read')));
+    const body=block(), times=durations(resume), copy=el('div','cl-script'), reading=el('details','cl-explain',null,el('summary','',l('read')));
     copy.lang=lang?'en':'es';
     const all=el('details','cl-explain',null,el('summary','',l('fullGuide')));
     const pop=show(lesson.title[lang],body);
     pop.querySelector('h2').lang=lang?'en':'es';
     pop.classList.add('cl-workshop');
+    backTo(pop,()=>libraryView(true),l('index'));
     const value=field=>lesson[field][lang];
-    for(const duration of [30,45,60]){
-      const b=button('minutes-'+duration,duration+' min',()=>{
-        const current=steps[step].field;
-        minutes=duration;
-        const list=phases(minutes), keep=list.findIndex(x=>x.field===current);
-        step=keep<0?list.length-1:keep;resume();
-      });select(b,minutes===duration);times.append(b);
-    }
     for(const key of lesson.sources){
       const [name,language,href]=readings[key], a=el('a','',name+' · '+language.toUpperCase()+' ↗');
       a.href=href;a.rel='noopener noreferrer';a.target='_blank';reading.append(a);
@@ -100,7 +183,7 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
     }
     all.lang=lang?'en':'es';
     function leave(){
-      backGuide.hidden=true;libraryView();
+      progress.delete(lesson.id);backGuide.hidden=true;libraryView(true);
     }
     function open(key){
       backGuide.hidden=false;
@@ -109,6 +192,7 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
     }
     function draw(){
       const {field,from,to}=steps[step];
+      if(step)progress.set(lesson.id,field);else progress.delete(lesson.id);
       const before=button('work-prev',t('prev'),()=>{step--;draw();},'prev');
       const next=primary('work-next',field==='exit'?l('finish'):t('next'),()=>{
         if(step===steps.length-1)leave();else{step++;draw();}
@@ -135,8 +219,9 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
       copy.append(actions);
       heading.tabIndex=-1;heading.focus({preventScroll:true});pop.scrollTop=0;
     }
-    body.append(times,note(lesson.goal[lang]),copy,all,reading,
-      row(button('work-index',l('index'),libraryView,'book'),download()));
+    const goal=note(lesson.goal[lang]);goal.lang=copy.lang;
+    body.append(times,goal,copy,all,reading,
+      row(button('work-index',l('index'),()=>libraryView(true),'book'),download()));
     draw();
   }
   function mini(key){
@@ -186,5 +271,5 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
     }
     show(l(key),body);
   }
-  return {library,resume,mini,workshop(id){begin(lessons.find(d=>d.id===id)||lessons[4]);}};
+  return {library:libraryView,resume,mini,workshop(id){begin(lessons.find(d=>d.id===id)||lessons[4]);}};
 }

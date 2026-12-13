@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {classQR} from '../src/class-qr.js';
-import {lessons,readings,phases} from '../src/class-curriculum.js';
+import {lessons,readings,phases,workshopMatches} from '../src/class-curriculum.js';
 import {words} from '../src/class-library.js';
 import {LANGS} from '../src/i18n.js';
 import {bump,exercise,itinerary,lengths,variant} from '../src/class-exercises.js';
@@ -27,7 +27,7 @@ test('doce talleres de 30, 45 y 60 min con guiones, cierre, fuentes y actividade
     for(const row of lessons){
       assert.ok(firstStep(row.topic)>=0);
       assert.ok(row.activity&&row.second&&row.activity!==row.second);
-      for(const key of ['title','goal','simple','answer',...steps.map(x=>x.field)]){
+      for(const key of ['title','question','goal','simple','answer',...steps.map(x=>x.field)]){
         assert.ok(row[key].length===2&&row[key].every(x=>x.length>8),row.id+key);
       }
       assert.ok(row.sources.length>=2);
@@ -36,6 +36,16 @@ test('doce talleres de 30, 45 y 60 min con guiones, cierre, fuentes y actividade
     }
   }
   for(const lang of ['es','en'])assert.equal(readFileSync(new URL('../talleres-'+lang+'.pdf',import.meta.url)).subarray(0,5).toString(),'%PDF-');
+});
+test('el buscador de talleres reconoce títulos y preguntas en ambos idiomas sin tildes',()=>{
+  const ids=query=>lessons.filter(d=>workshopMatches(d,query)).map(d=>d.id);
+  assert.equal(ids(' ').length,12);
+  assert.deepEqual(ids('  minERia  '),['mining']);
+  assert.deepEqual(ids('mining dificultad'),['mining']);
+  assert.deepEqual(ids('CPFP rbf'),['fees']);
+  assert.deepEqual(ids('payment channel'),['lightning']);
+  assert.deepEqual(ids('adonde cambio'),['wallet']);
+  assert.deepEqual(ids('pago inexistente'),[]);
 });
 test('los planes de demostración, clase y curso asignan tiempos positivos y exactos',()=>{
   assert.deepEqual(lengths,[15,30,60,90,120,240,300,360]);

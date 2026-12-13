@@ -196,6 +196,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     if(s.topic==='live')tick();
     paintUI();
     if(entry==='join')extras.invite(null,join||'');
+    else if(entry==='center')extras.center(true);
     else if(entry)extras.launch(entry==='boost'?'fees':entry);
     const interval=setInterval(tick,1150);
     try { await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true})); }
@@ -547,7 +548,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     const quick=el('div','cl-quick',null,
       button('choose-level',l('d'+depth),()=>extras.levels(),'layers'),button('lab-menu-small',l('lab'),extras.hub,'board'));
     menu.append(button('go-center',l('home'),extras.center,'book'),quick);
-    if(s.teach)menu.append(button('guide',l('guide'),()=>extras.launch('guide'),'board'));
+    menu.append(button('guide',l('teachers'),()=>extras.launch('guide'),'board'));
     if(s.teach)menu.append(button('see-plan',t('plan')+' · '+duration(minutes),showPlan,'clock'));
     const open=(topic,i)=>{pop.close();switchTo(topic,i);};
     const here=(b,yes)=>{if(yes)b.setAttribute('aria-current','step');return b;};

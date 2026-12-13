@@ -380,7 +380,8 @@
 #classroom .cl-home #cl-return{position:absolute;right:.6em;top:.52em;background:transparent;border:none;font-size:1.2em}
 #classroom .cl-home .cl-flow{gap:0;margin:0}
 #classroom .cl-home .cl-flow>.cl-note{font-size:1.13em;color:var(--dim)}
-#classroom .cl-home .cl-journey-icon{display:block;margin:1.48em auto;width:84%;max-height:15vh}
+#classroom .cl-home .cl-journey-icon{display:block;margin:1em auto;width:79%;max-height:12vh}
+#classroom .cl-home #cl-featured{margin:0 0 .85em;gap:.8em;min-height:max(46px,2.9em);font-size:1.04em}
 #classroom .cl-home .cl-home-item{min-height:5.1em;background:transparent;border:none;border-top:1px solid var(--line2);
   border-radius:0;display:grid;grid-template-columns:3.6em 1fr 1.2em;text-align:left;gap:.75em;padding:.92em .5em}
 #classroom .cl-home-item svg:first-child{color:var(--or2);width:2.96em;height:2.96em}
@@ -390,10 +391,49 @@
 #classroom .cl-home .cl-flex{padding-top:1.17em;border-top:1px solid var(--line2);justify-content:space-around}
 #classroom .cl-home .cl-flex button{font-size:1.02em;border:0;background:transparent;padding-inline:5px}
 #classroom .cl-home :is(.cl-flex button,.cl-home-item):hover{background:var(--panel2)}
-#classroom .cl-chapters summary{text-align:left}
-#classroom .cl-chapters button,#classroom .cl-workshop details button{
+#classroom .cl-workshop details button{
   display:flex;border:none;text-align:left;justify-content:flex-start;width:100%;padding:.6em .8em;margin-block:.4em;font-weight:550}
-#classroom .cl-chapters button b{color:var(--or2);padding-inline-end:.5em}
+#classroom .cl-workshop>#cl-return{
+  position:absolute;inset:.72em auto auto .72em;margin:0;min-width:44px;padding:.48em;background:none;border:none}
+#classroom :is(.cl-catalog-head,.cl-workshop)>#cl-return span{display:none}
+#classroom .cl-workshop>h2{padding-inline:1.45em;min-height:1.2em}
+#classroom .cl-activity.cl-library{width:min(73em,95vw);font-size:max(16px,1em);padding:0 1.7em 1em;scroll-padding-top:5em}
+#classroom .cl-catalog-head{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;
+  background:var(--bg2);align-items:center;padding:1em 0}
+#classroom .cl-catalog-head button{background:none;border:none;min-width:44px;padding:.45em}
+#classroom .cl-catalog-head h2{margin:0}
+#classroom .cl-catalog-head #cl-class-tools{display:none}
+#classroom .cl-library::backdrop{backdrop-filter:blur(12px);background:rgba(0,0,0,.8)}
+#classroom .cl-library .cl-flow{gap:1.38em;margin:0}
+#classroom .cl-library h2 .num{display:inline-block;color:var(--or2);font:650 .7em var(--mono);margin-left:.6em}
+#classroom .cl-filters{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.9em}
+#classroom .cl-find{flex:1 1 17em;position:relative;display:flex;align-items:center;color:var(--dim);min-width:0}
+#classroom .cl-find>svg{position:absolute;left:.78em;pointer-events:none}
+#classroom .cl-find input{height:46px;padding-inline:2.5em;font:500 1em var(--sans);border-radius:10px;border-color:var(--line2);color:var(--fg)}
+#classroom .cl-find input::placeholder{color:var(--dim)}
+#classroom .cl-find input:focus-visible{outline:2px solid var(--or2)}
+#classroom .cl-find input::-webkit-search-cancel-button{display:none}
+#classroom .cl-find input:placeholder-shown+button{display:none}
+#classroom .cl-find #cl-clear-find{position:absolute;right:1px;width:44px;background:none;border:0;color:var(--dim)}
+#classroom :is(.cl-filters .cl-flex,.cl-durations){display:flex;gap:0;align-items:stretch;flex-wrap:nowrap}
+#classroom :is(.cl-filters .cl-flex,.cl-durations) button{padding-inline:.9em;white-space:nowrap;font-weight:600}
+#classroom :is(.cl-filters .cl-flex,.cl-durations) button:not(:first-child){border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px}
+#classroom :is(.cl-filters .cl-flex,.cl-durations) button:not(:last-child){border-top-right-radius:0;border-bottom-right-radius:0}
+#classroom :is(.cl-filters,.cl-durations) button[aria-pressed=true]{background:color-mix(in srgb,var(--or2) 11%,var(--bg2));z-index:1}
+#classroom .cl-catalog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5em;text-align:left}
+#classroom .cl-catalog section{display:grid;grid-template-rows:auto;grid-auto-rows:1fr;align-content:start}
+#classroom .cl-catalog h3{color:var(--or2);font:680 1em/1.3 var(--sans);letter-spacing:-.012em;margin:0;padding:.2em .3em .75em}
+#classroom .cl-catalog button{display:grid;grid-template-columns:1.65em 1fr 1em;gap:.45em;text-align:left;
+  padding:.92em .25em;min-height:5.7em;border:none;border-top:1px solid var(--line2);border-radius:0;background:none;font-size:1em}
+#classroom .cl-catalog button b{align-self:start;font:560 .86em/1.6 var(--mono);color:var(--dim)}
+#classroom .cl-catalog button span{align-self:start;line-height:1.3;letter-spacing:-.016em}
+#classroom .cl-catalog small{display:block;font:465 .88em/1.35 var(--sans);letter-spacing:0;color:var(--dim);margin-top:.28em}
+#classroom .cl-catalog svg{color:var(--dim);width:1em;transform:rotate(180deg)}
+#classroom .cl-catalog .cl-continue small,#classroom .cl-catalog button:is(:hover,:focus-visible) :is(b,svg){color:var(--or2)}
+#classroom .cl-teacher-tools{padding-top:1em;border-top:1px solid var(--line2)}
+#classroom .cl-catalog section:only-child{grid-column:1/-1;grid-auto-rows:auto}
+#classroom .cl-catalog section:only-child button{min-height:4.5em}
+#classroom .cl-library #cl-return-guide{display:none}
 #classroom .cl-script{display:grid;gap:.85em;padding:1em 0;border-bottom:1px solid var(--line2)}
 #classroom .cl-script p{text-align:left;font-size:1.1em;line-height:1.54}
 #classroom .cl-script progress{width:100%;height:6px;accent-color:var(--or2)}
@@ -422,9 +462,43 @@
   #classroom .cl-home .cl-home-item{min-height:3em;padding-block:.45em}
 }
 @media(min-width:800px) and (min-height:700px){
-  #classroom:not(.cl-large) .cl-home.cl-activity{font-size:clamp(17px,min(2.25vw,2.48vh),30px)}
+  #classroom:not(.cl-large) .cl-home.cl-activity{font-size:clamp(16px,min(2.25vw,2.08vh),26px)}
   #classroom:not(.cl-large) .cl-network.cl-activity{font-size:clamp(16px,min(2.2vw,2.5vh),30px)}
   #classroom .cl-activity.cl-workshop{font-size:max(17px,1em)}
+}
+@media(min-width:961px) and (max-height:810px){
+  #classroom .cl-library .cl-flow{gap:.95em}
+  #classroom .cl-catalog button{min-height:4.8em;padding-block:.65em}
+}
+@media(max-width:960px){
+  #classroom .cl-catalog-head #cl-class-tools{display:inline-flex}
+  #classroom .cl-catalog{grid-template-columns:1fr}
+  #classroom .cl-catalog section{grid-auto-rows:auto}
+  #classroom .cl-catalog button{min-height:4.6em;padding:.85em .25em}
+  #classroom .cl-filters .cl-find{flex-basis:100%}
+}
+@media(max-width:600px){
+  #classroom .cl-activity.cl-library{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;
+    padding:0 1em calc(1em + env(safe-area-inset-bottom))}
+  #classroom .cl-catalog-head{margin-inline:-.5em;padding:calc(.45em + env(safe-area-inset-top)) 0 .45em}
+  #classroom .cl-library h2{font-size:1.3em}
+  #classroom .cl-library .cl-flow{gap:1em}
+  #classroom .cl-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.62em}
+  #classroom .cl-filters .cl-find{grid-column:1/-1}
+  #classroom .cl-filters .cl-flex button{font-size:.87em;flex:1;padding-inline:.5em}
+  #classroom .cl-filters .cl-flex:not(.cl-durations) button{font-size:0;width:46px}
+  #classroom .cl-filters #cl-script-0::before{content:'ES';font-size:14px}
+  #classroom .cl-filters #cl-script-1::before{content:'EN';font-size:14px}
+  #classroom .cl-catalog{gap:1.1em}
+  #classroom .cl-teacher-tools button{flex:auto}
+  #classroom .cl-workshop>#cl-return{top:.55em;left:.24em}
+  #classroom .cl-workshop h2{font-size:1.36em}
+  #classroom .cl-workshop .cl-durations button{flex:1;padding-inline:.35em}
+}
+@media(max-width:355px){
+  #classroom .cl-library h2{font-size:1.1em}
+  #classroom .cl-filters .cl-flex button{padding-inline:.25em;font-size:.8em}
+  #classroom .cl-filters .cl-flex:not(.cl-durations) button{width:42px}
 }
 #classroom .cl-graph{min-width:0;display:grid;place-items:center}
 #classroom .cl-portrait{display:none}

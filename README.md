@@ -241,18 +241,24 @@ bloque es imprevisible.
 
 ### Centro educativo
 
-[Aprender](https://live-blocks.polarzero.dev/?learn=center&lang=es) abre tres recorridos.
+[Aprender](https://live-blocks.polarzero.dev/?learn=center&lang=es) da acceso directo al
+taller de la mempool y a tres recorridos.
 
 - **Aprender a mi ritmo**. Elige Descubrir para ejemplos cortos con fichas, Comprender para
   seguir el viaje de Ana o Profundizar para ver cifras y reglas. En cada tema, **Explorar el
   tema** abre una lectura breve y prácticas relacionadas. El reto propone dos variantes con
   tres opciones y pistas. El reto final mezcla los ocho temas y propone repasar los errores.
   Las respuestas y el progreso son locales y duran lo que dure la pizarra.
-- **Preparar una clase**. [Doce guiones](https://live-blocks.polarzero.dev/?learn=guide&lang=es)
+- **Talleres de Bitcoin**. [Doce guiones](https://live-blocks.polarzero.dev/?learn=guide&lang=es)
   en español e inglés con versiones de 30, 45 y 60 minutos, preguntas de apertura, fuentes,
   actividad, respuesta y regreso al punto del guion. Se pueden imprimir en
   [español](talleres-es.pdf) o [inglés](talleres-en.pdf). Cada ficha enlaza su taller mediante QR.
-  Tiempos orientativos con participación del grupo. La interfaz general sigue en cuatro idiomas.
+  Busca por tema en los dos idiomas, con o sin tildes. Cada taller muestra una pregunta
+  para elegirlo. Puedes ajustar la duración antes o durante la clase. La flecha superior o
+  Escape te devuelve al catálogo. Al volver a un taller, continúas en el paso que dejaste.
+  La búsqueda y los avances se borran al salir de Aprender. En móvil el botón de ajustes
+  del catálogo lleva a las herramientas de clase. Los tiempos suponen participación del grupo.
+  La interfaz general sigue en cuatro idiomas.
 - **Laboratorio**. [La red en clase](https://live-blocks.polarzero.dev/?demo=1&learn=network&lang=es)
   reparte siete papeles. La cartera propone una tarifa, tres nodos eligen políticas y conexión,
   dos mineros forman propuestas y la tienda decide si espera. El ganador es aleatorio con

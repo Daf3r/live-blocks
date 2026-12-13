@@ -1,4 +1,10 @@
 // Material docente original en español e inglés. Fuentes de consulta, sin descargas automáticas.
+// Se buscan ambos idiomas para conservar los resultados al cambiar el idioma del guion.
+const plain=value=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+export function workshopMatches(lesson,query){
+  const text=plain([lesson.id,...lesson.title,...lesson.question,...lesson.goal].join(' '));
+  return plain(query).trim().split(/\s+/).every(term=>text.includes(term));
+}
 export const readings={
   money: ["Bitcoin.org · FAQ","es","https://bitcoin.org/es/faq"],
   start: ["Bitcoin.org · ¿Cómo funciona Bitcoin?","es","https://bitcoin.org/es/como-funciona"],
@@ -28,6 +34,7 @@ export const readings={
 export const lessons=[
   {
     id: "bitcoin",
+    question: ["¿Por qué copiar un pago no duplica el dinero?","Why can’t a copied payment double your money?"],
     simple: ["Un satoshi es una parte de un bitcoin, como un centavo es parte de una unidad de dinero. La proporción es distinta.", "A satoshi is part of a bitcoin, like a cent is part of a currency unit. The ratio is different."],
     discuss: ["Inventen un registro de tres pagos en papel. Copien el último mensaje dos veces. Comparen las copias y expliquen qué dato impide contar el mismo gasto dos veces.", "Invent a three-payment ledger on paper. Copy the last message twice. Compare the records and explain what stops the same spend from counting twice."],
     topic: "intro",
@@ -46,6 +53,7 @@ export const lessons=[
   },
   {
     id: "wallet",
+    question: ["¿Adónde va el cambio de un pago?","Where does the change from a payment go?"],
     simple: ["Una salida sin gastar se parece a un vale. Al usarlo entero, recibes otro vale por el cambio.", "An unspent output resembles a voucher. Spend it in full and receive a new voucher for change."],
     discuss: ["Ofrece fondos de 5, 7 y 12 para pagar 10 con 2 de comisión. Encuentren dos combinaciones sin cambio. Comparen la cantidad de entradas y expliquen cuál suele ocupar más espacio.", "Offer funds of 5, 7 and 12 to pay 10 with a fee of 2. Find two ways with no change. Compare input counts and explain which usually takes more space."],
     topic: "wallet",
@@ -64,6 +72,7 @@ export const lessons=[
   },
   {
     id: "safety",
+    question: ["¿Qué datos de tu cartera debes proteger?","Which wallet details should you protect?"],
     simple: ["La dirección se parece a un buzón. Una clave privada es una llave que permite autorizar gastos.", "An address is like a mailbox. A private key is a key that authorizes spending."],
     discuss: ["Clasifiquen tres riesgos en papel. Perder el teléfono, enseñar una frase de recuperación y publicar un historial. Para cada uno, expliquen qué se expone y qué medida preventiva tomarían.", "Sort three risks on paper. Losing a phone, showing a recovery phrase and publishing a history. Explain the exposure and a preventive measure for each."],
     topic: "wallet",
@@ -82,6 +91,7 @@ export const lessons=[
   },
   {
     id: "payment",
+    question: ["¿Qué pasa después de pulsar «Enviar»?","What happens after you press “Send”?"],
     simple: ["Firmar una carta, enviarla y verla registrada son momentos distintos.", "Signing a letter, mailing it and seeing it recorded are separate events."],
     discuss: ["Cada equipo defiende una prueba distinta del pago. Un mensaje firmado, dos copias en nodos o un bloque aceptado. Dibujen el orden, intercambien las pruebas y corrijan cualquier afirmación exagerada.", "Each team defends different evidence. A signed message, two node copies or an accepted block. Draw the order, swap evidence and revise overstatements."],
     topic: "rules",
@@ -100,6 +110,7 @@ export const lessons=[
   },
   {
     id: "mempool",
+    question: ["¿Qué pagos entrarán en el próximo bloque?","Which payments will make the next block?"],
     simple: ["Piensa en dos pizarras de pedidos. Cada cocina anota los que conoce. Borrar uno de una pizarra no demuestra que se entregó.", "Imagine two kitchen order boards. Each kitchen lists orders it knows about. Erasing an order from one board does not prove it was delivered."],
     discuss: ["Reparte nueve fichas a A y solo seis a B. Un bloque válido confirma tres que solo A conocía. Antes de verlo, cada equipo predice cuántas fichas tendrá después. Con pagos independientes y sin otras llegadas quedan seis en ambos. ¿Son las mismas seis? Justifiquen qué información falta.", "Give A nine tokens and B only six. A valid block confirms three known only to A. Predict each new count. With independent payments and no arrivals, both have six left. Are they the same six? Explain what information is missing."],
     topic: "intro",
@@ -118,6 +129,7 @@ export const lessons=[
   },
   {
     id: "relay",
+    question: ["¿Por qué dos nodos ven pagos distintos?","Why do two nodes see different payments?"],
     simple: ["Una regla local decide qué papeles guardo. Las reglas compartidas dicen si puedo aceptar la página completa.", "A local rule decides which slips I keep. Shared rules tell me if I can accept the complete page."],
     discuss: ["A y B tienen mínimos distintos. Un pago por debajo del mínimo de B aparece en un bloque. Comparen ese caso con un bloque que incluye dos gastos incompatibles. Escriban el veredicto de cada nodo y una razón.", "A and B have different minimums. A payment below B’s floor appears in a block. Compare that with a block containing conflicting spends. Write each node’s verdict and one reason."],
     topic: "rules",
@@ -136,6 +148,7 @@ export const lessons=[
   },
   {
     id: "fees",
+    question: ["¿Cómo se puede acelerar un pago?","How can you speed up a payment?"],
     simple: ["RBF cambia la propuesta original. CPFP añade un pago que necesita al primero e incentiva incluirlos juntos.", "RBF replaces the original proposal. CPFP adds a dependent payment that encourages including both."],
     discuss: ["Cambien el hijo a 150 vB y mantengan la meta de 4 sat/vB. Calculen el nuevo paquete de 350 vB. Necesita 1.400 sats en total y 1.200 del hijo. Debatan quién controla la salida suficiente para intentarlo.", "Change the child to 150 vB at a target of 4 sat/vB. Calculate the new 350 vB package. It needs 1,400 sats total and 1,200 from the child. Discuss who controls a sufficient spendable output."],
     topic: "fees",
@@ -154,6 +167,7 @@ export const lessons=[
   },
   {
     id: "traffic",
+    question: ["¿Por qué crece la fila de pagos?","Why does the payment queue grow?"],
     simple: ["La lista se parece a una mochila. Importa tanto el tamaño de las cosas como cuántas hay.", "The queue is like a backpack. Both the number of things and their size matter."],
     discuss: ["Comparen una cola de seis pagos de 100 vB con dos de 400 vB. Usen bloques de 400 vB y dibujen el espacio que sobra. Introduzcan después pagos nuevos y expliquen por qué contar piezas puede engañar.", "Compare six 100 vB payments with two 400 vB payments. Use 400 vB blocks and draw any leftover room. Add new payments and explain why item counts can mislead."],
     topic: "demand",
@@ -172,6 +186,7 @@ export const lessons=[
   },
   {
     id: "mining",
+    question: ["¿Cómo se gana la recompensa de un bloque?","How is a block reward earned?"],
     simple: ["El subsidio son monedas nuevas. Las comisiones proceden de quienes gastaron. El halving reduce solo la primera parte.", "The subsidy is new money. Fees come from people spending. The halving reduces only the first part."],
     discuss: ["Reproduzcan 2020 y 2024. Un equipo registra subsidios y otro comisiones. Comparen cómo cambió la recompensa total en cada caso y expliquen por qué dos halvings pueden producir resultados distintos.", "Replay 2020 and 2024. One team records subsidies and another fees. Compare total rewards and explain why two halvings can have different outcomes."],
     topic: "mining",
@@ -190,6 +205,7 @@ export const lessons=[
   },
   {
     id: "chain",
+    question: ["¿Cuándo entregarías una compra?","When would you hand over the goods?"],
     simple: ["Cuenta la página del pago y las páginas que siguen en el libro que tu nodo acepta.", "Count the payment’s page and those that follow in the book your node accepts."],
     discuss: ["Inventen una política para una compra pequeña y otra para una entrega irreversible. Cámbiense los casos. Defiendan el coste de esperar frente al riesgo de que cambie la rama activa.", "Invent policies for a small purchase and an irreversible delivery. Exchange cases. Defend the cost of waiting against the risk of an active chain switch."],
     topic: "chain",
@@ -208,6 +224,7 @@ export const lessons=[
   },
   {
     id: "privacy",
+    question: ["¿Qué se puede deducir de un pago?","What can someone infer from a payment?"],
     simple: ["Una dirección da pistas, como un buzón compartido. Ver el buzón por sí solo no identifica a quien lo usa.", "An address gives clues, like a shared mailbox. Seeing the box alone does not identify its users."],
     discuss: ["Entreguen a dos equipos las mismas direcciones ficticias y creen historias distintas que encajen. Después agreguen un recibo con la hora. Indiquen qué cambió en las inferencias y qué sigue sin probarse.", "Give two teams the same fictional addresses and create different stories that fit. Add a receipt with a timestamp. Explain what can now be inferred and what remains unproven."],
     topic: "evidence",
@@ -226,6 +243,7 @@ export const lessons=[
   },
   {
     id: "lightning",
+    question: ["¿Cómo funciona un canal de pago?","How does a payment channel work?"],
     simple: ["Imagina diez fichas entre dos personas. Cada pago cambia el reparto y el total se mantiene en este ejemplo sin comisiones.", "Imagine ten tokens between two people. Each payment changes the split while the total stays fixed in this fee-free example."],
     discuss: ["Dibujen dos rutas de Ana a Sol. En una falta saldo de salida en el último tramo. En la otra sí alcanza. Elijan ruta para tres fichas, actualicen cada lado y comprueben qué pasa al invertir el pago.", "Draw two routes from Ana to Sol. One lacks outgoing balance on the last hop. The other has enough. Route three tokens, update both sides and check what happens if the payment reverses."],
     topic: "intro",
