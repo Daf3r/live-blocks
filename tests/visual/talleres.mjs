@@ -37,26 +37,28 @@ async function run(width,height,lang){
     await click('minutes-60');await click('script-1');
     await key('find').fill('mineria');
     assert.equal(await p.locator('.cl-catalog button').count(),1);
-    await key('find').press('Enter');await key('work-next').waitFor();
+    await key('find').press('Enter');await p.locator('.cl-work-board').waitFor();
+    assert.equal(await key('title').evaluate(n=>n.closest('[lang]').lang),'en');
+    await snap('mineria');await click('back-guide');
     assert.equal(await key('minutes-60').getAttribute('aria-pressed'),'true');
     await click('work-next');await click('work-next');await snap('guion');
-    await p.keyboard.press('Escape');await key('find').waitFor();
+    await p.keyboard.press('Escape');await click('topic');await key('find').waitFor();
     assert.equal(await key('find').inputValue(),'mineria');
-    await click('work-mining');assert.match(await p.locator('.cl-script .cl-state').innerText(),/3 \/ 7/);
-    await click('return');await key('find').fill('zzque');
+    await click('work-mining');await click('back-guide');assert.match(await p.locator('.cl-script .cl-state').innerText(),/3 \/ 7/);
+    await click('work-index');await key('find').fill('zzque');
     await p.locator('.cl-library .cl-note:visible').waitFor();
     await click('clear-find');await click('script-0');
-    await click('work-lightning');await click('work-index');
+    await click('work-lightning');await click('topic');
     assert.equal(await key('work-lightning').evaluate(n=>document.activeElement===n),true);
-    await click('return');await click('featured');await click('work-next');await click('work-next');await snap('mempool');
+    await click('return');await click('featured');await snap('pizarra');await click('back-guide');await click('work-next');await click('work-next');await snap('mempool');
     await click('run');await click('back-guide');
     assert.match(await p.locator('.cl-script .cl-state').innerText(),/3 \/ 7/);
     await click('minutes-30');assert.match(await p.locator('.cl-script .cl-state').innerText(),/3 \/ 5/);
-    await click('return');await click('return');await click('home-self');await click('close');
+    await click('work-index');await click('return');await click('home-self');await click('close');
     await p.waitForSelector('#classroom',{state:'detached'});
     if(width===390){
       await p.locator('#view-learn').click();await key('featured').waitFor();
-      await click('featured');await click('return');await click('return');
+      await click('featured');await click('topic');await click('return');
       await p.keyboard.press('Escape');await p.waitForSelector('#classroom',{state:'detached'});
       assert.ok(await p.locator('#view-learn').evaluate(n=>n===document.activeElement));
     }

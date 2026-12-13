@@ -253,12 +253,19 @@ taller de la mempool y a tres recorridos.
   en español e inglés con versiones de 30, 45 y 60 minutos, preguntas de apertura, fuentes,
   actividad, respuesta y regreso al punto del guion. Se pueden imprimir en
   [español](talleres-es.pdf) o [inglés](talleres-en.pdf). Cada ficha enlaza su taller mediante QR.
-  Busca por tema en los dos idiomas, con o sin tildes. Cada taller muestra una pregunta
-  para elegirlo. Puedes ajustar la duración antes o durante la clase. La flecha superior o
-  Escape te devuelve al catálogo. Al volver a un taller, continúas en el paso que dejaste.
-  La búsqueda y los avances se borran al salir de Aprender. En móvil el botón de ajustes
-  del catálogo lleva a las herramientas de clase. Los tiempos suponen participación del grupo.
+  Busca en ambos idiomas con o sin tildes. Cada taller abre una pizarra con una pregunta,
+  un ejemplo y una acción por paso. Hay 30 escenas en total. En **Explicar** puedes dibujar,
+  consultar la guía docente y mostrar el resultado al grupo. En **Practicar** puedes responder,
+  pedir una pista y volver a intentar. **Explorar el tema** permite saltar a otro paso o
+  abrir una de las dos actividades del taller.
+  Usa **Volver al guion** para ajustar la duración o seguir el plan de clase. La flecha del
+  guion o Escape te devuelve a la pizarra. **Talleres** recupera el catálogo, la búsqueda y el
+  avance de cada taller mientras sigas en Aprender. En móvil, el botón de ajustes del catálogo
+  lleva a las herramientas de clase. Los tiempos suponen participación del grupo.
   La interfaz general sigue en cuatro idiomas.
+  Desde **Opciones** puedes compartir el ejercicio de ese paso con un QR. El enlace abre la
+  [práctica individual en simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-lightning&lang=es#practice-2).
+  No incluye anotaciones, respuestas ni códigos de aula.
 - **Laboratorio**. [La red en clase](https://live-blocks.polarzero.dev/?demo=1&learn=network&lang=es)
   reparte siete papeles. La cartera propone una tarifa, tres nodos eligen políticas y conexión,
   dos mineros forman propuestas y la tienda decide si espera. El ganador es aleatorio con
@@ -271,7 +278,9 @@ taller de la mempool y a tres recorridos.
 
 [Empezar en vivo](https://live-blocks.polarzero.dev/?learn=work-mempool&lang=es) o
 [ensayar con una simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-mempool&lang=es).
-Pulsa **Fijar**, cambia de tarifa a antigüedad y abre **Predecir el bloque**. La predicción
+En la pizarra localiza el pago P y compara las dos piezas del segundo paso. Pulsa **Abrir
+actividad** para ver la mempool, o entra directamente desde **Explorar el tema**.
+En **Explicar**, pulsa **Fijar**, cambia de tarifa a antigüedad y abre **Predecir el bloque**. La predicción
 elige dos piezas de la misma captura. El resultado solo se contrasta con un bloque sucesor
 verificable de la misma fuente. Si no llega a tiempo, usa **El último hueco**. Vuelve al guion
 para probar dos niveles de demanda y contrastar las listas de dos nodos sin perder la captura.

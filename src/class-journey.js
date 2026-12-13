@@ -1,17 +1,18 @@
 // Ilustraciones de la historia. El lienzo usa las mismas coordenadas que la
 // tinta de la pizarra. El texto alternativo se construye a partir del mismo estado.
 import { course, payment, rival, draws, proofFits, queueTrial } from './class-model.js';
-import { word as t } from './class-text.js';
+import { word } from './class-text.js';
+import { drawWorkshop } from './class-diagrams.js';
 import { nf } from './format.js';
 
-export function storyWord({i,numbers},field) {
+export function storyWord({i,numbers},field,t=word) {
   const {key}=course[i];
   const simple=!numbers&&((key==='changeBack'&&['Lead','Result'].includes(field))||
     (key==='feeRate'&&['Lead','Do','Ask','Result','Hint'].includes(field)));
   return t(key+(simple?'Simple':'')+field);
 }
 
-export function storyView({i,trial,numbers}){
+export function storyView({i,trial,numbers},t=word){
   const key=course[i].key, advanced=trial>0;
   const p=payment(advanced);
   const feeText=o=>o.fee+' sats ÷ '+o.size+' vB = '+o.rate+' sat/vB';
@@ -55,7 +56,8 @@ const scatter=[
 const amber='#ffb441',sky='#7fa4ff',mint='#57d6af',rose='#fa657a';
 const clamp=x=>Math.max(0,Math.min(x,1));
 export function drawJourney(ctx,s,progress,styles,tone){
-  const {key}=course[s.i], on=s.trial>0, u=on?progress:0;
+  const {key}=s.scene||course[s.i], on=s.trial>0, u=on?progress:0;
+  const t=s.scene?.word||word;
   const fg=styles.getPropertyValue('--fg'),sub=styles.getPropertyValue('--dim');
   const line=styles.getPropertyValue('--line2'),base=styles.getPropertyValue('--bg2');
   const orange=styles.getPropertyValue('--or2'),dark='#201523';
@@ -145,7 +147,10 @@ export function drawJourney(ctx,s,progress,styles,tone){
     if(u>0&&u<1)pay(from+(to-from)*u,50-23*Math.sin(u*Math.PI),w);
   }
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-  if(key==='pool'){
+  if(s.scene?.custom){
+    drawWorkshop(s.scene,u,{ctx,box,path,text,tile,pay,check,route,cube,tone,
+      fg,sub,base,line,orange,dark,amber,sky,mint,rose});
+  }else if(key==='pool'){
     pool(0,1-u*.77);cube(176,50,89);
     pay(49,48,26+8*u);
     if(on)check(203,80,true);

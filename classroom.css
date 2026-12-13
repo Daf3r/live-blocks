@@ -510,3 +510,39 @@
   #classroom .cl-portrait{display:block;width:min(100%,345px);color:var(--fg)}
   #classroom .cl-portrait text{font:650 14px var(--sans)}
 }
+
+/* En los talleres la pregunta y sus respuestas forman un solo grupo.
+   Al proyectar, la explicación ocupa todo el ancho antes de los controles. */
+#classroom .cl-work-board .cl-surface:not(.cl-draw){touch-action:pan-y pinch-zoom}
+#classroom .cl-work-board .cl-feedback{order:-1;flex-basis:100%;text-align:center;text-wrap:balance}
+#classroom .cl-work-board .cl-actions button[id^="cl-answer-"]{padding-inline:1.25em}
+#classroom .cl-work-board .cl-feedback.cl-ok{padding-inline:max(0px,50% - 42ch)}
+#classroom .cl-options [aria-current=step]{color:var(--or2);background:var(--cl-soft)}
+@media(min-width:1120px){
+  #classroom .cl-work-board.cl-student .cl-bottom:has(#cl-answer-0:not([hidden])) .cl-support{flex:1}
+  #classroom .cl-work-board.cl-student .cl-bottom:has(#cl-answer-0:not([hidden]))::after{content:"";flex:1}
+}
+@media(max-width:760px){
+  #classroom .cl-work-board .cl-support{order:1}
+  #classroom .cl-work-board .cl-support button{padding-inline:.47em}
+  #classroom .cl-work-board .cl-actions button[id^="cl-answer-"]{padding-inline:.56em}
+  #classroom .cl-work-board .cl-area{flex:1 1 0;min-height:min(54vw,290px);margin-block:.5em}
+  #classroom.cl-large .cl-work-board .cl-area{min-height:min(calc(44vw + 4.2em),360px)}
+  #classroom .cl-work-board .cl-bottom{gap:.36em}
+}
+@media(max-width:445px){
+  #classroom .cl-work-board .cl-support button{font-size:.94em;padding-inline:.32em}
+  #classroom .cl-work-board .cl-support button svg{display:none}
+}
+@media(max-width:600px) and (max-height:700px){
+  #classroom .cl-work-board .cl-head #cl-back-guide{order:0;width:auto;padding-inline:4px;min-width:32px}
+  #classroom .cl-work-board .cl-head #cl-back-guide span{display:none}
+  #classroom .cl-work-board .cl-head #cl-topic svg{display:none}
+  #classroom .cl-work-board .cl-top{padding-top:.55em}
+  #classroom .cl-work-board .cl-line{row-gap:1px}
+  #classroom .cl-work-board .cl-lead{line-height:1.34}
+}
+@media(max-width:370px) and (max-height:700px){
+  #classroom .cl-work-board .cl-head #cl-back-guide{order:5;width:100%}
+  #classroom .cl-work-board .cl-head #cl-back-guide span{display:inline}
+}

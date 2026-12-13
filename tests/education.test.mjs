@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {classQR} from '../src/class-qr.js';
 import {lessons,readings,phases,workshopMatches} from '../src/class-curriculum.js';
 import {words} from '../src/class-library.js';
+import {paths,practiceLink,workshopPage} from '../src/class-workshops.js';
 import {LANGS} from '../src/i18n.js';
 import {bump,exercise,itinerary,lengths,variant} from '../src/class-exercises.js';
 import {chapters,firstStep} from '../src/class-model.js';
@@ -36,6 +37,42 @@ test('doce talleres de 30, 45 y 60 min con guiones, cierre, fuentes y actividade
     }
   }
   for(const lang of ['es','en'])assert.equal(readFileSync(new URL('../talleres-'+lang+'.pdf',import.meta.url)).subarray(0,5).toString(),'%PDF-');
+});
+test('las 30 escenas tienen explicación, dibujo accesible y práctica en los dos idiomas y tres niveles',()=>{
+  assert.deepEqual(Object.keys(paths),lessons.map(row=>row.id));
+  assert.equal(new Set(Object.values(paths).flat()).size,30);
+  for(const lesson of lessons)for(const lang of [0,1])for(const depth of [0,1,2]){
+    for(const [i,key] of paths[lesson.id].entries()){
+      const page=trial=>workshopPage({lesson,lang},{i,trial,numbers:depth===2},depth);
+      const first=page(0);
+      assert.equal(first.key,key);
+      assert.equal(first.count,paths[lesson.id].length);
+      assert.ok(first.attempts>=1&&first.options[first.correct]);
+      assert.equal(new Set(first.options).size,2);
+      for(let n=0;n<=first.attempts;n++){
+        const step=page(n);
+        const fields=[step.title,step.question,step.lead,step.ask,step.hint,step.result,step.deep,
+          step.captions[0],step.captions[2],...step.options];
+        if(n<first.attempts)fields.push(step.action);
+        if(n&&n<first.attempts)fields.push(step.middle);
+        for(const text of fields)assert.ok(text&&typeof text==='string'&&!text.includes('undefined'),key+' · '+n);
+        assert.equal(step.correct,first.correct);
+      }
+    }
+  }
+});
+test('el QR de práctica solo lleva la ruta, el idioma y la escena elegida en simulación',()=>{
+  const origin='https://live-blocks.polarzero.dev';
+  for(const lesson of lessons)for(const lang of [0,1]){
+    const workshop={lesson,lang};
+    for(const i of paths[lesson.id].keys()){
+      const url=practiceLink(origin,'/?tx=secret#class-private',workshop,i);
+      assert.equal(url,origin+'/?demo=1&learn=work-'+lesson.id+'&lang='+(lang?'en':'es')+'#practice-'+(i+1));
+      assert.ok(classQR(url));
+    }
+    assert.equal(practiceLink(origin,'//example.org/',workshop,0),null);
+    for(const i of [-1,0.5,paths[lesson.id].length])assert.equal(practiceLink(origin,'/',workshop,i),null);
+  }
 });
 test('el buscador de talleres reconoce títulos y preguntas en ambos idiomas sin tildes',()=>{
   const ids=query=>lessons.filter(d=>workshopMatches(d,query)).map(d=>d.id);

@@ -44,6 +44,7 @@ NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs
 NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
 NODE_PATH=$(npm root -g) node tests/visual/informe.mjs capturas/informe/
 NODE_PATH=$(npm root -g) node tests/visual/talleres.mjs capturas/talleres/
+NODE_PATH=$(npm root -g) node tests/visual/pizarras.mjs capturas/pizarras/
 ```
 
 `informe.mjs` usa el cliente real con transacciones de prueba, permisos simulados y respuestas

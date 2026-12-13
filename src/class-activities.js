@@ -18,7 +18,7 @@ const liveQuestion=a=>({
   prompt:l('inBlock'),options:['A','B',t('both'),l('neither')]
 });
 const activityName=key=>['live','traffic','privacy','build','fit','nodes'].includes(key)?t(key):l(key);
-export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,printCase,register,teach,role,plan,board,demo}){
+export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,printCase,register,teach,role,plan,board,workshops,demo}){
   const block=(...kids)=>el('div','cl-flow',null,...kids);
   const row=(...kids)=>el('div','cl-flex',null,...kids);
   const text=value=>el('p','',value);
@@ -37,7 +37,7 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
   const badge=button('room-status',l('group'),()=>invite(),'qr');
   const backGuide=button('back-guide',l('backGuide'),()=>teacher.resume(),'book');
   badge.hidden=backGuide.hidden=true;register(badge);register(backGuide);
-  const teacher=teaching({el,button,show,block,row,primary,text,note,label,state,output,select,launch,board,backGuide,demo,
+  const teacher=teaching({el,button,show,block,row,primary,text,note,label,state,output,select,launch,workshops,backGuide,demo,
     center:()=>center(fromStart),plan,invite:()=>invite(),freeBoard:()=>board('intro')});
   function show(title,body){
     const p=panel(title,[body]);
@@ -489,5 +489,5 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     })));
     render();return pop;
   }
-  return {center,hub,levels,lesson,launch,challenge,invite,predict,resetPrediction(){prediction=null;}};
+  return {center,hub,levels,lesson,launch,challenge,invite,predict,teacher,resetPrediction(){prediction=null;}};
 }

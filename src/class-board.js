@@ -108,7 +108,7 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
     ctx.setTransform(ppi,0,0,ppi,0,0);ctx.clearRect(0,0,W+2,H+2);
     ctx.save();ctx.translate(ox,oy);ctx.scale(zoom,zoom);
     const live=s.topic==='live', styles=getComputedStyle(surface), fg=styles.getPropertyValue('--fg');
-    if(s.topic==='intro'){
+    if(s.topic==='intro'||s.scene){
       drawJourney(ctx,s,t,styles,tone);
       ctx.restore();
       if(t<1&&!motion)motion=requestAnimationFrame(n=>{motion=0;paint(n);});
@@ -202,16 +202,17 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
     }
   }
   function refresh(animate=false){
-    const key=s.topic+'-'+s.i+'-'+(s.topic==='intro'?s.trial:s.topic==='fit'?slot(s.i,s.reveal):s.topic==='build'?s.picks.join(''):s.topic==='traffic'?s.level+'-'+s.rate:'');
+    const story=s.topic==='intro'||s.scene;
+    const key=(s.work?'work-'+s.work.lesson.id:s.topic)+'-'+s.i+'-'+(story?s.trial:s.topic==='fit'?slot(s.i,s.reveal):s.topic==='build'?s.picks.join(''):s.topic==='traffic'?s.level+'-'+s.rate:'');
     if(key!==inkKey){pointer=drag=laser=null;inkKey=key;}
     if(!s.teach||s.tool!=='laser')laser=null;
     const live=s.topic==='live';
-    if(s.topic==='intro'){
+    if(story){
       objects=[];origins.clear();moveAt=animate&&!reduce()?performance.now():-600;
     }else if(animate&&!live&&!reduce()&&objects.length){
       origins=new Map(objects.filter(p=>p.id).map(p=>[keyOf(p),p]));moveAt=performance.now();
     }else origins.clear();
-    objects=live?(s.frame?s.frame.pieces.concat(s.frame.copies):[]):s.topic==='intro'?[]:lessonPieces(s);
+    objects=live?(s.frame?s.frame.pieces.concat(s.frame.copies):[]):story?[]:lessonPieces(s);
     zoom=1;ox=oy=0;
     if(live&&s.zoom&&s.marked.length){
       const p=s.marked[s.marked.length-1], [x,y]=center(p);
@@ -237,7 +238,8 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
       pages.set(inkKey,strokes);trace();return;
     }
     if(s.teach&&s.tool==='laser'){laser=point;trace();return;}
-    const obj=s.topic==='intro'?{id:'intro',missed:s.i===0&&Math.hypot(point[0]-49,point[1]-48)>22}:hit(point);
+    const isPool=s.scene?s.scene.key==='pool':s.i===0;
+    const obj=s.topic==='intro'||s.scene?{id:'intro',x:point[0],missed:isPool&&Math.hypot(point[0]-49,point[1]-48)>22}:hit(point);
     if (s.topic==='live'&&obj)freeze();
     drag={obj,point,moved:false};
   }
@@ -271,8 +273,8 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
   ink.onpointerleave=()=>{laser=null;trace();};
   undo.onclick=()=>{lines().pop();trace();};
   const observer=new ResizeObserver(resize);observer.observe(surface);
-  return {refresh, clear(){
-      for(const k of pages.keys())if(k.startsWith(s.topic+'-'))pages.delete(k);
+  return {refresh, clear(prefix=s.work?'work-'+s.work.lesson.id:s.topic){
+      for(const k of pages.keys())if(k.startsWith(prefix+'-'))pages.delete(k);
       pointer=laser=drag=null;trace();
     },
     stop(){observer.disconnect();cancelAnimationFrame(motion);pages.clear();objects=[];origins.clear();}};

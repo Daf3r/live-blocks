@@ -198,6 +198,8 @@ export const words={
   self: ["Aprender a mi ritmo","Learn at my own pace","Aprender no meu ritmo","Apprendre à mon rythme"],
   selfDesc: ["8 temas con práctica y pistas","8 topics with practice and hints","8 temas com prática e dicas","8 thèmes avec exercices et indices"],
   teachers: ["Talleres de Bitcoin","Bitcoin workshops","Oficinas de Bitcoin","Ateliers Bitcoin"],
+  workshops: ["Talleres","Workshops","Oficinas","Ateliers"],
+  workshopShare: ["El QR abre este paso en Practicar. Cada persona responde en su dispositivo.","This QR opens this step in Practice. Everyone answers on their own device.","O QR abre esta etapa em Praticar. Cada pessoa responde no próprio dispositivo.","Le QR ouvre cette étape en mode Pratiquer. Chacun répond sur son appareil."],
   teachersDesc: ["12 talleres de 30, 45 o 60 min","12 workshops of 30, 45 or 60 min","12 oficinas de 30, 45 ou 60 min","12 ateliers de 30, 45 ou 60 min"],
   findWorkshop: ["Buscar taller o tema","Find a workshop or topic","Buscar oficina ou tema","Chercher un atelier ou un sujet"],
   noWorkshop: ["No hay talleres con esa búsqueda.","No matching workshops.","Nenhuma oficina encontrada.","Aucun atelier trouvé."],
