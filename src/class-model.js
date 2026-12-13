@@ -3,8 +3,35 @@ import { ageColor, group } from './block-layers.js';
 import { legendGradient } from './color.js';
 import { difference } from './inspection.js';
 
-export const topics = ['live', 'fit', 'build', 'traffic', 'nodes', 'privacy'];
-export const topicFor = name => topics.includes(name) ? name : 'live';
+export const topics = ['intro','live','nodes','fit','build','traffic','privacy'];
+export const topicFor = name => name==='class' ? 'intro' : topics.includes(name) ? name : 'live';
+
+// Los conceptos se ven primero, los talleres se pueden abrir de forma independiente.
+export const chapters = [
+  {title:'basics',steps:['pool','send','verify','relay']},
+  {title:'space',steps:['changeBack','feeRate','evict']},
+  {title:'confirmations',steps:['mineP','depth']},
+];
+export const course=chapters.flatMap(({title,steps})=>steps.map(key=>({key,chapter:title})));
+export function schedule(minutes){
+  const spans=minutes===90?[30,10,10,10,10,10,10]:[20,5,5,10,5,5,10];
+  let start=0;
+  return topics.map((name,i)=>{
+    const from=start;
+    start+=spans[i];
+    return {name,from,to:start};
+  });
+}
+
+// Cada variante es un ejemplo previo a firmar. En ambos se cumple
+// entrada = pago de Leo + cambio de Ana + comisión.
+export function payment(higher=false){
+  const input=2000, paid=1000, fee=higher?400:200, size=100;
+  return {input,paid,fee,size,change:input-paid-fee,rate:fee/size};
+}
+export const rival={fee:600,size:200,rate:3};
+export const journeySteps=i=>course[i].key==='depth'?2:1;
+const rightChoice=[0,1,1,0,1,0,1,1,0];
 
 // Un enlace de ejercicio nunca hereda parámetros, búsquedas, ids ni el servidor elegido.
 export function classLink(origin, path, topic, lang) {
@@ -88,6 +115,7 @@ export function examplePair(frame, by='size') {
 // Un último hueco, transacciones independientes y tarifas constantes por vB.
 // En Construye, las dos pequeñas caben juntas, o bien una grande por sí sola.
 export const tasks={
+  intro:course.map(({key},i)=>[key+'Title',[key+'A',key+'B'],rightChoice[i],key+'Result',i===course.length-1?'toPool':'next']),
   fit: [
     ['room',['both','one'],1,'oneFits','compare'],
     ['miner',['A','B'],1,'double','followB'],

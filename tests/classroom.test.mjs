@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { snapshot, resultOf, examplePair, slot, packResult, traffic, topics, tasks, topicFor, classLink } from '../src/class-model.js';
+import { course,schedule,journeySteps,payment,rival,snapshot, resultOf, examplePair, slot, packResult, traffic, topics, tasks, topicFor, classLink } from '../src/class-model.js';
+import { storyView,storyWord } from '../src/class-journey.js';
 import { classQR } from '../src/class-qr.js';
 import { copy } from '../src/class-text.js';
 import { LANGS } from '../src/i18n.js';
@@ -82,7 +83,7 @@ test('pizarra en los cuatro idiomas, incluidas opciones, pistas y todos los reco
       assert.ok(choices[i]);for(const k of [q,why,action,...choices])assert.ok(copy[k]||['A','B','C'].includes(k),k);
     }
   }
-  for(const file of ['classroom.js','class-board.js']){
+  for(const file of ['classroom.js','class-board.js','class-journey.js']){
     const body=readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
     for(const m of body.matchAll(/\bt\('([a-zA-Z0-9]+)'\)/g))assert.ok(copy[m[1]],m[1]);
     assert.doesNotMatch(body,/\b(fetch|WebSocket|localStorage|indexedDB|sessionStorage)\b/);
@@ -99,4 +100,42 @@ test('el QR del alumno lleva un ejercicio limpio y de tamaño acotado',()=>{
     assert.ok(qr.every(row=>row.length===37&&row.every(v=>typeof v==='boolean')));
   }
   assert.equal(classQR('x'.repeat(107)),null);
+});
+
+test('el viaje presenta conceptos antes de las cifras y distingue clase y práctica',()=>{
+  assert.equal(topicFor('class'),'intro');
+  assert.equal(course[0].key,'pool');assert.equal(course.length,9);
+  const seen=new Set();
+  for(const [i,{key,chapter}] of course.entries()){
+    assert.ok(!seen.has(key));seen.add(key);
+    assert.ok(copy[chapter]);assert.ok(copy[key+'Try']);assert.ok(copy[key+'Deep']);
+    for(const numbers of [true,false]){
+      const state={i,numbers,trial:0};
+      for(const field of ['Title','Lead','Do','Ask','Hint','Result'])assert.ok(storyWord(state,field),key+field);
+      if(!numbers)assert.doesNotMatch(storyWord(state,'Lead'),/vB|sats/);
+      const view=storyView(state);
+      assert.equal(view.length,4);assert.ok(view.every(v=>typeof v==='string'));
+      assert.notDeepEqual(storyView({...state,trial:journeySteps(i)}),view,key);
+    }
+  }
+});
+test('la comisión se resta del cambio y se compara por espacio',()=>{
+  for(const higher of [false,true]){
+    const p=payment(higher);
+    assert.equal(p.input,p.paid+p.change+p.fee);
+    assert.equal(p.paid,1000);
+    assert.equal(p.rate,p.fee/p.size);
+    assert.equal(p.rate>rival.rate,higher);
+  }
+  assert.equal(rival.fee/rival.size,rival.rate);
+  assert.ok(payment(true).fee<rival.fee);
+});
+test('el plan da tiempo a la introducción y conserva la hora final en ambas duraciones',()=>{
+  for(const m of [60,90]){
+    const plan=schedule(m);
+    assert.deepEqual(plan.map(p=>p.name),topics);
+    assert.equal(plan[0].from,0);assert.equal(plan[0].to,m/3);
+    for(let i=1;i<plan.length;i++)assert.equal(plan[i-1].to,plan[i].from);
+    assert.equal(plan.at(-1).to,m);
+  }
 });

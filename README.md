@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://live-blocks.polarzero.dev"><strong>▶ Probarlo en vivo</strong></a> ·
   <a href="https://live-blocks.polarzero.dev/?demo=1">Demo sin servidor</a> ·
-  <a href="https://live-blocks.polarzero.dev/?learn=live&amp;lang=es">Pizarra de clase</a> ·
+  <a href="https://live-blocks.polarzero.dev/?learn=class&amp;lang=es">Pizarra de clase</a> ·
   <a href="https://live-blocks.polarzero.dev/?lang=en">English UI</a> ·
   <a href="docs/tour.mp4">Vídeo (34 s)</a>
 </p>
@@ -40,8 +40,8 @@ elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, 
 
 - **El bloque se arma a la vista.** Cada cuadrado del candidato representa una transacción.
   El tamaño refleja sus vbytes y el color indica su tarifa. La plantilla cambia con la red.
-- **Explica en vez de listar.** Frases cortas donde hacen falta, un modo *Aprender* con un «?» en cada
-  rótulo y un glosario, y avisos con su porqué («Bloque casi vacío (12 % lleno): a veces el minero incluye pocas txs»).
+- **Aprender.** Sigue un pago desde la cartera hasta el bloque en nueve escenas. Hay una
+  pizarra para explicar en grupo, talleres de práctica y un glosario para consultar al explorar.
 - **Es tuyo.** Pensada para funcionar con tu propio nodo (Umbrel, Start9, RaspiBlitz…): la guía está
   más abajo. Lo que sigues, buscas y ajustas se queda en tu navegador.
 - **No confíes, verifica.** Un botón comprueba un bloque con las cuentas de Bitcoin en tu navegador.
@@ -76,9 +76,11 @@ Los archivos están en <a href="docs/"><code>docs/</code></a> y no se publican c
 |---|---|
 | `https://live-blocks.polarzero.dev` | en vivo, con la instancia del autor (y `mempool.space` de respaldo) |
 | `…/?demo=1` | mempool y bloques simulados, sin servidor |
-| `…/?learn=live&lang=es` | Aprender en la pizarra del nodo actual |
+| `…/?learn=class&lang=es` | explicar la mempool desde cero y después pasar al directo |
+| `…/?demo=1&learn=intro&lang=es` | practicar el viaje de un pago con ejemplos ficticios |
+| `…/?learn=live&lang=es` | abrir directamente la pizarra del nodo actual |
 | `…/?demo=1&learn=live&lang=es` | ensayar la explicación con transacciones simuladas |
-| `…/?demo=1&learn=fit&lang=es` | comenzar la práctica desde el primer paso |
+| `…/?demo=1&learn=fit&lang=es` | empezar el taller El último hueco |
 | `…/?view=explorer` | Explorador con la cola, el corte y los datos de red |
 | `…/?view=live&screen=1` | montaje del candidato en modo inmersivo |
 | `…/?demo=1&view=live&screen=1&pressure=3` | simula la cola y el corte con ritmo máximo |
@@ -240,19 +242,37 @@ bloque es imprevisible.
 ### Aprender con una pizarra
 
 Abre **Aprender** en la barra de vistas o busca **Pizarra interactiva** en Herramientas.
-Desde **Explicar** pulsa el reloj y elige **60 o 90 minutos**. El plan propone seis actividades
-y permite entrar en cualquiera de ellas. Para la sesión de 90 minutos añade un reto por parejas
-a cada tramo. El tiempo es orientativo. Mientras tengas abierta la pizarra puedes cambiar de
-tema y volver al mismo paso. La [guía imprimible en español](aula.pdf) incluye una hoja de
-trabajo para el grupo en la última página.
+[Explicar desde cero](https://live-blocks.polarzero.dev/?learn=class&lang=es) empieza con
+una pregunta, «¿Qué es la mempool?». Sigue el pago de Ana a Leo en nueve escenas. También
+puedes [ensayar con una red simulada](https://live-blocks.polarzero.dev/?demo=1&learn=class&lang=es)
+o [abrir la práctica individual](https://live-blocks.polarzero.dev/?demo=1&learn=intro&lang=es).
+
+En **Temas** elige un capítulo, un taller o la vista en vivo. Puedes saltar a una pregunta
+concreta y volver a la actividad que dejaste abierta.
+
+- **Primeros pasos**. Encuentra P, envíalo desde la cartera, prueba la firma y compara dos nodos.
+- **Comisiones y espera**. Reparte fichas, compara el espacio que ocupa cada pago y observa qué
+  ocurre cuando se llena un nodo. **Ver cifras** muestra las cuentas cuando hagan falta.
+- **Confirmaciones**. Compara una propuesta con un bloque aceptado y cuenta los bloques que siguen.
+
+En **Explicar**, abre **Guía docente** para elegir una pregunta, una respuesta o una actividad
+por parejas. Con **Dibujar** puedes señalar o anotar la escena. En **Practicar** hay pistas y
+reintentos. Las acciones se pueden hacer con botones y teclado. El dibujo tiene una descripción
+que cambia con el ejercicio. **Opciones** permite ampliar el texto, compartir por QR y proyectar
+a pantalla completa.
+
+El **Plan de clase** de **Temas** u **Opciones** propone 60 o 90 minutos. Los primeros 20 o 30
+se dedican al viaje de Ana y el resto al directo y a cinco talleres. Los tiempos son orientativos.
+La [guía imprimible en español](aula.pdf) incluye preguntas para el grupo, variantes y una hoja
+de trabajo para repartir a las parejas en la página 8.
 
 | Actividad | Qué se puede hacer en clase |
 | --- | --- |
 | [Mempool en vivo](https://live-blocks.polarzero.dev/?learn=live&lang=es) | Fijar una muestra, comparar dos pagos, ampliar una pieza y cambiar entre tarifa y antigüedad. |
+| [Dos nodos](https://live-blocks.polarzero.dev/?demo=1&learn=nodes&lang=es) | Ver cómo se propaga un mismo pago entre dos nodos. |
 | [El último hueco](https://live-blocks.polarzero.dev/?demo=1&learn=fit&lang=es) | Votar por A o B, ver llegar C y comprobar quién se confirma. |
 | [Arma el bloque](https://live-blocks.polarzero.dev/?demo=1&learn=build&lang=es) | Llenar 400 vB con una pieza grande o dos pequeñas y comparar comisiones. |
 | [La red se llena](https://live-blocks.polarzero.dev/?demo=1&learn=traffic&lang=es) | Cambiar demanda y tarifa de un pago por separado y observar nueve plazas. |
-| [Dos nodos](https://live-blocks.polarzero.dev/?demo=1&learn=nodes&lang=es) | Ver cómo se propaga un mismo pago entre dos nodos. |
 | [Huellas de un pago](https://live-blocks.polarzero.dev/?demo=1&learn=privacy&lang=es) | Identificar una dirección reutilizada y distinguir una pista de una identidad. |
 
 La muestra de la izquierda puede incluir transacciones de la propuesta de la derecha.
@@ -264,8 +284,7 @@ propuesta con el bloque siguiente cuando los datos están completos, proceden de
 servidor y se conserva la continuidad de la cadena. Una pieza que deja de verse en la
 muestra puede seguir pendiente.
 
-En **Practicar**, el alumno responde con piezas o botones y puede volver a intentar.
-Los cinco ejercicios simulados simplifican el trabajo de los mineros y las reglas de los
+La historia y los talleres simplifican el trabajo de los mineros y las reglas de los
 nodos. Sus resultados sirven para discutir decisiones en clase. El QR se genera localmente
 y abre el ejercicio simulado desde el principio. Desde el directo abre *El último hueco*.
 Cada dispositivo avanza por su cuenta. El enlace contiene solo demo, actividad e idioma.
@@ -1602,6 +1621,7 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
 - `src/classroom.js` y `classroom.css` – vista Aprender, sesiones de clase y controles
 - `src/class-board.js` y `src/class-model.js` – pizarra, muestra del nodo y ejercicios simulados
+- `src/class-journey.js` – escenas del viaje de un pago y sus descripciones accesibles
 - `src/class-qr.js` y `src/class-text.js` – QR local y textos de aula en cuatro idiomas
 - `src/learn.js` – modo aprender: los «?», su globo y el glosario
 - `src/learn-text.js` – sus frases (término, frase corta, «más»), con test de longitud y peso

@@ -14,7 +14,7 @@
 #classroom .cl-root>:not(.cl-area){flex:none}
 #classroom button svg{width:1.24em;height:1.24em;flex:none}
 #classroom button:disabled{opacity:.42;cursor:default}
-#classroom :is(.cl-actions button,.cl-chips button,.cl-select,#cl-digits,.cl-pop>button){border-color:var(--line2);background:var(--panel)}
+#classroom :is(.cl-actions button,.cl-chips button,#cl-digits,.cl-pop>button){border-color:var(--line2);background:var(--panel)}
 #classroom button:enabled:hover{background:var(--cl-soft)}
 #classroom button[aria-pressed=true],#classroom button[aria-expanded=true]{background:var(--line2);color:var(--or2)}
 #classroom button.cl-icon{min-width:max(40px,2.6em);padding:6px}
@@ -23,14 +23,11 @@
 #classroom .cl-brand b{font:900 1.08em var(--sans);letter-spacing:.018em}
 #classroom .cl-brand{gap:10px}
 #classroom .cl-brand .logo{filter:none}
-#classroom .cl-select{font-weight:620;max-width:34%;min-width:0;cursor:pointer;color:var(--fg);padding-right:.3em}
-#classroom option{background:var(--panel);color:var(--fg)}
 #classroom .cl-modes{gap:2px;background:var(--panel2);padding:3px;border-radius:11px;margin-left:auto}
 #classroom .cl-modes button{color:var(--dim)}
 #classroom .cl-modes button[aria-pressed=true]{background:var(--bg);color:var(--fg);box-shadow:0 1px 3px #0001}
 #classroom .cl-window{gap:.12em}
 #classroom .cl-window button{color:var(--dim)}
-#classroom #cl-plan{color:var(--or2);padding-inline:.45em;white-space:nowrap}
 #classroom .cl-pop .cl-modes{width:fit-content;margin:0 auto .8em}
 #classroom .cl-pop .cl-modes button{min-width:7em}
 #classroom .cl-pop .cl-guide{display:inline-block;color:var(--or2);padding:.8em;font-weight:630}
@@ -76,7 +73,6 @@
 #classroom .cl-live,#classroom .cl-pen{gap:2px;flex-wrap:wrap}
 #classroom .cl-tray button{font-size:.92em;padding-inline:.6em}
 #classroom #cl-hold,#classroom #cl-result{border-color:var(--line2);color:var(--or2)}
-#classroom .cl-notes{max-width:85ch;color:var(--dim);margin-bottom:.7em}
 #classroom .cl-bottom{min-height:4.6em;justify-content:space-between;font-size:1.06em;gap:.6em 1.2em}
 #classroom .cl-feedback{flex:1 1 270px;font-weight:520;text-wrap:pretty;white-space:pre-wrap;color:var(--dim)}
 #classroom .cl-feedback.cl-ok{color:var(--fg)}
@@ -97,7 +93,6 @@
 @media(pointer:coarse){#classroom button,#classroom button.cl-icon,#classroom #cl-digits{min-height:44px;min-width:44px}}
 
 @media(max-width:1130px){
-  #classroom .cl-tray:has(.cl-live:not([hidden])) .cl-pen button span,#classroom .cl-tray:has(.cl-live:not([hidden])) #cl-why span{display:none}
   #classroom .cl-head{gap:.6em}
   #classroom .cl-pen button{min-width:40px}
 }
@@ -109,12 +104,6 @@
   #classroom .cl-tray:has(.cl-live:not([hidden])) .cl-live{justify-content:center}
 }
 @media(max-width:760px){
-  #classroom .cl-brand b,#classroom .cl-modes svg{display:block}
-  #classroom .cl-head{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:7px;justify-content:normal}
-  #classroom .cl-window{grid-column:2;grid-row:1;gap:0}
-  #classroom .cl-modes{margin:0;grid-column:2;grid-row:2;justify-self:stretch}
-  #classroom .cl-select{width:100%;max-width:100%;font-size:16px;grid-column:1;grid-row:2;padding-left:.5em}
-  #classroom .cl-modes button{flex:1}
   #classroom .cl-meta{margin:.78em 0;gap:.55em}
   #classroom .cl-captions b{font-size:1em}
   #classroom .cl-bottom{gap:.65em;padding:.85em 0}
@@ -127,7 +116,6 @@
   #classroom .cl-image{width:min(100%,calc((100cqh - 2em)*2.26))}
   #classroom .cl-area{min-height:min(49vw,310px);flex:0 0 max(min(49vw,310px), min(60vw,40dvh));margin-top:auto}
   #classroom .cl-meta{margin-bottom:auto;padding-bottom:.8em}
-  #classroom .cl-student .cl-tray #cl-why span{display:inline}
   #classroom .cl-student .cl-tray{border-top:0;padding-block:0 .5em}
   #classroom .cl-student .cl-tray #cl-why{color:var(--dim)}
   #classroom .cl-live #cl-other span{display:none}
@@ -137,19 +125,16 @@
   #classroom .cl-ranges{gap:3px}
   #classroom .cl-range input{flex:1;min-width:60px}
   #classroom .cl-range b{min-width:5em}
-  #classroom .cl-tray .cl-pen button span,#classroom #cl-why span{display:none}
   #classroom .cl-chips{gap:.37em}
   #classroom .cl-chips button{font-size:.9em;padding:.45em}
 }
 @media(max-width:560px){
   #classroom .cl-modes svg{display:none}
-  #classroom .cl-head{grid-template-columns:minmax(0,1fr) auto}
   #classroom .cl-actions{width:100%;justify-content:space-between}
   #classroom .cl-actions #cl-next{flex:1}
   #classroom .cl-live button:is(#cl-layer,#cl-pair) svg{display:none}
   #classroom .cl-tray .cl-live{width:100%}
   #classroom .cl-tray #cl-why{padding:3px}
-  #classroom .cl-pen{gap:0}
   #classroom .cl-progress{letter-spacing:0}
   #classroom .cl-head{padding-block:5px}
   #classroom .cl-top{padding-top:7px}
@@ -161,18 +146,8 @@
   #classroom .cl-pen button,#classroom .cl-tray .cl-icon{padding:5px;min-width:40px}
   #classroom .cl-head button.cl-icon{min-width:36px}
   #classroom .cl-modes button{padding-inline:6px}
-  #classroom .cl-select{font-size:14px}
   #classroom .cl-actions #cl-prev span{display:none}
   #classroom .cl-actions button{padding-inline:.6em}
-}
-@media(max-width:370px){
-  #classroom .cl-brand{display:none}
-  #classroom .cl-head{grid-template-columns:minmax(0,1fr) repeat(3,38px);column-gap:2px}
-  #classroom .cl-window{display:contents}
-  #classroom .cl-select{grid-row:1;grid-column:1}
-  #classroom #cl-plan{grid-row:1;grid-column:2/-1;justify-self:end}
-  #classroom .cl-modes{grid-column:1}
-  #classroom .cl-modes button{padding-inline:4px}
 }
 @media(max-height:660px){
   #classroom .cl-head,#classroom .cl-tray,#classroom .cl-bottom{padding-block:5px}
@@ -186,8 +161,105 @@
   #classroom .cl-image{width:min(100%,92dvh,calc((100cqh - 2.15em)*2.26))}
   #classroom .cl-brand,#classroom .cl-modes svg{display:none}
   #classroom .cl-head{display:flex;flex-wrap:wrap}
-  #classroom .cl-select{width:32%}
   #classroom .cl-top{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:8px}
   #classroom h2.cl-question{font-size:1.25em}
 }
 @media(prefers-reduced-motion:reduce){#classroom *,#classroom *::before{animation:none!important;transition:none!important}}
+
+/* La historia concentra la atención en una idea y una acción por escena. */
+#classroom .cl-head{flex-wrap:wrap}
+#classroom #cl-topic{border-color:var(--line2);background:var(--panel)}
+#classroom .cl-pop p{font:470 1em/1.45 var(--sans)}
+#classroom .cl-intro .cl-top{text-align:center;padding:clamp(1em,3vh,2.3em) 0 0;display:block}
+#classroom .cl-intro .cl-line{justify-content:center;gap:.95em}
+#classroom .cl-intro h2.cl-question{margin:.28em auto .32em;font-size:clamp(1.85em,3.3vw,2.8em);max-width:33ch}
+#classroom .cl-intro .cl-lead{max-width:67ch;font:475 1.2em/1.43 var(--sans);color:var(--dim);text-wrap:balance;margin:0 auto}
+#classroom .cl-intro .cl-area{margin-block:clamp(10px,2.3vh,40px);min-height:min(55vw,270px)}
+#classroom .cl-intro .cl-image{max-width:1060px}
+#classroom .cl-intro .cl-captions{padding-bottom:.4em}
+#classroom .cl-captions.cl-single b:first-child{width:100%}
+#classroom .cl-single b:last-child{display:none}
+#classroom .cl-intro .cl-surface:not(.cl-ready,.cl-draw) canvas:last-child{cursor:default}
+#classroom .cl-intro .cl-tray{justify-content:center}
+#classroom .cl-support{display:flex;gap:.25em;flex-wrap:wrap;align-items:center}
+#classroom .cl-support button{color:var(--dim);font-size:.9em;padding-inline:.65em}
+#classroom .cl-bottom .cl-feedback:empty{display:none}
+#classroom .cl-pen{justify-content:center;flex-wrap:wrap}
+#classroom .cl-head button,#classroom .cl-actions button{min-height:44px;scroll-margin-block:6px}
+#classroom .cl-index,#classroom .cl-options,#classroom .cl-help{text-align:left;margin-bottom:1em}
+#classroom .cl-pop summary{display:list-item;cursor:pointer;padding:.88em .55em;font-weight:650;line-height:1.35}
+#classroom .cl-pop summary::marker{color:var(--dim)}
+#classroom .cl-index summary span{color:var(--or2);margin-inline:.4em .9em;font:650 .84em var(--mono)}
+#classroom .cl-pop details{border-bottom:1px solid var(--line2);padding:.16em 0}
+#classroom .cl-pop :is(.cl-index,.cl-options) button{width:100%;min-height:46px;justify-content:flex-start;text-align:left;padding:.78em .9em;gap:.75em}
+#classroom .cl-options button+button{margin-top:.18em}
+#classroom .cl-index details button{color:var(--dim);padding-left:2.35em;font-weight:525}
+#classroom .cl-index details button[aria-current],#classroom .cl-index button[aria-current],#classroom .cl-options button[aria-pressed=true]{color:var(--or2);background:var(--panel2);box-shadow:inset 3px 0 var(--or2)}
+#classroom .cl-index>button:first-of-type{margin-top:.5em}
+#classroom .cl-help b{color:var(--or2);font-weight:650}
+#classroom .cl-help>p{color:var(--fg);font-size:1.13em}
+#classroom .cl-help details p{padding:0 .55em .55em}
+#classroom :is(summary,button,a,input):focus-visible{outline:3px solid var(--or2);outline-offset:2px}
+#classroom.cl-large{--cl-base:clamp(18px,1.48vw,27px)}
+#classroom.cl-large .cl-head{flex-wrap:wrap}
+#classroom.cl-large .cl-pop{width:min(610px,95vw)}
+#classroom.cl-large .cl-modes{flex-wrap:wrap;justify-content:center}
+@media(max-width:950px){
+  #classroom .cl-intro .cl-support{justify-content:center}
+  #classroom .cl-pen button span{display:none}
+}
+@media(max-width:760px){
+  #classroom .cl-head{gap:5px}
+  #classroom .cl-intro .cl-top{padding-top:clamp(.8em,3.2vh,2.2em)}
+  #classroom .cl-intro .cl-lead{font-size:1.12em;max-width:48ch;text-wrap:pretty}
+  #classroom .cl-intro .cl-area{margin-block:auto;min-height:min(60vw,340px);flex-basis:min(65vw,42dvh)}
+  #classroom .cl-intro .cl-support{width:100%}
+  #classroom .cl-intro .cl-bottom{padding-top:.4em;gap:.5em}
+  #classroom .cl-intro .cl-feedback{order:-1;text-align:center}
+  #classroom .cl-intro .cl-actions{width:100%;justify-content:center}
+  #classroom .cl-intro .cl-actions button:not(.cl-icon,#cl-prev){flex:1}
+  #classroom .cl-support button{font-size:1em;min-height:44px}
+  #classroom .cl-image{width:min(100%,calc((100cqh - 2.5em)*2.26))}
+}
+@media(max-width:560px){
+  #classroom .cl-brand{display:none}
+  #classroom .cl-head .cl-modes{margin-inline:auto}
+  #classroom .cl-head button{padding-inline:.5em}
+  #classroom .cl-window{gap:0}
+  #classroom .cl-pop{padding:1em}
+  #classroom .cl-intro .cl-actions #cl-prev span{display:none}
+  #classroom .cl-intro .cl-state{letter-spacing:.022em}
+  #classroom.cl-large .cl-head .cl-modes{order:3;width:100%}
+  #classroom.cl-large .cl-head .cl-modes button{flex:1}
+  #classroom .cl-intro .cl-actions button{min-height:46px}
+}
+@media(max-width:372px){
+  #classroom .cl-head #cl-topic svg{display:none}
+  #classroom .cl-head button{padding-inline:5px}
+  #classroom .cl-head{gap:2px}
+  #classroom .cl-head .cl-modes{gap:0;padding:2px}
+  #classroom .cl-intro .cl-line{gap:.5em;font-size:.92em}
+}
+@media(max-height:680px){
+  #classroom .cl-intro .cl-top{padding-top:.7em}
+  #classroom .cl-intro .cl-lead{font-size:1.04em}
+  #classroom .cl-intro h2.cl-question{font-size:1.65em}
+}
+@media(forced-colors:active){#classroom button[aria-pressed=true],#classroom [aria-current]{outline:2px solid Highlight}}
+
+#classroom #cl-options{padding-inline:.55em}
+#classroom .cl-options button[aria-pressed=true]::before{content:'✓'}
+@media(max-width:880px){
+  #classroom #cl-options span{display:none}
+  #classroom #cl-options{min-width:40px;padding:5px}
+}
+@media(max-width:560px){
+  #classroom .cl-intro #cl-digits{font-size:.88em;margin-left:0}
+  #classroom .cl-intro .cl-line{row-gap:.45em}
+}
+
+@media(min-width:840px){
+  #classroom .cl-intro .cl-line{position:relative;min-height:2.15em}
+  #classroom .cl-intro #cl-digits{position:absolute;right:0}
+}
+#classroom.cl-large .cl-intro #cl-digits{position:static;margin-left:0}

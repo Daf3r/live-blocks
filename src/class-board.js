@@ -1,5 +1,6 @@
 // Un lienzo común a explicación y práctica. Todas las posiciones, incluida
 // la tinta, se guardan en el espacio lógico del dibujo, nunca en píxeles.
+import { drawJourney } from './class-journey.js';
 import { facet } from './tiles.js';
 import { slot, offers, traffic } from './class-model.js';
 import { palette } from './color.js';
@@ -107,6 +108,12 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
     ctx.setTransform(ppi,0,0,ppi,0,0);ctx.clearRect(0,0,W+2,H+2);
     ctx.save();ctx.translate(ox,oy);ctx.scale(zoom,zoom);
     const live=s.topic==='live', styles=getComputedStyle(surface), fg=styles.getPropertyValue('--fg');
+    if(s.topic==='intro'){
+      drawJourney(ctx,s,t,styles,tone);
+      ctx.restore();
+      if(t<1&&!motion)motion=requestAnimationFrame(n=>{motion=0;paint(n);});
+      return;
+    }
     if(s.topic==='fit'||s.topic==='build'){
       ctx.save();
       const {x,y,s:n}=hole;
@@ -195,14 +202,16 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
     }
   }
   function refresh(animate=false){
-    const key=s.topic+'-'+s.i+'-'+(s.topic==='fit'?slot(s.i,s.reveal):s.topic==='build'?s.picks.join(''):s.topic==='traffic'?s.level+'-'+s.rate:'');
+    const key=s.topic+'-'+s.i+'-'+(s.topic==='intro'?s.trial:s.topic==='fit'?slot(s.i,s.reveal):s.topic==='build'?s.picks.join(''):s.topic==='traffic'?s.level+'-'+s.rate:'');
     if(key!==inkKey){pointer=drag=laser=null;inkKey=key;}
     if(!s.teach||s.tool!=='laser')laser=null;
     const live=s.topic==='live';
-    if(animate&&!live&&!reduce()&&objects.length){
+    if(s.topic==='intro'){
+      objects=[];origins.clear();moveAt=animate&&!reduce()?performance.now():-600;
+    }else if(animate&&!live&&!reduce()&&objects.length){
       origins=new Map(objects.filter(p=>p.id).map(p=>[keyOf(p),p]));moveAt=performance.now();
     }else origins.clear();
-    objects=live?(s.frame?s.frame.pieces.concat(s.frame.copies):[]):lessonPieces(s);
+    objects=live?(s.frame?s.frame.pieces.concat(s.frame.copies):[]):s.topic==='intro'?[]:lessonPieces(s);
     zoom=1;ox=oy=0;
     if(live&&s.zoom&&s.marked.length){
       const p=s.marked[s.marked.length-1], [x,y]=center(p);
@@ -228,7 +237,7 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
       pages.set(inkKey,strokes);trace();return;
     }
     if(s.teach&&s.tool==='laser'){laser=point;trace();return;}
-    const obj=hit(point);
+    const obj=s.topic==='intro'?{id:'intro',missed:s.i===0&&Math.hypot(point[0]-49,point[1]-48)>22}:hit(point);
     if (s.topic==='live'&&obj)freeze();
     drag={obj,point,moved:false};
   }
@@ -251,7 +260,9 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
     if(laser&&e.pointerType!=='mouse'){laser=null;trace();}
     if(e.type==='pointerup'&&picked?.obj) {
       const p=picked.obj, xy=coords(e);
-      if (!picked.moved || contains(hole,...xy)!==s.picks.includes(p.id))act(p);
+      if(p.id==='intro'){
+        if(Math.hypot(xy[0]-picked.point[0],xy[1]-picked.point[1])<5)act(p);
+      }else if (!picked.moved || contains(hole,...xy)!==s.picks.includes(p.id))act(p);
     }
     if(picked?.moved)paint();
   }

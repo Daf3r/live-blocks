@@ -31,7 +31,11 @@ async function open(width,height,lang='es',lesson='',every=100){
 }
 const by=(p,key)=>p.locator('#cl-'+key);
 const click=(p,key)=>by(p,key).click();
-const topic=(p,name)=>by(p,'topic').selectOption(name);
+async function topic(p,name){
+  await click(p,'topic');
+  if(name!=='live'&&!await by(p,'go-'+name).isVisible())await p.locator('.cl-index summary').last().click();
+  await click(p,'go-'+name);
+}
 const pressed=async(p,name)=>assert.equal(await by(p,name).getAttribute('aria-pressed'),'true',name);
 async function snap(p,name){
   if(out)await p.screenshot({path:path.join(out,name+'.png')});
@@ -50,24 +54,30 @@ async function stroke(p,x,y,a,b){
   await move(x,y,2);await p.mouse.down();await move(a,b,8);await p.mouse.up();
 }
 async function presentation(){
-  const p=await open(1440,900,'es','',9);
+  const p=await open(1440,900,'es','',18);
   await pressed(p,'teach');
-  await p.locator('.cl-captions b').filter({hasText:'Posible bloque'}).waitFor();
-  await p.waitForSelector('#cl-pair:enabled');
-  await click(p,'pair');await click(p,'digits');await click(p,'layer');
+  assert.match(await by(p,'title').innerText(),/Qué es la mempool/);
+  await topic(p,'live');
+  // El título aparece antes que los datos. Una muestra parcial ya permite elegir A y B,
+  // pero solo se puede contrastar una propuesta completa con el bloque siguiente.
+  const ready=p.locator('.cl-root').filter({has:p.locator('.cl-captions b',{hasText:'Posible bloque'})});
+  await ready.locator('#cl-pair:enabled').click();
+  await click(p,'digits');await click(p,'layer');
   const data=await p.locator('.cl-readout').innerText();
   assert.match(data,/A · .*B · /s);
-  await click(p,'pen');await stroke(p,18,12,55,83);
+  await click(p,'tools');await stroke(p,18,12,55,83);
   await p.waitForSelector('#cl-undo:enabled');
-  await click(p,'plan');await click(p,'time-90');
-  assert.match(await by(p,'lesson-privacy').innerText(),/75–90 min/);
+  await click(p,'options');await click(p,'plan');await click(p,'time-90');
+  assert.match(await by(p,'lesson-privacy').innerText(),/80–90 min/);
   await snap(p,'plan-largo');
   await click(p,'lesson-fit');await click(p,'next');await click(p,'next');
-  await topic(p,'live');
+  await topic(p,'live');await click(p,'tools');
   await p.waitForSelector('#cl-undo:enabled');
-  await p.waitForSelector('#cl-result:visible',{timeout:21000});await click(p,'result');
+  await p.waitForSelector('#cl-result:visible',{timeout:35000});await click(p,'result');
   assert.equal(await p.locator('.cl-readout').innerText(),data);
-  await p.locator('.cl-feedback').filter({hasText:'Coinciden'}).waitFor({timeout:7000});
+  await p.locator('.cl-feedback').filter({hasText:'Coinciden'}).waitFor({timeout:10000}).catch(async error=>{
+    console.error(await p.locator('#classroom').innerText());throw error;
+  });
   const status=await p.locator('.cl-feedback').innerText();
   console.log('Captura y bloque siguiente',status);
   assert.match(status,/Coinciden/);
@@ -79,7 +89,7 @@ async function presentation(){
   await p.waitForSelector('#cl-answer-0:visible');
   await click(p,'teach');await topic(p,'fit');
   assert.match(await p.locator('.cl-progress').innerText(),/2 \/ 5/);
-  await click(p,'share');
+  await click(p,'options');await click(p,'share');
   assert.equal(await p.locator('.cl-pop input').inputValue(),base+'?demo=1&learn=fit&lang=es');
   await p.keyboard.press('Escape');await p.waitForSelector('.cl-pop',{state:'detached'});
   await p.keyboard.press('Escape');await p.waitForSelector('#classroom',{state:'detached'});
@@ -89,7 +99,7 @@ async function presentation(){
 async function longClass(){
   const p=await open(1024,768,'es','live',60);
   await p.waitForSelector('#cl-pair:enabled');
-  await click(p,'pair');await click(p,'pen');await stroke(p,10,47,127,78);
+  await click(p,'pair');await click(p,'tools');await stroke(p,10,47,127,78);
   await p.waitForSelector('#cl-undo:enabled');
   const frame=await p.locator('.cl-readout').innerText();
   // Salto del reloj de pared. Comprueba el estado tras una inactividad larga
@@ -104,6 +114,7 @@ async function longClass(){
   await p.locator('#tools-q').fill('pizarra');
   await p.locator('#tools-body button').filter({hasText:'Pizarra interactiva'}).first().click();
   await p.waitForSelector('#classroom[open]');
+  await click(p,'tools');
   assert.ok(await by(p,'undo').isDisabled());
   await click(p,'close');await p.waitForSelector('#classroom',{state:'detached'});
   assert.equal(await p.locator('body.live').count(),0);
@@ -138,19 +149,84 @@ async function student(){
   await p.close();
   console.log('Práctica, reintento, arrastre, congestión, nodos y privacidad');
 }
+async function journey(){
+  const p=await open(390,844,'es','intro');
+  await pressed(p,'practice');
+  await p.waitForSelector('.cl-intro #cl-next');
+  await fits(p,'primera clase');
+  assert.ok(await by(p,'digits').isHidden());
+  await click(p,'options');await click(p,'share');
+  assert.equal(await p.locator('.cl-pop input').inputValue(),base+'?demo=1&learn=intro&lang=es');
+  await click(p,'return');
+  await p.locator('.cl-surface').click({position:{x:20,y:20}});
+  assert.match(await p.locator('.cl-feedback').innerText(),/letra P/);
+  await click(p,'options');await click(p,'large');await click(p,'return');
+  await snap(p,'letra-grande');
+  assert.equal(await p.locator('#classroom.cl-large').count(),1);
+  await p.setViewportSize({width:320,height:568});
+  const focusVisible=async()=>assert.ok(await p.evaluate(()=>{
+    const {top,bottom}=document.activeElement.getBoundingClientRect();
+    return top>=0&&bottom<=innerHeight+1;
+  }),'foco visible con texto grande');
+  for(const [i,right] of [0,1,1,0,1,0,1,1,0].entries()){
+    await fits(p,'historia '+i);
+    assert.equal(await by(p,'digits').isVisible(),i===4||i===5);
+    const alt=()=>p.locator('.cl-surface canvas').first().getAttribute('aria-label');
+    const before=await alt();
+    assert.doesNotMatch(await by(p,'lead').innerText(),/vB|sats/);
+    if(i===4||i===5){
+      await click(p,'digits');assert.match(await alt(),/sats/);await click(p,'digits');
+    }
+    await by(p,'next').press('Enter');
+    assert.notEqual(await alt(),before);
+    if(i===8)await by(p,'next').press('Enter');
+    assert.equal(await by(p,'answer-0').evaluate(el=>el===document.activeElement),true);
+    await focusVisible();
+    await by(p,'answer-'+(1-right)).press('Enter');
+    await focusVisible();
+    assert.match(await p.locator('.cl-feedback').innerText(),/otra vez/);
+    await by(p,'answer-'+right).press('Enter');
+    await p.waitForSelector('.cl-ok');await fits(p,'respuesta '+i);await focusVisible();
+    await by(p,'next').press('Enter');
+  }
+  await p.waitForSelector('#cl-answer-0:visible');
+  assert.equal(await by(p,'lead').textContent(),'');
+  // Al pasar a Explicar en otro tema y volver, la historia se puede repetir sin quedar al final.
+  await click(p,'teach');await click(p,'topic');await click(p,'see-plan');await click(p,'lesson-intro');
+  assert.match(await p.locator('.cl-progress').innerText(),/9 \/ 9/);
+  assert.ok(await by(p,'rewind').isHidden());
+  await click(p,'next');await click(p,'next');
+  await p.waitForSelector('.cl-intro .cl-ok');
+  await p.close();
+  console.log('Historia completa, teclado, texto grande, descripción, pistas, cifras y salto a la mempool');
+  const q=await open(320,568,'fr','class');
+  await pressed(q,'teach');await click(q,'why');
+  assert.equal(await q.locator('.cl-help details').count(),4);
+  await q.locator('.cl-help summary').first().press('Enter');
+  await fits(q,'pregunta');
+  await q.keyboard.press('Escape');
+  await q.waitForSelector('.cl-pop',{state:'detached'});
+  await click(q,'topic');await q.locator('.cl-index summary').nth(2).press('Enter');await click(q,'chapter-8');
+  await fits(q,'último paso');
+  await click(q,'next');await click(q,'next');
+  await click(q,'rewind');await click(q,'prev');
+  assert.match(await q.locator('.cl-progress').innerText(),/8 \/ 9/);
+  await q.close();
+}
+
 try{
-  await presentation();await student();await longClass();
+  await journey();await presentation();await student();await longClass();
   for(const [w,h,lang] of [[320,568,'fr'],[390,844,'es'],[568,320,'es'],[760,960,'en'],[820,1180,'pt'],[1024,768,'fr'],[1440,900,'es'],[1920,1080,'es']]){
     const p=await open(w,h,lang,'live');
     await p.waitForSelector('#cl-pair:enabled');await click(p,'pair');await click(p,'digits');
     await fits(p,w+' live');await snap(p,w+'-mempool');
-    await click(p,'plan');await click(p,'time-90');await fits(p,w+' plan');await click(p,'lesson-fit');
+    await click(p,'options');await click(p,'plan');await click(p,'time-90');await fits(p,w+' plan');await click(p,'lesson-fit');
     await fits(p,w+' fit');await snap(p,w+'-fit');
     for(const name of ['build','traffic','nodes','privacy']){
       await topic(p,name);await fits(p,w+' '+name);
       if(w===390||w===1440)await snap(p,w+'-'+name);
     }
-    await click(p,'practice');await fits(p,w+' practice');await click(p,'share');await fits(p,w+' qr');
+    await click(p,'practice');await fits(p,w+' practice');await click(p,'options');await click(p,'share');await fits(p,w+' qr');
     assert.equal(await p.locator('.cl-pop input').inputValue(),base+'?demo=1&learn=privacy&lang='+lang);
     await p.close();console.log(w,h,lang);
   }

@@ -3681,7 +3681,7 @@ const needClassroom = once(async () => {
   await module.loadStyles();
   return module;
 });
-async function openClassroom(lesson = 'live') {
+async function openClassroom(lesson = 'class') {
   if (teaching || kLock || overlay) return;
   const from = document.activeElement;
   try {

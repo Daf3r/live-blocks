@@ -5,7 +5,8 @@ import { nf, fmtHM, trim0, fix } from './format.js';
 import { icon } from './icons.js';
 import { createBoard } from './class-board.js';
 import { word as t } from './class-text.js';
-import { classLink, topics, topicFor, tasks, slot, snapshot, resultOf, examplePair, packResult, offers, traffic } from './class-model.js';
+import { storyView, storyWord } from './class-journey.js';
+import { classLink, topics, course, chapters, schedule, journeySteps, topicFor, tasks, slot, snapshot, resultOf, examplePair, packResult, offers, traffic } from './class-model.js';
 import { classQR } from './class-qr.js';
 
 export function loadStyles() {
@@ -35,46 +36,52 @@ const change=(b,text)=>{b.querySelector('span').textContent=text;if(b.hasAttribu
 const pressed=(button,on)=>button.setAttribute('aria-pressed',String(on));
 
 export async function open({el,lesson,read,demo,reduce}) {
-  const s={topic:topicFor(lesson),teach:topicFor(lesson)==='live',i:0,reveal:false,numbers:false,
+  const s={topic:topicFor(lesson),teach:lesson==='class'||topicFor(lesson)==='live',trial:0,i:0,reveal:false,numbers:false,
     marked:[],frame:null,held:false,zoom:false,layer:'fee',spot:'',tool:'point',picks:[],level:1,rate:2};
   let stale=false,answer='',busy=false,news=null,arrived=false,asked=false,previous=false;
-  let item=null, tutor=false, minutes=60, checkingUntil=0;
+  let item=null, drawing=false, minutes=60, checkingUntil=0;
   const saved=new Map();
+  let activePanel=null;
   const button=buttons(el);
   const dialog=el('dialog');dialog.id='classroom';dialog.setAttribute('aria-label',T`Aprender`);
   dialog.onkeydown=e=>e.stopPropagation();
   const root=el('div','cl-root');
   const demoLabel=el('b','cl-state');
   const brand=el('div','cl-brand',null,el('span','logo',null,...Array.from({length:4},()=>el('i'))),el('b','','LIVE·BLOCKS'));
-  const select=el('select','cl-select');select.setAttribute('aria-label',t('topic'));select.id='cl-topic';
-  for(const name of topics)select.add(new Option(name==='live'&&demo?t('demo'):t(name),name));
-  select.onchange=()=>switchTo(select.value);
+  const select=button('topic',t('library'),showContents,'book');
+  const options=button('options',t('options'),showOptions,'settings');
+  for(const b of [select,options])b.setAttribute('aria-haspopup','dialog');
   const exp=button('teach',t('teach'),()=>role(true),'board');
   const play=button('practice',t('practice'),()=>role(false),'hand');
   const modes=el('div','cl-modes',null,exp,play);
   const plan=button('plan',t('plan'),showPlan,'clock');
   const duration=n=>n+' min';
   function updatePlan(){
-    plan.querySelector('span').textContent=duration(minutes);
+    plan.querySelector('span').textContent=t('plan')+' · '+duration(minutes);
     plan.title=t('plan')+' · '+duration(minutes);
     plan.setAttribute('aria-label',plan.title);
   }
   updatePlan();
-  const share=button('share',t('share'),()=>showCode(),'qr',true);
+  const share=button('share',t('share'),showCode,'qr');
+  const big=button('large',t('enlarge'),()=>pressed(big,dialog.classList.toggle('cl-large')),'ruler');
+  dialog.classList.toggle('cl-large',document.body.classList.contains('large-type'));
+  pressed(big,dialog.classList.contains('cl-large'));
   const full=button('full',t('project'),async()=>{
     try{
       if(document.fullscreenElement===document.documentElement&&previous){await document.exitFullscreen();previous=false;}
       else if(!document.fullscreenElement){await document.documentElement.requestFullscreen();previous=true;}
     }catch{full.hidden=true;}
-  },'expand',true);
+  },'expand');
   full.hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
   const onFull=()=>change(full,document.fullscreenElement?t('regular'):t('project'));
   const exit=button('close',T`Cerrar`,()=>dialog.close(),'cross',true);
-  const head=el('div','cl-head',null,brand,select,modes,el('div','cl-window',null,plan,share,full,exit));
+  const head=el('div','cl-head',null,brand,select,modes,el('div','cl-window',null,options,exit));
   const progress=el('span','cl-progress'),question=el('h2','cl-question');
   question.id='cl-title';question.setAttribute('aria-live','polite');
   const numbers=button('digits',t('data'),()=>{s.numbers=!s.numbers;paintUI();},'ruler');
-  const top=el('div','cl-top',null,el('div','cl-line',null,demoLabel,progress,numbers),question);
+  const lead=el('p','cl-lead');lead.id='cl-lead';
+  question.setAttribute('aria-describedby',lead.id);
+  const top=el('div','cl-top',null,el('div','cl-line',null,demoLabel,progress,numbers),question,lead);
   const left=el('b'),right=el('b'),caption=el('div','cl-captions',null,left,right);
   const pic=el('canvas'),ink=el('canvas');
   pic.setAttribute('role','img');ink.setAttribute('aria-hidden','true');
@@ -103,16 +110,23 @@ export async function open({el,lesson,read,demo,reduce}) {
   const clear=button('clear',t('clear'),()=>board.clear(),'eraser',true);
   const tools=el('div','cl-pen',null,...drawTools,undo,clear);
   tools.setAttribute('role','group');tools.setAttribute('aria-label',t('tools'));
-  const more=button('why',t('extra'),()=>{tutor=!tutor;paintUI();},'book');
-  const notes=el('div','cl-notes');notes.id='cl-notes';
-  more.setAttribute('aria-controls',notes.id);
+  const more=button('why',t('teaching'),showHelp,'quiz');
+  more.setAttribute('aria-haspopup','dialog');
+  const draw=button('tools',t('inkTools'),()=>{
+    drawing=!drawing;
+    s.tool=drawing?'pen':'point';
+    paintUI();
+  },'pen');
+  tools.id='cl-pens';draw.setAttribute('aria-controls',tools.id);
   const status=el('div','cl-feedback');status.setAttribute('role','status');status.setAttribute('aria-atomic','true');
-  const back=button('prev',t('prev'),()=>{s.i--;resetStep();paintUI(true);},'prev');
+  const back=button('prev',t('prev'),()=>{s.i--;resetStep();paintUI(true);focusAction();},'prev');
+  const rewind=button('rewind',t('rewind'),()=>{resetStep();paintUI();focusAction();},'replay',true);
   const choice=ids.map((_,i)=>button('answer-'+i,'',()=>respond(i)));
   const next=button('next',t('reveal'),advance,'go');
-  const actions=el('div','cl-actions',null,back,...choice,next);
+  const actions=el('div','cl-actions',null,back,rewind,...choice,next);
   const foot=el('div','cl-bottom',null,status,actions);
-  const tray=el('div','cl-tray',null,liveTools,tools,more);
+  const support=el('div','cl-support',null,draw,more);
+  const tray=el('div','cl-tray',null,liveTools,support,tools);
   const tap=el('div','cl-meta',null,legend,readout,row);
   function slider(key,max,min,name){
     const range=el('input');range.id='cl-'+key;range.type='range';range.min=min;range.max=max;
@@ -123,7 +137,7 @@ export async function open({el,lesson,read,demo,reduce}) {
   }
   const congestion=slider('level',3,0,'demand'),fee=slider('rate',9,1,'priceA');
   const ranges=el('div','cl-ranges',null,congestion.root,fee.root);
-  root.append(head,top,area,tap,ranges,tray,notes,foot);dialog.append(root);
+  root.append(head,top,area,tap,ranges,tray,foot);dialog.append(root);
   document.body.append(dialog);
   let board;
   try{
@@ -150,7 +164,7 @@ export async function open({el,lesson,read,demo,reduce}) {
       s.i?'rateWhy':'largerWhy',s.i?'again':'compare'];
   }
   function resetStep(){
-    answer='';s.reveal=false;s.spot='';s.tool='point';tutor=false;
+    answer='';s.reveal=false;s.trial=0;s.spot='';s.tool='point';drawing=false;
   }
   function fresh(){
     s.i=0;resetStep();s.picks=[];s.level=1;s.rate=2;
@@ -164,13 +178,18 @@ export async function open({el,lesson,read,demo,reduce}) {
     }
     paintUI();
   }
-  function switchTo(topic){
-    const {i,picks,rate,level,reveal,teach}=s;
-    saved.set(s.topic,{i,picks,rate,level,reveal,teach});
+  function switchTo(topic,step){
+    const {i,picks,rate,level,reveal,teach,trial}=s;
+    saved.set(s.topic,{i,picks,rate,level,reveal,teach,trial});
     s.topic=topicFor(topic);
     fresh();
     const prior=saved.get(s.topic);
-    if(prior)Object.assign(s,prior,{teach,reveal:prior.teach===teach&&prior.reveal});
+    if(prior){
+      Object.assign(s,prior,{teach});
+      if(prior.teach!==teach)resetStep();
+    }
+    if(step!=null){s.i=step;resetStep();}
+    dialog.scrollTop=0;
     if(s.topic==='live'){
       tick();
       if(!s.teach)makePair();
@@ -221,6 +240,11 @@ export async function open({el,lesson,read,demo,reduce}) {
     s.tool='point';s.zoom=false;paintUI();
   }
   function onPiece(p) {
+    if(s.topic==='intro'){
+      if(p.missed&&!s.trial){answer='wrongSide';paintUI();return;}
+      if(s.trial<journeySteps(s.i))advance();
+      return;
+    }
     if(s.topic==='live'){
       if(s.teach){if(fixFrame())mark(p);}
       else if(s.marked.includes(p))respond(s.marked.indexOf(p));
@@ -240,11 +264,34 @@ export async function open({el,lesson,read,demo,reduce}) {
   }
   function respond(index) {
     if(!item||s.reveal)return;
-    if(index!==item[2]){answer='try';paintUI();return;}
+    if(index!==item[2]){answer='try';paintUI();keepVisible();return;}
     s.reveal=true;answer='success';s.spot='';paintUI(true);
-    next.focus({preventScroll:true});
+    focusAction();
+  }
+  // El texto grande o una pista nueva pueden desplazar la respuesta fuera de la pantalla.
+  function keepVisible(){
+    const active=document.activeElement;
+    if(actions.contains(active))active.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function focusAction(){
+    const target=next.hidden?choice.find(b=>!b.hidden):next;
+    (target||select).focus({preventScroll:true});
+    keepVisible();
   }
   function advance(){
+    if(s.topic==='intro'){
+      if(s.trial<journeySteps(s.i)){
+        s.trial++;s.tool='point';drawing=false;answer='';
+        s.reveal=s.teach&&s.trial===journeySteps(s.i);
+        paintUI(true);
+      }else if(s.reveal&&s.i===course.length-1){
+        switchTo('live');
+      }else if(s.reveal){
+        s.i++;resetStep();paintUI();
+        dialog.scrollTop=0;
+      }
+      focusAction();return;
+    }
     if(!s.reveal){
       if(s.topic==='build'){
         if(s.teach)s.picks=['B','C'];
@@ -261,7 +308,7 @@ export async function open({el,lesson,read,demo,reduce}) {
       if(s.topic==='live')makePair();
     }
     paintUI(true);
-    if(next.hidden)choice[0].focus({preventScroll:true});
+    if(next.hidden)focusAction();else keepVisible();
   }
   function paintUI(animate=false){
     const {topic,teach,held,frame,numbers:details,reveal,marked,i}=s;
@@ -270,19 +317,26 @@ export async function open({el,lesson,read,demo,reduce}) {
     const ended=fit&&i===4, data=tasks[topic], above=frame?.partial;
     const hasFrame=!!frame;
     item=lessonTask();
-    select.value=topic;
+    const intro=topic==='intro',step=intro?course[i]:null;
+    root.classList.toggle('cl-intro',intro);
+    if(intro&&support.parentNode!==foot)foot.prepend(support);
+    if(!intro&&support.parentNode!==tray)tray.insertBefore(support,tools);
+    tray.hidden=intro&&!drawing;
     pressed(exp,teach);pressed(play,!teach);pressed(numbers,details);
     change(numbers,t(details?'hide':'data'));
-    numbers.hidden=dual||congestionMode;
+    numbers.hidden=dual||congestionMode||intro&&!['changeBack','feeRate'].includes(step.key);
     plan.hidden=!teach;
     root.classList.toggle('cl-student',!teach);
-    demoLabel.textContent=live?[demo?t('sim'):'',stale&&!held?t('offline'):held?t('capture')+' · '+fmtHM(frame.at,true):demo?'':t('now')].filter(Boolean).join(' · '):t('sim');
+    demoLabel.textContent=live?[demo?t('sim'):'',stale&&!held?t('offline'):held?t('capture')+' · '+fmtHM(frame.at,true):demo?'':t('now')].filter(Boolean).join(' · '):t(topic)+' · '+t('sim');
     demoLabel.classList.toggle('cl-on',live&&!held&&!stale&&!demo);
     progress.textContent=data||qa?t('step')+' '+(i+1)+' / '+(data?.length||2):'';
+    if(intro)demoLabel.textContent=t(step.chapter)+' · '+t('exampleLabel');
     if(live&&teach&&hasFrame)progress.textContent=(frame.height!=null?'#'+nf.format(frame.height):'')+(details&&frame.count!=null?' · '+nf.format(frame.count)+' tx':'');
     const prompt=live?(qa?item?.[0]||(!frame?'loading':'tooFew'):marked.length?'what':'inspect'):
       build?'goal':congestionMode?'goalTraffic':item[0];
     if(question.textContent!==t(prompt))question.textContent=t(prompt);
+    lead.hidden=!intro;
+    lead.textContent=intro?storyWord(s,'Lead'):'';
     left.textContent=dual?t(topic==='nodes'?'node':'example')+' A':live?t('poolSample'):t('waiting');
     right.textContent=dual?t(topic==='nodes'?'node':'example')+' B':ended?t('mined'):live&&above?t('sample'):t('candidate');
     if(congestionMode){
@@ -290,21 +344,25 @@ export async function open({el,lesson,read,demo,reduce}) {
       left.textContent+=' · '+q.outside.length;
       right.textContent+=' · '+q.inside.length+'/9';
     }
+    const view=intro?storyView(s):null;
+    if(intro)[left.textContent,right.textContent]=view;
+    caption.classList.toggle('cl-single',intro&&step.key==='depth');
     surface.classList.toggle('cl-sealed',ended);
     surface.classList.toggle('cl-draw',teach&&s.tool!=='point');
     surface.classList.toggle('cl-zoomed',live&&s.zoom);
-    surface.querySelector('.cl-dir').hidden=topic==='privacy'||live&&s.zoom;
+    surface.querySelector('.cl-dir').hidden=intro||topic==='privacy'||live&&s.zoom;
     caption.hidden=live&&s.zoom;
     empty.hidden=!live||hasFrame;
     empty.textContent=t(stale?'offline':'loading');
     // Alternativa al dibujo para lector de pantalla. Los botones permiten responder sin arrastrar.
-    let sceneText='';
+    let sceneText=intro?[view[0],view[2],view[1],view[3]].filter(Boolean).join('. '):'';
     if(topic==='nodes')sceneText=left.textContent+' · P. '+right.textContent+' · '+(i?'P':t('noPayment'));
     if(topic==='privacy')sceneText=left.textContent+' · X, X. '+right.textContent+' · X, Y.';
     if(fit)sceneText=right.textContent+' · '+(slot(i,reveal)||t('slotFree'));
     if(live)sceneText=marked.map((p,j)=>[ids[j],size(p.size),rate(p.rate),age(p.seconds)].join(' · ')).join('. ');
-    pic.setAttribute('aria-label',[t('drawArea'),question.textContent,sceneText||left.textContent+' · '+right.textContent].join(' '));
-    row.hidden=live||dual||congestionMode;
+    pic.setAttribute('aria-label',[t(intro?'exampleLabel':'drawArea'),question.textContent,sceneText||left.textContent+' · '+right.textContent].join(' '));
+    row.hidden=intro||live||dual||congestionMode;
+    tap.hidden=intro;
     ranges.hidden=!congestionMode;
     if(congestionMode){congestion.refresh();fee.refresh();}
     chips.forEach((b,n)=>{
@@ -354,12 +412,19 @@ export async function open({el,lesson,read,demo,reduce}) {
     change(plus,t(s.zoom?'unzoom':'zoom'));pressed(plus,s.zoom);
     evidence.hidden=!held||!arrived||!teach;
     pressed(evidence,asked);
-    tools.hidden=!teach;
+    surface.classList.remove('cl-ready');
+    tools.hidden=!teach||!drawing;
+    draw.hidden=!teach;
+    draw.setAttribute('aria-expanded',String(drawing));
+    change(draw,t(drawing?'hideTools':'inkTools'));
+    change(more,t(!teach?'lessonHelp':'teaching'));
     drawTools.forEach((b,n)=>{pressed(b,s.tool===['point','laser','pen','high'][n]);});
-    more.setAttribute('aria-expanded',String(tutor));
-    notes.hidden=!tutor;
-    notes.textContent=[teach?t('discuss'+titleFor(topic)):'',t('extra'+titleFor(topic)),
-      teach&&minutes===90?t('extend'+titleFor(topic)):''].filter(Boolean).join(' ');
+    if(intro){
+      renderStory(animate);
+      return;
+    }
+    rewind.hidden=true;
+    status.hidden=false;
     const choosing=!teach&&!!item&&!reveal;
     back.hidden=!item||!i;
     choice.forEach((b,n)=>{
@@ -386,12 +451,85 @@ export async function open({el,lesson,read,demo,reduce}) {
     board.refresh(animate);
   }
 
+  function renderStory(animate){
+    const {trial,i,reveal,teach}=s, done=trial===journeySteps(i);
+    const choosing=done&&!teach&&!reveal;
+    const text=reveal?storyWord(s,'Result'):choosing?(answer?t('try')+' '+storyWord(s,'Hint')+' ':'')+storyWord(s,'Ask'):
+      trial?t('depthMiddle'):answer?t(answer):'';
+    status.hidden=!text;status.classList.toggle('cl-ok',reveal);
+    if(text!==status.textContent)status.textContent=text;
+    foot.hidden=actions.hidden=false;
+    back.hidden=i===0;
+    rewind.hidden=!trial;
+    choice.forEach((b,n)=>{
+      b.hidden=!choosing||!item[1][n];
+      if(!b.hidden)change(b,t(item[1][n]));
+    });
+    next.hidden=choosing;
+    if(!choosing)change(next,done?t(item[4]):trial?t('addedBlock'):storyWord(s,'Do'));
+    surface.classList.toggle('cl-ready',!done);
+    board.refresh(animate&&(!reveal||teach));
+  }
+  function showContents(){
+    const menu=el('div','cl-index');
+    const open=(topic,i)=>{pop.close();switchTo(topic,i);};
+    const here=(b,yes)=>{if(yes)b.setAttribute('aria-current','step');return b;};
+    const section=(title,n,items,current)=>{
+      const summary=el('summary','',null,el('span','',n+' '),el('b','',t(title)));
+      const group=el('details','',null,summary,...items);
+      group.open=current;
+      group.ontoggle=()=>{
+        if(group.open)for(const other of menu.querySelectorAll('details'))if(other!==group)other.open=false;
+      };
+      menu.append(group);
+    };
+    for(const [n,{title,steps}] of chapters.entries()){
+      const list=steps.map(key=>{
+        const i=course.findIndex(item=>item.key===key);
+        return here(button('chapter-'+i,t(key+'Title'),()=>open('intro',i)),s.topic==='intro'&&s.i===i);
+      });
+      section(title,'0'+(n+1),list,s.topic==='intro'&&course[s.i].chapter===title);
+    }
+    const workshops=topics.filter(k=>k!=='intro'&&k!=='live');
+    section('activities','04',workshops.map(name=>
+      here(button('go-'+name,t(name),()=>open(name)),s.topic===name)),workshops.includes(s.topic));
+    const live=button('go-live',t(demo?'demo':'jump'),()=>open('live'),'pulse');
+    menu.append(here(live,s.topic==='live'));
+    if(s.teach)menu.append(button('see-plan',t('plan')+' · '+duration(minutes),showPlan,'clock'));
+    const pop=panel(t('library'),[menu]);
+  }
+  function showOptions(){
+    const group=el('div','cl-options',null,big,plan,share,full);
+    const pop=panel(t('options'),[group]);
+    group.onclick=e=>{if(full.contains(e.target))pop.close();};
+  }
+  function showHelp(){
+    const {topic,teach,i}=s, story=topic==='intro', key=story?course[i].key:titleFor(topic);
+    const fold=(label,body)=>el('details','',null,el('summary','',label),el('p','',body));
+    const guide=el('div','cl-help');
+    const terms=story?(['basicTerms','fundTerms','fundTerms','fundTerms','spaceTerms','spaceTerms','basicTerms','blockTerms','blockTerms'][i]):
+      topic==='privacy'?'privacyTerms':topic==='live'||topic==='nodes'?'basicTerms':'spaceTerms';
+    if(teach){
+      guide.append(el('b','',t('askGroup')),el('p','',story?storyWord(s,'Ask'):t('discuss'+key)));
+      if(story)guide.append(fold(t('reply'),storyWord(s,'Result')));
+      guide.append(fold(t('experiment'),t(story?key+'Try':'extend'+key)));
+    }else guide.append(el('p','',story?storyWord(s,'Hint'):t('tip'+key)));
+    guide.append(fold(t('terms'),t(terms)),fold(t('extra'),t(story?key+'Deep':'extra'+key)));
+    panel(t(teach?'teaching':'lessonHelp'),[guide]);
+  }
+
   function panel(title,children){
+    if(activePanel){activePanel.close();activePanel.remove();}
     const h=el('h2','',title);h.id='cl-panel-title';
     const close=button('return',t('back'),()=>pop.close(),'prev');
     const pop=el('dialog','cl-pop',null,h,...children,close);
     pop.setAttribute('aria-labelledby',h.id);
-    pop.onclose=()=>{busy=false;pop.remove();tick();};
+    activePanel=pop;
+    pop.onclose=()=>{
+      pop.remove();
+      if(activePanel!==pop)return;
+      activePanel=null;busy=false;tick();
+    };
     busy=true;dialog.append(pop);pop.showModal();
     return pop;
   }
@@ -427,13 +565,13 @@ export async function open({el,lesson,read,demo,reduce}) {
     guide.download='Live-Blocks-clase.pdf';
     const pop=panel(t('plan'),[times,el('p','',t('pace')),entries,guide]);
     function refresh(){
-      const span=minutes/topics.length;
+      const periods=schedule(minutes);
       choices.forEach((b,i)=>pressed(b,minutes===(i?90:60)));
-      entries.replaceChildren(...topics.map((name,n)=>{
+      entries.replaceChildren(...periods.map(({name,from,to})=>{
         const b=button('lesson-'+name,name==='live'&&demo?t('demo'):t(name),()=>{
-          switchTo(name);tutor=true;paintUI();pop.close();
+          pop.close();switchTo(name);
         });
-        b.prepend(el('b','num',n*span+'–'+duration((n+1)*span)));
+        b.prepend(el('b','num',from+'–'+duration(to)));
         b.append(el('small','',t((minutes===90?'extend':'discuss')+titleFor(name))));
         if(name===s.topic)b.setAttribute('aria-current','step');
         return b;
