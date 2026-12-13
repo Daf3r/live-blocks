@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 import { createBoard } from './class-board.js';
 import { word as t } from './class-text.js';
 import { storyView, storyWord } from './class-journey.js';
-import { classLink, topics, course, chapters, schedule, journeySteps, topicFor, tasks, slot, snapshot, resultOf, examplePair, packResult, offers, traffic } from './class-model.js';
+import { classLink, topics, course, chapters, schedule, firstStep, journeySteps, topicFor, tasks, slot, snapshot, resultOf, examplePair, packResult, offers, traffic } from './class-model.js';
 import { classQR } from './class-qr.js';
 
 export function loadStyles() {
@@ -36,7 +36,7 @@ const change=(b,text)=>{b.querySelector('span').textContent=text;if(b.hasAttribu
 const pressed=(button,on)=>button.setAttribute('aria-pressed',String(on));
 
 export async function open({el,lesson,read,demo,reduce}) {
-  const s={topic:topicFor(lesson),teach:lesson==='class'||topicFor(lesson)==='live',trial:0,i:0,reveal:false,numbers:false,
+  const s={topic:topicFor(lesson),teach:lesson==='class'||topicFor(lesson)==='live',trial:0,i:Math.max(0,firstStep(lesson)),reveal:false,numbers:false,
     marked:[],frame:null,held:false,zoom:false,layer:'fee',spot:'',tool:'point',picks:[],level:1,rate:2};
   let stale=false,answer='',busy=false,news=null,arrived=false,asked=false,previous=false;
   let item=null, drawing=false, minutes=60, checkingUntil=0;
@@ -125,7 +125,17 @@ export async function open({el,lesson,read,demo,reduce}) {
   const next=button('next',t('reveal'),advance,'go');
   const actions=el('div','cl-actions',null,back,rewind,...choice,next);
   const foot=el('div','cl-bottom',null,status,actions);
-  const support=el('div','cl-support',null,draw,more);
+  // El taller recomendado es opcional. Al volver se recuperan la escena y los trazos.
+  let inLab=false;
+  const labName=name=>t(name==='live'&&demo?'demo':name);
+  const lab=button('lab',t('activities'),()=>{
+    if(inLab)switchTo('intro');
+    else switchTo(schedule(minutes)[course[s.i].n].lab,undefined,true);
+    focusAction();
+  },'book');
+  const challenge=button('challenge',t('caseBtn'),()=>showChallenge(course[s.i].unit),'quiz');
+  challenge.setAttribute('aria-haspopup','dialog');
+  const support=el('div','cl-support',null,draw,more,challenge,lab);
   const tray=el('div','cl-tray',null,liveTools,support,tools);
   const tap=el('div','cl-meta',null,legend,readout,row);
   function slider(key,max,min,name){
@@ -178,7 +188,8 @@ export async function open({el,lesson,read,demo,reduce}) {
     }
     paintUI();
   }
-  function switchTo(topic,step){
+  function switchTo(topic,step,workshop=false){
+    inLab=workshop;
     const {i,picks,rate,level,reveal,teach,trial}=s;
     saved.set(s.topic,{i,picks,rate,level,reveal,teach,trial});
     s.topic=topicFor(topic);
@@ -330,7 +341,13 @@ export async function open({el,lesson,read,demo,reduce}) {
     demoLabel.textContent=live?[demo?t('sim'):'',stale&&!held?t('offline'):held?t('capture')+' · '+fmtHM(frame.at,true):demo?'':t('now')].filter(Boolean).join(' · '):t(topic)+' · '+t('sim');
     demoLabel.classList.toggle('cl-on',live&&!held&&!stale&&!demo);
     progress.textContent=data||qa?t('step')+' '+(i+1)+' / '+(data?.length||2):'';
-    if(intro)demoLabel.textContent=t(step.chapter)+' · '+t('exampleLabel');
+    if(intro){
+      demoLabel.textContent=t(step.chapter)+' · '+t('exampleLabel');
+      progress.textContent=t('step')+' '+(step.index+1)+' / '+step.unit.steps.length;
+    }
+    lab.hidden=!inLab;
+    challenge.hidden=true;
+    if(inLab)change(lab,t('backUnit'));
     if(live&&teach&&hasFrame)progress.textContent=(frame.height!=null?'#'+nf.format(frame.height):'')+(details&&frame.count!=null?' · '+nf.format(frame.count)+' tx':'');
     const prompt=live?(qa?item?.[0]||(!frame?'loading':'tooFew'):marked.length?'what':'inspect'):
       build?'goal':congestionMode?'goalTraffic':item[0];
@@ -346,7 +363,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     }
     const view=intro?storyView(s):null;
     if(intro)[left.textContent,right.textContent]=view;
-    caption.classList.toggle('cl-single',intro&&step.key==='depth');
+    caption.classList.toggle('cl-single',intro&&['depth','branch'].includes(step.key));
     surface.classList.toggle('cl-sealed',ended);
     surface.classList.toggle('cl-draw',teach&&s.tool!=='point');
     surface.classList.toggle('cl-zoomed',live&&s.zoom);
@@ -455,7 +472,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     const {trial,i,reveal,teach}=s, done=trial===journeySteps(i);
     const choosing=done&&!teach&&!reveal;
     const text=reveal?storyWord(s,'Result'):choosing?(answer?t('try')+' '+storyWord(s,'Hint')+' ':'')+storyWord(s,'Ask'):
-      trial?t('depthMiddle'):answer?t(answer):'';
+      trial?storyWord(s,'Middle'):answer?t(answer):'';
     status.hidden=!text;status.classList.toggle('cl-ok',reveal);
     if(text!==status.textContent)status.textContent=text;
     foot.hidden=actions.hidden=false;
@@ -466,7 +483,14 @@ export async function open({el,lesson,read,demo,reduce}) {
       if(!b.hidden)change(b,t(item[1][n]));
     });
     next.hidden=choosing;
-    if(!choosing)change(next,done?t(item[4]):trial?t('addedBlock'):storyWord(s,'Do'));
+    const step=course[i], last=step.index===step.unit.steps.length-1;
+    if(last&&reveal){
+      challenge.hidden=false;
+      const companion=schedule(minutes)[step.n].lab;
+      if(companion){lab.hidden=false;change(lab,labName(companion));}
+    }
+    const go=last&&i<course.length-1?'nextUnit':item[4];
+    if(!choosing)change(next,done?t(go):storyWord(s,trial?'More':'Do'));
     surface.classList.toggle('cl-ready',!done);
     board.refresh(animate&&(!reveal||teach));
   }
@@ -479,7 +503,9 @@ export async function open({el,lesson,read,demo,reduce}) {
       const group=el('details','',null,summary,...items);
       group.open=current;
       group.ontoggle=()=>{
-        if(group.open)for(const other of menu.querySelectorAll('details'))if(other!==group)other.open=false;
+        if(!group.open)return;
+        for(const other of menu.querySelectorAll('details'))if(other!==group)other.open=false;
+        if(group.isConnected)group.scrollIntoView({block:'nearest'});
       };
       menu.append(group);
     };
@@ -488,16 +514,54 @@ export async function open({el,lesson,read,demo,reduce}) {
         const i=course.findIndex(item=>item.key===key);
         return here(button('chapter-'+i,t(key+'Title'),()=>open('intro',i)),s.topic==='intro'&&s.i===i);
       });
+      list.push(button('challenge-'+n,t('caseLink'),()=>showChallenge(chapters[n]),'quiz'));
       section(title,'0'+(n+1),list,s.topic==='intro'&&course[s.i].chapter===title);
     }
     const workshops=topics.filter(k=>k!=='intro'&&k!=='live');
-    section('activities','04',workshops.map(name=>
+    section('activities','+',workshops.map(name=>
       here(button('go-'+name,t(name),()=>open(name)),s.topic===name)),workshops.includes(s.topic));
     const live=button('go-live',t(demo?'demo':'jump'),()=>open('live'),'pulse');
     menu.append(here(live,s.topic==='live'));
     if(s.teach)menu.append(button('see-plan',t('plan')+' · '+duration(minutes),showPlan,'clock'));
     const pop=panel(t('library'),[menu]);
   }
+  function showChallenge(unit){
+    const name=unit.id;
+    let round=0;
+    const progress=el('b','cl-state'),condition=el('strong','cl-condition');
+    const prompt=el('p','',t(name+'Question'));
+    const decision=el('div','cl-decision');
+    const reason=el('div','cl-outcome');
+    reason.setAttribute('role','status');
+    reason.setAttribute('aria-atomic','true');
+    const toggle=button('case-more',t('caseNext'),()=>{round=1-round;render();condition.focus();},'go');
+    const answers=[true,false].map(value=>button('case-'+(value?'yes':'no'),t(value?'yes':'no'),()=>{
+      const correct=unit.answers[round];
+      answers.forEach((b,i)=>pressed(b,(i===0)===value));
+      reason.classList.toggle('cl-ok',correct===value);
+      reason.textContent=(correct===value?t('success'):t(correct?'yes':'no')+'.')+' '+t(name+'Reason'+round);
+      toggle.hidden=false;
+      toggle.scrollIntoView({block:'nearest'});
+    }));
+    condition.tabIndex=-1;
+    condition.id='cl-condition';
+    prompt.id='cl-case-question';
+    decision.setAttribute('role','group');
+    decision.setAttribute('aria-labelledby',prompt.id);
+    for(const b of answers)b.setAttribute('aria-describedby',condition.id);
+    decision.append(...answers);
+    const body=el('div','cl-case',null,progress,el('p','',t(name+'Rule')),condition,prompt,decision,reason,toggle);
+    function render(){
+      progress.textContent=t('caseRound')+' '+(round?'B':'A')+' · '+t(unit.title);
+      condition.textContent=t(name+'Case'+round);
+      for(const b of answers)pressed(b,false);
+      reason.textContent='';toggle.hidden=true;
+      change(toggle,t(round?'again':'caseNext'));
+    }
+    render();
+    panel(t('caseLink'),[body]);
+  }
+
   function showOptions(){
     const group=el('div','cl-options',null,big,plan,share,full);
     const pop=panel(t('options'),[group]);
@@ -507,12 +571,22 @@ export async function open({el,lesson,read,demo,reduce}) {
     const {topic,teach,i}=s, story=topic==='intro', key=story?course[i].key:titleFor(topic);
     const fold=(label,body)=>el('details','',null,el('summary','',label),el('p','',body));
     const guide=el('div','cl-help');
-    const terms=story?(['basicTerms','fundTerms','fundTerms','fundTerms','spaceTerms','spaceTerms','basicTerms','blockTerms','blockTerms'][i]):
+    const terms=story?course[i].unit.terms:
       topic==='privacy'?'privacyTerms':topic==='live'||topic==='nodes'?'basicTerms':'spaceTerms';
     if(teach){
       guide.append(el('b','',t('askGroup')),el('p','',story?storyWord(s,'Ask'):t('discuss'+key)));
       if(story)guide.append(fold(t('reply'),storyWord(s,'Result')));
       guide.append(fold(t('experiment'),t(story?key+'Try':'extend'+key)));
+      if(story){
+        const {from,to,phases}=schedule(minutes)[course[i].n];
+        const timing=el('details','cl-timing',null,el('summary','',t('useTime')+' · '+duration(to-from)));
+        const list=el('ol');
+        for(const [phase,time] of phases){
+          list.append(el('li','',null,el('b','num',duration(time)),el('span','',labName(phase))));
+        }
+        timing.append(list,el('p','',t('timingHelp')));
+        guide.append(timing);
+      }
     }else guide.append(el('p','',story?storyWord(s,'Hint'):t('tip'+key)));
     guide.append(fold(t('terms'),t(terms)),fold(t('extra'),t(story?key+'Deep':'extra'+key)));
     panel(t(teach?'teaching':'lessonHelp'),[guide]);
@@ -534,7 +608,9 @@ export async function open({el,lesson,read,demo,reduce}) {
     return pop;
   }
   function showCode(){
-    const name=s.topic==='live'?'fit':s.topic;
+    const unit=s.topic==='intro'?course[s.i].unit:null;
+    const name=unit?unit.id:s.topic==='live'?'fit':s.topic;
+    const label=t(unit?unit.title:name);
     const url=classLink(location.origin,location.pathname,name,getLang());
     if(!url)return;
     const grid=classQR(url);
@@ -544,14 +620,14 @@ export async function open({el,lesson,read,demo,reduce}) {
       const ctx=qr.getContext('2d');
       ctx.fillStyle='#fff';ctx.fillRect(0,0,qr.width,qr.height);ctx.fillStyle='#090909';
       grid.forEach((r,y)=>r.forEach((v,x)=>{if(v)ctx.fillRect(32+x*8,32+y*8,8,8);}));
-      qr.setAttribute('role','img');qr.setAttribute('aria-label','QR · '+t(name));
+      qr.setAttribute('role','img');qr.setAttribute('aria-label','QR · '+label);
     }
     const link=el('input');link.value=url;link.readOnly=true;link.setAttribute('aria-label',t('share'));
     const copy=button('copy',t('copy'),async()=>{
       try{await navigator.clipboard.writeText(url);change(copy,t('copied'));}
       catch {link.focus();link.select();}
     },'share');
-    panel(t('handout'),[el('strong','',t(name)),grid&&qr,link,el('p','',t('only')),copy]);
+    panel(t('handout'),[el('strong','',label),grid&&qr,link,el('p','',t(unit?'practiceTopic':'only')),copy]);
   }
   function showPlan(){
     const entries=el('div','cl-plan');
@@ -567,13 +643,15 @@ export async function open({el,lesson,read,demo,reduce}) {
     function refresh(){
       const periods=schedule(minutes);
       choices.forEach((b,i)=>pressed(b,minutes===(i?90:60)));
-      entries.replaceChildren(...periods.map(({name,from,to})=>{
-        const b=button('lesson-'+name,name==='live'&&demo?t('demo'):t(name),()=>{
-          pop.close();switchTo(name);
+      entries.replaceChildren(...periods.map(({name,title,from,to,lab})=>{
+        const b=button('lesson-'+name,t(title),()=>{
+          pop.close();switchTo('intro',firstStep(name));
         });
         b.prepend(el('b','num',from+'–'+duration(to)));
-        b.append(el('small','',t((minutes===90?'extend':'discuss')+titleFor(name))));
-        if(name===s.topic)b.setAttribute('aria-current','step');
+        const active=s.topic==='intro'?course[s.i].unit.id===name:s.topic===lab;
+        const task=t(title+minutes);
+        b.append(el('small','',lab?labName(lab)+' · '+task:task));
+        if(active)b.setAttribute('aria-current','step');
         return b;
       }));
     }

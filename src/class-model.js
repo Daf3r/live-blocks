@@ -3,25 +3,57 @@ import { ageColor, group } from './block-layers.js';
 import { legendGradient } from './color.js';
 import { difference } from './inspection.js';
 
-export const topics = ['intro','live','nodes','fit','build','traffic','privacy'];
-export const topicFor = name => name==='class' ? 'intro' : topics.includes(name) ? name : 'live';
-
-// Los conceptos se ven primero, los talleres se pueden abrir de forma independiente.
-export const chapters = [
-  {title:'basics',steps:['pool','send','verify','relay']},
-  {title:'space',steps:['changeBack','feeRate','evict']},
-  {title:'confirmations',steps:['mineP','depth']},
+// Los enlaces apuntan al comienzo de un tema. Los talleres también se abren por separado.
+export const topics=['intro','live','nodes','fit','build','traffic','privacy'];
+export const chapters=[
+  {id:'intro',answers:[false,true],title:'poolUnit',terms:'basicTerms',steps:['pool','sizeMap'],minutes:[5,10],lab:'live',practice:5,longOnly:true},
+  {id:'wallet',answers:[true,false],title:'walletUnit',terms:'fundTerms',steps:['funds','send'],minutes:[5,10]},
+  {id:'rules',answers:[false,true],title:'rulesUnit',terms:'fundTerms',steps:['verify','clash','relay'],minutes:[10,10],lab:'nodes',practice:4},
+  {id:'fees',answers:[true,false],title:'feesUnit',terms:'spaceTerms',steps:['changeBack','feeRate'],minutes:[10,15],lab:'build',practice:4},
+  {id:'demand',answers:[true,false],title:'demandUnit',terms:'spaceTerms',steps:['wave','evict'],minutes:[5,10],lab:'traffic',practice:5,longOnly:true},
+  {id:'mining',answers:[false,true],title:'miningUnit',terms:'blockTerms',steps:['linked','proof','mineP'],minutes:[10,15],lab:'fit',practice:3},
+  {id:'chain',answers:[false,true],title:'confirmations',terms:'blockTerms',steps:['depth','branch'],minutes:[5,10]},
+  {id:'evidence',answers:[true,false],title:'evidenceUnit',terms:'privacyTerms',steps:['trail','receipt'],minutes:[10,10],lab:'privacy',practice:3,recap:2}
 ];
-export const course=chapters.flatMap(({title,steps})=>steps.map(key=>({key,chapter:title})));
+export const course=chapters.flatMap((unit,n)=>unit.steps.map((key,index)=>({
+  key,chapter:unit.title,unit,index,n
+})));
+export const firstStep=id=>course.findIndex(step=>step.unit.id===id);
+export const topicFor=name=>name==='class'||firstStep(name)>=0?'intro':topics.includes(name)?name:'live';
+
 export function schedule(minutes){
-  const spans=minutes===90?[30,10,10,10,10,10,10]:[20,5,5,10,5,5,10];
   let start=0;
-  return topics.map((name,i)=>{
+  return chapters.map(unit=>{
     const from=start;
-    start+=spans[i];
-    return {name,from,to:start};
+    start+=unit.minutes[minutes===90?1:0];
+    const lab=unit.longOnly&&minutes!==90?null:unit.lab||null;
+    const practice=lab?unit.practice:0;
+    const pair=unit.longOnly?0:start-from-unit.minutes[0];
+    const recap=unit.recap||0;
+    const phases=[['walk',start-from-practice-pair-recap-2]];
+    if(lab)phases.push([lab,practice]);
+    if(pair)phases.push([unit.id+'Pair',pair]);
+    phases.push(['caseLink',2]);
+    if(recap)phases.push(['exitTalk',recap]);
+    return {name:unit.id,title:unit.title,from,to:start,lab,phases};
   });
 }
+
+const rightChoice={
+  pool:0,sizeMap:1,funds:0,send:1,verify:1,clash:1,relay:0,changeBack:1,feeRate:0,
+  wave:0,evict:1,linked:0,proof:1,mineP:1,depth:0,branch:1,trail:1,receipt:0,
+};
+export const journeySteps=i=>['depth','wave','proof'].includes(course[i].key)?2:1;
+
+// Son dos ensayos independientes de los tiempos y tarifas reales de la red.
+export function queueTrial(trial){
+  const capacity=3, start=3, arrivals=trial>=1?3:0, included=trial>=2?capacity:0;
+  return {capacity,waiting:start+arrivals-included,included};
+}
+export const draws=[34,62,7];
+export const target=10;
+export const proofFits=trial=>draws[trial]<target;
+
 
 // Cada variante es un ejemplo previo a firmar. En ambos se cumple
 // entrada = pago de Leo + cambio de Ana + comisión.
@@ -30,14 +62,11 @@ export function payment(higher=false){
   return {input,paid,fee,size,change:input-paid-fee,rate:fee/size};
 }
 export const rival={fee:600,size:200,rate:3};
-export const journeySteps=i=>course[i].key==='depth'?2:1;
-const rightChoice=[0,1,1,0,1,0,1,1,0];
-
 // Un enlace de ejercicio nunca hereda parámetros, búsquedas, ids ni el servidor elegido.
 export function classLink(origin, path, topic, lang) {
   const url = new URL(path, origin);
   if (url.origin !== origin || !['https:', 'http:'].includes(url.protocol)) return null;
-  url.search = new URLSearchParams({ demo: '1', learn: topic === 'live' ? 'fit' : topicFor(topic), lang });
+  url.search = new URLSearchParams({ demo: '1', learn: topic === 'live' ? 'fit' : firstStep(topic)>=0 ? topic : topicFor(topic), lang });
   url.hash = '';
   return url.href;
 }
@@ -115,7 +144,7 @@ export function examplePair(frame, by='size') {
 // Un último hueco, transacciones independientes y tarifas constantes por vB.
 // En Construye, las dos pequeñas caben juntas, o bien una grande por sí sola.
 export const tasks={
-  intro:course.map(({key},i)=>[key+'Title',[key+'A',key+'B'],rightChoice[i],key+'Result',i===course.length-1?'toPool':'next']),
+  intro:course.map(({key},i)=>[key+'Title',[key+'A',key+'B'],rightChoice[key],key+'Result',i===course.length-1?'toPool':'next']),
   fit: [
     ['room',['both','one'],1,'oneFits','compare'],
     ['miner',['A','B'],1,'double','followB'],

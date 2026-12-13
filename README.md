@@ -40,7 +40,7 @@ elijas (el tuyo, o `mempool.space` como respaldo): sin analítica, sin cookies, 
 
 - **El bloque se arma a la vista.** Cada cuadrado del candidato representa una transacción.
   El tamaño refleja sus vbytes y el color indica su tarifa. La plantilla cambia con la red.
-- **Aprender.** Sigue un pago desde la cartera hasta el bloque en nueve escenas. Hay una
+- **Aprender.** Sigue un pago desde la cartera hasta el bloque en ocho temas con retos. Hay una
   pizarra para explicar en grupo, talleres de práctica y un glosario para consultar al explorar.
 - **Es tuyo.** Pensada para funcionar con tu propio nodo (Umbrel, Start9, RaspiBlitz…): la guía está
   más abajo. Lo que sigues, buscas y ajustas se queda en tu navegador.
@@ -243,17 +243,28 @@ bloque es imprevisible.
 
 Abre **Aprender** en la barra de vistas o busca **Pizarra interactiva** en Herramientas.
 [Explicar desde cero](https://live-blocks.polarzero.dev/?learn=class&lang=es) empieza con
-una pregunta, «¿Qué es la mempool?». Sigue el pago de Ana a Leo en nueve escenas. También
+una pregunta, «¿Qué es la mempool?». Sigue el pago de Ana a Leo y resuelve otros casos en 18 escenas. También
 puedes [ensayar con una red simulada](https://live-blocks.polarzero.dev/?demo=1&learn=class&lang=es)
 o [abrir la práctica individual](https://live-blocks.polarzero.dev/?demo=1&learn=intro&lang=es).
 
 En **Temas** elige un capítulo, un taller o la vista en vivo. Puedes saltar a una pregunta
 concreta y volver a la actividad que dejaste abierta.
 
-- **Primeros pasos**. Encuentra P, envíalo desde la cartera, prueba la firma y compara dos nodos.
-- **Comisiones y espera**. Reparte fichas, compara el espacio que ocupa cada pago y observa qué
-  ocurre cuando se llena un nodo. **Ver cifras** muestra las cuentas cuando hagan falta.
-- **Confirmaciones**. Compara una propuesta con un bloque aceptado y cuenta los bloques que siguen.
+| Tema y enlace a su práctica | Pregunta para el grupo | Clase de 60 min | Clase de 90 min |
+| --- | --- | --- | --- |
+| [La mempool](https://live-blocks.polarzero.dev/?demo=1&learn=intro&lang=es) | ¿Qué se puede saber por el tamaño de un cuadro? | 0–5 | 0–10 |
+| [La cartera](https://live-blocks.polarzero.dev/?demo=1&learn=wallet&lang=es) | ¿Qué diferencia hay entre firmar y enviar? | 5–10 | 10–20 |
+| [Nodos y reglas](https://live-blocks.polarzero.dev/?demo=1&learn=rules&lang=es) | ¿Qué diferencia hay entre una copia y un segundo gasto? | 10–20 | 20–30 |
+| [Comisiones](https://live-blocks.polarzero.dev/?demo=1&learn=fees&lang=es) | ¿Quién recibe menos si aumenta la comisión? | 20–30 | 30–45 |
+| [Red congestionada](https://live-blocks.polarzero.dev/?demo=1&learn=demand&lang=es) | ¿Puede crecer la lista aunque se minen bloques? | 30–35 | 45–55 |
+| [Minería](https://live-blocks.polarzero.dev/?demo=1&learn=mining&lang=es) | ¿Basta con resolver la prueba de trabajo? | 35–45 | 55–70 |
+| [Confirmaciones](https://live-blocks.polarzero.dev/?demo=1&learn=chain&lang=es) | ¿Qué pasa si el nodo elige otra rama? | 45–50 | 70–80 |
+| [Privacidad y pruebas](https://live-blocks.polarzero.dev/?demo=1&learn=evidence&lang=es) | ¿Qué se puede afirmar sobre un pago y su destinatario? | 50–60 | 80–90 |
+
+Cada tema propone **dos casos** para discutir. Pulsa **Reto** al terminar la última escena
+o **Reto en dos rondas** en el índice. Después de responder, pulsa **Cambiar el caso** para
+ver qué cambia al modificar las condiciones. **Ver cifras** permite abrir las cuentas en
+las escenas de comisiones.
 
 En **Explicar**, abre **Guía docente** para elegir una pregunta, una respuesta o una actividad
 por parejas. Con **Dibujar** puedes señalar o anotar la escena. En **Practicar** hay pistas y
@@ -261,10 +272,14 @@ reintentos. Las acciones se pueden hacer con botones y teclado. El dibujo tiene 
 que cambia con el ejercicio. **Opciones** permite ampliar el texto, compartir por QR y proyectar
 a pantalla completa.
 
-El **Plan de clase** de **Temas** u **Opciones** propone 60 o 90 minutos. Los primeros 20 o 30
-se dedican al viaje de Ana y el resto al directo y a cinco talleres. Los tiempos son orientativos.
-La [guía imprimible en español](aula.pdf) incluye preguntas para el grupo, variantes y una hoja
-de trabajo para repartir a las parejas en la página 8.
+El **Plan de clase** de **Temas** u **Opciones** propone 60 o 90 minutos. En **Guía docente →
+Tiempo de este tema** se desglosan los minutos de explicación, taller y reto. Son orientativos.
+Al final de un tema puedes abrir el taller sugerido y usar **Volver al tema** para recuperar
+la pizarra. La clase larga incluye una visita al directo y actividades por parejas. Todos los
+talleres se pueden abrir también desde el índice, independientemente del plan elegido.
+
+La [guía imprimible en español](aula.pdf) incluye los ocho temas, actividades, respuestas
+razonadas en la página 10 y dos hojas de trabajo para las parejas en las páginas 11 y 12.
 
 | Actividad | Qué se puede hacer en clase |
 | --- | --- |
@@ -286,7 +301,7 @@ muestra puede seguir pendiente.
 
 La historia y los talleres simplifican el trabajo de los mineros y las reglas de los
 nodos. Sus resultados sirven para discutir decisiones en clase. El QR se genera localmente
-y abre el ejercicio simulado desde el principio. Desde el directo abre *El último hueco*.
+y abre la primera escena del tema o taller actual. Desde el directo abre *El último hueco*.
 Cada dispositivo avanza por su cuenta. El enlace contiene solo demo, actividad e idioma.
 Las capturas, elecciones y anotaciones se mantienen en memoria y se descartan al cerrar
 la pizarra. La app sigue recibiendo los datos de la vista subyacente. Antes de proyectar

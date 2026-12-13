@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { course,schedule,journeySteps,payment,rival,snapshot, resultOf, examplePair, slot, packResult, traffic, topics, tasks, topicFor, classLink } from '../src/class-model.js';
+import { chapters,course,firstStep,schedule,journeySteps,queueTrial,draws,proofFits,payment,rival,snapshot, resultOf, examplePair, slot, packResult, traffic, topics, tasks, topicFor, classLink } from '../src/class-model.js';
 import { storyView,storyWord } from '../src/class-journey.js';
 import { classQR } from '../src/class-qr.js';
 import { copy } from '../src/class-text.js';
@@ -104,11 +104,17 @@ test('el QR del alumno lleva un ejercicio limpio y de tamaño acotado',()=>{
 
 test('el viaje presenta conceptos antes de las cifras y distingue clase y práctica',()=>{
   assert.equal(topicFor('class'),'intro');
-  assert.equal(course[0].key,'pool');assert.equal(course.length,9);
+  assert.equal(course[0].key,'pool');assert.equal(course.length,18);
   const seen=new Set();
   for(const [i,{key,chapter}] of course.entries()){
     assert.ok(!seen.has(key));seen.add(key);
     assert.ok(copy[chapter]);assert.ok(copy[key+'Try']);assert.ok(copy[key+'Deep']);
+    assert.ok(copy[course[i].unit.terms]);
+    if(journeySteps(i)>1){
+      for(const field of ['More','Middle'])assert.ok(storyWord({i},field),key+field);
+      assert.notDeepEqual(storyView({i,trial:0}),storyView({i,trial:1}),key);
+      assert.notDeepEqual(storyView({i,trial:1}),storyView({i,trial:2}),key);
+    }
     for(const numbers of [true,false]){
       const state={i,numbers,trial:0};
       for(const field of ['Title','Lead','Do','Ask','Hint','Result'])assert.ok(storyWord(state,field),key+field);
@@ -130,12 +136,61 @@ test('la comisión se resta del cambio y se compara por espacio',()=>{
   assert.equal(rival.fee/rival.size,rival.rate);
   assert.ok(payment(true).fee<rival.fee);
 });
-test('el plan da tiempo a la introducción y conserva la hora final en ambas duraciones',()=>{
+test('ocho temas con tiempos consecutivos, consignas y talleres incluidos en la duración de la clase',()=>{
+  assert.equal(chapters.length,8);
   for(const m of [60,90]){
     const plan=schedule(m);
-    assert.deepEqual(plan.map(p=>p.name),topics);
-    assert.equal(plan[0].from,0);assert.equal(plan[0].to,m/3);
+    assert.deepEqual(plan.map(p=>p.name),chapters.map(c=>c.id));
+    assert.equal(plan[0].from,0);
+    for(const {name,title,from,to,lab,phases} of plan){
+      assert.equal(phases.reduce((sum,[,time])=>sum+time,0),to-from);
+      for(const [key,time] of phases){assert.ok(time>0);assert.ok(copy[key],key);}
+      assert.ok(copy[title+m],name);
+      assert.ok(to>from);
+      if(lab)assert.ok(topics.includes(lab));
+    }
+    assert.deepEqual(plan.map(p=>p.lab).filter(Boolean),m===90?
+      ['live','nodes','build','traffic','fit','privacy']:['nodes','build','fit','privacy']);
     for(let i=1;i<plan.length;i++)assert.equal(plan[i-1].to,plan[i].from);
     assert.equal(plan.at(-1).to,m);
+  }
+});
+test('el QR lleva al principio de cada tema sin arrastrar búsqueda ni configuración del docente',()=>{
+  let i=0;
+  for(const {id,steps} of chapters){
+    assert.equal(topicFor(id),'intro');
+    assert.equal(firstStep(id),i);
+    assert.deepEqual(course.slice(i,i+steps.length).map(s=>s.key),steps);
+    i+=steps.length;
+    for(const lang of LANGS){
+      const base='https://live-blocks.polarzero.dev';
+      const url=classLink(base,'/?api=secret&tx=personal#notice',id,lang);
+      assert.equal(url,base+'/?demo=1&learn='+id+'&lang='+lang);
+      assert.ok(classQR(url));
+    }
+  }
+  assert.equal(i,course.length);
+  assert.equal(firstStep('constructor'),-1);
+});
+test('la cola conserva los pagos y solo el último número del juego cumple el objetivo',()=>{
+  assert.deepEqual([0,1,2].map(t=>queueTrial(t).waiting),[3,6,3]);
+  for(const t of [0,1,2]){
+    const q=queueTrial(t);
+    assert.equal(q.waiting+q.included,t?6:3);
+    assert.ok(q.included<=q.capacity);
+  }
+  assert.deepEqual(draws.map((v,i)=>proofFits(i)),[false,false,true]);
+});
+test('cada tema permite practicar dos casos completos en los cuatro idiomas',()=>{
+  for(const {id,answers} of chapters){
+    assert.equal(answers.length,2);
+    assert.ok(answers.every(a=>typeof a==='boolean'));
+    for(const suffix of ['Question','Rule','Case0','Case1','Reason0','Reason1']){
+      assert.ok(copy[id+suffix],id+suffix);
+    }
+    for(const i of LANGS.keys()){
+      assert.notEqual(copy[id+'Case0'][i],copy[id+'Case1'][i]);
+      assert.notEqual(copy[id+'Reason0'][i],copy[id+'Reason1'][i]);
+    }
   }
 });

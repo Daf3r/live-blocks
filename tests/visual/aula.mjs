@@ -68,9 +68,10 @@ async function presentation(){
   await click(p,'tools');await stroke(p,18,12,55,83);
   await p.waitForSelector('#cl-undo:enabled');
   await click(p,'options');await click(p,'plan');await click(p,'time-90');
-  assert.match(await by(p,'lesson-privacy').innerText(),/80–90 min/);
+  assert.match(await by(p,'lesson-evidence').innerText(),/80–90 min/);
   await snap(p,'plan-largo');
-  await click(p,'lesson-fit');await click(p,'next');await click(p,'next');
+  await click(p,'lesson-mining');assert.match(await by(p,'title').innerText(),/primero/);
+  await topic(p,'fit');await click(p,'next');await click(p,'next');
   await topic(p,'live');await click(p,'tools');
   await p.waitForSelector('#cl-undo:enabled');
   await p.waitForSelector('#cl-result:visible',{timeout:35000});await click(p,'result');
@@ -168,18 +169,18 @@ async function journey(){
     const {top,bottom}=document.activeElement.getBoundingClientRect();
     return top>=0&&bottom<=innerHeight+1;
   }),'foco visible con texto grande');
-  for(const [i,right] of [0,1,1,0,1,0,1,1,0].entries()){
+  for(const [i,right] of [0,1,0,1,1,1,0,1,0,0,1,0,1,1,0,1,1,0].entries()){
     await fits(p,'historia '+i);
-    assert.equal(await by(p,'digits').isVisible(),i===4||i===5);
+    assert.equal(await by(p,'digits').isVisible(),i===7||i===8);
     const alt=()=>p.locator('.cl-surface canvas').first().getAttribute('aria-label');
     const before=await alt();
     assert.doesNotMatch(await by(p,'lead').innerText(),/vB|sats/);
-    if(i===4||i===5){
+    if(i===7||i===8){
       await click(p,'digits');assert.match(await alt(),/sats/);await click(p,'digits');
     }
     await by(p,'next').press('Enter');
     assert.notEqual(await alt(),before);
-    if(i===8)await by(p,'next').press('Enter');
+    if([9,12,14].includes(i))await by(p,'next').press('Enter');
     assert.equal(await by(p,'answer-0').evaluate(el=>el===document.activeElement),true);
     await focusVisible();
     await by(p,'answer-'+(1-right)).press('Enter');
@@ -191,36 +192,75 @@ async function journey(){
   }
   await p.waitForSelector('#cl-answer-0:visible');
   assert.equal(await by(p,'lead').textContent(),'');
-  // Al pasar a Explicar en otro tema y volver, la historia se puede repetir sin quedar al final.
-  await click(p,'teach');await click(p,'topic');await click(p,'see-plan');await click(p,'lesson-intro');
-  assert.match(await p.locator('.cl-progress').innerText(),/9 \/ 9/);
+  // En el plan se vuelve a la primera pregunta del tema elegido, aunque ya esté resuelto.
+  await click(p,'teach');await click(p,'topic');await click(p,'see-plan');await click(p,'lesson-evidence');
+  assert.match(await p.locator('.cl-progress').innerText(),/1 \/ 2/);
   assert.ok(await by(p,'rewind').isHidden());
-  await click(p,'next');await click(p,'next');
+  await click(p,'next');await click(p,'next');await click(p,'next');
   await p.waitForSelector('.cl-intro .cl-ok');
+  await click(p,'lab');await p.waitForSelector('.cl-root:not(.cl-intro)');await click(p,'lab');
+  await p.waitForSelector('.cl-intro .cl-ok');
+  assert.match(await by(p,'title').innerText(),/de verdad/);
   await p.close();
   console.log('Historia completa, teclado, texto grande, descripción, pistas, cifras y salto a la mempool');
   const q=await open(320,568,'fr','class');
   await pressed(q,'teach');await click(q,'why');
-  assert.equal(await q.locator('.cl-help details').count(),4);
+  assert.equal(await q.locator('.cl-help details').count(),5);
   await q.locator('.cl-help summary').first().press('Enter');
+  await q.locator('.cl-timing summary').press('Enter');
+  assert.match(await q.locator('.cl-timing ol').innerText(),/3 min/);
   await fits(q,'pregunta');
   await q.keyboard.press('Escape');
   await q.waitForSelector('.cl-pop',{state:'detached'});
-  await click(q,'topic');await q.locator('.cl-index summary').nth(2).press('Enter');await click(q,'chapter-8');
-  await fits(q,'último paso');
+  await click(q,'topic');await q.locator('.cl-index summary').nth(6).press('Enter');await click(q,'chapter-14');
+  await fits(q,'confirmaciones');
   await click(q,'next');await click(q,'next');
   await click(q,'rewind');await click(q,'prev');
-  assert.match(await q.locator('.cl-progress').innerText(),/8 \/ 9/);
+  assert.match(await q.locator('.cl-progress').innerText(),/3 \/ 3/);
   await q.close();
 }
 
+async function challenges(){
+  const p=await open(390,844,'es','mining');
+  await pressed(p,'practice');
+  assert.match(await by(p,'title').innerText(),/primero/);
+  await click(p,'options');await click(p,'share');
+  assert.equal(await p.locator('.cl-pop input').inputValue(),base+'?demo=1&learn=mining&lang=es');
+  await click(p,'return');
+  const first=[false,true,false,true,true,false,false,true];
+  for(const [n,answer] of first.entries()){
+    await click(p,'topic');
+    const link=by(p,'challenge-'+n);
+    if(!await link.isVisible())await p.locator('.cl-index summary').nth(n).click();
+    await link.press('Enter');
+    await p.waitForSelector('.cl-case');
+    await fits(p,'reto '+n);
+    const before=await by(p,'condition').innerText();
+    await by(p,'case-'+(answer?'no':'yes')).press('Enter');
+    assert.ok(await p.locator('.cl-outcome').innerText());
+    assert.equal(await p.locator('.cl-outcome.cl-ok').count(),0);
+    await by(p,'case-'+(answer?'yes':'no')).press('Enter');
+    await p.waitForSelector('.cl-outcome.cl-ok');
+    await by(p,'case-more').press('Enter');
+    assert.notEqual(await by(p,'condition').innerText(),before);
+    assert.equal(await p.locator('.cl-outcome').textContent(),'');
+    await by(p,'case-'+(answer?'no':'yes')).press('Enter');
+    await p.waitForSelector('.cl-outcome.cl-ok');
+    if(n===4)await snap(p,'reto-congestion');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.cl-pop',{state:'detached'});
+  }
+  await p.close();
+  console.log('Enlace al tema de minería, QR y los 16 casos con teclado');
+}
+
 try{
-  await journey();await presentation();await student();await longClass();
+  await challenges();await journey();await presentation();await student();await longClass();
   for(const [w,h,lang] of [[320,568,'fr'],[390,844,'es'],[568,320,'es'],[760,960,'en'],[820,1180,'pt'],[1024,768,'fr'],[1440,900,'es'],[1920,1080,'es']]){
     const p=await open(w,h,lang,'live');
     await p.waitForSelector('#cl-pair:enabled');await click(p,'pair');await click(p,'digits');
     await fits(p,w+' live');await snap(p,w+'-mempool');
-    await click(p,'options');await click(p,'plan');await click(p,'time-90');await fits(p,w+' plan');await click(p,'lesson-fit');
+    await click(p,'options');await click(p,'plan');await click(p,'time-90');await fits(p,w+' plan');await click(p,'lesson-fees');await fits(p,w+' fees');await topic(p,'fit');
     await fits(p,w+' fit');await snap(p,w+'-fit');
     for(const name of ['build','traffic','nodes','privacy']){
       await topic(p,name);await fits(p,w+' '+name);

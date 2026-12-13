@@ -1,6 +1,6 @@
 // Ilustraciones de la historia. El lienzo usa las mismas coordenadas que la
 // tinta de la pizarra. El texto alternativo se construye a partir del mismo estado.
-import { course, payment, rival } from './class-model.js';
+import { course, payment, rival, draws, proofFits, queueTrial } from './class-model.js';
 import { word as t } from './class-text.js';
 import { nf } from './format.js';
 
@@ -16,6 +16,18 @@ export function storyView({i,trial,numbers}){
   const p=payment(advanced);
   const feeText=o=>o.fee+' sats ÷ '+o.size+' vB = '+o.rate+' sat/vB';
   switch(key){
+    case 'sizeMap':return [t('tiny'),t('bigTile'),advanced?'8 '+t('tokens'):t('unseen'),advanced?'2 '+t('tokens'):t('unseen')];
+    case 'funds':return [t('available'),t('selected'),'8 + 12',advanced?'20 '+t('tokens'):'0'];
+    case 'clash':return [t('sameFund'),t('attempts'),'20 '+t('tokens'),t(advanced?'clashOnly':'otherP')];
+    case 'wave':{
+      const q=queueTrial(trial);
+      return [t('waiting'),t('blockSpace'),String(q.waiting),q.included+' / '+q.capacity];
+    }
+    case 'linked':return [t('waiting'),t('candidate'),t('depends'),advanced?t('bothOk'):'—'];
+    case 'proof':return [t('drawValue'),t('goalNumber'),String(draws[trial]),t(proofFits(trial)?'found':'notFound')];
+    case 'branch':return [t('twoPaths'),'',t(advanced?'pathB':'pathA'),''];
+    case 'trail':return [t('openBook'),t('owner'),t('hiddenNames'),advanced?t('unsure'):'?'];
+    case 'receipt':return [t('newProposal'),t(advanced?'laterBlock':'awaitBlock'),'R, S',advanced?'S':'—'];
     case 'pool':return ['Mempool',t('mined'),advanced?t('copyP'):t('pendingP')+' · P',t('noPayment')];
     case 'send':return [t('walletP'),t('node'),t(advanced?'arrivedP':'notYetSent'),''];
     case 'verify':return [t(advanced?'sigValid':'sigInvalid'),t('mempoolA'),'P',t(advanced?'copyP':'noPayment')];
@@ -93,7 +105,7 @@ export function drawJourney(ctx,s,progress,styles,tone){
     for(const [a,b,c,k] of scatter)tile(a,b,c,tone(k));
     ctx.restore();
   }
-  function cube(x,y,w,mark=false){
+  function cube(x,y,w,mark=false,letter='P'){
     ctx.save();ctx.translate(x,y);ctx.scale(w/80,w/80);
     path([[-40,-31],[-29,-40],[40,-40],[29,-31]],'#ffce71',1,true);
     path([[29,-31],[40,-40],[40,29],[29,38]],'#a54657',1,true);
@@ -106,7 +118,7 @@ export function drawJourney(ctx,s,progress,styles,tone){
       if(a>=2&&a<4&&b>=2&&b<4)continue;
       tile(-40+a*11.5,-31+b*11.5,10.95,tone(Math.min(8,b+(a*7+b)%3)));
     }
-    if(mark)pay(-5.6,3.3,21);
+    if(mark)pay(-5.6,3.3,21,letter);
     else tile(-17,-8,22.45,tone(4));
     ctx.restore();
   }
@@ -199,6 +211,120 @@ export function drawJourney(ctx,s,progress,styles,tone){
       text(x,63,o.fee+' sats ÷ '+o.size+' vB',7.3,sub);
       if(wins)box(x-36,73,72,21,6,'#ffb44120',orange,.65);
       text(x,83,o.rate+' sat/vB',9,wins?orange:fg);
+    }
+  }else if(key==='sizeMap'){
+    for(const [x,w,v,c] of [[50,27,8,sky],[176,56,2,amber]]){
+      tile(x-w/2,35-w/2,w,c);
+      box(x-32,71,64,22,6,line);
+      ctx.save();ctx.translate(x,82);ctx.scale(1,Math.abs(1-2*u));
+      text(0,0,u>.5?v+' '+t('tokens'):'?',9,fg,55);ctx.restore();
+    }
+  }else if(key==='funds'){
+    ctx.save();ctx.translate(126,0);wallet(50);ctx.restore();
+    for(const [y,v,c] of [[28,8,amber],[72,12,mint]]){
+      box(11,y-19,76,38,6,line);
+      for(let j=0;j<v;j++){
+        const a=19+(j%4)*8.4,b=y-11+Math.floor(j/4)*8;
+        const d=clamp(u*1.65-.05*j);
+        tile(a+(162-a)*d,b+(49-b)*d-15*Math.sin(Math.PI*d),7.2-6*d,c);
+      }
+      if(on&&u===1)check(35,y,true);
+      text(70,y,v,12);
+    }
+    route();
+    if(on&&u>.5)pay(191,69,30,'20');
+  }else if(key==='clash'){
+    wallet(49);pay(67,64,26,'20');
+    path([[91,51],[109,51],[127,23],[157,23]],sub,1.2);
+    path([[109,51],[127,77],[157,77]],on?rose:sub,1.2);
+    pay(176,23,35);check(195,36,true);
+    pay(176+3*Math.sin(u*4*Math.PI),77,35,'R',sky);
+    if(on)check(195,90,false);
+  }else if(key==='wave'){
+    const q=queueTrial(s.trial), d=s.trial===2?u:0;
+    box(126,29,99,42,6,null,sub);
+    for(let i=0;i<q.capacity;i++){
+      const x=19+31*i;
+      box(134+i*30,37,26,26,3,line);
+      tile(x-12.5+128*d,37.5,25,tone(i+1));
+      if(on){
+        const k=s.trial===1?u:1;
+        ctx.save();ctx.globalAlpha=k;
+        tile(x-12.5,70-32.5*d+15*(1-k),25,tone(i+5));ctx.restore();
+      }
+    }
+    route();
+    if(d===1)check(211,69,true);
+  }else if(key==='linked'){
+    path([[50,42],[50,58],[45,53]],sub,1.1);path([[50,58],[55,53]],sub,1.1);
+    pay(50,23,32,'U',sky);pay(50,77,32,'V');
+    route();
+    box(128,23,96,54,7,null,sub);
+    for(const [i,id] of ['U','V'].entries()){
+      const x=153+46*i;
+      box(x-19,31,38,38,4,line);
+      if(on){
+        const k=clamp(u*1.6-i*.6);
+        pay(50+(x-50)*k,23+54*i+(27-54*i)*k,32,id,i?amber:sky);
+      }
+      text(x,88,i+1,8.8,sub);
+    }
+  }else if(key==='proof'){
+    const win=proofFits(s.trial), accent=win?mint:rose;
+    box(14,12,72,61,9,'#202135',accent,1);
+    const value=draws[s.trial];
+    text(50,42,u>0&&u<1?Math.floor(u*400)%100:value,31,'#fcfcff');
+    for(const [j,v] of draws.entries()){
+      box(16+j*24,79,20,16,4,j===s.trial?accent:line);
+      text(26+j*24,87,j<=s.trial?v:'·',8,j===s.trial?dark:fg);
+    }
+    path([[124,51],[217,51]],sub,1.2);
+    for(const [x,label] of [[124,0],[133.3,10],[217,100]]){
+      path([[x,47],[x,55]],sub);text(x,64,label,7);
+    }
+    box(124,47,9.3,8,2,mint);
+    const prev=draws[Math.max(0,s.trial-1)], x=124+.93*(prev+(value-prev)*u);
+    path([[x,45],[x-4,37],[x+4,37]],fg,1,true);
+    if(!on||u===1)check(x,25,win);
+    text(174,85,t(win?'found':'notFound'),8,fg,100);
+  }else if(key==='branch'){
+    const x=58;
+    for(const [i,y] of [[0,25],[1,75]]){
+      const chosen=Number(on)===i;
+      path([[41,50],[x,50],[x+20,y],[109,y]],chosen?orange:line,chosen?2:1);
+      text(83,y-12,i?'B':'A',8.4,chosen?orange:sub);
+      if(i&&on)path([[130,y],[132+38*u,y]],orange,2);
+      cube(113,y,40,!i,'R');
+      if(chosen)check(i?207:143,y+9,true);
+    }
+    cube(23,50,38);
+    if(on){ctx.save();ctx.globalAlpha=u;cube(177,84-9*u,40);ctx.restore();}
+  }else if(key==='trail'){
+    box(17,7,69,86,5,'#fff1db','#c7b392');
+    for(const y of [17,22,81])box(26,y,50,1.6,.6,'#ad9275');
+    for(const [i,id] of ['X','Y'].entries()){
+      const y=37+27*i;
+      pay(38,y,19,id,i?sky:amber);text(64,y,i?8:10,9,dark);
+      path([[86,y],[107,y],[136,26+48*i],[150,26+48*i]],sub,1.1);
+      const x=174,cy=26+48*i;
+      box(x-20,cy-20,40,40,20,line,sub);
+      text(x,cy,u>.5?'?':id,19,u>.5?orange:fg);
+    }
+    if(on){
+      const cy=26+48*u;
+      box(151,cy-23,46,46,23,null,orange,1.8);
+      path([[192,cy+15],[203,cy+25]],orange,3.4);
+    }
+  }else if(key==='receipt'){
+    cube(50,50,88,false);
+    pay(44,54,25,'R',sky);pay(70,28,21,'S');
+    route();
+    if(!on){
+      ctx.save();ctx.setLineDash([3,3]);box(133,9,85,83,8,null,sub);ctx.restore();
+      text(176,50,'?',27,sub);
+    }else{
+      ctx.save();ctx.globalAlpha=u;cube(176,50,88,true,'S');ctx.restore();
+      if(u===1)check(204,82,true);
     }
   }else if(key==='depth'){
     for(let i=0;i<3;i++){

@@ -189,11 +189,15 @@
 #classroom .cl-index,#classroom .cl-options,#classroom .cl-help{text-align:left;margin-bottom:1em}
 #classroom .cl-pop summary{display:list-item;cursor:pointer;padding:.88em .55em;font-weight:650;line-height:1.35}
 #classroom .cl-pop summary::marker{color:var(--dim)}
+#classroom #cl-lab{background:var(--panel2);color:var(--or2);border:1px solid var(--line2)}
+#classroom .cl-index summary{padding:.6em .46em;min-height:44px;line-height:1.4}
+#classroom .cl-index details[open] summary{color:var(--or2)}
 #classroom .cl-index summary span{color:var(--or2);margin-inline:.4em .9em;font:650 .84em var(--mono)}
 #classroom .cl-pop details{border-bottom:1px solid var(--line2);padding:.16em 0}
 #classroom .cl-pop :is(.cl-index,.cl-options) button{width:100%;min-height:46px;justify-content:flex-start;text-align:left;padding:.78em .9em;gap:.75em}
 #classroom .cl-options button+button{margin-top:.18em}
-#classroom .cl-index details button{color:var(--dim);padding-left:2.35em;font-weight:525}
+#classroom .cl-pop .cl-index details button{color:var(--dim);padding:.6em 1em .6em 2.35em;min-height:44px;font-weight:525}
+#classroom .cl-index details:last-of-type{margin-top:.36em}
 #classroom .cl-index details button[aria-current],#classroom .cl-index button[aria-current],#classroom .cl-options button[aria-pressed=true]{color:var(--or2);background:var(--panel2);box-shadow:inset 3px 0 var(--or2)}
 #classroom .cl-index>button:first-of-type{margin-top:.5em}
 #classroom .cl-help b{color:var(--or2);font-weight:650}
@@ -263,3 +267,17 @@
   #classroom .cl-intro #cl-digits{position:absolute;right:0}
 }
 #classroom.cl-large .cl-intro #cl-digits{position:static;margin-left:0}
+#classroom .cl-index button[id^="cl-challenge-"],#classroom #cl-challenge{color:var(--or2)}
+#classroom .cl-case{display:grid;gap:.88em;text-align:center;margin:0 0 .6em}
+#classroom .cl-case p{margin:0;text-wrap:balance}
+#classroom .cl-case .cl-condition{display:block;border-radius:12px;background:var(--panel2);padding:1em;font:660 1.21em/1.35 var(--sans);color:var(--fg);white-space:pre-wrap}
+#classroom #cl-case-question{font-weight:650;color:var(--fg);font-size:1.08em}
+#classroom .cl-decision{display:flex;justify-content:center;gap:1em}
+#classroom .cl-case button{min-height:44px;border-color:var(--line2)}
+#classroom .cl-decision button{min-width:6em}
+#classroom .cl-case .cl-outcome{line-height:1.48}
+#classroom .cl-outcome:empty{display:none}
+#classroom .cl-outcome.cl-ok{color:var(--ok)}
+#classroom .cl-case #cl-case-more{justify-self:center;background:var(--or2);color:var(--onor);flex-direction:row-reverse}
+#classroom .cl-timing ol{padding:0 .5em;margin:0 0 .8em;list-style:none}
+#classroom .cl-timing li{display:grid;grid-template-columns:4em 1fr;gap:.4em;padding:.34em 0}
