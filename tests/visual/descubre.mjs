@@ -52,7 +52,7 @@ async function run(width,height,lang) {
   });
   await page.goto(base+'/?lang='+lang);
   await page.waitForSelector('body.live #a-report:enabled');
-  assert.ok((await page.title()).includes('live-blocks'));
+  assert.ok((await page.title()).includes('Live·Blocks'));
   assert.equal(await page.locator('vite-error-overlay,nextjs-portal').count(),0);
   ws.send(JSON.stringify({'projected-block-transactions':{sequence:1,blockTransactions:txs}}));
   await page.waitForFunction(()=>document.querySelector('#a-fill').value>0);

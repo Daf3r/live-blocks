@@ -54,7 +54,7 @@ async function display(width,height,lang) {
     await p.goto(base+'/?demo=1&tv=1&every=120&lang='+lang);
     await p.waitForSelector('body.tv.shield.kiosk.klock.live');
     await p.waitForFunction(()=>document.querySelector('#a-fill').value>0 && document.querySelector('#tv-context b').textContent.includes('txs'));
-    assert.match(await p.title(),/live-blocks/);
+    assert.match(await p.title(),/Live·Blocks/);
     await layout(p);
     if (width===1440 || width===390) {
       await p.waitForSelector('body.idle');

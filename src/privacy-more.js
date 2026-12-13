@@ -87,7 +87,7 @@ export function report({ tx, r, what, bz, when = new Date() }) {
   if (what?.length) { L.push('', T`## Qué cambiaría si…`); for (const w of what) L.push(`- ${w.text}: ${w.from} → ${w.to}`); }
   if (bz?.ok) L.push('', T`## Entropía (Boltzmann)`, T`- ${nf.format(bz.n)} interpretaciones, ${numStr(+bz.entropy.toFixed(2))} bits, ${bz.det.length} enlaces seguros.`);
   if (r.tips.length) { L.push('', T`## Cómo mejorarlo`); for (const t of r.tips) L.push(`- ${t}`); }
-  L.push('', T`Hecho con live-blocks (análisis local en el navegador).`);
+  L.push('', T`Hecho con Live·Blocks (análisis local en el navegador).`);
   return L.join('\n');
 }
 

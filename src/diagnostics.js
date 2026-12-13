@@ -12,7 +12,7 @@ export function diagText({ src, demo, base, connState, chain, scene, theme, pal,
   const server = demo ? T`demo (sin servidor)` : base === DEFAULT_API ? T`por defecto (${hostOf(base)})` : base === PUBLIC_API ? T`público (${hostOf(base)})` : T`propio (su dirección no se incluye)`;
   const ms = v => (v == null ? '—' : Math.round(v) + ' ms');
   return [
-    `live-blocks ${VER}`,
+    `Live·Blocks ${VER}`,
     T`Servidor: ${server}${h.onBackup ? T` · ahora en el respaldo` : ''}`,
     T`Estado: ${demo ? 'demo' : ({ ok: T`conectado`, degraded: T`con problemas`, error: T`sin conexión`, connecting: T`conectando` })[connState] || connState}${demo ? '' : T` · WebSocket ${h.ws ? T`sí` : 'no'}${h.wsMs != null ? ` (${ms(h.wsMs)})` : ''} · REST ${ms(h.restMs)}${h.slow ? ' (lento)' : ''} · respaldo ${h.auto ? T`activado` : T`apagado`}`}`,
     T`Altura: ${chain[0] ? nf.format(chain[0].height) : '—'} · mempool en pantalla: ${nf.format(scene.pool.size)} txs`,

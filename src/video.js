@@ -4,8 +4,9 @@
 // solo lleva el dominio público del sitio, nunca el servidor al que estás conectado.
 import { nf, fix } from './format.js';
 import { T, N, tr } from './i18n.js';
+import { SITE, drawSignature, prepareSignature } from './brand.js';
 
-const SITE = 'live-blocks.polarzero.dev';
+prepareSignature();
 const TYPES = [['video/mp4;codecs=avc1.42E01E', 'mp4'], ['video/webm;codecs=vp9', 'webm'], ['video/webm;codecs=vp8', 'webm'], ['video/webm', 'webm'], ['video/mp4', 'mp4']];
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace';
@@ -29,7 +30,7 @@ function blockCard(scene, portrait, height, mode) {
   const x = portrait ? 68 : 704, room = canvas.width - x - 60;
   const text = (s, y, font, color) => { c.fillStyle = color; c.font = font; c.fillText(s, x, y, room); };
   c.fillStyle = '#08080b'; c.fillRect(0, 0, canvas.width, canvas.height);
-  text('LIVE·BLOCKS', portrait ? 100 : 113, '800 27px ' + SANS, '#fff4da');
+  drawSignature(c, x, portrait ? 68 : 81, 35);
   c.fillStyle = '#f7931a'; c.fillRect(x, portrait ? 125 : 138, 56, 4);
   text([T`Bloque`, mode].filter(Boolean).join(' · '), portrait ? 202 : 221, '700 27px ' + SANS, '#ffb347');
   text('#' + nf.format(height), portrait ? 282 : 313, '800 77px ' + MONO, '#f5f1e8');
@@ -107,12 +108,9 @@ export function createVideo({ scene, box, info, locked, say, tell, rest, seconds
     const I = info(), badge = mode(I), pad = 14 * u, mid = y + h / 2, narrow = W < 900 * u;
     c.fillStyle = '#0a0a0b'; c.fillRect(0, y, W, h);
     c.fillStyle = '#2b2b31'; c.fillRect(0, y, W, Math.max(1, Math.round(u)));
-    const q = 6 * u, g = 2 * u, lx = pad, ly = mid - q - g / 2;                       // el logo: cuatro cuadrados
-    [['#f7931a', 0, 0], ['#ffd27a', 1, 0], ['#b23fb5', 0, 1], ['#ffb347', 1, 1]].forEach(([col, i, j]) => { c.fillStyle = col; c.fillRect(lx + i * (q + g), ly + j * (q + g), q, q); });
+    const logoHeight = (narrow ? 18 : 21) * u;
+    const x = pad + drawSignature(c, pad, mid - logoHeight / 2, logoHeight, false, narrow) + 14 * u;
     c.textBaseline = 'middle'; c.textAlign = 'left';
-    let x = lx + 2 * q + g + 10 * u;
-    c.font = `800 ${13 * u}px ${SANS}`; c.fillStyle = '#f5f1e8';
-    if (!narrow) { c.fillText('LIVE·BLOCKS', x, mid); x += c.measureText('LIVE·BLOCKS').width + 16 * u; }
     const what = T`Mempool${I.txs ? ' ' + nf.format(I.txs) + T` txs` : ''} ${scene.vertical ? '↓' : '→'} bloque ${I.height != null ? '#' + nf.format(I.height) : ''}${badge ? ' · ' + badge : ''}`;
     c.font = `600 ${12 * u}px ${MONO}`; c.fillStyle = '#ffb347';
     c.fillText(what, x, narrow ? mid - 8 * u : mid, W - x - pad - (narrow ? 0 : 340 * u));

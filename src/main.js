@@ -21,6 +21,15 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); return n; };
 const params = new URLSearchParams(location.search);
 const demo = params.has('demo');
+// La presentación solo necesita el idioma. Nunca copia parámetros, pagos ni invitaciones del aula.
+function brandLanguage() {
+  const en = getLang() === 'en';
+  $('intro').href = en ? 'en/' : 'es/';
+  const manifest = document.querySelector('link[rel="manifest"]');
+  const file = en ? 'manifest-en.webmanifest' : 'manifest.webmanifest';
+  if (manifest.getAttribute('href') !== file) manifest.href = file;
+}
+brandLanguage();
 const notice = /^#notice=([0-9a-f]{64}|alerts|fee|addresses|following)$/.exec(location.hash)?.[1];
 if (notice) history.replaceState(history.state, '', location.pathname + location.search);
 // Ganchos de depuración (window.__scene, __src, __alerts…): solo con ?debug=1 o en local (localhost, 127.0.0.1 y
@@ -895,7 +904,7 @@ function setFee(id, rate) {
   v.className = 'v num chg' + (rate < +was ? ' dn' : ''); v.onanimationend = () => { v.className = 'v num'; };
 }
 // ---------- ticker: el lema de la cabecera cede el sitio unos segundos al último evento ----------
-const TAGLINE = $('tagline').textContent;
+const tagline = () => T`Bitcoin, bloque a bloque.`;
 let slowFor = null;
 let tickT, tickFee = null, tickFeeT = -1e9, tickHold = 0;
 function ticker(msg, block) {
@@ -907,7 +916,7 @@ function ticker(msg, block) {
     if (!reduce.matches) { t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); }
   };
   put(msg, true);
-  clearTimeout(tickT); tickT = setTimeout(() => put(TAGLINE, false), 9000);
+  clearTimeout(tickT); tickT = setTimeout(() => put(tagline(), false), 9000);
   return true;
 }
 
@@ -929,7 +938,7 @@ addEventListener('pagehide', () => pip.close());
 let unseen = false, confUnseen = 0;
 function updateTitle() {
   const h = chain[0]?.height;
-  document.title = `${!privateScreen() && confUnseen ? T`★ Confirmada · ` : ''}${unseen ? '⛏ ' : ''}${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}live-blocks`;
+  document.title = `${!privateScreen() && confUnseen ? T`★ Confirmada · ` : ''}${unseen ? '⛏ ' : ''}${h ? '#' + nf.format(h) + ' · ' : ''}${lastFees ? fmtRate(lastFees.fastestFee) + ' sat/vB · ' : ''}Live·Blocks`;
   pip.sync();
 }
 
@@ -1758,11 +1767,15 @@ function celebrate(b, special) {
   blockChime = setTimeout(() => {
     if (Date.now() >= personalUntil && sound?.allows('block') && firstChime(b.height)) sound.play('block', { id: b.reorg ? null : b.id, demo });
   }, watch?.pending ? 4500 : 650);
-  if (!live && !special && !scene.ambient && !eco && !reduce.matches) {
-    scene.boom();
-    const lg = document.querySelector('.logo'); lg.classList.remove('tick'); void lg.offsetWidth; lg.classList.add('tick');
-    const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
-    const m = document.querySelector('main'); m.classList.remove('shake'); void m.offsetWidth; m.classList.add('shake');
+  if (!special && !scene.ambient && !eco && !reduce.matches) {
+    const piece = document.querySelector('.logo');
+    piece.classList.add('tick');
+    piece.onanimationend = piece.onanimationcancel = () => piece.classList.remove('tick');
+    if (!live) {
+      scene.boom();
+      const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+      const m = document.querySelector('main'); m.classList.remove('shake'); void m.offsetWidth; m.classList.add('shake');
+    }
   }
   updateHeight(true);
 }
@@ -3087,7 +3100,7 @@ function backupLoad() {
       for (const k of Object.keys(got)) store.set(k, got[k]);    // lo que la copia no trae se queda como está
       note(T`Copia restaurada ✓ (${n} ${n === 1 ? T`ajuste` : T`ajustes`}). Recargando…`);
       setTimeout(() => location.reload(), 1200);       // lo guardado se valida al leerlo, como siempre
-    } catch { note(T`Ese archivo no es una copia de live-blocks.`); }
+    } catch { note(T`Ese archivo no es una copia de Live·Blocks.`); }
   };
   inp.click();
 }
@@ -3439,6 +3452,7 @@ function applyKiosk() {
   const fromExit = kbd && [kOut,kFull].includes(document.activeElement);
   for (const t of [kIdleT, kFootT, kHoldT, kNoteT, kAttT, kAttEndT]) clearTimeout(t);
   clearInterval(kTickT); kHoldT = kTickT = 0; kAttStop();
+  $('intro').inert = kLock;
   B.classList.toggle('kiosk', kiosk); B.classList.toggle('klock', kLock); B.classList.remove('idle', 'kfoot');
   kOut.hidden = kClock.hidden = !kiosk || overlay; kFull.hidden = !kiosk || !canFull || overlay;
   if (overlay) { dispatchEvent(new Event('resize')); serverLabel(); poolLabel(); return; }     // ni reloj, ni pie, ni nota, ni toca la URL
@@ -3807,7 +3821,7 @@ debugHook('__lang', setLanguage);
 onLang(() => {
   const run = f => { try { f(); } catch (e) { console.error(e); } };
   projSig = null;                                         // lo que se pinta solo si cambia: ahora cambia
-  [applyColors, updateTitle, serverLabel, () => updateHeight(false), renderBand, renderTpl,
+  [brandLanguage, applyColors, updateTitle, serverLabel, () => updateHeight(false), renderBand, renderTpl,
     () => { if (mem) { $('s-count').textContent = nf.format(mem.count); $('s-vsize').textContent = fmtVsize(mem.vsize); } if (isFinite(inflow)) $('s-inflow').textContent = nf.format(Math.round(inflow)); poolLabel(); },
     () => { $('sr').textContent = ''; if (lastCut != null) legendCut(lastCut); },
     () => $('feed-list').replaceChildren(),               // la lista de llegadas se vuelve a llenar sola en segundos

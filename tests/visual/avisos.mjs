@@ -64,6 +64,17 @@ async function check([lang,w,h,size]) {
   const prefs = () => p.evaluate(() => JSON.parse(localStorage.getItem('lb.notices')));
   const navigate = data => p.evaluate(detail=>window.dispatchEvent(new CustomEvent('lb-notification',{detail})),data);
 
+  // Prueba desde el control real, con permiso y bandeja locales simulados.
+  if (lang === 'es' || lang === 'en') {
+    await p.locator('.nv-s:visible button').nth(1).click();
+    await p.locator('.nv-t:visible').click();
+    await p.waitForFunction(() => window.shown.at(-1)?.tag === 'lb-test');
+    const test = await latest();
+    assert.equal(test.title, lang === 'es' ? 'Prueba de Live·Blocks' : 'Live·Blocks test');
+    assert.equal(test.icon, 'icon-192.png');
+    assert.doesNotMatch(JSON.stringify(test), /SECRET|ababab/);
+    await p.locator('.nv-s:visible button').first().click();
+  }
   await p.press('#notice-preview summary','Enter');
   assert.equal(await p.textContent('.nc-example b'),'Live·Blocks');
   assert.equal((await emit(id)).ok,true);

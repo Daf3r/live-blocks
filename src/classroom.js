@@ -63,7 +63,8 @@ export async function open({el,lesson,read,demo,reduce}) {
   dialog.onkeydown=e=>e.stopPropagation();
   const root=el('div','cl-root');
   const demoLabel=el('b','cl-state');
-  const brand=el('div','cl-brand',null,el('span','logo',null,...Array.from({length:4},()=>el('i'))),el('b','','LIVE·BLOCKS'));
+  const wordmark=el('img','signature');wordmark.src='brand/firma-oscuro.svg';wordmark.alt='Live·Blocks';
+  const brand=el('div','cl-brand',null,wordmark);
   const select=button('topic',t('library'),()=>s.work?studio.toggle():showContents(),'book');
   const options=button('options',t('options'),showOptions,'settings');
   for(const b of [select,options])b.setAttribute('aria-haspopup','dialog');

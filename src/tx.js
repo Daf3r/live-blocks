@@ -982,7 +982,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
       shareBtn.textContent = t; shareBtn.className = cls;
       clearTimeout(shareBtn.t); shareBtn.t = setTimeout(() => { shareBtn.textContent = T`Compartir`; shareBtn.className = ''; }, 1800);
     };
-    if (navigator.share && narrow.matches) { try { await navigator.share({ title: T`Transacción de Bitcoin · live-blocks`, url: link }); } catch { /* cancelado */ } return; }
+    if (navigator.share && narrow.matches) { try { await navigator.share({ title: T`Transacción de Bitcoin · Live·Blocks`, url: link }); } catch { /* cancelado */ } return; }
     try { await navigator.clipboard.writeText(link); say(T`Enlace copiado ✓`, 'ok'); } catch { say(T`No se pudo copiar`, 'ko'); }
   };
   imgBtn.onclick = () => onImage?.();

@@ -403,7 +403,7 @@ export function createAddrs({ tools, store, off = false, server, get, tip, notif
       let got = null;
       try { if (f.size <= 200000) got = readListFile(JSON.parse(await f.text())); } catch { got = null; }
       if (!open || current !== seq) return;
-      if (!got?.length) { say?.(T`Ese archivo no es una lista de direcciones de live-blocks.`, 6000); return; }
+      if (!got?.length) { say?.(T`Ese archivo no es una lista de direcciones de Live·Blocks.`, 6000); return; }
       ui.ask.replaceChildren(); ui.wask.replaceChildren();
       if (sv()?.pub) { ask = { kind: 'file', list: got }; paint(); ui?.ask.querySelector('button')?.focus(); return; }
       merge(got, false);

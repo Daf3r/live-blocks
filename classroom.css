@@ -20,9 +20,7 @@
 #classroom button.cl-icon{min-width:max(40px,2.6em);padding:6px}
 #classroom .cl-icon span{display:none}
 #classroom .cl-head{gap:1em;padding:clamp(8px,1.3vh,20px) 0;border-bottom:1px solid var(--line2);justify-content:space-between}
-#classroom .cl-brand b{font:900 1.08em var(--sans);letter-spacing:.018em}
-#classroom .cl-brand{gap:10px}
-#classroom .cl-brand .logo{filter:none}
+#classroom .cl-brand{--mark:clamp(21px,1.6vw,28px)}
 #classroom .cl-modes{gap:2px;background:var(--panel2);padding:3px;border-radius:11px;margin-left:auto}
 #classroom .cl-modes button{color:var(--dim)}
 #classroom .cl-modes button[aria-pressed=true]{background:var(--bg);color:var(--fg);box-shadow:0 1px 3px #0001}
@@ -97,7 +95,8 @@
   #classroom .cl-pen button{min-width:40px}
 }
 @media(max-width:880px){
-  #classroom .cl-brand b,#classroom .cl-modes svg{display:none}
+  #classroom .cl-brand .signature{content:url(brand/simbolo-color.svg)}
+  #classroom .cl-modes svg{display:none}
   #classroom .cl-head{gap:.38em}
   #classroom .cl-tray{gap:.35em;justify-content:center}
 
@@ -515,9 +514,7 @@
   padding:0;gap:0;border-bottom:1px solid var(--border);flex-wrap:nowrap
 }
 #classroom .cl-work-board .cl-head :is(#cl-back-guide,#cl-track,#cl-lab-menu,#cl-center,#cl-options span){display:none}
-#classroom .cl-work-board .cl-brand{height:100%;padding-left:1.32em;background:var(--nav);border-right:1px solid var(--border);overflow:hidden}
-#classroom .cl-work-board .cl-brand .logo{width:28px;height:28px;flex:none}
-#classroom .cl-work-board .cl-brand b{font-size:1.04em}
+#classroom .cl-work-board .cl-brand{--mark:clamp(21px,1.65vw,27px);height:100%;padding-left:1.32em;background:var(--nav);border-right:1px solid var(--border);overflow:hidden}
 #classroom .cl-work-board.cl-folded .cl-brand{visibility:hidden;padding:0}
 #classroom .cl-work-board .cl-head #cl-topic{color:var(--dim);width:fit-content;gap:.62em;justify-self:start;background:none;margin-left:1.4em}
 #classroom .cl-work-board .cl-head #cl-topic:hover{background:var(--cl-soft)}
@@ -624,6 +621,11 @@
 #classroom .cl-work-board.cl-narrow .cl-head .cl-modes{order:0;gap:1px}
 #classroom .cl-work-board.cl-narrow .cl-head #cl-topic{margin:0;min-width:44px}
 #classroom .cl-work-board.cl-narrow .cl-head #cl-topic svg{display:block}
+/* En móvil el selector de talleres ocupa el lugar de la firma. Su nombre accesible sigue siendo «Talleres». */
+@media(forced-colors:none){
+  #classroom .cl-work-board.cl-narrow .cl-head #cl-topic[aria-expanded=false] svg{display:none}
+  #classroom .cl-work-board.cl-narrow .cl-head #cl-topic[aria-expanded=false]::before{content:"";width:21px;height:21px;background:url(brand/simbolo-color.svg) center/contain no-repeat}
+}
 #classroom .cl-work-board.cl-narrow .cl-head #cl-topic span{display:none}
 #classroom .cl-work-board.cl-narrow .cl-window{padding-right:.12em;gap:0}
 #classroom .cl-work-board.cl-narrow .cl-window #cl-room-status{order:0;width:auto}

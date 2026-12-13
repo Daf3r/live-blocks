@@ -42,13 +42,22 @@ test('manifiesto: identidad fija, atajos que la página entiende e iconos que ex
   assert.ok(m.shortcuts.length >= 1 && m.shortcuts.length <= 4);
   for (const s of m.shortcuts) {
     assert.ok(s.name && s.name.length <= 20, s.name);
-    assert.match(s.url, /^\.\/\?[a-z]+=1$/, 'relativo al sitio: vale también en una copia en otra ruta');
+    assert.match(s.url, /^\.\/\?(view=live|learn=center|screen=1|demo=1)$/, 'atajo relativo y reconocido');
     const key = new URL(s.url, 'https://x.example/').searchParams.keys().next().value;
     assert.ok(main.includes(`params.has('${key}')`) || main.includes(`params.get('${key}')`), `main.js lee ?${key}=`);
     for (const i of s.icons || []) assert.ok(exists(i.src), i.src);
   }
   // sin capturas inventadas ni nada que pida a otro origen
   assert.ok(!/https?:\/\//.test(JSON.stringify(m)), 'todo es del propio sitio');
+  const en = JSON.parse(read('manifest-en.webmanifest'));
+  assert.equal(m.lang, 'es');
+  assert.equal(en.lang, 'en');
+  assert.equal(en.start_url, './?lang=en');
+  assert.equal(m.short_name, 'Live·Blocks');
+  for (const k of ['id','name','short_name','scope','display','display_override','icons']) assert.deepEqual(en[k],m[k]);
+  assert.deepEqual(m.shortcuts.map(s => s.url), ['./?view=live','./?learn=center','./?screen=1','./?demo=1']);
+  assert.deepEqual(en.shortcuts.map(s => s.url), m.shortcuts.map(s => s.url + '&lang=en'));
+  assert.ok(!/https?:\/\//.test(JSON.stringify(en)));
   const html = read('index.html');
   assert.match(html, /<link rel="manifest" href="manifest\.webmanifest">/);
   assert.match(html, /<meta name="apple-mobile-web-app-title" content="Live·Blocks">/);

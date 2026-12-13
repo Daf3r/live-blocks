@@ -75,7 +75,7 @@ export function toolGroups({
       addrs && !kLock && { label: T`Carteras (xpub)`, icon:'wallet', note: addrs.flagNote, keep: true, kw: T`cartera wallet descriptor`, run: () => openCfg('xp') },
       !demo && !kLock && { label: T`Copia de seguridad`, options: [
         { label: T`Guardar`, act: true, run: backupSave, title: T`Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)` },
-        { label: T`Restaurar…`, act: true, run: backupLoad, title: T`Elige un archivo de copia de live-blocks` }] },
+        { label: T`Restaurar…`, act: true, run: backupLoad, title: T`Elige un archivo de copia de Live·Blocks` }] },
       !kLock && { label: T`Borrar mis datos locales`, keep: true, kw: T`privacidad`, run: () => openCfg('dat') },
       { label: T`Recargar la app`, note: VER, kw: T`actualizar versión`, run: () => location.reload() },      // la PWA de iPhone no tiene gesto de recarga
       { label: T`Copiar diagnóstico`, note: T`sin datos personales`, run: copyDiag },

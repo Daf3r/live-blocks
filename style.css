@@ -68,16 +68,25 @@ body>header{display:flex;align-items:center;gap:26px;padding:10px 18px;border-bo
 body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;
   background:linear-gradient(90deg,transparent,rgba(247,147,26,.55) 50%,transparent)}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
-.logo{display:grid;grid-template-columns:repeat(2,9px);gap:2px;filter:drop-shadow(0 0 6px rgba(247,147,26,.55))}
-.logo i{width:9px;height:9px;border-radius:1.5px;background:var(--or)}
-.logo i:nth-child(2){background:var(--or3)}.logo i:nth-child(3){background:#a93fbd}.logo i:nth-child(4){background:var(--or2)}
-/* con cada bloque el logo da su «tick tock»: los cuatro cuadrados saltan en ronda */
-.logo.tick i{animation:ltick .5s cubic-bezier(.2,1.6,.4,1) backwards}
-.logo.tick i:nth-child(2){animation-delay:.11s}.logo.tick i:nth-child(4){animation-delay:.22s}.logo.tick i:nth-child(3){animation-delay:.33s}
-@keyframes ltick{0%{transform:none}40%{transform:scale(1.45);filter:brightness(1.7)}100%{transform:none}}
-.name{display:flex;flex-direction:column;line-height:1.1}
-.name h1{font:900 16px/1.1 var(--sans);letter-spacing:.14em}
-.name h1 span{color:var(--or);text-shadow:var(--glow)}
+/* El símbolo conserva su propia paleta, también si cambia la escala de tarifas.
+   En la cabecera las cuatro piezas cubren el símbolo del SVG para mover solo la superior. */
+.nameplate{--mark:21px;display:flex;flex-direction:column;gap:3px}
+#intro{display:block;position:relative;min-width:var(--mark);min-height:var(--mark);border-radius:3px}
+#intro::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,36px);height:max(100%,var(--hit));transform:translate(-50%,-50%)}
+#intro .logo{position:absolute;inset:0 auto auto 0}
+.logo{position:relative;display:block;width:var(--mark,22px);height:var(--mark,22px);flex:none}
+.logo i{position:absolute;width:44.11765%;height:44.11765%;border-radius:13.33%}
+.logo i:first-child{left:0;top:5.88235%;background:#f7931a}
+.logo i:nth-child(2){right:0;top:0;background:#ffd27a}
+.logo i:nth-child(3){left:0;bottom:0;background:#a93fbd}
+.logo i:nth-child(4){left:50%;bottom:0;background:#ffb347}
+@media(prefers-reduced-motion:no-preference){
+  .logo.tick i:nth-child(2){animation:ltick .72s ease-in-out}
+  @keyframes ltick{35%,60%{transform:translate(-13.333%,13.333%)}}
+}
+.signature{display:block;width:auto;height:var(--mark);flex:none}
+html.light .signature{content:url(brand/firma-claro.svg)}
+#intro .signature{clip-path:inset(0 0 0 13%)}
 .tagline{font:500 10.5px var(--sans);color:var(--mute);white-space:nowrap;width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis}
 /* ticker: el último evento ocupa el sitio del lema unos segundos (nunca ensancha la marca) */
 .tagline.ev{color:var(--or2)}.tagline.in{animation:tkIn .45s cubic-bezier(.2,1,.4,1)}
@@ -1730,7 +1739,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .st dd small{font-size:10px}#s-vsize{display:none}
   .st dt{overflow:hidden;text-overflow:ellipsis;padding-top:2px;margin-top:-2px}   /* el hueco es para la tilde de «PRÓXIMO»: sin él se recorta */
   .st dd{flex-wrap:wrap}
-  .brand{gap:8px;flex:0 0 auto}.name h1{font-size:13px;letter-spacing:.08em}
+  .brand{gap:8px;flex:0 0 auto}
   .tagline,#api-label,#tools-btn .lbl{display:none}
   #tools-btn{width:31px;padding:6px 0;justify-content:center}
   .badge{padding:2px 5px;font-size:9px}
@@ -1827,7 +1836,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   body:not(.kiosk) .stats .st dd{flex-wrap:nowrap}
   body:not(.kiosk) .tools{flex:0 0 auto}
   body:not(.kiosk) #search:focus-within{top:4px}
-  body:not(.kiosk) .brand:has(#demo-badge:not([hidden])) :is(.logo,.dot){display:none}
+  body:not(.kiosk) .brand:has(#demo-badge:not([hidden])) .dot{display:none}
   /* (la barra de inicio del iPhone se queda con su franja, pero no entera: las tarjetas acaban a 22 px del borde,
      por encima de la barra, y la franja vacía de 34 px bajo la cadena pasa a ser de 22) */
   body:not(.kiosk)>footer .chain{padding-top:2px;padding-bottom:max(5px,calc(env(safe-area-inset-bottom,0px) - 12px))}
@@ -1851,8 +1860,7 @@ header.wrap{flex-wrap:wrap;row-gap:8px}header.wrap .stats{order:3;flex-basis:100
   .tpl{gap:3px}.tpl b{padding:1px 4px;font-size:9px}.plabel h2{gap:7px}
 }
 @media (max-width:340px){.st dd{font-size:12px;gap:3px}.st.hero dd{font-size:14px}.st dd u{font-size:9px}.st dt{letter-spacing:.04em}}
-@media (max-width:360px){.name h1{font-size:12px;letter-spacing:.05em}}
-@media (max-width:340px){.brand:has(#demo-badge:not([hidden])) :is(.logo,.dot){display:none}}    /* demo en 320 px: la insignia cabe sin el logo ni el punto */
+@media (max-width:360px){.brand:has(#demo-badge:not([hidden])) .name{display:none}}
 /* Idioma: los cuatro nombres no caben junto al rótulo en un móvil estrecho; entonces bajan enteros a su propia línea */
 .tl-seg:has(button[lang]){flex-wrap:wrap}.tl-seg:has(button[lang]) .tl-l{flex:1 0 auto}.tl-seg:has(button[lang]) .sgc{margin-left:auto;max-width:100%}
 /* Estilo del sonido: lo mismo con sus cuatro nombres */
@@ -2013,7 +2021,6 @@ html.light main{
   background:#050505;color:var(--fg);
 }
 /* lo que en claro necesita algo más que cambiar variables */
-html.light .logo{--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;filter:none}                 /* la marca no se oscurece */
 html.light .tx-sqw{background:#0c0c0d;border-color:#0c0c0d}                              /* el cuadrado de la tx, sobre su placa oscura: su color es el dato */
 html.light :is(.ll-run,.feebar .me,.mo-tx,.fam-q,.mq){outline:1px solid rgba(0,0,0,.28);outline-offset:0}   /* una fee amarilla no se pierde sobre claro */
 html.light :is(#legend-bar,.feebar-g){box-shadow:0 0 0 1px rgba(0,0,0,.22)}
@@ -2423,13 +2430,8 @@ body.shield :is(#lnk,.nc,.fw-delta){display:none!important}
 
 /* Superficie de la escena y navegación */
 html:not(.light) {
-  --bg:#08090c; --bg2:#101116; --panel:#15161b; --panel2:#1b1c23;
-  --line:#25262d; --line2:#363740; --fg:#faf9f6; --dim:#c0c1c9; --mute:#a0a2ae;
   --glow:0 0 14px rgba(247,147,26,.22);
 }
-.logo {filter:none}
-.logo i {border-radius:2px;box-shadow:inset 0 1px #ffffff45,inset 0 -1px #0003}
-.name h1 {font-size:17px;letter-spacing:.07em}
 body>header::after {background:var(--line)}
 .st dt {letter-spacing:.075em}
 .plabel h2 {letter-spacing:.115em}
@@ -2448,8 +2450,6 @@ body>header::after {background:var(--line)}
 }
 @media (min-width:1061px) and (min-height:620px) {
   body:not(.kiosk)>header {padding:15px 20px;gap:22px}
-  .brand .logo {grid-template-columns:repeat(2,12px);gap:3px}
-  .brand .logo i {width:12px;height:12px;border-radius:3px}
   .stats {gap:20px}
   .st dt {font-size:10.5px}
   .st dd {font-size:16px}
@@ -2664,15 +2664,10 @@ body.large-type #tools .rs-per button+button {border-left:0;border-top:1px solid
 
 /* Identidad, jerarquía y controles compartidos */
 html:not(.light) {
-  --bg:#090a0d;--bg2:#101115;--panel:#16171d;--panel2:#21232b;--line:#292b33;--line2:#393c46;
-  --dim:#c5c7d6;--mute:#a0a5bb;--or:#ff9e32;--or2:#ffb359;--or3:#ffd29a;
+  --bg:#050505;--bg2:#0d0c0b;--panel:#171614;--panel2:#22201d;--line:#302d29;--line2:#47433e;
+  --fg:#f5f1e8;--dim:#cfc9c0;--mute:#aea89d;--or:#f7931a;--or2:#ffb347;--or3:#ffd27a;
 }
 body:not(.kiosk)>header,body:not(.kiosk)>footer {background:var(--bg2)}
-body:not(.kiosk) .name h1 {letter-spacing:.055em;font-weight:850}
-body:not(.kiosk) .logo i {box-shadow:inset 0 1px 1px #ffffff55,inset 0 -2px 1px #0002}
-body:not(.kiosk) .logo i:nth-child(2){background:#ffcd6c}
-body:not(.kiosk) .logo i:nth-child(3){background:#9759ec}
-body:not(.kiosk) .logo i:nth-child(4){background:#ef6386}
 body:not(.kiosk) .st:has(#fee-open) {cursor:pointer}
 .st:has(#fee-open):is(:hover,:focus-within) dt {color:var(--or2)}
 #fee-open {font:inherit;letter-spacing:inherit;border:none;padding:0;background:transparent;color:inherit;cursor:pointer;min-height:24px;min-width:24px}
@@ -2932,16 +2927,9 @@ body.live>header .tagline,body.live>header .stats,body.live>header :is(#api-labe
 .live #blk-msg{inset:0!important;width:auto!important;height:auto!important}
 .live #blk-msg>div{max-width:min(88%,360px);background:var(--bg2)}
 .live main.shake{animation:none}
-html:not(.light) body.live{--bg:#06070a;--bg2:#0e0f14;--fg:#f7f7f9;--or:#ff922b}
 body.live>header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:clamp(9px,1.5vh,20px) max(2vw,env(safe-area-inset-right)) clamp(9px,1.5vh,20px) max(2vw,env(safe-area-inset-left));background:var(--bg2)}
 body.live>header .brand{gap:clamp(8px,.8vw,16px)}
-.live .logo{--s:clamp(10px,.93vw,19px);grid-template-columns:repeat(2,var(--s));gap:3px}
-.live .logo i{width:var(--s);height:var(--s);box-shadow:none;background:#ffda26}
-.live .logo i:nth-child(2){background:#ff8d20}
-.live .logo i:nth-child(3){background:#ef3385}
-.live .logo i:nth-child(4){background:#9c3bfe}
-body.live .name h1{font-size:clamp(17px,1.7vw,36px);letter-spacing:-.04em;white-space:nowrap}
-.live h1 span{color:inherit;text-shadow:none}
+body.live>header .nameplate{--mark:clamp(21px,1.94vw,40px)}
 .live .dot{margin-left:.45vw}
 .live .dot.on{animation:none;box-shadow:none}
 #modes,.a-actions{display:flex;align-items:center}
@@ -3024,7 +3012,7 @@ body:not(.paused) #a-pause path+path,.paused #a-pause path:first-child{display:n
 .live.kiosk.idle>header{background:none;border-color:transparent}
 /* En reposo siguen visibles el estado, la hora y el contexto de los tres mosaicos. */
 .live.kiosk.idle>header::after{opacity:0}
-.live.kiosk.idle>header :is(.name,.logo,#kclock){opacity:.8}
+.live.kiosk.idle>header :is(.nameplate,#kclock){opacity:.8}
 html:not(.hc) .live.kiosk.idle #assembly :is(.a-title,.a-previous,.a-pool h2,#a-count){opacity:.92}
 .live.kiosk #assembly .a-title{justify-content:space-between}
 body.live.kiosk>header #kclock{order:9}
@@ -3096,9 +3084,8 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
 @media(max-width:760px){
   body.live:not(.kiosk)>header{grid-template-columns:auto minmax(0,1fr);gap:6px 0;padding:6px 12px 8px}
   body.live:not(.kiosk)>header .name{display:flex!important}
-  body.live:not(.kiosk)>header .brand:has(#demo-badge:not([hidden])) .logo{display:grid}
   body.live:not(.kiosk)>header .dot{margin-left:0}
-  body.live>header .logo{--s:9px;gap:2px}
+  body.live>header .nameplate{--mark:21px}
   body.live>header #settings{display:flex}
   body.live>header .tools{gap:2px}
   body.live>header #search:focus-within{transform:none;top:6px}
@@ -3164,11 +3151,13 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   .live #modes button{padding:0 7px;min-width:36px}
   .live .a-title{font-size:6cqw}
 }
+@media(max-width:370px){
+  body.live:not(.kiosk)>header .brand:has(#demo-badge:not([hidden])) .name{display:none!important}
+}
 @media(max-width:360px){
   #modes button{font-size:12px}
   .live #modes #view-live span{display:none}
   .live .brand .dot{display:none}
-  body.live .name h1{font-size:15px}
 }
 @media(orientation:landscape) and (max-height:520px){
   body.live:not(.kiosk){grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto}

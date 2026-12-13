@@ -73,10 +73,10 @@ const NGINX_WS = N`# Ejemplo (nginx), dentro de «location /api/v1/ws»\nproxy_h
 const CADDY = N`# Ejemplo (Caddy): https con certificado automático\nmempool.ejemplo.com {\n    reverse_proxy 127.0.0.1:8080\n}`;
 const cors = o => T`# Ejemplo (nginx), dentro de «location /api/»\nadd_header Access-Control-Allow-Origin "${o}" always;\n\n# Ejemplo (Caddy)\nheader /api/* Access-Control-Allow-Origin "${o}"`;
 const CAUSES = {
-  mixed: [N`contenido mixto`, N`Esta página va por https y tu servidor por http: el navegador lo corta.`, N`Pon https delante de tu mempool, o abre live-blocks en el mismo equipo que el nodo y usa http://localhost.`, () => tr(CADDY)],
+  mixed: [N`contenido mixto`, N`Esta página va por https y tu servidor por http: el navegador lo corta.`, N`Pon https delante de tu mempool, o abre Live·Blocks en el mismo equipo que el nodo y usa http://localhost.`, () => tr(CADDY)],
   cors: [N`falta la cabecera Access-Control-Allow-Origin (CORS)`, N`Tu servidor contesta, pero sin esa cabecera el navegador no deja que esta página lea la respuesta. Suele quitarla un proxy o una pantalla de acceso delante del mempool.`, N`Haz que /api responda con la cabecera Access-Control-Allow-Origin para este sitio.`, cors],
   down: [N`no hay respuesta`, N`Lo más común: dirección mal escrita, nodo apagado o fuera de tu red, o un certificado https que el navegador no acepta (autofirmado).`, N`Ábrela en otra pestaña: si el navegador avisa del certificado, es eso. Si es de tu red local, entra por tu VPN o desde casa.`],
-  onion: [N`dirección .onion`, N`Una dirección .onion solo se alcanza desde Tor Browser.`, N`Abre live-blocks en Tor Browser, o usa la dirección https de tu mempool.`],
+  onion: [N`dirección .onion`, N`Una dirección .onion solo se alcanza desde Tor Browser.`, N`Abre Live·Blocks en Tor Browser, o usa la dirección https de tu mempool.`],
   timeout: [N`no contesta a tiempo`, N`Lo más común: un cortafuegos, el puerto cerrado o el nodo aún arrancando.`, N`Comprueba que el puerto está abierto y que la web de tu mempool carga en otra pestaña.`],
   auth: [N`pide contraseña`, N`Hay una pantalla de acceso delante del mempool. Esta página nunca envía credenciales.`, N`Deja /api sin contraseña dentro de tu red o VPN.`],
   notfound: [N`ahí no hay API de mempool`, N`Responde, pero no encuentra /api. Suele ser la dirección de otra cosa: el nodo, electrs u otro panel.`, N`Usa la dirección de la web de tu mempool, sin /api al final.`],

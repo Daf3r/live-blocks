@@ -66,7 +66,7 @@ export function cfgView(context) {
   // Datos: la copia de seguridad y borrarlo todo (este último, con un segundo toque)
   const bk = el('div', 'tl-i tl-seg', null, el('span', 'tl-l', T`Copia de seguridad`), el('span', 'sgc', null,
     act(T`Guardar`, backupSave, T`Un archivo local con tus ajustes y las txs que sigues (sin la dirección de tu servidor ni tus búsquedas recientes)`),
-    act(T`Restaurar…`, backupLoad, T`Elige un archivo de copia de live-blocks`)));
+    act(T`Restaurar…`, backupLoad, T`Elige un archivo de copia de Live·Blocks`)));
   for (const b of bk.querySelectorAll('button')) b.className = '';
   bk.setAttribute('role', 'group'); bk.setAttribute('aria-label', T`Copia de seguridad`);
   const saveKo = () => { const p = el('p', 'av-r', tr(SAVE_KO)); p.dataset.k = 'ko'; return p; };
@@ -78,7 +78,7 @@ export function cfgView(context) {
   wipeR.setAttribute('role', 'status'); wipeR.hidden = true;
   // la app: ayuda, recargar (la PWA de iPhone no tiene gesto de recarga), diagnóstico e instalar si el navegador lo ofrece
   const way = installNow();
-  const inst = way === 'prompt' ? act(T`Instalar app`, async () => { await installApp(); inst.remove(); }, T`Añade live-blocks a tu equipo como una app (lo gestiona tu navegador)`)
+  const inst = way === 'prompt' ? act(T`Instalar app`, async () => { await installApp(); inst.remove(); }, T`Añade Live·Blocks a tu equipo como una app (lo gestiona tu navegador)`)
     : way === 'ios' ? el('p', 'cf-inst', null, el('b', '', T`Instalar app`), icon('share', 18), el('span', '', tr(IOS_ADD))) : null;
   const own = push?.can && !demo ? relayPref(push) : null;          // «Tu propio servidor de avisos» (se construye una vez: lo escrito no se pierde)
   const notices = !demo && noticeView({ src, srv:context.srv, push, openServers:srvB.onclick, go:id => go(id) });

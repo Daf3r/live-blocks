@@ -7,15 +7,15 @@ import { facet } from './tiles.js';
 import { feeCss, legendGradientStops, scale as feeScale } from './color.js';
 import { nf, fix, numStr, fmtRate, fmtBTC, fmtVsize } from './format.js';
 import { T, N, tr } from './i18n.js';
+import { SITE, drawSignature, prepareSignature } from './brand.js';
 
-const SITE = 'live-blocks.polarzero.dev';
 const MAX_BYTES = 1.5e6;                             // más que esto es mucho para compartir en redes
 export const FORMATS = { h: [1200, 630, N`Horizontal`], sq: [1080, 1080, N`Cuadrado`], v: [1080, 1350, N`Vertical`], st: [1080, 1920, N`Historia`] };
 const KINDS = { pool: 'Mempool', block: N`Bloque`, tx: N`Transacción`, sum: N`Últimos bloques` };
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace';
-const DARK = { bg: '#0b0d13', ink: '#faf9f6', dim: '#b7bdcc', line: '#353944', accent: '#ffac4e', ok: '#62dfa1' };
-const LIGHT = { bg: '#faf8f1', ink: '#161822', dim: '#505463', line: '#ccd0d7', accent: '#a74400', ok: '#067347' };
+const DARK = { bg: '#050505', ink: '#f5f1e8', dim: '#cfc9c0', line: '#47433e', accent: '#ffb347', ok: '#62dfa1' };
+const LIGHT = { bg: '#f5f1e8', ink: '#050505', dim: '#4d473f', line: '#c9bfae', accent: '#a74400', ok: '#067347' };
 const MONTHS = [N`ene`, N`feb`, N`mar`, N`abr`, N`may`, N`jun`, N`jul`, N`ago`, N`sep`, N`oct`, N`nov`, N`dic`];
 const $ = id => document.getElementById(id);
 const short = id => id.slice(0, 8) + '…' + id.slice(-8);
@@ -119,14 +119,9 @@ export function drawCard(cv, fmt, m, px = 1, light = false) {
   rect(0, 0, W, H, bg);
   const top = story ? 236 : pad, bottom = story ? H - 246 : H - pad; // fuera de los controles de las historias
   const end = W - pad, left = wide ? 518 : end - pad;
-  const lg = wide ? 16 : 20;
-  ['#ff9e32','#ffcd6c','#9759ec','#ef6386'].forEach((col, i) => {
-    const x = pad + (i % 2) * (lg + 3), y = top + (i >> 1) * (lg + 3);
-    rect(x, y, lg, lg, col); facet(c, x, y, lg, lg);
-  });
-  const bx = pad + lg * 2 + 17, by = top + lg * 1.72;
-  const bw = text('LIVE·BLOCKS', bx, by, wide ? 26 : 31, { weight: 900, track: 0.035 });
-  if (m.demo) text(T`Demo`.toUpperCase(), bx + bw + 20, by, wide ? 18 : 22, { color: accent, weight: 750, track: 0.08 });
+  const markHeight = wide ? 35 : 43;
+  const bw = drawSignature(c, pad, top, markHeight, light);
+  if (m.demo) text(T`Demo`.toUpperCase(), pad + bw + 20, top + markHeight * .74, wide ? 18 : 22, { color: accent, weight: 750, track: 0.08 });
   const ky = top + (wide ? 104 : story ? 140 : 112), bigY = ky + (wide ? 106 : story ? 167 : 133);
   const kw = text(m.kicker, pad, ky, wide ? 21 : 27, { weight: 800, color: accent, track: 0.105, max: left * 0.61 });
   if (m.chip) {
@@ -327,7 +322,7 @@ export function createCard({ scene, get, tx }) {
           blob = b; last.bytes = b.size;
           try { bShare.hidden = !navigator.canShare?.({ files: [file()] }); } catch { bShare.hidden = true; }
           const desc = T`Vista previa: ${tr(KINDS[kind])}, ${tr(label)} ${W * px}×${H * px}`;
-          cv.setAttribute('aria-label', [desc, ...last.texts.map(d => d.t)].join(' · '));
+          cv.setAttribute('aria-label', ['Live·Blocks', desc, ...last.texts.map(d => d.t)].join(' · '));
           info = `PNG · ${W * px}×${H * px} px · ${b.size >= 1e6 ? fix(b.size / 1e6, 1) + ' MB' : Math.round(b.size / 1e3) + ' kB'}`;
           ready(true); say(info);
         }, 'image/png');
@@ -336,7 +331,9 @@ export function createCard({ scene, get, tx }) {
         say(T`No se pudo generar la imagen.`, 'ko');
       }
     }
-    generate(navigator.deviceMemory && navigator.deviceMemory < 4 ? 1 : 2);
+    prepareSignature(look === 'light').then(() => {
+      if (my === seq && dlg.open) generate(navigator.deviceMemory && navigator.deviceMemory < 4 ? 1 : 2);
+    });
   }
   const downloadName = () => kind === 'tx' && hideId.checked ? 'live-blocks-tx.png' : name;
   const file = () => new File([blob], downloadName(), { type: 'image/png' });

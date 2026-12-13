@@ -85,7 +85,7 @@ try{
     page.on('console',m=>{if (['warning','error'].includes(m.type())) issues.push(m.text());});
     page.on('request',r=>{if(r.url().startsWith('http') && new URL(r.url()).origin!==new URL(base).origin) issues.push(r.url());});
     await page.goto(base+'/?demo=1&view=live&screen=1&lang='+lang+'&pressure=3&every=90&layer=age');
-    assert.match(await page.title(),/live-blocks/);
+    assert.match(await page.title(),/Live·Blocks/);
     assert.equal(new URL(page.url()).origin,new URL(base).origin);
     const btn=page.locator('#a-pressure');
     await page.waitForSelector('#a-pressure[data-level="3"]');
