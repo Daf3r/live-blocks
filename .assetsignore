@@ -9,3 +9,10 @@ wrangler.jsonc
 worker/
 .wrangler/
 .gitignore
+
+# Material de desarrollo ajeno al sitio.
+.git/
+.gitattributes
+.dev.vars*
+.env*
+node_modules/
