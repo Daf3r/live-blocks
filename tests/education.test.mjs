@@ -6,6 +6,7 @@ import {lessons,readings,phases,workshopMatches} from '../src/class-curriculum.j
 import {words} from '../src/class-library.js';
 import {paths,practiceLink,workshopPage} from '../src/class-workshops.js';
 import {lessonPlan,classPage,classPracticeLink,practiceEntry,classProgress} from '../src/class-plan.js';
+import {isSolved,measure} from '../src/class-experiments.js';
 import {LANGS} from '../src/i18n.js';
 import {bump,exercise,itinerary,lengths,variant} from '../src/class-exercises.js';
 import {chapters,firstStep} from '../src/class-model.js';
@@ -37,7 +38,9 @@ test('doce talleres de 30, 45 y 60 min con guiones, cierre, fuentes y actividade
       for(const lang of ['en','es'])assert.ok(classQR('https://live-blocks.polarzero.dev/?demo=1&learn=work-'+row.id+'&lang='+lang));
     }
   }
-  for(const lang of ['es','en'])assert.equal(readFileSync(new URL('../talleres-'+lang+'.pdf',import.meta.url)).subarray(0,5).toString(),'%PDF-');
+  for(const lang of ['es','en'])for(const material of ['talleres','fichas']){
+    assert.equal(readFileSync(new URL('../'+material+'-'+lang+'.pdf',import.meta.url)).subarray(0,5).toString(),'%PDF-');
+  }
 });
 test('las 30 escenas tienen explicación, dibujo accesible y práctica en los dos idiomas y tres niveles',()=>{
   assert.deepEqual(Object.keys(paths),lessons.map(row=>row.id));
@@ -207,18 +210,18 @@ test('cada taller se puede empezar desde cero y practicar antes del contenido t�
   }
   assert.equal(diagrams.size,24);
   assert.equal(lessons[0].question[0],'¿Qué es Bitcoin?');
-  assert.deepEqual(lessonPlan('bitcoin').slice(0,4).map(row=>row.key),['start','example','denomination','duplicate']);
+  assert.deepEqual(lessonPlan('bitcoin').slice(0,5).map(row=>row.key),['start','example','try','denomination','duplicate']);
   assert.equal(lessonPlan('bitcoin')[practiceEntry('bitcoin','#practice-1').index].key,'duplicate');
 });
 
 test('doce clases de distinta duración con cierre, laboratorios, casos y respuesta razonada',()=>{
-  for(const [minutes,total] of [[30,90],[45,102],[60,114]]){
+  for(const [minutes,total] of [[30,174],[45,210],[60,246]]){
     let count=0;
     for(const lesson of lessons){
       const plan=lessonPlan(lesson.id,minutes);
       count+=plan.length;
-      assert.deepEqual(plan.slice(0,2).map(p=>[p.key,p.field,p.from,p.to]),[
-        ['start','intro',0,3],['example','intro',3,6]
+      assert.deepEqual(plan.slice(0,3).map(p=>[p.key,p.field,p.from,p.to]),[
+        ['start','intro',0,2],['example','intro',2,4],['try','intro',4,6]
       ]);
       for(const [i,step] of plan.entries()){
         assert.equal(step.from,i?plan[i-1].to:0);
@@ -288,15 +291,15 @@ test('cada QR abre el mismo caso en simulación, incluso con planes cortos o enl
 });
 test('explicar, practicar, cambiar de taller y acortar la clase no mezclan los intentos',()=>{
   const records=classProgress(),work={lesson:lessons[4],minutes:60,lang:0};
-  const s={work,teach:true,trial:1,reveal:true,i:7};
+  const s={work,teach:true,trial:1,reveal:true,i:15};
   s.scene=classPage(work,s);
   records.save(s,'');
-  assert.equal(records.position('mempool',60),'8 / 9');
+  assert.equal(records.position('mempool',60),'16 / 20');
   assert.equal(records.restore(work,false).reveal,false);
   assert.equal(records.restore(work,true,1).reveal,false);
   assert.equal(records.restore({...work,lesson:lessons[0]},true).i,0);
   work.minutes=30;
-  assert.equal(records.restore(work,true).i,6);
+  assert.equal(records.restore(work,true).i,12);
   assert.equal(records.restore(work,true).reveal,false);
   work.minutes=60;
   assert.equal(records.restore(work,true).reveal,true);
@@ -316,7 +319,7 @@ test('las 24 rondas en equipo muestran los datos y reservan los resultados para 
       for(const [i,{field}] of plan.entries()){
         const work={lesson,minutes,lang:0};
         const url=classPracticeLink('https://live-blocks.polarzero.dev','/',work,i,true);
-        if(!['extend','discuss'].includes(field)){
+        if(plan[i].exercise||!['extend','discuss'].includes(field)){
           assert.equal(url,null);continue;
         }
         count++;
@@ -348,4 +351,78 @@ test('las 24 rondas en equipo muestran los datos y reservan los resultados para 
     }
     assert.equal(count,total);
   }
+});
+
+test('las 132 prácticas tienen fichas, solución y explicación en ambos idiomas',()=>{
+  for(const [minutes,perLesson] of [[30,7],[45,9],[60,11]]){
+    for(const lesson of lessons){
+      const plan=lessonPlan(lesson.id,minutes);
+      assert.equal(plan.filter(step=>step.exercise).length,perLesson);
+      for(const [i,step] of plan.entries()){
+        if(!step.exercise)continue;
+        const pages=[0,1].map(lang=>classPage({lesson,lang,minutes},{i,trial:0}));
+        assert.deepEqual(pages[0].round.solutions,pages[1].round.solutions);
+        assert.notEqual(pages[0].question,pages[1].question);
+        for(const page of pages){
+          const {round}=page;
+          const label=lesson.id+' / '+step.key;
+          assert.equal(round.items.length,4,label);
+          for(const v of [page.question,page.lead,page.ask,page.result,page.hint,page.guide,page.solution,...round.items]){
+            assert.ok(v?.trim()&&!v.includes('undefined'),label);
+          }
+          assert.ok(round.solutions.length,label);
+          assert.ok(!isSolved(round,[]));
+          for(const answer of round.solutions){
+            assert.equal(new Set(answer).size,answer.length);
+            assert.ok(answer.every(v=>Number.isInteger(v)&&v>=0&&v<4));
+            assert.ok(isSolved(round,answer));
+            assert.ok(!isSolved(round,answer.slice(1)));
+            assert.equal(isSolved(round,answer.toReversed()),round.type!=='order');
+          }
+          if(round.prior){
+            assert.equal(plan[i-1].key,round.prior);
+            assert.deepEqual(round.items,classPage({lesson,minutes,lang:page.lang},{i:i-1}).round.items);
+            assert.ok(page.reflect.endsWith('?'));
+            assert.notEqual(page.lead,classPage({lesson,minutes,lang:page.lang},{i:i-1}).lead);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('el bloque admite empates y cada variante conserva el intento de su propio modo',()=>{
+  const work={lesson:lessons.find(x=>x.id==='mempool'),lang:0,minutes:30};
+  const i=practiceEntry('mempool','#practice-30-build').index;
+  const page=classPage(work,{i}),changed=classPage(work,{i:i+1,selection:[0,2]});
+  assert.deepEqual(measure(page.round,[0,2]),{space:4,value:9});
+  assert.ok(isSolved(page.round,[0,2]));
+  assert.ok(isSolved(page.round,[3,1]));
+  assert.ok(!isSolved(page.round,[0,1]));
+  assert.match(changed.hint,/espacio/);
+  assert.ok(!isSolved(changed.round,[0,2]));
+  assert.ok(isSolved(changed.round,[2,1]));
+  const records=classProgress();
+  const state={work,i,scene:page,teach:true,reveal:false,selection:[1,3]};
+  records.save(state,'');
+  assert.deepEqual(records.previous('mempool','build',true),[]);
+  records.save({...state,reveal:true},'');
+  assert.deepEqual(records.previous('mempool','build',true),[1,3]);
+  assert.deepEqual(records.previous('mempool','build',false),[]);
+  assert.deepEqual(records.restore(work,true,i+1).selection,[]);
+  assert.deepEqual(records.restore(work,true,i).selection,[1,3]);
+  records.clear('mempool');
+  assert.deepEqual(records.previous('mempool','build',true),[]);
+});
+
+test('una suma exacta también respeta el número de fichas cuando se especifica',()=>{
+  const work={lesson:lessons[0],lang:0,minutes:30};
+  const i=practiceEntry('bitcoin','#practice-30-build').index;
+  const {round}=classPage(work,{i});
+  assert.ok(isSolved(round,[0,1,2]));
+  assert.ok(isSolved(round,[1,3]));
+  const second=classPage(work,{i:i+1,selection:[0,1,3]});
+  assert.ok(!isSolved(second.round,[0,1,3]));
+  assert.match(second.hint,/cuántas fichas/);
+  assert.ok(isSolved(second.round,[2,3]));
 });

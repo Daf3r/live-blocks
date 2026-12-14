@@ -109,7 +109,7 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
     ctx.save();ctx.translate(ox,oy);ctx.scale(zoom,zoom);
     const live=s.topic==='live', styles=getComputedStyle(surface), fg=styles.getPropertyValue('--fg');
     if(s.topic==='intro'||s.scene){
-      drawJourney(ctx,s,t,styles,tone);
+      if(!s.scene?.round)drawJourney(ctx,s,t,styles,tone);
       ctx.restore();
       if(t<1&&!motion)motion=requestAnimationFrame(n=>{motion=0;paint(n);});
       return;

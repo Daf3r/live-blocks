@@ -5,6 +5,7 @@ import {foundationPage} from './class-foundations.js';
 import {paths,workshopHeader,workshopPage,practiceLink} from './class-workshops.js';
 import {cases} from './class-cases.js';
 import {teams} from './class-teams.js';
+import {exercises,exercisePage} from './class-experiments.js';
 
 export const headings={
   intro:['Desde cero','Start here'],concept:['Explicación','Explanation'],
@@ -25,19 +26,23 @@ export function lessonPlan(id,minutes=60){
   // Las unidades se entienden antes de comparar copias del mismo pago.
   const concepts=id==='bitcoin'?['denomination','duplicate']:list;
   return phases(minutes).flatMap(({field,from,to})=>{
-    const keys=field==='intro'?['start','example']:field==='concept'?concepts:[field];
-    const time=i=>from+Math.round((to-from)*i/keys.length);
-    return keys.map((key,i)=>({field,key,from:time(i),to:time(i+1),
-      index:field==='concept'?list.indexOf(key):undefined}));
+    const extra=exercises[field];
+    const keys=field==='intro'?['start','example',...extra]:field==='concept'?[...concepts,...extra]:
+      field==='exit'?[...extra,field]:[field,...extra];
+    // El caso inicial de experimento y debate incluye una segunda ronda en equipo.
+    const offsets=field==='extend'||field==='discuss'?[0,7,11,15]:field==='demonstrate'?[0,1,3,5]:null;
+    const time=i=>from+(offsets?offsets[i]:Math.round((to-from)*i/keys.length));
+    return keys.map((key,i)=>({field,key,from:time(i),to:time(i+1),exercise:extra.includes(key),
+      index:field==='concept'&&list.includes(key)?list.indexOf(key):undefined}));
   });
 }
 
 export function classPage(work,s,depth=1){
   const {lesson,lang,minutes}=work,plan=lessonPlan(lesson.id,minutes);
-  const {index,field,key,from,to}=plan[s.i];
+  const {index,field,key,from,to,exercise}=plan[s.i];
   const meta={field,from,to,count:plan.length,phase:headings[field][lang]};
   if(index!=null){
-    const page=workshopPage(work,{...s,i:index},depth);
+    const page=workshopPage(work,{trial:0,...s,i:index},depth);
     if(key==='pool'){
       page.question=lang?'Where is payment P waiting?':'¿Dónde espera el pago P?';
       page.lead=lang?'Here is another snapshot. Each loose square is a pending payment. Find P and compare it with the payments in the mined block.':'Mira otro momento de la red. Cada cuadro suelto es un pago pendiente. Busca P y compáralo con los pagos del bloque minado.';
@@ -45,6 +50,10 @@ export function classPage(work,s,depth=1){
     return {...page,...meta,direct:['pool','funds','send','verify','relay','trail','evict','clash'].includes(key)};
   }
   const base={...workshopHeader(work),...meta};
+  if(exercise){
+    const page=exercisePage(lesson,field,key,lang,s.selection);
+    return {...base,...page};
+  }
   if(field==='intro'){
     const phase=key==='start'?meta.phase:(lang?'First example':'Primer ejemplo');
     return {...base,...foundationPage(lesson.id,key,lang,depth),phase};
@@ -80,7 +89,7 @@ export function classPage(work,s,depth=1){
 export function classPracticeLink(origin,path,work,i,team=false){
   const {lesson,minutes=60}=work;
   const slot=lessonPlan(lesson.id,minutes)[i];
-  if(!Number.isInteger(i)||!slot||team&&!teams[lesson.id][slot.field])return null;
+  if(!Number.isInteger(i)||!slot||team&&(slot.exercise||!teams[lesson.id][slot.field]))return null;
   const url=practiceLink(origin,path,work,slot.index??0);
   // Un nombre estable permite insertar y reordenar escenas sin romper nuevos QR.
   return url?url.split('#')[0]+'#practice-'+minutes+'-'+slot.key+(team?'-team':''):null;
@@ -102,7 +111,7 @@ export function practiceEntry(id,hash){
   const key=Number(m[2])?legacy[Number(m[2])-1]:m[1]&&m[2];
   const index=plan.findIndex(row=>row.key===key),slot=plan[index];
   if(!slot)return null;
-  if(m[3])return teams[id][slot.field]?{index,minutes,team:true}:null;
+  if(m[3])return !slot.exercise&&teams[id][slot.field]?{index,minutes,team:true}:null;
   return {index,minutes};
 }
 
@@ -118,7 +127,7 @@ export function classProgress(){
     row.teach=s.teach;
     const team=!!s.scene.team;
     row.rounds.set(row.key,team);
-    row.steps.set(row.key+'-'+s.teach+'-'+team,{trial:s.trial,reveal:s.reveal,crossed:s.crossed||[],answer});
+    row.steps.set(row.key+'-'+s.teach+'-'+team,{trial:s.trial,reveal:s.reveal,crossed:s.crossed||[],selection:s.selection||[],answer});
     records.set(id,row);
   }
   function locate(row,plan){
@@ -136,7 +145,11 @@ export function classProgress(){
       const id=work.lesson.id,plan=lessonPlan(id,work.minutes),row=records.get(id);
       const i=step??locate(row,plan);
       const key=plan[i].key,team=round??row?.rounds.get(key)??false;
-      return {i,team,trial:0,reveal:false,crossed:[],answer:'',...row?.steps.get(key+'-'+teach+'-'+team)};
+      return {i,team,trial:0,reveal:false,crossed:[],selection:[],answer:'',...row?.steps.get(key+'-'+teach+'-'+team)};
+    },
+    previous(id,key,teach){
+      const saved=records.get(id)?.steps.get(key+'-'+teach+'-false');
+      return saved?.reveal?saved.selection:[];
     },
     checked(id,key,teach){
       const row=records.get(id);

@@ -20,7 +20,9 @@ async function run(width,height,lang){
   const feedback=p.locator('.cl-feedback');
   async function check(name,save=false){
     const issues=await p.evaluate(()=>{
-      const nodes=document.querySelectorAll('#classroom,.cl-work-board,.cl-head,.cl-bottom,.cl-actions,.cl-actions button,.cl-captions,.cl-question,.cl-feedback');
+      const nodes=document.querySelectorAll('#classroom,.cl-work-board,.cl-head,.cl-bottom,.cl-actions,.cl-actions button,.cl-captions,.cl-question,.cl-feedback,.cl-exercise,.cl-rack,.cl-rack button');
+      const clipped=[...document.querySelectorAll('.cl-exercise,.cl-rack,.cl-rack button')].filter(n=>n.clientHeight&&n.scrollHeight>n.clientHeight+2);
+      if(clipped.length)return clipped.map(n=>[n.className,n.clientHeight,n.scrollHeight]);
       const wide=[...nodes].filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+2).map(n=>n.id||n.className);
       const buttons=[...document.querySelectorAll('.cl-actions button:not([hidden])')];
       for(const b of buttons){
@@ -66,6 +68,20 @@ async function run(width,height,lang){
         assert.equal(await feedback.textContent(),page.result);
         await check(name+'-revealed');
         await press('practice');
+        if(page.round){
+          assert.equal(await p.locator('.cl-rack button:enabled').count(),4);
+          if(page.round.prior)assert.match(await p.locator('.cl-exercise>span').textContent(),/^(Antes|Before) /);
+          await press('next');
+          assert.equal(await feedback.textContent(),page.hint);
+          for(const idx of page.round.solutions.at(-1))await press('piece-'+idx);
+          assert.equal(await p.locator('.cl-rack [aria-pressed=true]').count(),page.round.solutions.at(-1).length);
+          await press('next');
+          assert.equal(await feedback.textContent(),page.result);
+          if(page.reflect)assert.equal(await p.locator('.cl-reflect').textContent(),page.reflect);
+          await check(name+'-solved');
+          if(i<page.count-1)await press('next');
+          continue;
+        }
         if(!page.custom&&!page.direct)for(let n=0;n<page.attempts;n++)await press('next');
         assert.equal(await feedback.textContent(),page.ask);
         await check(name+'-practice');
@@ -139,11 +155,11 @@ async function run(width,height,lang){
     await p.goto(url);
     await p.locator('.cl-work-board').waitFor();
     assert.equal(await key('practice').getAttribute('aria-pressed'),'true');
-    assert.match(await p.locator('.cl-progress').textContent(),/2 \/ 10/);
+    assert.match(await p.locator('.cl-progress').textContent(),/2 \/ 21/);
     assert.equal(new URL(p.url()).hash,'');
     await click('teach');await click('tools');
     assert.ok(await key('undo').isDisabled());
-    await click('step-10');await click('next');await click('next');
+    await click('step-21');await click('next');await click('next');
     assert.equal(await key('topic-bitcoin').getAttribute('aria-current'),'page');
   }finally{await p.close();}
 }

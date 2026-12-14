@@ -5,6 +5,7 @@ import {classPage,headings,lessonPlan} from './class-plan.js';
 import {word as t} from './class-text.js';
 import {label as l} from './class-library.js';
 import {icon} from './icons.js';
+import {createTiles} from './class-tiles.js';
 
 const titles=[
   ['Bitcoin y dinero','Carteras','Seguridad','Viaje de un pago','La mempool','Nodos','Comisiones','Congestión','Minería','Confirmaciones','Privacidad','Lightning'],
@@ -22,7 +23,7 @@ function symbol(b,key){
 }
 
 export function createStudio({el,button,dialog,root,head,top,area,select,exit,more,draw,progress,marker,
-  tray,status,foot,actions,rewind,back,next,choice,s,extras,records,jump,changeDuration,reset,showHint,togglePayment}){
+  tray,status,foot,actions,rewind,back,next,choice,s,extras,records,jump,changeDuration,reset,showHint,toggleTile,togglePayment}){
   const small=matchMedia('(max-width:960px)');
   const topics=el('nav','cl-sidebar'), guide=el('aside','cl-side-guide');
   const sheet=el('div','cl-slide'), steps=el('div','cl-steps');
@@ -42,12 +43,22 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     below.hidden=!active||!curtain.hidden||sheet.scrollHeight-sheet.clientHeight-sheet.scrollTop<12;
   }
   sheet.onscroll=overflow;
-  progress.after(steps);
+  const track=el('div','cl-step-track',null,steps);
+  progress.after(track);
+  function alignSteps(){
+    const active=steps.children[s.i];
+    if(!active||track.scrollWidth<=track.clientWidth)return;
+    const card=active.getBoundingClientRect(),rail=track.getBoundingClientRect();
+    if(card.left<rail.left+16||card.right>rail.right-16){
+      track.scrollLeft+=card.left-rail.left-(rail.width-card.width)/2;
+    }
+  }
   const teacher=extras.teacher;
   // Superficie de dos nodos. Los botones siguen siendo operables por teclado y
   // el lienzo de tinta se conserva por encima cuando se activa Dibujar.
   const pic=area.querySelector('canvas'),lists=el('div','cl-lists');
   lists.hidden=true;pic.after(lists);
+  const tiles=createTiles({el,button,pic,toggleTile,records,s});
   const rows=[[1,2,3,4,5,6,7,8,9],[2,3,4,5,6,10]];
   function updateLists(page){
     lists.hidden=!page?.lists;pic.hidden=!lists.hidden;
@@ -157,12 +168,13 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     if(page.field==='concept')info.append(fold(lesson.focus[lang],lesson.prompt[lang]));
     if(page.followUp||page.team){
       info.append(el('p','cl-round-time',lang?
-        '3 min to predict, 8 min to work through both sides and 4 min to compare reasoning.':
-        '3 min para predecir, 8 min para resolver ambos lados y 4 min para comparar argumentos.'));
+        '2 min to predict, 3 min to test both sides and 2 min to compare. Two more tasks follow.':
+        '2 min para predecir, 3 min para probar ambos lados y 2 min para comparar. Después vienen dos actividades.'));
     }
     if(page.key==='start')info.append(el('p','cl-reminder',l('reminder')));
-    info.append(el('b','',page.word('askGroup')),el('p','',page.challenge?page.question:page.ask),
-      fold(page.word('reply'),page.result));
+    info.append(el('b','',page.word('askGroup')),el('p','',page.round?page.lead:page.challenge?page.question:page.ask),
+      fold(page.word('reply'),page.round?page.solution+' · '+page.result:page.result));
+    if(page.reflect)info.append(fold(lang?'Follow-up question':'Pregunta para debatir',page.reflect));
     if(page.deep)info.append(fold(page.word('extra'),page.deep));
     info.append(fold(l('cheat'),page.plain||lesson.simple[lang]),fold(lang?'Lesson goal':'Objetivo de la clase',lesson.goal[lang]));
     const times=el('div','cl-side-time');
@@ -198,7 +210,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
       button('reset-work',l('classAgain'),reset,'replay'));
     const fallback=lesson.id==='mempool'&&page.field==='demonstrate'?
       [button('alternative',t('fit'),()=>{closeMobile();extras.launch('fit');},'replay')]:[];
-    guide.replaceChildren(heading,times,info,...fallback,list,sources,teacher.download(),restart);
+    guide.replaceChildren(heading,times,info,...fallback,list,sources,teacher.download(),teacher.download(true),restart);
     guide.scrollTop=0;
   }
   function enter(){
@@ -210,7 +222,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     more.removeAttribute('aria-haspopup');more.setAttribute('aria-controls',guide.id);
     label(exit,l('classExit'));exit.querySelector('span').textContent=l('classExit');
     symbol(exit,'classExit');
-    sheet.hidden=steps.hidden=run.hidden=false;
+    sheet.hidden=track.hidden=steps.hidden=run.hidden=false;
     progress.setAttribute('aria-live','polite');
     sync();
   }
@@ -219,7 +231,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     active=false;menu=false;guide.hidden=curtain.hidden=true;
     for(const n of [sheet,tray,foot])n.inert=false;
     below.hidden=true;pageKey=identity='';
-    more.hidden=false;updateLists(null);
+    more.hidden=false;updateLists(null);tiles.render(null);root.classList.remove('cl-with-tiles');
     root.classList.remove('cl-work-board','cl-folded','cl-narrow','cl-case-board');
     head.after(top,area);
     foot.insertBefore(status,actions);
@@ -230,13 +242,14 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     symbol(select,'book');symbol(more,'quiz');symbol(exit,'cross');
     label(exit,exitLabel);exit.querySelector('span').textContent=exitLabel;
     progress.removeAttribute('aria-live');
-    steps.hidden=run.hidden=topics.hidden=guide.hidden=sheet.hidden=true;
+    track.hidden=steps.hidden=run.hidden=topics.hidden=guide.hidden=sheet.hidden=true;
     guide.replaceChildren();steps.replaceChildren();
   }
   const exitLabel=exit.title;
   function refresh(page){
     if(!active)enter();
-    updateLists(page);
+    updateLists(page);tiles.render(page);
+    root.classList.toggle('cl-with-tiles',!!page.round);
     const {lang,lesson,minutes}=s.work,index=lessons.indexOf(lesson);
     const id=lesson.id+'-'+lang+'-'+minutes;
     if(language!==lang){
@@ -255,6 +268,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
         const other=classPage(s.work,{i,trial:0,numbers:s.numbers});
         const b=button('step-'+(i+1),String(i+1),()=>jump(i));
         label(b,(i+1)+' · '+other.phase+' · '+other.question);
+        b.classList.toggle('cl-section',i>0&&plan[i].field!==plan[i-1].field);
         b.dataset.key=key;return b;
       }));
       align();
@@ -265,8 +279,10 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
       if(!guide.hidden)writeGuide();
     }
     if(!s.teach&&!guide.hidden)closeMobile();
-    marker.textContent=titles[lang][index]+' · '+page.phase;
-    progress.textContent=page.word('step')+' '+(s.i+1)+' / '+page.count;
+    const currentPhase=titles[lang][index]+' · '+page.phase;
+    if(marker.textContent!==currentPhase)marker.textContent=currentPhase;
+    const position=page.word('step')+' '+(s.i+1)+' / '+page.count+' · '+(page.to-page.from)+' min';
+    if(progress.textContent!==position)progress.textContent=position;
     for(const [i,b] of Array.from(steps.children).entries()){
       if(i===s.i)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
       b.classList.toggle('cl-complete',i===s.i?s.reveal:records.checked(lesson.id,b.dataset.key,s.teach));
@@ -278,12 +294,14 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     more.setAttribute('aria-controls',s.teach?guide.id:status.id);
     const name=page.activity||lesson.activity;
     const title=name==='live'&&extras.demo?t('demo'):['live','traffic','nodes','privacy'].includes(name)?t(name):l(name);
-    run.title=title;run.setAttribute('aria-label',l('openActivity')+' · '+title);
-    run.classList.toggle('cl-suggest',page.field==='demonstrate'||page.field==='extend');
+    const runName=l(page.round?'lab':'classActivity');
+    run.querySelector('span').textContent=runName;
+    run.title=title;run.setAttribute('aria-label',(page.round?runName:l('openActivity'))+' · '+title);
+    run.classList.toggle('cl-suggest',!page.round&&(page.field==='demonstrate'||page.field==='extend'));
     run.hidden=!tray.hidden;
     root.classList.toggle('cl-case-board',!!page.challenge);
     status.scrollTop=0;
-    sync();
+    sync();alignSteps();
   }
   function cancel(){
     if(!active)return false;
@@ -295,7 +313,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
   function resize(){
     if(!active)return;
     if(!compact())menu=false;
-    sync();
+    sync();alignSteps();
   }
   const observer=new ResizeObserver(resize);
   for(const node of [dialog,sheet,area,top])observer.observe(node);
@@ -306,6 +324,9 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     if(e.target.closest('dialog')!==dialog||e.target.matches('input,select,textarea'))return;
     if(e.key==='ArrowRight'&&!next.hidden){e.preventDefault();next.click();}
     else if(e.key==='ArrowLeft'&&!back.hidden){e.preventDefault();back.click();}
+    else if(s.scene.round&&!s.reveal&&/^[1-4]$/.test(e.key)){
+      e.preventDefault();root.querySelector('#cl-piece-'+(Number(e.key)-1)).click();
+    }
     else if(['1','2'].includes(e.key)&&next.hidden){e.preventDefault();choice[+e.key-1].click();}
   });
   return {refresh,leave,showGuide,toggle,closeMobile,beforeStep(){if(compact()||folded)closeMobile();}};

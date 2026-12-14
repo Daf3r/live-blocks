@@ -240,6 +240,7 @@ export const words={
   openActivity: ["Abrir actividad","Open activity","Abrir atividade","Ouvrir l’activité"],
   read: ["Fuentes y lecturas","Sources and readings","Fontes e leituras","Sources et lectures"],
   solution: ["Respuesta para el docente","Teacher’s answer","Resposta para o professor","Réponse du professeur"],
+  worksheets: ["Fichas sin respuestas","Student worksheets","Fichas sem respostas","Fiches sans réponses"],
   print: ["Guiones para imprimir","Printable scripts","Roteiros para imprimir","Fiches à imprimer"],
   index: ["Todos los talleres","All workshops","Todas as oficinas","Tous les ateliers"],
   finish: ["Finalizar taller","End workshop","Encerrar oficina","Terminer l’atelier"],

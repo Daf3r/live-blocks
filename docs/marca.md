@@ -11,9 +11,10 @@
 | `/?demo=1&lang=es` | Datos simulados, indicador DEMO y cuatro vistas. Revisar móvil, teclado, tema claro, movimiento reducido y ahorro. |
 | `/?demo=1&view=explorer&lang=en` | Explorador en inglés. Comprobar la lupa, el informe y el texto de la cabecera tras un evento. |
 | `/?demo=1&learn=center&lang=es` | Aula con doce talleres. La primera visita empieza en «¿Qué es Bitcoin?». Cambiar entre explicar y practicar sin salir del taller. |
-| `/?demo=1&learn=work-mempool&lang=es#practice-60-6-team` | Enlace anterior al reto en equipo de los dos nodos. Ahora es el paso 8. Se consume el fragmento al entrar. Marcar 7, 8 y 9, comparar y localizar las dos diferencias. |
+| `/?demo=1&learn=work-mempool&lang=es#practice-30-build` | Práctica del paso 8. Probar A y C o B y D, avanzar, comprobar las tres plazas y comparar la respuesta anterior. |
+| `/?demo=1&learn=work-mempool&lang=es#practice-60-6-team` | Enlace anterior al reto en equipo de los dos nodos. Ahora es el paso 16. Se consume el fragmento al entrar. Marcar 7, 8 y 9, comparar y localizar las dos diferencias. |
 | `/?demo=1&learn=work-lightning&lang=en#practice-60-example` | Primer ejemplo en inglés, paso 2. El nombre de la escena es estable. |
-| `/?demo=1&learn=work-lightning&lang=en#practice-60-2` | Enlace anterior a la práctica de liquidez en inglés. Ahora es el paso 4. Revisar el QR y la vuelta al taller. |
+| `/?demo=1&learn=work-lightning&lang=en#practice-60-2` | Enlace anterior a la práctica de liquidez en inglés. Ahora es el paso 5. Revisar el QR y la vuelta al taller. |
 
 La raíz mantiene metadatos sociales en español. Para compartir en inglés con lectores que no ejecutan JavaScript se usa `/en/`. En la vista previa, inspeccionar las imágenes **locales** en `/brand/og-es.png` y `/brand/og-en.png`. Las URL absolutas de los metadatos señalan al host oficial. Un servicio social externo no puede consultar una vista privada. Validar su caché al publicar.
 
@@ -26,7 +27,8 @@ La firma y el símbolo proceden del kit. La pieza superior derecha se acerca al 
 | `index.html`, `es/index.html`, `en/index.html` | Cambiar juntos `canonical`, `og:url`, `og:image` y `twitter:image`. Mantener la ruta de idioma y comprobar PNG de 1200 × 630, sus textos alternativos y los enlaces relativos. |
 | `src/brand.js` → `src/card.js`, `src/video.js` | Cambiar el único `SITE` de las marcas de agua. Evitar tomarlo de la barra de direcciones. |
 | `README.md`, portafolio, publicaciones y perfiles | Revisar las 31 menciones al host en el README, ejemplos y capturas. Regenerar ficha y ZIP externos. Los vídeos históricos se identifican como tales. |
-| `aula.pdf`, `talleres-es.pdf`, `talleres-en.pdf` | Hay 28, 37 y 37 apariciones literales del host, respectivamente. Regenerar enlaces y QR nuevos, comprobarlos al imprimir y mantener operativos los ya distribuidos. |
+| `fichas-es.pdf`, `fichas-en.pdf` | Los enlaces al pie de las doce hojas abren la práctica inicial del taller, sin soluciones. Actualizar también esos destinos. |
+| `aula.pdf`, `talleres-es.pdf`, `talleres-en.pdf` | Hay 28, 49 y 49 apariciones literales del host, respectivamente. Regenerar enlaces y QR nuevos, comprobarlos al imprimir y mantener operativos los ya distribuidos. |
 | `src/class-model.js`, `src/class-plan.js`, `src/class-session.js`, `src/format.js` | Las URL dependen del origen. Comprobar en cada host ejercicio, consulta y fragmento. La invitación de la sala es privada. No registrar códigos ni enlazar salas reales desde un informe. |
 | Manifiestos, iconos, `sw.js`, `src/swlang.js`, `src/store.js` | Se mantienen rutas relativas e identidad `/`. Permisos, almacenamiento, instalación y suscripción pertenecen al origen. Conservar la app instalada anterior. No copiar datos entre dominios. |
 | `relay/server.mjs`, `relay/live-blocks-relay.service`, `relay/README.md` y pruebas | El origen de CORS se trata aparte. Distinguir la configuración efectiva de los valores por defecto, ejemplos, casos de prueba y contacto VAPID. |

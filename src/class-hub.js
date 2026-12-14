@@ -53,10 +53,11 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
     pop.oncancel=e=>{e.preventDefault();fn();};
     pop.prepend(b);
   }
-  function download(){
-    const link=el('a','cl-guide',l('print')+' · '+(lang?'EN':'ES')+' ↓');
-    link.href=new URL('../talleres-'+(lang?'en':'es')+'.pdf',import.meta.url).href;
-    link.download='Live-Blocks-'+(lang?'workshops':'talleres')+'.pdf';return link;
+  function download(student=false){
+    const name=student?(lang?'worksheets':'fichas'):(lang?'workshops':'talleres');
+    const link=el('a','cl-guide',l(student?'worksheets':'print')+' · '+(lang?'EN':'ES')+' ↓');
+    link.href=new URL('../'+(student?'fichas':'talleres')+'-'+(lang?'en':'es')+'.pdf',import.meta.url).href;
+    link.download='Live-Blocks-'+name+'.pdf';return link;
   }
   function toBoard(guide=false,restore=true){
     backGuide.hidden=false;

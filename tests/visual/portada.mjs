@@ -54,7 +54,7 @@ async function review(lang, width, height) {
       await p.goto(base+'/?demo=1&learn=work-mempool&lang='+lang+'#practice-60-6-team');
       await p.locator('#cl-token-A7').waitFor();
       assert.equal(await p.getAttribute('#cl-practice','aria-pressed'),'true');
-      assert.equal(await p.getAttribute('#cl-step-8','aria-current'),'step');
+      assert.equal(await p.getAttribute('#cl-step-16','aria-current'),'step');
       assert.equal(new URL(p.url()).hash,'');
     }
     console.log(lang,width,height,'OK');

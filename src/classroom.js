@@ -8,6 +8,7 @@ import { word as t } from './class-text.js';
 import { storyView, storyWord } from './class-journey.js';
 import { classLink, topics, course, chapters, firstStep, journeySteps, topicFor, tasks, slot, snapshot, resultOf, examplePair, packResult, offers, traffic } from './class-model.js';
 import { classPage, classPracticeLink, practiceEntry, classProgress } from './class-plan.js';
+import { isSolved } from './class-experiments.js';
 import { createStudio } from './class-studio.js';
 import { lessons } from './class-curriculum.js';
 import { activities } from './class-activities.js';
@@ -213,6 +214,11 @@ export async function open({el,lesson,read,demo,reduce}) {
   head.insertBefore(levelButton,modes);head.insertBefore(laboratory,modes);
   const studio=createStudio({el,button,dialog,root,head,top,area,select,exit,more,draw,progress,marker:demoLabel,
     tray,status,foot,actions,rewind,back,next,choice,s,extras,records,jump:goStep,changeDuration,
+    toggleTile(index){
+      if(!s.scene?.round||s.reveal||s.tool!=='point')return;
+      s.selection=s.selection.includes(index)?s.selection.filter(i=>i!==index):[...s.selection,index];
+      answer='';paintUI();
+    },
     togglePayment(id){
       s.crossed=s.crossed.includes(id)?s.crossed.filter(v=>v!==id):[...s.crossed,id];
       paintUI();
@@ -255,7 +261,7 @@ export async function open({el,lesson,read,demo,reduce}) {
       s.i?'rateWhy':'largerWhy',s.i?'again':'compare'];
   }
   function resetStep(){
-    answer='';s.reveal=false;s.trial=0;s.spot='';s.tool='point';s.crossed=[];drawing=false;
+    answer='';s.reveal=false;s.trial=0;s.spot='';s.tool='point';s.crossed=[];s.selection=[];drawing=false;
   }
   function fresh(){
     s.i=0;resetStep();s.picks=[];s.level=1;s.rate=2;
@@ -362,7 +368,7 @@ export async function open({el,lesson,read,demo,reduce}) {
   }
   function onPiece(p) {
     if(s.topic==='intro'||s.work){
-      if(s.scene?.team)return;
+      if(s.scene?.team||s.scene?.round)return;
       if(!s.teach&&(s.scene?.custom||s.scene?.direct)){
         if(canPickSide(s.scene)&&(p.x<=100||p.x>=126))respond(p.x<=100?0:1);
         return;
@@ -405,11 +411,20 @@ export async function open({el,lesson,read,demo,reduce}) {
     if(actions.contains(active))active.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function focusAction(){
-    const target=s.scene?.lists&&!s.reveal?root.querySelector('.cl-lists button'):next.hidden?choice.find(b=>!b.hidden):next;
+    const target=s.scene?.round&&!s.reveal?root.querySelector('.cl-exercise button:enabled'):
+      s.scene?.lists&&!s.reveal?root.querySelector('.cl-lists button'):next.hidden?choice.find(b=>!b.hidden):next;
     (target||select).focus({preventScroll:true});
     keepVisible();
   }
   function advance(){
+    if(s.scene?.round&&!s.reveal){
+      const {round}=s.scene;
+      if(s.teach&&!s.selection.length)s.selection=round.solutions[0].slice();
+      if(!isSolved(round,s.selection)){
+        answer='try';paintUI();focusAction();return;
+      }
+      s.trial=1;s.reveal=true;s.tool='point';drawing=false;answer='';paintUI(true);focusAction();return;
+    }
     if(s.topic==='intro'||s.work){
       const attempts=s.scene?.attempts??journeySteps(s.i);
       if(s.trial<attempts){
@@ -476,11 +491,10 @@ export async function open({el,lesson,read,demo,reduce}) {
     explore.hidden=!intro||!!page;
     predict.hidden=!live||!teach;predict.disabled=!frame||stale&&!held;
     root.classList.toggle('cl-student',!teach);
-    demoLabel.textContent=page?page.title+' · '+page.example:live?[demo?t('sim'):'',stale&&!held?t('offline'):held?t('capture')+' · '+fmtHM(frame.at,true):demo?'':t('now')].filter(Boolean).join(' · '):t(topic)+' · '+t('sim');
+    if(!page)demoLabel.textContent=live?[demo?t('sim'):'',stale&&!held?t('offline'):held?t('capture')+' · '+fmtHM(frame.at,true):demo?'':t('now')].filter(Boolean).join(' · '):t(topic)+' · '+t('sim');
     demoLabel.classList.toggle('cl-on',live&&!held&&!stale&&!demo);
-    progress.textContent=data||qa?t('step')+' '+(i+1)+' / '+(data?.length||2):'';
-    if(page)progress.textContent=page.word('step')+' '+(i+1)+' / '+page.count;
-    else if(intro){
+    if(!page)progress.textContent=data||qa?t('step')+' '+(i+1)+' / '+(data?.length||2):'';
+    if(!page&&intro){
       demoLabel.textContent=t(step.chapter)+' · '+t('exampleLabel');
       progress.textContent=t('step')+' '+(step.index+1)+' / '+step.unit.steps.length;
     }
@@ -508,11 +522,12 @@ export async function open({el,lesson,read,demo,reduce}) {
     surface.classList.toggle('cl-draw',teach&&s.tool!=='point');
     surface.classList.toggle('cl-zoomed',live&&s.zoom);
     surface.querySelector('.cl-dir').hidden=intro||topic==='privacy'||live&&s.zoom;
-    caption.hidden=!!page?.challenge||live&&s.zoom;
+    caption.hidden=!!page?.round||!!page?.challenge||live&&s.zoom;
     empty.hidden=!live||hasFrame;
     empty.textContent=t(stale?'offline':'loading');
     // Alternativa al dibujo para lector de pantalla. Los botones permiten responder sin arrastrar.
     let sceneText=intro?[view[0],view[2],view[1],view[3]].filter(Boolean).join('. '):'';
+    if(page?.round)sceneText=page.captions.join(' · ');
     if(page?.diagram)sceneText=reveal?page.result:view[2];
     if(topic==='nodes')sceneText=left.textContent+' · P. '+right.textContent+' · '+(i?'P':t('noPayment'));
     if(topic==='privacy')sceneText=left.textContent+' · X, X. '+right.textContent+' · X, Y.';
@@ -612,9 +627,10 @@ export async function open({el,lesson,read,demo,reduce}) {
   function renderWorkshop(page,animate){
     const {trial,reveal,teach,i}=s;
     const done=trial===page.attempts;
-    const choosing=!page.team&&!teach&&!reveal&&(page.custom||page.direct||done);
+    const choosing=!page.round&&!page.team&&!teach&&!reveal&&(page.custom||page.direct||done);
     const text=reveal?page.result+(depth===2&&page.deep?' '+page.deep:''):
       answer==='hint'?page.hint:
+      page.round?(answer==='try'?page.hint:page.ask):
       page.team||(page.diagram&&teach)?page.ask:
       choosing?answer==='try'?page.word('try')+' '+page.hint:page.ask:
       answer?page.word(answer):page.middle||'';
@@ -622,15 +638,15 @@ export async function open({el,lesson,read,demo,reduce}) {
     if(status.textContent!==text)status.textContent=text;
     foot.hidden=actions.hidden=false;
     back.hidden=i===0;
-    rewind.hidden=!trial&&!answer&&!s.crossed.length;
+    rewind.hidden=!trial&&!answer&&!s.crossed.length&&!s.selection.length;
     choice.forEach((b,n)=>{
       b.hidden=!choosing||n>=page.options.length;
       if(!b.hidden)change(b,(page.challenge?ids[n]+' · ':'')+page.options[n]);
     });
     next.hidden=choosing;
     next.lang=done&&!page.followUp?getLang():status.lang;
-    if(!choosing)change(next,!done?page.action:page.followUp||(i===page.count-1?l('classNext'):t('next')));
-    surface.classList.toggle('cl-ready',!page.team&&!done&&(!choosing||canPickSide(page)));
+    if(!choosing)change(next,page.round&&teach&&!done&&!s.selection.length?(page.lang?'Show solution':'Ver solución'):!done?page.action:page.followUp||(i===page.count-1?l('classNext'):t('next')));
+    surface.classList.toggle('cl-ready',!page.round&&!page.team&&!done&&(!choosing||canPickSide(page)));
     studio.refresh(page);
     board.refresh(animate);
   }

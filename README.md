@@ -86,6 +86,7 @@ La raíz abre la visualización en vivo. La firma de la cabecera abre una presen
 | `…/?demo=1` | mempool y bloques simulados, sin servidor |
 | `…/?learn=center&lang=es` | abrir la pizarra de los doce talleres |
 | `…/?learn=guide&lang=es` | buscar taller, idioma y duración |
+| `…/?demo=1&learn=work-mempool&lang=es#practice-30-build` | armar un bloque y volver a intentarlo con un espacio menos |
 | `…/?learn=class&lang=es` | explicar la mempool desde cero y después pasar al directo |
 | `…/?demo=1&learn=intro&lang=es` | practicar el viaje de un pago con ejemplos ficticios |
 | `…/?learn=live&lang=es` | abrir directamente la pizarra del nodo actual |
@@ -264,19 +265,34 @@ o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opci
 - **Talleres de Bitcoin**. [Doce guiones](https://live-blocks.polarzero.dev/?learn=guide&lang=es)
   en español e inglés con versiones de 30, 45 y 60 minutos, preguntas de apertura, fuentes,
   actividad, respuesta y regreso al punto del guion. Se pueden imprimir en
-  [español](talleres-es.pdf) o [inglés](talleres-en.pdf). Cada ficha enlaza su taller mediante QR.
+  [español](talleres-es.pdf) o [inglés](talleres-en.pdf). Cada guía incluye un QR por taller y 12 hojas con fichas y soluciones.
+  Desde **Guion** también puedes imprimir [las hojas del grupo](fichas-es.pdf) o
+  [su versión en inglés](fichas-en.pdf). Incluyen espacio para responder sin revelar la solución.
   En **Opciones** puedes buscar en ambos idiomas con o sin tildes y elegir el nivel.
-  Cada taller empieza con **Desde cero** y **Primer ejemplo**. Los dos primeros pasos
-  duran 3 minutos cada uno. Luego hay 8 minutos de explicación, 5 de laboratorio,
-  7 de trabajo en parejas y 4 de cierre. Las versiones de 45 y 60 minutos añaden un
-  experimento y, en la de 60, un debate de 15 minutos cada uno antes del cierre.
-  Los doce talleres completos reúnen 114 pasos con 54 escenas ilustradas y 60 casos.
-  Las 24 rondas de trabajo en equipo forman parte de los pasos de experimento y debate.
+  Cada taller comienza con una explicación desde cero, un ejemplo y una primera práctica
+  de 2 minutos cada uno. Siguen 8 minutos de explicación, 5 de laboratorio,
+  7 de trabajo en parejas y 4 de cierre. El plan de 45 minutos añade un experimento de
+  15 minutos. El de 60 incluye además un debate de 15 minutos antes del cierre.
+  Son tiempos orientativos para una clase con discusión. La pizarra permite avanzar al ritmo del grupo.
+
+  | Plan por taller | Diapositivas | Prácticas con fichas | Rondas en equipo |
+  | --- | --- | --- | --- |
+  | 30 min | 14–16 | 7 | 0 |
+  | 45 min | 17–19 | 9 | 1 |
+  | 60 min | 20–22 | 11 | 2 |
+
+  Los doce talleres completos reúnen 246 pasos con 54 escenas ilustradas, 60 casos y
+  132 prácticas con fichas. Las 24 rondas en equipo forman parte del experimento y el debate.
+  Selecciona fichas para ordenar pasos, sumar cantidades o llenar un bloque. Al cambiar
+  una condición, contrasta la selección anterior con la actual y justifica el resultado.
+  Al resolver la segunda variante aparece una pregunta para discutir en grupo.
   En **Explicar** puedes dibujar, abrir el **Guion** y revelar la explicación al grupo.
   En **Practicar** puedes pedir una pista y volver a intentarlo. Al cambiar de modo se
   conserva el paso, con intentos independientes. Pulsa los números para saltar entre pasos.
   Las flechas del teclado retroceden y avanzan. Pulsa 1 o 2 para responder cuando hay dos opciones.
-  **Actividad** abre el laboratorio relacionado. Vuelve a la pizarra para retomar la clase.
+  En las prácticas, las teclas del 1 al 4 eligen o quitan las fichas A, B, C y D.
+  **Actividad**, o **Laboratorio** en las diapositivas con fichas, abre una práctica adicional.
+  Vuelve a la pizarra para retomar la clase.
   Desde **Opciones** puedes compartir el ejercicio exacto mediante un QR. El enlace abre la
   [práctica individual en simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-lightning&lang=es#practice-60-example).
   El enlace identifica la actividad por su nombre. Los QR numéricos anteriores siguen
@@ -318,7 +334,7 @@ En la pizarra localiza el pago P y compara las dos piezas del segundo paso. En e
 En **Explicar**, pulsa **Fijar**, cambia de tarifa a antigüedad y abre **Predecir el bloque**. La predicción
 elige dos piezas de la misma captura. El resultado solo se contrasta con un bloque sucesor
 verificable de la misma fuente. Si no llega a tiempo, usa **El último hueco**. Vuelve al guion
-para probar dos niveles de demanda sin perder la captura. En el [reto del paso 6](https://live-blocks.polarzero.dev/?demo=1&learn=work-mempool&lang=es#practice-60-6-team),
+para probar dos niveles de demanda sin perder la captura. En el [reto de los dos nodos](https://live-blocks.polarzero.dev/?demo=1&learn=work-mempool&lang=es#practice-60-6-team),
 tacha los pagos del bloque en cada lista. Compara cuántos quedan y cuáles comparten los nodos.
 Al reanudar el directo se descarta la predicción.
 
@@ -1756,6 +1772,7 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/class-plan.js` y `src/class-studio.js` – guion, duración, navegación y avance por modo
 - `src/class-foundations.js` y `src/class-foundation-art.js` – los dos primeros pasos de cada taller y sus dibujos
 - `src/class-cases.js` y `src/class-teams.js` – casos guiados y retos de equipo en español e inglés
+- `src/class-rounds.js`, `src/class-experiments.js` y `src/class-tiles.js` – fichas, reglas y comprobación de respuestas de los talleres
 - `src/class-board.js` y `src/class-model.js` – pizarra, muestra del nodo y ejercicios simulados
 - `src/class-journey.js` – escenas del viaje de un pago y sus descripciones accesibles
 - `src/class-qr.js` y `src/class-text.js` – QR local y textos de aula en cuatro idiomas
