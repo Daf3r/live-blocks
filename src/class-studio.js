@@ -8,6 +8,7 @@ import {icon} from './icons.js';
 import {terms,lessonTerms} from './class-legend.js';
 import {objectCanvas} from './class-objects.js';
 import {createTiles} from './class-tiles.js';
+import {amount,quantity} from './class-figures.js';
 
 const titles=[
   ['Bitcoin y dinero','Carteras','Seguridad','Viaje de un pago','La mempool','Nodos','Comisiones','Congestión','Minería','Confirmaciones','Privacidad','Lightning'],
@@ -62,13 +63,44 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
   const pic=area.querySelector('canvas'),lists=el('div','cl-lists');
   lists.hidden=true;pic.after(lists);
   const tiles=createTiles({el,button,pic,toggleTile,records,s});
+  const conversion=el('div','cl-conversion'),start=el('b'),factor=el('span'),end=el('b');
+  const reference=el('div','cl-reference'),digits=el('div','cl-places');
+  const decimal=el('span'),places=Array.from({length:8},()=>el('i'));
+  digits.append(decimal,...places,el('span','','BTC'));
+  digits.setAttribute('aria-hidden','true');
+  conversion.hidden=true;
+  conversion.append(reference,el('div','cl-equation',null,start,factor,end),digits);
+  pic.parentElement.before(conversion);
+  function showConversion(page){
+    conversion.hidden=!page?.sats;
+    if(conversion.hidden)return;
+    const {lang,correct,sats,options,subtract}=page;
+    conversion.lang=lang?'en':'es';
+    const balance=amount(sats[correct],'sats',lang);
+    // En Carteras hay que calcular la comisión antes de convertirla a BTC.
+    reference.textContent=subtract?subtract.map(n=>quantity(n,lang)).join(' − ')+' = '+(s.reveal?balance:'? sats'):
+      '1 BTC = '+amount(100000000,'sats',lang);
+    start.textContent=subtract&&!s.reveal?'? sats':balance;
+    factor.textContent='÷ '+quantity(100000000,lang)+' =';
+    end.textContent=s.reveal?options[correct]:'? BTC';
+    conversion.classList.toggle('cl-converted',s.reveal);
+    // Mostrar los ocho decimales solo al comprobar. La fracción con
+    // los ceros finales atenuados sigue valiendo exactamente lo mismo.
+    digits.hidden=!s.reveal;
+    decimal.textContent=lang?'0.':'0,';
+    const fraction=String(sats[correct]).padStart(8,'0');
+    places.forEach((slot,i)=>{
+      slot.textContent=s.reveal?fraction[i]:'';
+      slot.classList.toggle('cl-trailing',s.reveal&&i>=fraction.replace(/0+$/,'').length);
+    });
+  }
   const rows=[[1,2,3,4,5,6,7,8,9],[2,3,4,5,6,10]];
   function updateLists(page){
     lists.hidden=!page?.lists;pic.hidden=!lists.hidden;
     if(lists.hidden)return;
     if(!lists.childElementCount){
       for(const [i,values] of rows.entries()){
-        const column=el('section','',null,el('strong'),el('div'));
+        const column=el('section','',null,el('strong','',null,objectCanvas(page.pictures[i]),el('span')),el('div'));
         const name=i?'B':'A';
         for(const value of values){
           const id=name+value;
@@ -92,7 +124,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
         b.classList.toggle('cl-unique',s.reveal&&!confirmed&&!rows[1-i].includes(n));
         if(!crossed)count++;
       }
-      col.firstChild.textContent=label+' · '+count;
+      col.firstChild.lastChild.textContent=label+' · '+count;
       col.setAttribute('aria-label',col.firstChild.textContent);
     }
   }
@@ -251,7 +283,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     active=false;menu=false;guide.hidden=curtain.hidden=true;
     for(const n of [sheet,tray,foot])n.inert=false;
     below.hidden=true;pageKey=identity='';
-    more.hidden=false;updateLists(null);tiles.render(null);root.classList.remove('cl-with-tiles');
+    more.hidden=false;updateLists(null);tiles.render(null);showConversion(null);root.classList.remove('cl-with-tiles');
     root.classList.remove('cl-work-board','cl-folded','cl-narrow','cl-case-board');
     head.after(top,area);
     foot.insertBefore(status,actions);
@@ -268,7 +300,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
   const exitLabel=exit.title;
   function refresh(page){
     if(!active)enter();
-    updateLists(page);tiles.render(page);
+    updateLists(page);tiles.render(page);showConversion(page);
     root.classList.toggle('cl-with-tiles',!!page.round);
     label(below,page.round?(page.lang?'Show cards':'Ver las tarjetas'):l('classPicture'));
     const {lang,lesson,minutes}=s.work,index=lessons.indexOf(lesson);

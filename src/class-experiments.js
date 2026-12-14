@@ -1,4 +1,5 @@
 import {rounds,debrief} from './class-rounds.js';
+import {amount} from './class-figures.js';
 
 // Los nombres también se usan en los enlaces de práctica. No dependen del número de diapositiva.
 export const exercises={
@@ -8,7 +9,7 @@ export const exercises={
 const prompts={
   try:['Prueba con las fichas. Explica una elección.','Try the tiles. Explain one choice.'],
   connect:['Pide al grupo que explique qué eligió primero y por qué.','Ask the group what they chose first and why.'],
-  build:['Haz una predicción. Ponla a prueba con las fichas.','Make a prediction. Test it with the tiles.'],
+  build:['Haz una predicción. Ponla a prueba con las tarjetas.','Make a prediction. Test it with the cards.'],
   adjust:['Cambia una condición. ¿Sirve la solución anterior?','Change one condition. Does the previous solution still work?'],
   partners:['Una persona propone y la otra comprueba.','One partner proposes and the other checks.'],
   swap:['Cambien de papel. Justifiquen qué debe cambiar.','Swap roles. Explain what needs to change.'],
@@ -57,7 +58,13 @@ function nextAction(r,picks,en){
   if(!n){
     if(r.type==='order')return en?'Tap the cards one at a time in the order you think is right.':'Toca las tarjetas una por una en el orden que creas correcto.';
     if(r.type==='block')return en?'Tap a payment to add it. Watch how much space it takes up.':'Toca un pago para añadirlo al bloque. Mira cuánto espacio ocupa.';
-    if(r.type==='total')return en?'Tap the numbers you want to add. You can see the sum above.':'Toca los números que quieras sumar. Arriba verás cuánto llevas.';
+    if(r.price)return en?'Tap a group to pay with those coins. Tap it again to take it out.':'Toca un grupo para añadir sus monedas. Vuelve a tocarlo para quitarlo.';
+    if(r.type==='total')return en?'Pick a card to add its value. Your sum appears above.':'Elige una tarjeta para sumar lo que vale. Arriba verás cuánto llevas.';
+  }
+  if(r.price){
+    const sum=measure(r,picks).value;
+    if(sum>r.target)return en?'Tap a selected group to take it out.':'Toca un grupo marcado para quitarlo.';
+    if(sum<r.target)return en?'What could you add to pay the exact price?':'¿Cuánto más necesitas para pagar el precio justo?';
   }
   if(missing>0)return missing===1?(en?'Pick one more.':'Elige una más.'):(en?'Pick '+missing+' more.':'Elige '+missing+' más.');
   if(missing<0)return en?'Too many selected. Tap a card again to remove it.':'Elegiste demasiadas. Toca otra vez la que quieras quitar.';
@@ -74,9 +81,9 @@ function feedback(r,picks,en,clue){
   }
   if(r.type==='total'){
     const gap=r.target-value;
-    if(!gap)return en?'The sum works. Check the number of tokens requested.':'La suma coincide. Revisa cuántas fichas se piden.';
-    return (en?(gap>0?'Still missing ':'Over by '):gap>0?(gap===1?'Falta ':'Faltan '):(gap===-1?'Sobra ':'Sobran '))+Math.abs(gap)+
-      (en?'. Try swapping a token.':'. Prueba a cambiar una ficha.');
+    if(!gap)return en?'The sum works. Check how many cards you need.':'La suma coincide. Revisa cuántas tarjetas se piden.';
+    return (en?(gap>0?'Still missing ':'Over by '):gap>0?(gap===1?'Falta ':'Faltan '):(gap===-1?'Sobra ':'Sobran '))+amount(Math.abs(gap),r.unit,en)+
+      (en?'. Try swapping a card.':'. Prueba a cambiar una tarjeta.');
   }
   if(r.type==='order'){
     const i=r.solutions[0].findIndex((v,n)=>picks[n]!==v);
@@ -101,7 +108,9 @@ export function exercisePage(lesson,field,key,lang,picks=[]){
   const [target,size]=Array.isArray(source.target)?source.target:[source.target];
   const items=source.items?.[lang]||source.values?.map(String)||source.payments.map(([w,v])=>
     w+(lang?(w===1?' space':' spaces'):(w===1?' espacio':' espacios'))+' · '+v+(v===1?' sat':' sats'));
-  const round={type,items,pictures:source.pictures,purchase:lesson.id==='bitcoin'&&key==='try',values:source.values,payments:source.payments,capacity:source.capacity,
+  const round={type,items,pictures:source.pictures,unit:source.unit,scale:source.scale,
+    purchase:lesson.id==='bitcoin'&&key==='try',compareAmounts:lesson.id==='bitcoin'&&key==='connect',
+    price:lesson.id==='bitcoin'&&key==='build',stationery:lesson.id==='bitcoin'&&key==='adjust',values:source.values,payments:source.payments,capacity:source.capacity,
     target,size,solutions:solutions(source),prior:n?exercises[field][0]:null};
   round.count=type==='pick'||type==='order'?round.solutions[0].length:size;
   const ask=nextAction(round,picks,lang),hint=feedback(round,picks,lang,clue);

@@ -79,7 +79,8 @@ async function run(width,height,lang){
           assert.equal(await p.locator('.cl-rack button:enabled').count(),4);
           const pictures=await p.locator('.cl-rack canvas[aria-hidden=true]').evaluateAll(
             list=>list.map(el=>el.parentElement.dataset.art));
-          assert.deepEqual(pictures,page.round.pictures||[]);
+          assert.deepEqual(pictures,page.round.pictures.map(item=>item.kind||item));
+          assert.equal(pictures.length,4);
           if(page.round.prior)assert.match(await p.locator('.cl-exercise>span').textContent(),/^(Antes|Before) /);
           await press('next');
           assert.equal(await feedback.textContent(),page.hint);

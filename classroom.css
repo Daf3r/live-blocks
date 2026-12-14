@@ -776,6 +776,7 @@
   #classroom .cl-work-board h2.cl-question{grid-area:question;font-size:1.42em;margin:0 .4em 0 0}
   #classroom .cl-work-board .cl-lead{grid-area:text;font-size:1em;text-wrap:pretty;margin-right:.6em}
   #classroom .cl-work-board .cl-area{grid-area:image;min-height:clamp(118px,21vw,190px);margin:0}
+  #classroom .cl-work-board.cl-case-board .cl-area{min-height:clamp(118px,18vw,172px)}
   #classroom .cl-work-board .cl-feedback{min-height:0;max-height:3.5em;padding-block:.29em}
 }
 
@@ -793,7 +794,7 @@
 
 /* Actividades integradas en la superficie de la pizarra. */
 #classroom .cl-work-board.cl-with-tiles .cl-area{min-height:clamp(228px,32vh,320px)}
-#classroom .cl-work-board.cl-with-tiles .cl-image{width:min(100%,820px);height:min(100cqh,340px)}
+#classroom .cl-work-board.cl-with-tiles .cl-image{width:min(100%,820px);height:min(100cqh,378px)}
 #classroom .cl-with-tiles .cl-surface{aspect-ratio:auto;height:100%}
 #classroom .cl-exercise:not([hidden])~canvas{pointer-events:none}
 #classroom .cl-draw .cl-exercise:not([hidden])~canvas{pointer-events:auto}
@@ -810,8 +811,8 @@
 #classroom .cl-exercise.cl-over{--accent:color-mix(in srgb,#ff526b 75%,var(--fg))}
 #classroom .cl-exercise>span{color:var(--dim);text-align:center;font-size:.88em;line-height:1.25}
 #classroom .cl-exercise>.cl-reflect{color:var(--or2);font-size:1em;font-weight:620;text-wrap:balance}
-#classroom .cl-tally{display:flex;justify-content:space-between;gap:.6em;align-items:baseline;font-variant-numeric:tabular-nums}
-#classroom .cl-tally strong:last-child{color:var(--accent);text-align:right}
+#classroom .cl-tally{display:flex;justify-content:space-between;gap:.6em;align-items:center;font-variant-numeric:tabular-nums}
+#classroom .cl-tally strong:last-of-type{color:var(--accent);text-align:right}
 #classroom .cl-meter{display:flex;gap:5px}
 #classroom .cl-meter i{
   height:6px;flex:1;border-radius:5px;background:var(--border)
@@ -855,23 +856,24 @@
 #classroom .cl-rack button:enabled:hover{border-color:var(--tone)}
 #classroom .cl-rack button:disabled{opacity:1;cursor:default}
 #classroom .cl-solved .cl-rack button[aria-pressed=false]{opacity:.67}
-#classroom .cl-exercise:is([data-kind=block],[data-kind=total]) .cl-data{font-size:1.4em;font-variant-numeric:tabular-nums}
+#classroom .cl-exercise:is([data-kind=block],[data-kind=total]) .cl-data{font-variant-numeric:tabular-nums}
+#classroom .cl-exercise[data-kind=block] .cl-data{font-size:1.4em}
 @media(prefers-reduced-motion:no-preference){
   #classroom .cl-rack button{transition:transform .16s ease,background-color .16s ease}
   #classroom .cl-rack button[aria-pressed=true]{transform:translateY(-3px)}
 }
 @container (width<625px){
   #classroom .cl-exercise{gap:.52em}
-  #classroom .cl-rack{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;grid-auto-rows:1fr}
+  #classroom .cl-rack{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;grid-auto-rows:1fr;max-height:264px}
   #classroom .cl-rack button{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;padding:.46em;gap:.12em .32em;border-radius:10px}
-  #classroom .cl-rack button b{font-size:.98em;grid-row:1/3;width:1.74em;height:1.74em}
-  #classroom .cl-piece-art[data-art]{position:relative;padding-bottom:.45em}
-  #classroom .cl-piece-art[data-art] b{left:-.3em;top:auto;bottom:0;font-size:.76em;width:1.52em;height:1.52em}
+  #classroom .cl-rack button b{font-size:.98em;width:1.74em;height:1.74em}
+  #classroom .cl-piece-art[data-art]{position:relative;padding-bottom:.6em}
+  #classroom .cl-piece-art[data-art] b{left:-.24em;top:auto;bottom:-.12em;font-size:.79em;width:1.52em;height:1.52em}
   #classroom .cl-piece-art canvas{width:clamp(30px,min(15cqh,12cqw),58px)}
   #classroom .cl-rack button .cl-data{align-self:center;font-size:.96em}
   #classroom .cl-rack button:has(.cl-piece-art[data-art]){grid-template-rows:auto auto;align-content:center}
   #classroom .cl-rack button small{align-self:start}
-  #classroom .cl-exercise:is([data-kind=block],[data-kind=total]) .cl-data{font-size:1.14em}
+  #classroom .cl-exercise[data-kind=block] .cl-data{font-size:1.14em}
   #classroom .cl-rack button[aria-pressed=true]{transform:none}
   #classroom .cl-tally{font-size:.96em}
 }
@@ -914,4 +916,88 @@
   #classroom .cl-work-board.cl-narrow:not(.cl-with-tiles) h2.cl-question{font-size:1.46em;margin:.2em auto}
   #classroom .cl-work-board.cl-narrow:not(.cl-with-tiles) .cl-lead{font-size:1em;text-wrap:pretty}
   #classroom .cl-work-board.cl-narrow .cl-captions{padding-bottom:.34em}
+}
+
+/* Objetos, cantidades y equivalencias de la pizarra. */
+#classroom .cl-conversion{
+  display:grid;place-items:center;gap:.67em;padding-bottom:.55em;
+  color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums;
+  font-size:clamp(.88em,min(4.25cqw,5cqh),1.28em)
+}
+#classroom .cl-equation{display:flex;justify-content:center;gap:.52em}
+#classroom .cl-equation b:first-child{color:var(--fg)}
+#classroom .cl-equation b:last-child{color:var(--or2)}
+#classroom .cl-converted .cl-equation b:last-child{color:var(--ok)}
+#classroom .cl-reference{font-size:.94em}
+#classroom .cl-places{display:flex;align-items:center;gap:.2em;color:var(--fg);font-weight:680}
+#classroom .cl-places i{
+  display:grid;place-items:center;width:1.42em;height:1.75em;border-radius:.27em;
+  color:var(--or2);background:var(--selected);font-style:normal
+}
+#classroom .cl-places i.cl-trailing{color:var(--dim);background:var(--bg2)}
+#classroom .cl-places span:last-child{margin-left:.36em}
+#classroom .cl-converted .cl-reference{display:none}
+@container (height>=235px){
+  #classroom .cl-work-board.cl-case-board .cl-image:has(.cl-conversion:not([hidden])){width:min(100%,calc(100cqh * 1.72),800px)}
+}
+@container (height<235px){
+  #classroom .cl-conversion{display:none}
+}
+#classroom .cl-lists strong{display:flex;justify-content:center;align-items:center;gap:.45em}
+#classroom .cl-lists strong canvas{width:1.85em}
+#classroom .cl-tally strong:first-child{display:flex;align-items:center;gap:.28em}
+#classroom .cl-tally canvas{width:2em;height:2em}
+#classroom .cl-exercise.cl-exact{--accent:var(--ok)}
+#classroom .cl-exercise[data-kind=total] .cl-meter{gap:0;overflow:hidden;border-radius:8px}
+#classroom .cl-exercise[data-kind=total] .cl-meter i{border-radius:0;height:9px}
+#classroom .cl-exercise[data-kind=total] .cl-data{font-size:1.13em}
+#classroom .cl-exercise[data-kind=total]>span:not(.cl-reflect){font-size:.96em;font-variant-numeric:tabular-nums}
+#classroom .cl-exercise[data-kind=order] .cl-meter i{
+  display:grid;place-items:center;min-width:0;padding:.23em .1em;height:auto;
+  border-radius:7px;color:var(--dim);background:var(--bg2);border:1px dashed var(--border);
+  font:670 clamp(.8em,3.5cqw,.97em)/1.35 var(--sans);text-align:center
+}
+#classroom .cl-exercise[data-kind=order] .cl-meter i[data-piece]{
+  color:color-mix(in srgb,var(--piece),var(--fg));border:1px solid var(--piece);
+  background:color-mix(in srgb,var(--piece) 12%,var(--bg2))
+}
+@media(prefers-reduced-motion:no-preference){
+  #classroom .cl-exercise[data-kind=total] .cl-meter i{transition:flex-grow .24s ease}
+  #classroom .cl-rack button[aria-pressed=true] canvas{animation:cl-picked .24s ease-out}
+  @keyframes cl-picked{50%{transform:translateY(-3px) scale(1.08)}}
+}
+@container (width<625px){
+  #classroom .cl-exercise[data-kind=total] .cl-data{font-size:1em}
+}
+@container (width<625px) and (height>=270px){
+  #classroom .cl-piece-art canvas{width:clamp(38px,min(18cqh,15.5cqw),70px)}
+  #classroom .cl-exercise:is([data-kind=order],[data-kind=total]) .cl-rack button{
+    grid-template-rows:auto auto;gap:.25em .32em;padding:.55em
+  }
+  #classroom .cl-exercise:is([data-kind=order],[data-kind=total]) .cl-piece-art[data-art]{position:static;padding-bottom:0}
+  #classroom .cl-exercise:is([data-kind=order],[data-kind=total]) .cl-piece-art[data-art] b{left:.55em;top:.52em;bottom:auto;font-size:.88em}
+  #classroom .cl-exercise:is([data-kind=order],[data-kind=total]) .cl-piece-art canvas{width:min(19cqh,17.3cqw,74px)}
+  #classroom .cl-exercise:is([data-kind=order],[data-kind=total]) button .cl-data{font-size:1.06em}
+  #classroom .cl-exercise:is([data-kind=order],[data-kind=total]) .cl-tally{font-size:1.05em}
+}
+@container (width<625px) and (height>=320px){
+  #classroom .cl-exercise:is([data-kind=order],[data-kind=total]) button .cl-data{font-size:1.12em}
+  #classroom .cl-exercise:is([data-kind=order],[data-kind=total]) button small{font-size:.92em}
+}
+@media(max-width:559px) and (max-height:680px){
+  #classroom .cl-work-board.cl-narrow.cl-with-tiles .cl-line .cl-state{display:none}
+  #classroom .cl-work-board.cl-narrow.cl-with-tiles .cl-step-track{flex:1 1 5em;min-width:0}
+  #classroom .cl-work-board.cl-narrow.cl-with-tiles h2.cl-question{font-size:1.46em;margin:.2em auto}
+  #classroom .cl-work-board.cl-narrow.cl-with-tiles .cl-lead{font-size:1em;text-wrap:pretty}
+}
+@media(max-width:370px) and (max-height:615px){
+  #classroom .cl-work-board.cl-with-tiles .cl-actions #cl-next{padding-inline:.32em;overflow-wrap:normal}
+  #classroom .cl-work-board.cl-with-tiles .cl-bottom .cl-support button{min-width:36px}
+  #classroom .cl-work-board.cl-with-tiles .cl-bottom .cl-actions #cl-prev{min-width:40px;padding-inline:.3em}
+  #classroom .cl-work-board.cl-with-tiles .cl-actions #cl-next svg{display:none}
+}
+@container (height<230px){
+  #classroom .cl-tally canvas{width:1.25em;height:1.25em}
+  #classroom .cl-exercise[data-kind=order] .cl-meter i{padding-block:.03em}
+  #classroom .cl-exercise[data-kind=total] .cl-meter i{height:5px}
 }

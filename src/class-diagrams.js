@@ -1,48 +1,51 @@
 // Ilustraciones propias para el aula. El tablero lógico de 226 × 100 y sus
 // dos centros (50 y 176) son comunes a los doce talleres y al curso de mempool.
 import {illustrate} from './class-objects.js';
+import {amount} from './class-figures.js';
 import {drawFoundation} from './class-foundation-art.js';
 
-function drawChoices({options,correct,pictures},u,{ctx,box,text,pay,check,amber,sky,mint,line,base,fg}){
+function drawChoices({options,correct,pictures,sats,lang},u,{ctx,box,text,pay,check,amber,sky,mint,line,base,fg}){
   options.forEach((value,i)=>{
     const x=i?176:50,active=i===correct,accent=i?sky:amber;
     ctx.save();
-    if(!active)ctx.globalAlpha*=1-u*.42;
+    if(!active)ctx.globalAlpha*=1-u*(sats ? .14 : .34);
     const fill=ctx.createLinearGradient(0,6,0,94);
     fill.addColorStop(0,accent);fill.addColorStop(1,base);
     box(x-48,6,96,88,6,base);
     ctx.save();ctx.globalAlpha*=.13;
     box(x-48,6,96,88,6,fill);ctx.restore();
     box(x-48,6,96,88,6,null,u&&active?mint:line,u&&active?1.4:.7);
-    if(pictures){
-      pay(x-34,21,16,i?'B':'A',accent);
-      illustrate(ctx,pictures[i],x,30,43+u*(active?3:0));
-    }else pay(x,31,25+u*(active?4:0),i?'B':'A',accent);
-    if(u){ctx.save();ctx.globalAlpha*=u;check(x+32,22,active);ctx.restore();}
+    illustrate(ctx,pictures[i],x,35-(sats?u*1.5:0),48+u*(active&&!sats?2:0));
+    pay(x-36,19,14,i?'B':'A',accent);
+    if(u){ctx.save();ctx.globalAlpha*=u;check(x+36,19,active);ctx.restore();}
     const words=value.split(' ');
     if(value.length>14&&words.length>1){
       let cut=1;
       for(let j=2;j<words.length;j++){
         if(Math.abs(words.slice(0,j).join(' ').length-value.length/2)<Math.abs(words.slice(0,cut).join(' ').length-value.length/2))cut=j;
       }
-      text(x,60,words.slice(0,cut).join(' '),9,fg,86);
-      text(x,74,words.slice(cut).join(' '),9,fg,86);
-    }else text(x,66,value,10,fg,86);
+      text(x,67,words.slice(0,cut).join(' '),9,fg,86);
+      text(x,80,words.slice(cut).join(' '),9,fg,86);
+    }else text(x,73-(sats?u*10:0),value,sats?11:10,fg,86);
+    if(sats&&u){
+      ctx.save();ctx.globalAlpha*=u;
+      text(x,81,amount(sats[i],'sats',lang),8.3,active?mint:fg,87);
+      ctx.restore();
+    }
     ctx.restore();
   });
 }
-function drawTeam({columns},u,{ctx,box,path,text,fg,line,sub,amber,sky,mint}){
+function drawTeam({columns,pictures},u,{ctx,box,path,text,fg,line,amber,sky,mint}){
   columns.forEach(([label,data,outcome],i)=>{
     const x=i?176:50,accent=i?sky:amber;
     box(x-49,3,98,94,6,null,line);
-    text(x,18,label,8.4,sub,87);
-    text(x,39,data,12,accent,89);
-    path([[x-41,56],[x+41,56]],line);
+    text(x,15,label,8.4,accent,87);
+    illustrate(ctx,pictures[i],x,46-7*u,47-13*u);
+    text(x,81-17*u,data,10,fg,89);
     if(u){
       ctx.save();ctx.globalAlpha*=u;
-      text(x,76,outcome,10,mint,88);ctx.restore();
-    }else{
-      text(x,76,'?',12,fg);
+      path([[x-41,74],[x+41,74]],line);
+      text(x,85,outcome,9,mint,88);ctx.restore();
     }
   });
 }

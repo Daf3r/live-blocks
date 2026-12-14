@@ -1,11 +1,14 @@
 // Controles nativos para trabajar sobre la pizarra con ratón, tacto o teclado.
 import {objectCanvas} from './class-objects.js';
 import {measure,tileName} from './class-experiments.js';
+import {amount,quantity} from './class-figures.js';
 
 export function createTiles({el,button,pic,toggleTile,records,s}){
   const board=el('section','cl-exercise'),rack=el('div','cl-rack');
   const heading=el('strong'),previous=el('span'),value=el('strong');
-  const meter=el('div','cl-meter'),summary=el('div','cl-tally',null,heading,value);
+  const book=objectCanvas('book'),pencil=objectCanvas('pencil');
+  const sequence=el('span','sr'),meter=el('div','cl-meter');
+  const summary=el('div','cl-tally',null,heading,value,sequence);
   summary.setAttribute('role','status');summary.setAttribute('aria-atomic','true');
   meter.setAttribute('aria-hidden','true');
   previous.id='cl-comparison';
@@ -21,6 +24,27 @@ export function createTiles({el,button,pic,toggleTile,records,s}){
   board.append(summary,meter,rack,previous);
   board.setAttribute('aria-labelledby','cl-title');
   board.hidden=true;pic.after(board);
+
+  // Representar lo que se está midiendo. Las sumas no muestran el objetivo
+  // oculto de un problema. Solo el precio explícito del libro tiene una meta.
+  function showMeter(r,picks,sum){
+    const order=r.type==='order',block=r.type==='block',total=r.type==='total';
+    const cells=block?picks.flatMap(i=>Array(r.payments[i][0]).fill(i)):picks;
+    // En las sumas hay un segmento adicional que representa lo que falta.
+    const slots=block?r.capacity:total?r.values.length+1:r.count;
+    if(meter.childElementCount!==slots)meter.replaceChildren(...Array.from({length:slots},()=>el('i')));
+    const limit=total?(r.price?r.target:r.values.reduce((a,b)=>a+b)):0;
+    for(const [pos,d] of Array.from(meter.children).entries()){
+      const i=cells[pos];
+      if(i==null)delete d.dataset.piece;
+      else d.dataset.piece=tileName(i);
+      d.textContent=order?(i==null?pos+1:r.compareAmounts?r.items[i]:tileName(i)):'';
+      if(total){
+        const remaining=pos===r.values.length?Math.max(0,limit-sum):0;
+        d.style.flexGrow=String(i==null?remaining:r.values[i]);
+      }else d.style.removeProperty('flex-grow');
+    }
+  }
   function render(page){
     const r=page?.round;
     board.hidden=!r;
@@ -33,49 +57,62 @@ export function createTiles({el,button,pic,toggleTile,records,s}){
     const names=ids=>ids.map(tileName).join(order?' → ':' + ');
     const pick=r.type==='pick',count=r.count;
     const before=r.prior?records.previous(s.work.lesson.id,r.prior,s.teach):[];
+    const fmt=n=>amount(n,r.unit,lang);
+    const label=i=>total?fmt(r.values[i]):r.items[i];
+    const seq=ids=>ids.map(i=>quantity(r.values[i],lang)).join(' + ');
     board.lang=lang?'en':'es';
     board.dataset.kind=r.type;
     board.classList.toggle('cl-solved',s.reveal);
+    board.classList.toggle('cl-over',block?space>r.capacity:(r.price&&sum>r.target)||(count!=null&&picks.length>count));
+    board.classList.toggle('cl-exact',r.price&&sum===r.target);
+    if(r.price){
+      const diff=r.target-sum;
+      const price=t('Libro · ','Book · ')+fmt(r.target);
+      if(heading.textContent!==price)heading.replaceChildren(book,price);
+      value.textContent=diff>0?t('Faltan ','Still need ')+fmt(diff):diff<0?
+        (lang?fmt(-diff)+' over':'Sobran '+fmt(-diff)):
+        t('Pago exacto','Exact payment');
+    }else if(r.stationery){
+      heading.replaceChildren(book,'+',pencil,picks.length+t(' de 2',' of 2'));
+      value.textContent=fmt(sum);
+    }else{
+      heading.textContent=block?t('Espacio','Space')+'  '+space+' / '+r.capacity:
+        total?(r.size?r.size+t(' tarjetas',' cards'):t('Tu suma','Your sum')):
+        order?(r.compareAmounts?t('De menor a mayor','Smallest to largest'):t('Tu orden','Your order')):
+        count===1?t('Elige una opción','Pick one option'):t('Elige '+count+' opciones','Pick '+count+' options');
+      value.textContent=block?amount(sum,'sats',lang):total?fmt(sum):picks.length+t(' de ',' of ')+count;
+    }
+    sequence.textContent=order&&picks.length?' · '+picks.map(label).join(', '):'';
     previous.textContent=before.length?t('Antes','Before')+' · '+names(before)+'   /   '+
       t('Ahora','Now')+' · '+(names(picks)||'—'):picks.length?
       t('Toca de nuevo para quitar la tarjeta','Tap again to remove the card'):
       t('Puedes cambiar tu respuesta','You can change your answer');
-    if(s.reveal)previous.textContent=page.reflect||t('Solución','Solution')+' · '+(pick&&page.key==='try'?picks.map(i=>r.items[i]).join(' · '):names(picks));
-    previous.classList.toggle('cl-reflect',!!page.reflect&&s.reveal);
-    board.classList.toggle('cl-over',block?space>r.capacity:count!=null&&picks.length>count);
-    heading.textContent=block?t('Espacio','Space')+'  '+space+' / '+r.capacity:
-      total?(r.size?r.size+t(' fichas',' tokens'):t('Tu suma','Your sum')):
-      order?t('Ordena las 4 tarjetas','Order all 4 cards'):count===1?t('Elige una opción','Pick one option'):
-        t('Elige '+count+' opciones','Pick '+count+' options');
-    value.textContent=block?sum+(sum===1?' sat':' sats'):total?
-      (picks.length?picks.map(i=>r.items[i]).join(' + ')+' = '+sum:'0'):
-      pick?picks.length+t(' de ',' of ')+count:names(picks)||'—';
-    // Con una cantidad fija, cada espacio representa una elección.
-    const slots=block?r.capacity:count||4;
-    const cells=block?picks.flatMap(i=>Array(r.payments[i][0]).fill(i)):picks;
-    if(meter.childElementCount!==slots)meter.replaceChildren(...Array.from({length:slots},()=>el('i')));
-    for(const [i,d] of Array.from(meter.children).entries()){
-      const piece=block||count?cells[i]:picks.includes(i)?i:null;
-      if(piece==null)delete d.dataset.piece;
-      else d.dataset.piece=tileName(piece);
+    if(total){
+      if(picks.length>1||(r.price&&picks.length))previous.textContent=(picks.length>1?seq(picks)+' = ':t('Llevas ','So far '))+fmt(sum);
+      else if(before.length)previous.textContent=t('Antes sumaste ','Before you had ')+fmt(measure(r,before).value);
+      else if(r.price)previous.textContent=t('Toca una tarjeta para añadir sus monedas','Tap a card to add its coins');
+      else if(r.scale>1)previous.textContent=t('Cada moneda vale ','Each coin is worth ')+fmt(r.scale);
     }
+    if(s.reveal&&r.compareAmounts)previous.textContent=t('1 BTC = 100.000.000 sats','1 BTC = 100,000,000 sats');
+    else if(s.reveal&&(!total||page.reflect))previous.textContent=page.reflect||t('Solución','Solution')+' · '+
+      (pick&&page.key==='try'?picks.map(label).join(' · '):names(picks));
+    previous.classList.toggle('cl-reflect',!!page.reflect&&s.reveal);
+    showMeter(r,picks,sum);
+
     for(const [i,{b,stamp,picture,data,note}] of controls.entries()){
-      const kind=r.pictures?.[i];
-      if(picture.dataset.art!==kind){
-        if(kind){
-          picture.dataset.art=kind;
-          picture.replaceChildren(objectCanvas(kind),stamp);
-        }else{
-          delete picture.dataset.art;
-          picture.replaceChildren(stamp);
-        }
+      const art=r.pictures[i];
+      if(controls[i].art!==art){
+        controls[i].art=art;
+        picture.dataset.art=art.kind||art;
+        picture.replaceChildren(objectCanvas(art),stamp);
       }
       const rank=picks.indexOf(i),chosen=rank!==-1;
       stamp.textContent=tileName(i);
-      data.textContent=block?r.payments[i][1]+(r.payments[i][1]===1?' sat':' sats'):r.items[i];
+      data.textContent=block?amount(r.payments[i][1],'sats',lang):label(i);
       note.textContent=block?r.payments[i][0]+(r.payments[i][0]===1?t(' espacio',' space'):t(' espacios',' spaces')):
-        order&&chosen?t('Posición ','Position ')+(rank+1):chosen?(s.reveal?'✓':t('Marcada','Selected')):'+';
-      b.setAttribute('aria-label',tileName(i)+' · '+r.items[i]+(order&&chosen?' · '+note.textContent:''));
+        order&&chosen?t('Posición ','Position ')+(rank+1):chosen?(s.reveal?'✓':t('Marcada','Selected')):
+        s.reveal?'':total||order?t('Añadir','Add'):t('Elegir','Choose');
+      b.setAttribute('aria-label',tileName(i)+' · '+label(i)+(order&&chosen?' · '+note.textContent:''));
       b.setAttribute('aria-pressed',String(chosen));
       b.disabled=s.reveal||s.tool!=='point';
     }

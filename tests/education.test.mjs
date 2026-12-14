@@ -253,20 +253,44 @@ test('los pictogramas acompañan a las mismas respuestas en ambos idiomas',()=>{
       assert.equal(terms[key].length,2);
       for(const item of terms[key])assert.ok(item.length===2&&item.every(s=>s.trim()));
     }
-    let illustrated=0;
+    let activities=0,choices=0,teams=0;
     lessonPlan(id).forEach(({key},i)=>{
       const [es,en]=[0,1].map(lang=>classPage({lesson,minutes:60,lang},{i,trial:0}));
       const pictures=page=>page.round?.pictures||page.pictures;
       assert.deepEqual(pictures(es),pictures(en));
-      if(!pictures(es))return;
-      illustrated++;
+      if(!(es.challenge||es.round))return;
+      assert.ok(pictures(es)?.every(Boolean),id+' '+key);
+      if(es.round)activities++;
+      else choices++;
+      if(es.followUp){
+        const [a,b]=[0,1].map(lang=>classPage({lesson,minutes:60,lang},{i,trial:0,team:true}));
+        assert.ok(a.team&&b.team);
+        assert.deepEqual(a.pictures,b.pictures);
+        assert.equal(a.pictures.length,2);
+        teams++;
+      }
+      const r=es.round;
+      if(r?.values)assert.deepEqual(r.pictures.map(p=>p.value*r.scale),r.values);
+      if(r?.payments)assert.deepEqual(r.pictures.map(p=>p.value),r.payments.map(([space])=>space));
       assert.equal(pictures(es).length,es.round?4:2,id+' '+key);
       if(id==='bitcoin'&&key==='try')assert.deepEqual(pictures(es),['book','bitcoin','notebook','cash']);
       if(id==='payment'&&key==='build')assert.deepEqual(pictures(es),['person','node','node','miner']);
     });
-    assert.ok(illustrated,id);
+    assert.deepEqual([activities,choices,teams],[11,5,2],id);
   }
   assert.deepEqual(seen,new Set(Object.keys(terms)));
+});
+
+test('se puede comparar cada saldo en sats sin dar la respuesta antes de tiempo',()=>{
+  for(const id of ['bitcoin','wallet'])for(const lang of [0,1]){
+    const lesson=lessons.find(l=>l.id===id);
+    const i=lessonPlan(id).findIndex(p=>p.key===(id==='bitcoin'?'demonstrate':'extend'));
+    const step=reveal=>classPage({lesson,minutes:60,lang},{i,trial:+reveal,reveal});
+    const page=step(false),solution=step(true);
+    assert.deepEqual(page.captions.slice(2),page.options);
+    assert.deepEqual(page.options.map(option=>Math.round(parseFloat(option.replace(',','.'))*1e8)),page.sats);
+    for(const caption of solution.captions.slice(2))assert.match(caption,/BTC = [\d,.]+ sats$/);
+  }
 });
 
 test('doce clases de distinta duración con cierre, laboratorios, casos y respuesta razonada',()=>{
@@ -527,7 +551,7 @@ test('el bloque admite empates y cada variante conserva el intento de su propio 
   assert.deepEqual(records.previous('mempool','build',true),[]);
 });
 
-test('una suma exacta también respeta el número de fichas cuando se especifica',()=>{
+test('una suma exacta también respeta el número de tarjetas cuando se especifica',()=>{
   const work={lesson:lessons[0],lang:0,minutes:30};
   const i=practiceEntry('bitcoin','#practice-30-build').index;
   const {round}=classPage(work,{i});
@@ -535,6 +559,9 @@ test('una suma exacta también respeta el número de fichas cuando se especifica
   assert.ok(isSolved(round,[1,3]));
   const second=classPage(work,{i:i+1,selection:[0,1,3]});
   assert.ok(!isSolved(second.round,[0,1,3]));
-  assert.match(second.hint,/cuántas fichas/);
+  assert.match(second.hint,/cuántas tarjetas/);
+  assert.match(second.reflect,/tres tarjetas/);
+  assert.match(classPage(work,{i,selection:[3]}).hint,/Faltan 300 sats/);
+  assert.match(classPage(work,{i,selection:[2,3]}).hint,/Sobran 200 sats/);
   assert.ok(isSolved(second.round,[2,3]));
 });

@@ -1,8 +1,10 @@
 // Objetos del aula. El mismo dibujo sirve en la pizarra, la historia y las
 // tarjetas. Cada pieza tiene su propio espacio de 100 × 100, centrado en (x,y).
+import {drawExercise} from './class-exercise-art.js';
 const navy='#182442',glass='#10203b',gold='#ffb33d',white='#fff6dc',ice='#cfedff',mint='#52efca';
 const violet='#9974f6',blue='#6cc8ff',pink='#fa6883';
-export function illustrate(ctx,kind,x,y,size,{spin=0,lit=false}={}){
+export function illustrate(ctx,picture,x,y,size,{spin=0,lit=false}={}){
+  const kind=typeof picture==='string'?picture:picture.kind;
   ctx.save();
   ctx.translate(x-size/2,y-size/2);ctx.scale(size/100,size/100);
   ctx.lineCap='round';ctx.lineJoin='round';
@@ -126,7 +128,7 @@ export function illustrate(ctx,kind,x,y,size,{spin=0,lit=false}={}){
       path([[8,77],[48,42],[92,77]],'#db7728',2.6);
       path([[7,23],[50,56],[93,23]],'#ffe697');
       path([[7,23],[50,56],[93,23]],'#db7728',2.6);
-      disc(50,50,17,'#924021');label('P',50,50,23,white);break;
+      disc(50,50,17,'#924021');label(picture.value||'P',50,50,23,white);break;
     case 'key':
       tilt(50,50,-.57);key();break;
     case 'backup':
@@ -268,7 +270,11 @@ export function illustrate(ctx,kind,x,y,size,{spin=0,lit=false}={}){
       path([[50,23],[22,74],[78,74],[50,23]],'#6888ba',5);
       for(const [a,b] of [[50,23],[22,74],[78,74]])illustrate(ctx,'node',a,b,43);
       break;
-    default:ctx.restore();throw new Error('Unknown classroom object: '+kind);
+    default:
+      drawExercise(kind,picture.value,{
+        ctx,rect,disc,path,label,gradient,tilt,floor,navy,white,ice,amber,gold,mint,blue,pink,violet,
+        draw:(object,a,b,w)=>illustrate(ctx,object,a,b,w)
+      });
   }
   ctx.restore();
 }

@@ -4,6 +4,7 @@ import {phases} from './class-curriculum.js';
 import {foundationPage} from './class-foundations.js';
 import {paths,workshopHeader,workshopPage,practiceLink} from './class-workshops.js';
 import {cases} from './class-cases.js';
+import {amount} from './class-figures.js';
 import {teams} from './class-teams.js';
 import {exercises,exercisePage} from './class-experiments.js';
 
@@ -89,9 +90,10 @@ export function classPage(work,s,depth=1){
   const question=end?['Para terminar','One last question'][lang]:task.question;
   const lead=end?lesson.exit[lang]:task.lead;
   const result=end?lesson.answer[lang]:task.result;
+  const balances=task.sats&&s.reveal?task.options.map((option,i)=>option+' = '+amount(task.sats[i],'sats',lang)):task.options;
   return {...base,...task,key,question,lead,result,custom:true,challenge:true,attempts:1,middle:'',
     action:lang?'Reveal answer':'Ver respuesta',ask:pickOne[lang],deep:'',
-    captions:['A','B',...task.options],activity,followUp:second?(lang?'Team challenge':'Reto en equipo'):''};
+    captions:['A','B',...balances],activity,followUp:second?(lang?'Team challenge':'Reto en equipo'):''};
 }
 
 export function classPracticeLink(origin,path,work,i,team=false){
