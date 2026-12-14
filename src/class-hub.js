@@ -29,7 +29,7 @@ export function journeyIcon(){
 }
 
 export function teaching({el,button,show,block,row,primary,text,note,label,state,output,select,workshops,backGuide,center,plan,invite,freeBoard}){
-  let lang=getLang()==='en'?1:0,minutes=60,lesson=lessons[4];
+  let lang=getLang()==='en'?1:0,minutes=60,lesson=lessons[0];
   let query='',scroll=0;
   function durations(onChange){
     const times=row(...[30,45,60].map(n=>{
@@ -201,5 +201,5 @@ export function teaching({el,button,show,block,row,primary,text,note,label,state
   return {library:libraryView,toBoard,mini,download,durations,
     resume(){toBoard(true);},
     configure(length,language=lang){minutes=length;lang=language;},
-    workshop(id){begin(lessons.find(d=>d.id===id)||lessons[4]);}};
+    workshop(id){begin(lessons.find(d=>d.id===id)||lessons[0]);}};
 }

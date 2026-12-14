@@ -57,6 +57,10 @@ async function run(width,height,lang){
         const page=classPage(work,{i,trial:0,numbers:false},1);
         await press('teach');
         assert.equal(await key('title').textContent(),page.question);
+        if(i<2){
+          assert.equal(await feedback.textContent(),page.ask);
+          assert.ok((await p.locator('.cl-surface canvas[role=img]').getAttribute('aria-label')).includes(page.captions[2]));
+        }
         await check(name,true);
         for(let n=0;n<page.attempts;n++)await press('next');
         assert.equal(await feedback.textContent(),page.result);
@@ -65,9 +69,16 @@ async function run(width,height,lang){
         if(!page.custom&&!page.direct)for(let n=0;n<page.attempts;n++)await press('next');
         assert.equal(await feedback.textContent(),page.ask);
         await check(name+'-practice');
-        await press('answer-'+(1-page.correct));
+        // En la compra inicial también se puede responder tocando a Ana o a Leo.
+        const respond=async n=>{
+          if(page.diagram!=='purchase')return press('answer-'+n);
+          const ink=p.locator('.cl-surface canvas:last-child'),box=await ink.boundingBox();
+          const position={x:box.width*(n ? .87 : .13),y:box.height*.45};
+          if(mobile)await ink.tap({position});else await ink.click({position});
+        };
+        await respond(1-page.correct);
         assert.ok((await feedback.textContent()).includes(page.hint));
-        await press('answer-'+page.correct);
+        await respond(page.correct);
         assert.equal(await feedback.textContent(),page.result);
         await check(name+'-solved');
         if(page.followUp){
@@ -123,16 +134,16 @@ async function run(width,height,lang){
     assert.ok(await key('undo').isEnabled());
     await click('options');await click('share');
     const url=await p.locator('.cl-pop input').inputValue();
-    assert.equal(url,base+'?demo=1&learn=work-lightning&lang='+(lang?'en':'es')+'#practice-60-2');
+    assert.equal(url,base+'?demo=1&learn=work-lightning&lang='+(lang?'en':'es')+'#practice-60-example');
     await p.locator('.cl-qr').waitFor();
     await p.goto(url);
     await p.locator('.cl-work-board').waitFor();
     assert.equal(await key('practice').getAttribute('aria-pressed'),'true');
-    assert.match(await p.locator('.cl-progress').textContent(),/2 \/ 8/);
+    assert.match(await p.locator('.cl-progress').textContent(),/2 \/ 10/);
     assert.equal(new URL(p.url()).hash,'');
     await click('teach');await click('tools');
     assert.ok(await key('undo').isDisabled());
-    await click('step-8');await click('next');await click('next');
+    await click('step-10');await click('next');await click('next');
     assert.equal(await key('topic-bitcoin').getAttribute('aria-current'),'page');
   }finally{await p.close();}
 }

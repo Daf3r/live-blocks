@@ -152,18 +152,19 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     const heading=el('div','cl-side-head',null,el('strong','',l('classScript')),close);
     const info=el('div','cl-brief');info.lang=lang?'en':'es';
     const fold=(name,body)=>el('details','',null,el('summary','',name),el('p','',body));
-    info.append(el('b','',headings[page.field][lang]+' · '+page.from+'–'+page.to+' min'),
-      el('p','',lesson[page.field][lang]));
+    info.append(el('b','',page.phase+' · '+page.from+'–'+page.to+' min'),
+      el('p','',page.guide||lesson[page.field][lang]));
+    if(page.field==='concept')info.append(fold(lesson.focus[lang],lesson.prompt[lang]));
     if(page.followUp||page.team){
       info.append(el('p','cl-round-time',lang?
         '3 min to predict, 8 min to work through both sides and 4 min to compare reasoning.':
         '3 min para predecir, 8 min para resolver ambos lados y 4 min para comparar argumentos.'));
     }
-    if(page.field==='intro')info.append(el('p','cl-reminder',l('reminder')));
+    if(page.key==='start')info.append(el('p','cl-reminder',l('reminder')));
     info.append(el('b','',page.word('askGroup')),el('p','',page.challenge?page.question:page.ask),
       fold(page.word('reply'),page.result));
     if(page.deep)info.append(fold(page.word('extra'),page.deep));
-    info.append(fold(l('cheat'),lesson.simple[lang]),fold(lang?'Lesson goal':'Objetivo de la clase',lesson.goal[lang]));
+    info.append(fold(l('cheat'),page.plain||lesson.simple[lang]),fold(lang?'Lesson goal':'Objetivo de la clase',lesson.goal[lang]));
     const times=el('div','cl-side-time');
     times.setAttribute('role','group');times.setAttribute('aria-label',t('duration'));
     for(const n of [30,45,60]){
@@ -179,7 +180,8 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     for(const {field,from,to} of phases(minutes)){
       const selected=field===page.field;
       const b=button('phase-'+field,headings[field][lang],()=>{
-        if(!selected)jump(plan.findIndex(x=>x.field===field),true);
+        const i=plan.findIndex(x=>x.field===field);
+        if(i!==s.i||page.team)jump(i,true,false);
         if(compact()||folded){closeMobile();next.focus({preventScroll:true});}
         else guide.querySelector('#cl-work-board')?.focus({preventScroll:true});
       });

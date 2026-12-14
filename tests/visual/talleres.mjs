@@ -25,7 +25,8 @@ async function run(width,height,lang){
   if(lang==='fr')await p.addInitScript(()=>localStorage.setItem('lb.theme','light'));
   try{
     await p.goto('http://localhost:3000/?demo=1&learn=center&lang='+lang);
-    await key('step-7').waitFor();await snap('centro');
+    await key('step-9').waitFor();await snap('centro');
+    assert.equal(await key('title').textContent(),lessons[0].question[lang==='en'?1:0]);
     assert.equal(await p.locator('.cl-pop[open]').count(),0);
     const catalog=async()=>{await click('options');await click('catalog');await key('find').waitFor();};
     await catalog();await snap('talleres');
@@ -44,7 +45,7 @@ async function run(width,height,lang){
     await snap('mineria');await click('why');
     assert.equal(await key('length-60').getAttribute('aria-pressed'),'true');
     await click('phase-demonstrate');
-    assert.equal(await key('step-3').getAttribute('aria-current'),'step');
+    assert.equal(await key('step-5').getAttribute('aria-current'),'step');
     if(width<=960)await click('why');
     await snap('guion');
     await p.keyboard.press('Escape');await catalog();
@@ -55,23 +56,23 @@ async function run(width,height,lang){
     await catalog();
     assert.ok(await key('work-lightning').evaluate(n=>document.activeElement===n));
     await click('return');await click('options');await click('open-center');await click('featured');await snap('pizarra');
-    await click('step-3');await click('activity');await click('back-guide');
-    assert.equal(await key('step-3').getAttribute('aria-current'),'step');
-    await click('length-30');assert.equal(await p.locator('.cl-steps button').count(),5);
-    await click('length-45');assert.equal(await p.locator('.cl-steps button').count(),6);
+    await click('step-5');await click('activity');await click('back-guide');
+    assert.equal(await key('step-5').getAttribute('aria-current'),'step');
+    await click('length-30');assert.equal(await p.locator('.cl-steps button').count(),7);
+    await click('length-45');assert.equal(await p.locator('.cl-steps button').count(),8);
     await click('length-60');await click('phase-discuss');
     if(width>960)await click('work-board');
     await click('practice');await snap('mempool');
     await click('why');
     assert.ok((await key('feedback').textContent()).length>12);
     await click('teach');await click('why');await click('length-30');
-    assert.equal(await key('step-5').getAttribute('aria-current'),'step');
+    assert.equal(await key('step-7').getAttribute('aria-current'),'step');
     await click('work-board');
     await click('close');
     await p.waitForSelector('#classroom',{state:'detached'});
     if(width===390){
-      await p.locator('#view-learn').click();await key('step-5').waitFor();
-      assert.equal(await key('step-5').getAttribute('aria-current'),'step');
+      await p.locator('#view-learn').click();await key('step-7').waitFor();
+      assert.equal(await key('step-7').getAttribute('aria-current'),'step');
       await click('topic');await p.keyboard.press('Escape');
       await p.keyboard.press('Escape');await p.waitForSelector('#classroom',{state:'detached'});
       assert.ok(await p.locator('#view-learn').evaluate(n=>n===document.activeElement));

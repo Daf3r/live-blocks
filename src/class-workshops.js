@@ -5,6 +5,7 @@ import {storyView,storyWord} from './class-journey.js';
 import {copy} from './class-text.js';
 import {words} from './class-library.js';
 
+// Orden original de los enlaces numéricos impresos. El guion decide el orden de presentación.
 export const paths={
   bitcoin:['duplicate','denomination'],
   wallet:['funds','changeBack'],
@@ -24,23 +25,23 @@ export const paths={
 // Las descripciones del dibujo son equivalentes en texto para lectores de pantalla.
 const cards={
   duplicate:{
-    easy:['Ana envía 1.000 sats a Leo. Dos computadoras ven el mismo mensaje P. ¿Cuántas veces pagó Ana?','Ana sends Leo 1,000 sats. Two computers see the same message P. How many times did Ana pay?'],
+    easy:['Ana paga el libro de Leo con 1.000 sats. Dos computadoras ven el mismo mensaje P. ¿Cuántas veces pagó Ana?','Ana pays Leo 1,000 sats for the book. Two computers see the same message P. How many times did Ana pay?'],
     title:['¿Puedes copiar un pago?','Can you copy a payment?'],
-    lead:['Ana envía 1.000 sats a Leo. Dos nodos reciben el mismo mensaje P. Mira qué pasa cuando Leo comprueba lo que recibió.','Ana sends Leo 1,000 sats. Two nodes receive the same message P. See what happens when Leo checks what he received.'],
+    lead:['Ana paga el libro de Leo con 1.000 sats. Dos computadoras que revisan pagos, llamadas nodos, reciben el mismo mensaje P.','Ana pays Leo 1,000 sats for the book. Two computers that check payments, called nodes, receive the same message P.'],
     left:['Dos copias','Two copies'],right:['Pago a Leo','Payment to Leo'],
     before:['Los nodos A y B muestran P por 1.000 sats.','Nodes A and B show P for 1,000 sats.'],
-    after:['Ambas copias apuntan a una sola salida de 1.000 sats.','Both copies point to the same 1,000 sat output.'],
+    after:['Ambas copias muestran el mismo pago de 1.000 sats.','Both copies show the same 1,000 sat payment.'],
     action:['Comparar las copias','Compare copies'],
     ask:['¿Cuánto le paga Ana a Leo?','How much does Ana pay Leo?'],
     options:[['1.000 sats','2.000 sats'],['1,000 sats','2,000 sats']],answer:0,
     hint:['Fíjate en la letra P de ambos mensajes.','Check the letter P on both messages.'],
-    result:['Las dos copias describen un único pago de 1.000 sats. Copiar el mensaje no crea dinero.','Both copies describe one payment of 1,000 sats. Copying a message creates no money.'],
-    deep:['Los nodos verifican los gastos independientemente. Una misma salida solo se puede gastar una vez en la cadena activa.','Nodes verify spends independently. The same output can be spent only once on the active chain.']
+    result:['Las dos copias describen un único pago de 1.000 sats. Un intento de doble gasto sería usar esos mismos fondos en dos pagos distintos.','Both copies describe one payment of 1,000 sats. A double-spend attempt would use those same funds in two different payments.'],
+    deep:['Los nodos verifican los gastos por separado. De dos pagos que gastan los mismos fondos, como máximo uno puede quedar en el historial aceptado.','Nodes check spends independently. Of two payments spending the same funds, at most one can remain in the accepted history.']
   },
   denomination:{
     easy:['Un bitcoin equivale a 100 millones de sats. Mira cómo se escribe el mismo pago en bitcoin.','A bitcoin is worth 100 million sats. See how to write the same payment in bitcoin.'],
     title:['¿Cuántos sats hay en un bitcoin?','How many sats are in a bitcoin?'],
-    lead:['Un bitcoin se divide en 100 millones de satoshis. Vamos a escribir el pago de 1.000 sats usando la otra unidad.','One bitcoin is made up of 100 million satoshis. Let’s express a payment of 1,000 sats in bitcoin.'],
+    lead:['Un bitcoin (BTC) se divide en 100 millones de satoshis. Escribamos el precio del libro de Leo, 1.000 sats, en BTC.','One bitcoin (BTC) is made up of 100 million satoshis. Let’s write the price of Leo’s book, 1,000 sats, in BTC.'],
     left:['Satoshis','Satoshis'],right:['Bitcoin','Bitcoin'],
     before:['1 BTC equivale a 100.000.000 de sats. Queremos convertir 1.000 sats.','1 BTC equals 100,000,000 sats. Convert 1,000 sats.'],
     after:['1.000 sats equivalen a 0,00001 BTC.','1,000 sats equal 0.00001 BTC.'],
@@ -193,11 +194,16 @@ const cards={
   }
 };
 
-export function workshopPage({lesson,lang},s,depth){
-  const steps=paths[lesson.id],key=steps[s.i], card=cards[key];
+export function workshopHeader({lesson,lang}){
   const word=k=>copy[k][lang];
   const title=lesson.id==='mempool'?word('poolUnit'):lesson.title[lang];
-  const page={key,word,title,count:steps.length,lang,example:word('exampleLabel')};
+  return {word,title,lang,example:word('exampleLabel')};
+}
+
+export function workshopPage(work,s,depth){
+  const {lesson,lang}=work,steps=paths[lesson.id],key=steps[s.i],card=cards[key];
+  const page={...workshopHeader(work),key,count:steps.length};
+  const {word}=page;
   if(card){
     const value=k=>card[k][lang];
     return {...page,custom:true,question:value('title'),lead:value(depth===0?'easy':'lead'),

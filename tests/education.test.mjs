@@ -183,12 +183,48 @@ test('la sala solo admite decisiones acotadas y una selección por conexión y r
   assert.equal(a.readyState,3);assert.equal(b.readyState,3);
 });
 
+test('cada taller se puede empezar desde cero y practicar antes del contenido técnico',()=>{
+  const diagrams=new Set();
+  for(const lesson of lessons){
+    for(const lang of [0,1]){
+      const work={lesson,lang,minutes:30};
+      const start=classPage(work,{i:0}),example=classPage(work,{i:1});
+      assert.equal(start.question,lesson.question[lang]);
+      assert.notEqual(start.question,example.question);
+      assert.notEqual(start.guide,example.guide);
+      for(const [i,page] of [start,example].entries()){
+        diagrams.add(page.diagram);
+        assert.ok(page.diagram&&page.custom&&!page.challenge);
+        assert.equal(page.options.length,2);
+        assert.notEqual(page.options[0],page.options[1]);
+        assert.equal(page.captions.length,3);
+        const easy=classPage(work,{i},0);
+        assert.notEqual(easy.lead,page.lead);
+        for(const text of [page.lead,easy.lead,page.question,page.guide,page.hint,page.ask,page.action,page.deep,
+          page.result,...page.captions,...page.options,page.options[page.correct]])assert.ok(text?.trim());
+      }
+    }
+  }
+  assert.equal(diagrams.size,24);
+  assert.equal(lessons[0].question[0],'¿Qué es Bitcoin?');
+  assert.deepEqual(lessonPlan('bitcoin').slice(0,4).map(row=>row.key),['start','example','denomination','duplicate']);
+  assert.equal(lessonPlan('bitcoin')[practiceEntry('bitcoin','#practice-1').index].key,'duplicate');
+});
+
 test('doce clases de distinta duración con cierre, laboratorios, casos y respuesta razonada',()=>{
-  for(const [minutes,total] of [[30,66],[45,78],[60,90]]){
+  for(const [minutes,total] of [[30,90],[45,102],[60,114]]){
     let count=0;
     for(const lesson of lessons){
       const plan=lessonPlan(lesson.id,minutes);
       count+=plan.length;
+      assert.deepEqual(plan.slice(0,2).map(p=>[p.key,p.field,p.from,p.to]),[
+        ['start','intro',0,3],['example','intro',3,6]
+      ]);
+      for(const [i,step] of plan.entries()){
+        assert.equal(step.from,i?plan[i-1].to:0);
+        assert.ok(step.to>step.from);
+      }
+      assert.equal(plan.at(-1).to,minutes);
       assert.deepEqual([...new Set(plan.map(p=>p.field))],phases(minutes).map(p=>p.field));
       assert.equal(new Set(plan.map(p=>p.key)).size,plan.length);
       for(const lang of [0,1]){
@@ -222,31 +258,45 @@ test('cada QR abre el mismo caso en simulación, incluso con planes cortos o enl
       const work={lesson,minutes,lang:1},plan=lessonPlan(id,minutes);
       for(const [index] of plan.entries()){
         const url=classPracticeLink(origin,'/?tx=secret#class-0123',work,index);
-        assert.equal(url,origin+'/?demo=1&learn=work-'+id+'&lang=en#practice-'+minutes+'-'+(index+1));
+        assert.equal(url,origin+'/?demo=1&learn=work-'+id+'&lang=en#practice-'+minutes+'-'+plan[index].key);
         assert.ok(url.length<=106);
         assert.deepEqual(practiceEntry(id,new URL(url).hash),{index,minutes});
+      }
+      const old=[...paths[id],'demonstrate','pair'];
+      if(minutes>=45)old.push('extend');
+      if(minutes===60)old.push('discuss');
+      old.push('exit');
+      for(const [i,key] of old.entries()){
+        const index=plan.findIndex(p=>p.key===key);
+        assert.deepEqual(practiceEntry(id,'#practice-'+minutes+'-'+(i+1)),{index,minutes});
+        if(['extend','discuss'].includes(key)){
+          assert.deepEqual(practiceEntry(id,'#practice-'+minutes+'-'+(i+1)+'-team'),{index,minutes,team:true});
+        }
       }
       for(const index of [-1,.1,plan.length])assert.equal(classPracticeLink(origin,'/',work,index),null);
       assert.equal(classPracticeLink(origin,'//other.test',work,0),null);
     }
-    for(const [index] of paths[id].entries())assert.deepEqual(practiceEntry(id,'#practice-'+(index+1)),{index,minutes:60});
+    for(const [i,key] of paths[id].entries()){
+      const index=lessonPlan(id).findIndex(s=>s.key===key);
+      assert.deepEqual(practiceEntry(id,'#practice-'+(i+1)),{index,minutes:60});
+    }
   }
-  for(const hash of ['#practice-3','#practice-30-6','#practice-91-1','#practice-0','#practice-45-2xxx','#practice-60-9']){
+  for(const hash of ['#practice-3','#practice-30-6','#practice-91-1','#practice-start','#practice-60-start-team','#practice-60-duplicate','#practice-30-discuss','#practice-0','#practice-45-2xxx','#practice-60-9']){
     assert.equal(practiceEntry('mempool',hash),null);
   }
   assert.equal(practiceEntry('__proto__','#practice-1'),null);
 });
 test('explicar, practicar, cambiar de taller y acortar la clase no mezclan los intentos',()=>{
   const records=classProgress(),work={lesson:lessons[4],minutes:60,lang:0};
-  const s={work,teach:true,trial:1,reveal:true,i:5};
+  const s={work,teach:true,trial:1,reveal:true,i:7};
   s.scene=classPage(work,s);
   records.save(s,'');
-  assert.equal(records.position('mempool',60),'6 / 7');
+  assert.equal(records.position('mempool',60),'8 / 9');
   assert.equal(records.restore(work,false).reveal,false);
   assert.equal(records.restore(work,true,1).reveal,false);
   assert.equal(records.restore({...work,lesson:lessons[0]},true).i,0);
   work.minutes=30;
-  assert.equal(records.restore(work,true).i,4);
+  assert.equal(records.restore(work,true).i,6);
   assert.equal(records.restore(work,true).reveal,false);
   work.minutes=60;
   assert.equal(records.restore(work,true).reveal,true);

@@ -690,6 +690,10 @@
   #classroom .cl-work-board .cl-support button{font-size:.94em;padding-inline:.4em;gap:.35em}
   #classroom .cl-work-board .cl-actions #cl-next{gap:.6em}
   #classroom .cl-work-board .cl-steps{gap:3px}
+  /* Con once pasos, coloca el control de cifras junto al título para dar espacio a los números. */
+  #classroom .cl-work-board .cl-line:has(.cl-steps button:nth-child(11)):has(#cl-digits:not([hidden])) .cl-state{width:auto}
+  #classroom .cl-work-board .cl-steps:has(button:nth-child(11)):has(+ #cl-digits:not([hidden])){order:1;max-width:100%;width:100%}
+  #classroom .cl-work-board .cl-steps:has(button:nth-child(11)) button{flex:1 1 28px}
   #classroom .cl-work-board.cl-narrow .cl-grid{padding-inline:.55em}
 }
 @media(max-width:370px){

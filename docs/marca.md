@@ -10,9 +10,10 @@
 | `/` | Abre el directo. La firma de la cabecera lleva a la presentación en otra pestaña, sin la búsqueda, el nodo, la transacción ni el fragmento de la página de origen. En modo bloqueado es inerte. |
 | `/?demo=1&lang=es` | Datos simulados, indicador DEMO y cuatro vistas. Revisar móvil, teclado, tema claro, movimiento reducido y ahorro. |
 | `/?demo=1&view=explorer&lang=en` | Explorador en inglés. Comprobar la lupa, el informe y el texto de la cabecera tras un evento. |
-| `/?demo=1&learn=center&lang=es` | Aula con doce talleres. Cambiar entre explicar y practicar sin salir del taller. |
-| `/?demo=1&learn=work-mempool&lang=es#practice-60-6-team` | Paso 6, reto en equipo de los dos nodos. Se consume el fragmento al entrar. Marcar 7, 8 y 9, comparar y localizar las dos diferencias. |
-| `/?demo=1&learn=work-lightning&lang=en#practice-60-2` | Práctica en inglés, paso 2. Revisar el QR y la vuelta al taller. |
+| `/?demo=1&learn=center&lang=es` | Aula con doce talleres. La primera visita empieza en «¿Qué es Bitcoin?». Cambiar entre explicar y practicar sin salir del taller. |
+| `/?demo=1&learn=work-mempool&lang=es#practice-60-6-team` | Enlace anterior al reto en equipo de los dos nodos. Ahora es el paso 8. Se consume el fragmento al entrar. Marcar 7, 8 y 9, comparar y localizar las dos diferencias. |
+| `/?demo=1&learn=work-lightning&lang=en#practice-60-example` | Primer ejemplo en inglés, paso 2. El nombre de la escena es estable. |
+| `/?demo=1&learn=work-lightning&lang=en#practice-60-2` | Enlace anterior a la práctica de liquidez en inglés. Ahora es el paso 4. Revisar el QR y la vuelta al taller. |
 
 La raíz mantiene metadatos sociales en español. Para compartir en inglés con lectores que no ejecutan JavaScript se usa `/en/`. En la vista previa, inspeccionar las imágenes **locales** en `/brand/og-es.png` y `/brand/og-en.png`. Las URL absolutas de los metadatos señalan al host oficial. Un servicio social externo no puede consultar una vista privada. Validar su caché al publicar.
 

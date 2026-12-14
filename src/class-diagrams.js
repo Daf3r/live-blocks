@@ -1,5 +1,7 @@
 // Ilustraciones propias para el aula. El tablero lógico de 226 × 100 y sus
 // dos centros (50 y 176) son comunes a los doce talleres y al curso de mempool.
+import {drawFoundation} from './class-foundation-art.js';
+
 function drawChoices({options,correct},u,{ctx,box,text,pay,check,amber,sky,mint,line,base,fg}){
   options.forEach((value,i)=>{
     const x=i?176:50,active=i===correct,accent=i?sky:amber;
@@ -42,6 +44,7 @@ function drawTeam({columns},u,{ctx,box,path,text,fg,line,sub,amber,sky,mint}){
 }
 
 export function drawWorkshop(page,u,art){
+  if(page.diagram)return drawFoundation(page,u,art);
   if(page.team)return drawTeam(page,u,art);
   if(page.challenge)return drawChoices(page,u,art);
   const {key,lang}=page;

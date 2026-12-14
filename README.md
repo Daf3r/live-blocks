@@ -251,8 +251,9 @@ bloque es imprevisible.
 
 ### Centro educativo
 
-[Aprender](https://live-blocks.polarzero.dev/?learn=center&lang=es) abre la pizarra en el taller de la
-mempool. En PC elige otro taller en el lateral. En móvil desliza la fila de talleres
+[Aprender](https://live-blocks.polarzero.dev/?learn=center&lang=es) abre **Bitcoin y dinero** con la pregunta
+«¿Qué es Bitcoin?». Al regresar en la misma sesión retoma el último paso. En PC elige
+otro taller en el lateral. En móvil desliza la fila de talleres
 o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opciones**.
 
 - **Aprender a mi ritmo**. Elige Descubrir para ejemplos cortos con fichas, Comprender para
@@ -265,7 +266,11 @@ o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opci
   actividad, respuesta y regreso al punto del guion. Se pueden imprimir en
   [español](talleres-es.pdf) o [inglés](talleres-en.pdf). Cada ficha enlaza su taller mediante QR.
   En **Opciones** puedes buscar en ambos idiomas con o sin tildes y elegir el nivel.
-  Los doce talleres completos reúnen 90 pasos con 30 escenas ilustradas y 60 casos.
+  Cada taller empieza con **Desde cero** y **Primer ejemplo**. Los dos primeros pasos
+  duran 3 minutos cada uno. Luego hay 8 minutos de explicación, 5 de laboratorio,
+  7 de trabajo en parejas y 4 de cierre. Las versiones de 45 y 60 minutos añaden un
+  experimento y, en la de 60, un debate de 15 minutos cada uno antes del cierre.
+  Los doce talleres completos reúnen 114 pasos con 54 escenas ilustradas y 60 casos.
   Las 24 rondas de trabajo en equipo forman parte de los pasos de experimento y debate.
   En **Explicar** puedes dibujar, abrir el **Guion** y revelar la explicación al grupo.
   En **Practicar** puedes pedir una pista y volver a intentarlo. Al cambiar de modo se
@@ -273,8 +278,9 @@ o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opci
   Las flechas del teclado retroceden y avanzan. Pulsa 1 o 2 para responder cuando hay dos opciones.
   **Actividad** abre el laboratorio relacionado. Vuelve a la pizarra para retomar la clase.
   Desde **Opciones** puedes compartir el ejercicio exacto mediante un QR. El enlace abre la
-  [práctica individual en simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-lightning&lang=es#practice-60-2).
-  No incluye anotaciones, respuestas ni códigos de aula.
+  [práctica individual en simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-lightning&lang=es#practice-60-example).
+  El enlace identifica la actividad por su nombre. Los QR numéricos anteriores siguen
+  abriendo la actividad original. No se incluyen anotaciones, respuestas ni códigos de aula.
 - **Laboratorio**. [La red en clase](https://live-blocks.polarzero.dev/?demo=1&learn=network&lang=es)
   reparte siete papeles. La cartera propone una tarifa, tres nodos eligen políticas y conexión,
   dos mineros forman propuestas y la tienda decide si espera. El ganador es aleatorio con
@@ -1748,6 +1754,7 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
 - `src/classroom.js` y `classroom.css` – vista Aprender, sesiones de clase y controles
 - `src/class-plan.js` y `src/class-studio.js` – guion, duración, navegación y avance por modo
+- `src/class-foundations.js` y `src/class-foundation-art.js` – los dos primeros pasos de cada taller y sus dibujos
 - `src/class-cases.js` y `src/class-teams.js` – casos guiados y retos de equipo en español e inglés
 - `src/class-board.js` y `src/class-model.js` – pizarra, muestra del nodo y ejercicios simulados
 - `src/class-journey.js` – escenas del viaje de un pago y sus descripciones accesibles

@@ -1,12 +1,13 @@
 // La pizarra y el guion recorren la misma clase. Los identificadores de
 // escena son estables aunque se quite o se añada el debate al cambiar de plan.
 import {phases} from './class-curriculum.js';
-import {paths,workshopPage,practiceLink} from './class-workshops.js';
+import {foundationPage} from './class-foundations.js';
+import {paths,workshopHeader,workshopPage,practiceLink} from './class-workshops.js';
 import {cases} from './class-cases.js';
 import {teams} from './class-teams.js';
 
 export const headings={
-  intro:['Apertura','Opening'],concept:['Explicación','Explanation'],
+  intro:['Desde cero','Start here'],concept:['Explicación','Explanation'],
   demonstrate:['Laboratorio','Lab'],pair:['En parejas','In pairs'],
   extend:['Experimento','Experiment'],discuss:['Debate','Discussion'],
   exit:['Cierre','Review']
@@ -21,20 +22,33 @@ const prompts={
 
 export function lessonPlan(id,minutes=60){
   const list=paths[id];
-  return phases(minutes).flatMap(slot=>{
-    const {field}=slot;
-    if(field==='intro')return [{...slot,key:list[0],index:0}];
-    if(field==='concept')return list.slice(1).map((key,n)=>({...slot,key,index:n+1}));
-    return [{...slot,key:field}];
+  // Las unidades se entienden antes de comparar copias del mismo pago.
+  const concepts=id==='bitcoin'?['denomination','duplicate']:list;
+  return phases(minutes).flatMap(({field,from,to})=>{
+    const keys=field==='intro'?['start','example']:field==='concept'?concepts:[field];
+    const time=i=>from+Math.round((to-from)*i/keys.length);
+    return keys.map((key,i)=>({field,key,from:time(i),to:time(i+1),
+      index:field==='concept'?list.indexOf(key):undefined}));
   });
 }
 
 export function classPage(work,s,depth=1){
   const {lesson,lang,minutes}=work,plan=lessonPlan(lesson.id,minutes);
   const {index,field,key,from,to}=plan[s.i];
-  const page=workshopPage(work,{...s,i:index??0},depth);
-  const base={...page,field,from,to,count:plan.length,phase:headings[field][lang]};
-  if(index!=null)return {...base,direct:['pool','funds','send','verify','relay','trail','evict','clash'].includes(key)};
+  const meta={field,from,to,count:plan.length,phase:headings[field][lang]};
+  if(index!=null){
+    const page=workshopPage(work,{...s,i:index},depth);
+    if(key==='pool'){
+      page.question=lang?'Where is payment P waiting?':'¿Dónde espera el pago P?';
+      page.lead=lang?'Here is another snapshot. Each loose square is a pending payment. Find P and compare it with the payments in the mined block.':'Mira otro momento de la red. Cada cuadro suelto es un pago pendiente. Busca P y compáralo con los pagos del bloque minado.';
+    }
+    return {...page,...meta,direct:['pool','funds','send','verify','relay','trail','evict','clash'].includes(key)};
+  }
+  const base={...workshopHeader(work),...meta};
+  if(field==='intro'){
+    const phase=key==='start'?meta.phase:(lang?'First example':'Primer ejemplo');
+    return {...base,...foundationPage(lesson.id,key,lang,depth),phase};
+  }
   const second=teams[lesson.id][field]?.[lang];
   const activity=field==='extend'?lesson.second:lesson.activity;
   if(s.team&&second){
@@ -68,15 +82,25 @@ export function classPracticeLink(origin,path,work,i,team=false){
   const slot=lessonPlan(lesson.id,minutes)[i];
   if(!Number.isInteger(i)||!slot||team&&!teams[lesson.id][slot.field])return null;
   const url=practiceLink(origin,path,work,slot.index??0);
-  // Los enlaces de las 30 escenas ya impresas mantienen su numeración.
-  return url?url.split('#')[0]+'#practice-'+minutes+'-'+(i+1)+(team?'-team':''):null;
+  // Un nombre estable permite insertar y reordenar escenas sin romper nuevos QR.
+  return url?url.split('#')[0]+'#practice-'+minutes+'-'+slot.key+(team?'-team':''):null;
 }
 
+// Estas posiciones corresponden a la versión que usaba números en los QR.
+// No deben cambiar cuando se reorganiza el guion de las clases actuales.
+const legacyCases={
+  30:['demonstrate','pair','exit'],
+  45:['demonstrate','pair','extend','exit'],
+  60:['demonstrate','pair','extend','discuss','exit']
+};
 export function practiceEntry(id,hash){
-  const m=/^#practice-(?:(30|45|60)-)?([1-9])(-team)?$/.exec(hash);
+  const m=/^#practice-(?:(30|45|60)-)?([1-9]|[a-zA-Z]+)(-team)?$/.exec(hash);
   if(!m||!Object.hasOwn(paths,id))return null;
-  const minutes=Number(m[1]||60),index=Number(m[2])-1;
-  const slot=(m[1]?lessonPlan(id,minutes):paths[id])[index];
+  const minutes=Number(m[1]||60),plan=lessonPlan(id,minutes);
+  // El primer formato enlazaba solo a dibujos. El segundo añadía los casos.
+  const legacy=m[1]?[...paths[id],...legacyCases[minutes]]:paths[id];
+  const key=Number(m[2])?legacy[Number(m[2])-1]:m[1]&&m[2];
+  const index=plan.findIndex(row=>row.key===key),slot=plan[index];
   if(!slot)return null;
   if(m[3])return teams[id][slot.field]?{index,minutes,team:true}:null;
   return {index,minutes};

@@ -148,7 +148,7 @@ export function drawJourney(ctx,s,progress,styles,tone){
   }
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   if(s.scene?.custom){
-    drawWorkshop(s.scene,u,{ctx,box,path,text,tile,pay,check,route,cube,tone,
+    drawWorkshop(s.scene,u,{ctx,box,path,text,tile,pay,check,route,cube,tone,wallet,
       fg,sub,base,line,orange,dark,amber,sky,mint,rose});
   }else if(key==='pool'){
     pool(0,1-u*.77);cube(176,50,89);

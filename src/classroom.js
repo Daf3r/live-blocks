@@ -234,7 +234,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     if(pending)extras.teacher.configure(pending.minutes,pending.lang);
     if(startPractice)extras.teacher.configure(startPractice.minutes);
     if(entry==='join')extras.invite(null,join||'');
-    else if(entry==='center')extras.teacher.workshop(pending?.id||'mempool');
+    else if(entry==='center')extras.teacher.workshop(pending?.id);
     else if(entry)extras.launch(entry==='boost'?'fees':entry);
     const interval=setInterval(tick,1150);
     try { await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true})); }
@@ -355,11 +355,16 @@ export async function open({el,lesson,read,demo,reduce}) {
     s.marked=s.marked.includes(p)?s.marked.filter(o=>o!==p):[...s.marked.slice(-1),p];
     s.tool='point';s.zoom=false;paintUI();
   }
+  // Solo se elige sobre el lienzo si los dos dibujos corresponden a las dos respuestas.
+  function canPickSide(page){
+    return page.challenge||['pool','receive','reuse'].includes(page.key)||
+      ['purchase','price','wallet','access','scam','waiting','nodes','limits','space','build','first'].includes(page.diagram);
+  }
   function onPiece(p) {
     if(s.topic==='intro'||s.work){
       if(s.scene?.team)return;
       if(!s.teach&&(s.scene?.custom||s.scene?.direct)){
-        if((s.scene.challenge||['pool','receive','reuse'].includes(s.scene.key))&&(p.x<=100||p.x>=126))respond(p.x<100?0:1);
+        if(canPickSide(s.scene)&&(p.x<=100||p.x>=126))respond(p.x<=100?0:1);
         return;
       }
       if(p.missed&&!s.trial){answer='wrongSide';paintUI();return;}
@@ -508,6 +513,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     empty.textContent=t(stale?'offline':'loading');
     // Alternativa al dibujo para lector de pantalla. Los botones permiten responder sin arrastrar.
     let sceneText=intro?[view[0],view[2],view[1],view[3]].filter(Boolean).join('. '):'';
+    if(page?.diagram)sceneText=reveal?page.result:view[2];
     if(topic==='nodes')sceneText=left.textContent+' · P. '+right.textContent+' · '+(i?'P':t('noPayment'));
     if(topic==='privacy')sceneText=left.textContent+' · X, X. '+right.textContent+' · X, Y.';
     if(fit)sceneText=right.textContent+' · '+(slot(i,reveal)||t('slotFree'));
@@ -609,7 +615,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     const choosing=!page.team&&!teach&&!reveal&&(page.custom||page.direct||done);
     const text=reveal?page.result+(depth===2&&page.deep?' '+page.deep:''):
       answer==='hint'?page.hint:
-      page.team?page.ask:
+      page.team||(page.diagram&&teach)?page.ask:
       choosing?answer==='try'?page.word('try')+' '+page.hint:page.ask:
       answer?page.word(answer):page.middle||'';
     status.hidden=false;status.classList.toggle('cl-ok',reveal);
@@ -624,7 +630,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     next.hidden=choosing;
     next.lang=done&&!page.followUp?getLang():status.lang;
     if(!choosing)change(next,!done?page.action:page.followUp||(i===page.count-1?l('classNext'):t('next')));
-    surface.classList.toggle('cl-ready',!page.team&&!done&&(!choosing||page.challenge||['pool','receive','reuse'].includes(page.key)));
+    surface.classList.toggle('cl-ready',!page.team&&!done&&(!choosing||canPickSide(page)));
     studio.refresh(page);
     board.refresh(animate);
   }
