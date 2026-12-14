@@ -287,7 +287,11 @@ o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opci
   una condición, contrasta la selección anterior con la actual y justifica el resultado.
   Al resolver la segunda variante aparece una pregunta para discutir en grupo.
   En **Explicar** puedes dibujar, abrir el **Guion** y revelar la explicación al grupo.
-  En **Practicar** puedes pedir una pista y volver a intentarlo. Al cambiar de modo se
+  En **Practicar**, si se piden dos opciones, el contador indica cuántas llevas.
+  Toca de nuevo una tarjeta para quitarla. El símbolo ✓ aparece al comprobar el acierto.
+  Si te atascas, pulsa **Pista**. En el [paso 3 de Bitcoin y dinero](https://live-blocks.polarzero.dev/?demo=1&learn=work-bitcoin&lang=es#practice-30-try)
+  la pista te ayuda a distinguir lo que Ana compra de las formas de pagar.
+  Al cambiar de modo se
   conserva el paso, con intentos independientes. Pulsa los números para saltar entre pasos.
   Las flechas del teclado retroceden y avanzan. Pulsa 1 o 2 para responder cuando hay dos opciones.
   En las prácticas, las teclas del 1 al 4 eligen o quitan las fichas A, B, C y D.

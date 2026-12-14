@@ -13,13 +13,7 @@ export const headings={
   extend:['Experimento','Experiment'],discuss:['Debate','Discussion'],
   exit:['Cierre','Review']
 };
-const prompts={
-  demonstrate:['Predice el resultado y ponlo a prueba en la actividad.','Make a prediction and test it in the activity.'],
-  pair:['Comparen sus respuestas y expliquen cómo llegaron a ellas.','Compare your answers and explain how you got them.'],
-  extend:['Cambia una condición y comprueba qué ocurre.','Change one condition and check what happens.'],
-  discuss:['Elige una respuesta y defiéndela con una prueba.','Choose an answer and support it with evidence.'],
-  exit:['Explica tu decisión con tus propias palabras.','Explain your decision in your own words.']
-};
+export const pickOne=['Elige una de las dos respuestas.','Choose one of the two answers.'];
 
 export function lessonPlan(id,minutes=60){
   const list=paths[id];
@@ -45,7 +39,7 @@ export function classPage(work,s,depth=1){
     const page=workshopPage(work,{trial:0,...s,i:index},depth);
     if(key==='pool'){
       page.question=lang?'Where is payment P waiting?':'¿Dónde espera el pago P?';
-      page.lead=lang?'Here is another snapshot. Each loose square is a pending payment. Find P and compare it with the payments in the mined block.':'Mira otro momento de la red. Cada cuadro suelto es un pago pendiente. Busca P y compáralo con los pagos del bloque minado.';
+      page.lead=lang?'The loose squares are payments on the waiting list. The squares grouped in the block are confirmed. Find the square marked P.':'Los cuadros sueltos son pagos en espera. Los cuadros dentro del bloque ya se confirmaron. Busca el cuadro con la letra P.';
     }
     return {...page,...meta,direct:['pool','funds','send','verify','relay','trail','evict','clash'].includes(key)};
   }
@@ -73,16 +67,16 @@ export function classPage(work,s,depth=1){
     return {...base,...second,result,key,team:true,lists,custom:true,challenge:true,activity,attempts:1,middle:'',
       phase:lang?'Team challenge':'Reto en equipo',options:[],correct:null,deep:'',
       action:lang?'Compare results':'Comparar resultados',
-      ask:lists?(lang?'Tap a payment to cross it out. Tap again to undo.':'Toca un pago para tacharlo. Vuelve a tocarlo para deshacer.'):
-        (lang?'Work through both sides. Explain your reasoning before comparing.':'Resuelvan ambos lados. Expliquen el razonamiento antes de comparar.'),
+      ask:lists?(lang?'Tap to cross out each confirmed payment. Tap again to undo.':'Toca los pagos confirmados para tacharlos. Si te equivocas, vuelve a tocarlos.'):
+        (lang?'Talk it over, then press “Compare results”.':'Comenten sus respuestas y pulsen «Comparar resultados».'),
       captions:[a[0],b[0],describe(a),describe(b)]};
   }
   const task=cases[lesson.id][field][lang],end=field==='exit';
-  const question=end?['¿Cómo lo explicarías?','How would you explain it?'][lang]:task.question;
+  const question=end?['Para terminar','One last question'][lang]:task.question;
   const lead=end?lesson.exit[lang]:task.lead;
   const result=end?lesson.answer[lang]:task.result;
   return {...base,...task,key,question,lead,result,custom:true,challenge:true,attempts:1,middle:'',
-    action:lang?'Reveal answer':'Ver respuesta',ask:prompts[field][lang],deep:'',
+    action:lang?'Reveal answer':'Ver respuesta',ask:pickOne[lang],deep:'',
     captions:['A','B',...task.options],activity,followUp:second?(lang?'Team challenge':'Reto en equipo'):''};
 }
 

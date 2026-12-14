@@ -34,7 +34,8 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
   topics.hidden=guide.hidden=sheet.hidden=steps.hidden=curtain.hidden=true;
   const below=button('show-example',l('classPicture'),()=>{
     sheet.scrollTop=sheet.scrollHeight;
-    const target=lists.hidden?next.hidden?choice[0]:next:lists.querySelector('button:enabled')||next;
+    const target=s.scene?.round&&!s.reveal?area.querySelector('.cl-exercise'):
+      lists.hidden?next.hidden?choice[0]:next:lists.querySelector('button:enabled')||next;
     target.focus({preventScroll:true});
   },'go',true);
   below.hidden=true;
@@ -172,11 +173,11 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
         '2 min para predecir, 3 min para probar ambos lados y 2 min para comparar. Después vienen dos actividades.'));
     }
     if(page.key==='start')info.append(el('p','cl-reminder',l('reminder')));
-    info.append(el('b','',page.word('askGroup')),el('p','',page.round?page.lead:page.challenge?page.question:page.ask),
+    info.append(el('b','',page.word('askGroup')),el('p','',page.round||page.field==='exit'?page.lead:page.challenge?page.question+' '+page.lead:page.ask),
       fold(page.word('reply'),page.round?page.solution+' · '+page.result:page.result));
     if(page.reflect)info.append(fold(lang?'Follow-up question':'Pregunta para debatir',page.reflect));
     if(page.deep)info.append(fold(page.word('extra'),page.deep));
-    info.append(fold(l('cheat'),page.plain||lesson.simple[lang]),fold(lang?'Lesson goal':'Objetivo de la clase',lesson.goal[lang]));
+    info.append(fold(l('cheat'),page.plain||page.hint||lesson.simple[lang]),fold(lang?'Lesson goal':'Objetivo de la clase',lesson.goal[lang]));
     const times=el('div','cl-side-time');
     times.setAttribute('role','group');times.setAttribute('aria-label',t('duration'));
     for(const n of [30,45,60]){
@@ -250,6 +251,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     if(!active)enter();
     updateLists(page);tiles.render(page);
     root.classList.toggle('cl-with-tiles',!!page.round);
+    label(below,page.round?(page.lang?'Show cards':'Ver las tarjetas'):l('classPicture'));
     const {lang,lesson,minutes}=s.work,index=lessons.indexOf(lesson);
     const id=lesson.id+'-'+lang+'-'+minutes;
     if(language!==lang){

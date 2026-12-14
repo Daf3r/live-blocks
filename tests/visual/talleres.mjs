@@ -77,10 +77,47 @@ async function run(width,height,lang){
       await p.keyboard.press('Escape');await p.waitForSelector('#classroom',{state:'detached'});
       assert.ok(await p.locator('#view-learn').evaluate(n=>n===document.activeElement));
     }
-    if(width===390||width===1440){
+    if([320,390,1440].includes(width)){
+      const select=idx=>width<=390?key('piece-'+idx).tap():p.keyboard.press(String(idx+1));
+      await p.goto('http://localhost:3000/?demo=1&learn=work-bitcoin&lang=es#practice-30-try');
+      await key('piece-0').waitFor();
+      assert.equal(await key('title').textContent(),'¿Con qué puede pagar Ana?');
+      const tally=p.locator('.cl-tally strong');
+      assert.deepEqual(await tally.allTextContents(),['Elige 2 opciones','0 de 2']);
+      assert.equal(await p.locator('.cl-rack [aria-pressed=true],.cl-rack :focus').count(),0);
+      const allVisible=()=>p.evaluate(()=>{
+        const slide=document.querySelector('.cl-slide').getBoundingClientRect();
+        return Array.from(document.querySelectorAll('.cl-rack button')).every(button=>{
+          const b=button.getBoundingClientRect();
+          return b.height>=42&&b.top>=slide.top-1&&b.bottom<=slide.bottom+1;
+        });
+      });
+      assert.ok(await allVisible(),'Se ven las cuatro opciones al entrar en el paso 3');
+      await snap('pagar');
+      await select(0);await click('next');
+      assert.match(await key('feedback').textContent(),/libro es algo que se compra.*quitarlo/);
+      assert.equal(await key('piece-0').locator('small').textContent(),'Marcada');
+      assert.ok(await allVisible(),'La pista deja a la vista las cuatro tarjetas');
+      await snap('pista-libro');
+      await select(0);await select(1);
+      assert.equal(await tally.last().textContent(),'1 de 2');
+      assert.match(await key('feedback').textContent(),/Elige una más/);
+      await click('next');
+      assert.match(await key('feedback').textContent(),/Vas bien/);
+      await select(3);
+      assert.equal(await tally.last().textContent(),'2 de 2');
+      assert.equal(await key('piece-1').locator('small').textContent(),'Marcada');
+      await click('next');
+      assert.equal(await key('piece-1').locator('small').textContent(),'✓');
+      assert.match(await key('feedback').textContent(),/bitcoin o con dólares/);
+      await snap('compra-resuelta');
+      await click('teach');
+      assert.equal(await tally.last().textContent(),'0 de 2');
+      await click('next');
+      assert.match(await key('feedback').textContent(),/bitcoin o con dólares/);
+
       await p.goto('http://localhost:3000/?demo=1&learn=work-mempool&lang=es#practice-30-build');
       await key('piece-0').waitFor();
-      const select=idx=>width===390?key('piece-'+idx).tap():p.keyboard.press(String(idx+1));
       assert.equal(await key('practice').getAttribute('aria-pressed'),'true');
       await select(0);await select(1);await click('next');
       assert.match(await key('feedback').textContent(),/espacio/);
@@ -108,6 +145,6 @@ async function run(width,height,lang){
   }finally{await p.close()}
 }
 try{
-  for(const v of [[390,844,'es'],[1440,900,'es'],[320,568,'en'],[820,1180,'fr'],[1024,768,'pt'],[1920,1080,'es']])await run(...v);
+  for(const v of [[320,568,'en'],[390,844,'es'],[1440,900,'es'],[820,1180,'fr'],[1024,768,'pt'],[1920,1080,'es']])await run(...v);
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

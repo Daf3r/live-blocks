@@ -20,7 +20,7 @@ export function exercise(n,s){
     case 0:
       context=l(['seen','proposal','accepted'][k]);
       options=[t('pendingP'),t('oneConf'),l('every')];right=k===2?1:0;
-      why=t(k===2?'minePResult':'introReason0');
+      why=k===2?t('minePResult'):l(k?'proposedWhy':'waitingWhy');
       hints=[t('minePDeep'),t('receiptDeep'),t('relayDeep')];break;
     case 1:{
       const amount=a+4, total=amount+5+b+Math.floor(s/64)%7;
@@ -51,8 +51,8 @@ export function exercise(n,s){
     case 5:
       context=k===2?l('badProof'):l('okProof')+' '+t('miningCase'+k);
       options=[l('allBlock'),l('lastOnly'),l('none')];right=k===1?2:0;
-      why=k===2?l('badProof'):t('miningReason'+k);
-      hints=[t('miningReason1'),l('cannotEdit'),t('minePLead')];break;
+      why=k===2?l('proofWhy'):t('miningReason'+k);
+      hints=[l('checkBoth'),l('cannotEdit'),l('checkBoth')];break;
     case 6:{
       const at=100+s%500, tip=at+b-1;
       context='P · #'+at+' · '+l('tip')+' #'+tip;
@@ -63,7 +63,7 @@ export function exercise(n,s){
       const x='ABCDEFGH'[s%8], y=k===1?x:'XYZ'[s%3];
       context='P → '+x+'     Q → '+y;
       options=[l('reuse'),l('fresh'),l('two')];right=Number(x!==y);
-      why=t('trailDeep');hints=[l('watch'),l('watch'),t('privacyTerms')];break;
+      why=options[right]+'. '+t('privacyTerms');hints=[l('watch'),l('watch'),t('privacyTerms')];break;
     }
   }
   const order=[[0,1,2],[2,0,1],[1,2,0],[2,1,0],[1,0,2],[0,2,1]][(s>>8)%6];

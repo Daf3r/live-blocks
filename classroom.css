@@ -789,6 +789,11 @@
   position:absolute;inset:0;display:flex;flex-direction:column;gap:.75em;
   justify-content:center;--accent:var(--or2);color:var(--fg);font-size:clamp(.94em,1.25vw,1.15em)
 }
+/* El foco inicial señala la instrucción sin marcar la primera respuesta. */
+#classroom .cl-exercise:focus-visible{outline:none}
+#classroom .cl-exercise:focus-visible .cl-tally strong:first-child{
+  text-decoration:underline;text-decoration-color:var(--or2);text-underline-offset:.24em
+}
 #classroom .cl-exercise.cl-solved{--accent:var(--ok)}
 #classroom .cl-exercise.cl-over{--accent:color-mix(in srgb,#ff526b 75%,var(--fg))}
 #classroom .cl-exercise>span{color:var(--dim);text-align:center;font-size:.88em;line-height:1.25}
@@ -848,6 +853,20 @@
   #classroom .cl-exercise:is([data-kind=block],[data-kind=total]) .cl-data{font-size:1.14em}
   #classroom .cl-rack button[aria-pressed=true]{transform:none}
   #classroom .cl-tally{font-size:.96em}
+}
+/* Conserva el acceso a los talleres y las tarjetas en teléfonos bajos. */
+@media(max-width:559px) and (max-height:615px){
+  #classroom .cl-work-board.cl-narrow.cl-with-tiles .cl-top{padding-top:.22em}
+  #classroom .cl-work-board.cl-with-tiles .cl-bottom{flex-wrap:nowrap;gap:.2em}
+  #classroom .cl-work-board.cl-with-tiles .cl-bottom .cl-support{order:0;width:auto;flex-wrap:nowrap;gap:.1em}
+  #classroom .cl-work-board.cl-with-tiles .cl-bottom .cl-support button{min-width:40px;padding-inline:.3em}
+  #classroom .cl-work-board.cl-with-tiles .cl-bottom .cl-support button svg{display:block}
+  #classroom .cl-work-board.cl-with-tiles .cl-bottom .cl-support span{display:none}
+  #classroom .cl-work-board.cl-with-tiles .cl-actions{flex:1;width:auto;flex-wrap:nowrap}
+}
+@media(max-width:559px) and (max-height:680px){
+  #classroom .cl-work-board.cl-with-tiles .cl-area{min-height:max(174px,12em);margin:.36em 0}
+  #classroom .cl-work-board.cl-with-tiles .cl-feedback{min-height:2em}
 }
 @media(max-height:490px) and (min-width:560px){
   #classroom .cl-work-board.cl-with-tiles .cl-area{min-height:clamp(166px,43dvh,190px);margin:0}

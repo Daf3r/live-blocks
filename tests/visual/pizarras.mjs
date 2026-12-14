@@ -83,7 +83,9 @@ async function run(width,height,lang){
           continue;
         }
         if(!page.custom&&!page.direct)for(let n=0;n<page.attempts;n++)await press('next');
-        assert.equal(await feedback.textContent(),page.ask);
+        const task=page.challenge?page.question:page.ask;
+        assert.equal(await key('title').textContent(),task);
+        assert.equal(await feedback.textContent(),lang?'Choose one of the two answers.':'Elige una de las dos respuestas.');
         await check(name+'-practice');
         // En la compra inicial también se puede responder tocando a Ana o a Leo.
         const respond=async n=>{
@@ -93,6 +95,7 @@ async function run(width,height,lang){
           if(mobile)await ink.tap({position});else await ink.click({position});
         };
         await respond(1-page.correct);
+        assert.equal(await key('title').textContent(),task);
         assert.ok((await feedback.textContent()).includes(page.hint));
         await respond(page.correct);
         assert.equal(await feedback.textContent(),page.result);

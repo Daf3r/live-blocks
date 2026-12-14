@@ -7,7 +7,7 @@ import { createBoard } from './class-board.js';
 import { word as t } from './class-text.js';
 import { storyView, storyWord } from './class-journey.js';
 import { classLink, topics, course, chapters, firstStep, journeySteps, topicFor, tasks, slot, snapshot, resultOf, examplePair, packResult, offers, traffic } from './class-model.js';
-import { classPage, classPracticeLink, practiceEntry, classProgress } from './class-plan.js';
+import { classPage, classPracticeLink, practiceEntry, classProgress, pickOne } from './class-plan.js';
 import { isSolved } from './class-experiments.js';
 import { createStudio } from './class-studio.js';
 import { lessons } from './class-curriculum.js';
@@ -216,7 +216,8 @@ export async function open({el,lesson,read,demo,reduce}) {
     tray,status,foot,actions,rewind,back,next,choice,s,extras,records,jump:goStep,changeDuration,
     toggleTile(index){
       if(!s.scene?.round||s.reveal||s.tool!=='point')return;
-      s.selection=s.selection.includes(index)?s.selection.filter(i=>i!==index):[...s.selection,index];
+      const remove=s.selection.includes(index);
+      s.selection=remove?s.selection.filter(i=>i!==index):s.scene.round.count===1?[index]:[...s.selection,index];
       answer='';paintUI();
     },
     togglePayment(id){
@@ -411,7 +412,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     if(actions.contains(active))active.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function focusAction(){
-    const target=s.scene?.round&&!s.reveal?root.querySelector('.cl-exercise button:enabled'):
+    const target=s.scene?.round&&!s.reveal?root.querySelector('.cl-exercise'):
       s.scene?.lists&&!s.reveal?root.querySelector('.cl-lists button'):next.hidden?choice.find(b=>!b.hidden):next;
     (target||select).focus({preventScroll:true});
     keepVisible();
@@ -504,7 +505,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     if(live&&teach&&hasFrame)progress.textContent=(frame.height!=null?'#'+nf.format(frame.height):'')+(details&&frame.count!=null?' · '+nf.format(frame.count)+' tx':'');
     const prompt=live?(qa?item?.[0]||(!frame?'loading':'tooFew'):marked.length?'what':'inspect'):
       build?'goal':congestionMode?'goalTraffic':item[0];
-    const heading=page?page.question:t(prompt);
+    const heading=page?(workshopChoice(page)&&!page.challenge?page.ask:page.question):t(prompt);
     if(question.textContent!==heading)question.textContent=heading;
     lead.hidden=!intro;
     lead.textContent=page?page.lead:intro?(depth===0&&!details?l('tiny'+i):storyWord(s,'Lead')):'';
@@ -624,15 +625,20 @@ export async function open({el,lesson,read,demo,reduce}) {
     board.refresh(animate);
   }
 
+  // Al practicar, la pregunta se queda a la vista incluso si se pide una pista.
+  function workshopChoice(page){
+    return !s.teach&&!page.round&&!page.team&&(page.custom||page.direct||s.trial===page.attempts);
+  }
   function renderWorkshop(page,animate){
     const {trial,reveal,teach,i}=s;
     const done=trial===page.attempts;
-    const choosing=!page.round&&!page.team&&!teach&&!reveal&&(page.custom||page.direct||done);
+    const choosing=!reveal&&workshopChoice(page);
     const text=reveal?page.result+(depth===2&&page.deep?' '+page.deep:''):
       answer==='hint'?page.hint:
-      page.round?(answer==='try'?page.hint:page.ask):
+      page.round?(answer==='try'?page.hint:teach&&!s.selection.length?
+        (page.lang?'Ask the group to choose, or press “Show solution”.':'Pide al grupo que elija en la pantalla o pulsa «Ver solución».'):page.ask):
       page.team||(page.diagram&&teach)?page.ask:
-      choosing?answer==='try'?page.word('try')+' '+page.hint:page.ask:
+      choosing?answer==='try'?page.word('try')+' '+page.hint:pickOne[page.lang]:
       answer?page.word(answer):page.middle||'';
     status.hidden=false;status.classList.toggle('cl-ok',reveal);
     if(status.textContent!==text)status.textContent=text;

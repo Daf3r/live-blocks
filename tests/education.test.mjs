@@ -122,6 +122,17 @@ test('las variantes rotan el acierto, permiten repetir posición y explican cada
     assert.equal((child+200)/300,rates);
   }
 });
+test('el repaso explica por qué el pago espera y por qué puede fallar un bloque',()=>{
+  const queued=exercise(0,0),planned=exercise(0,1),confirmed=exercise(0,2);
+  assert.match(queued.why,/nodo A.*espera/);
+  assert.match(planned.why,/cambiar su propuesta/);
+  assert.equal(queued.options[queued.right],planned.options[planned.right]);
+  assert.notEqual(confirmed.options[confirmed.right],queued.options[queued.right]);
+  const invalid=exercise(5,2);
+  assert.notEqual(invalid.context,invalid.why);
+  assert.match(invalid.why,/rechaza todo el bloque/);
+  assert.ok(invalid.hints.filter(Boolean).every(hint=>!hint.includes('pago P')));
+});
 test('la simulación separa la política local, la conexión y la verificación de bloques',()=>{
   assert.deepEqual(simulation([1,0,0,0]).nodes,['sent','sent','omit']);
   assert.deepEqual(simulation([1,1,1,2]).known,[false,true]);
@@ -389,6 +400,63 @@ test('las 132 prácticas tienen fichas, solución y explicación en ambos idioma
       }
     }
   }
+});
+
+test('paso 3 de Bitcoin y dinero separa lo que se compra de las dos formas de pagar',()=>{
+  const work={lesson:lessons.find(x=>x.id==='bitcoin'),lang:0,minutes:30};
+  const {index:i}=practiceEntry('bitcoin','#practice-30-try');
+  assert.equal(i,2);
+  const page=selection=>classPage(work,{i,selection});
+  const {question,lead,round}=page([]);
+  assert.equal(question,'¿Con qué puede pagar Ana?');
+  assert.match(lead,/dólares o con bitcoin/);
+  assert.equal(round.count,2);
+  assert.deepEqual(round.items,['Libro','Bitcoin','Cuaderno','Dólares']);
+  assert.match(page([0]).hint,/libro es algo que se compra.*quitarlo/);
+  assert.match(page([3,2]).hint,/cuaderno es algo que se compra/);
+  assert.match(page([1]).ask,/Elige una más/);
+  assert.match(page([1]).hint,/Vas bien/);
+  assert.match(page([0,1,3]).ask,/demasiadas/);
+  assert.ok(!isSolved(round,[1])&&!isSolved(round,[0,2]));
+  assert.ok(isSolved(round,[3,1]));
+  assert.match(page([3,1]).result,/bitcoin o con dólares/);
+});
+
+test('las pistas de las 132 prácticas corresponden a cada ejercicio y guían el siguiente intento',()=>{
+  for(const lang of [0,1]){
+    const clues=new Set();
+    for(const lesson of lessons){
+      const work={lesson,minutes:60,lang};
+      for(const [i,step] of lessonPlan(lesson.id).entries()){
+        if(!step.exercise)continue;
+        const page=selection=>classPage(work,{i,selection});
+        const {round,hint,plain}=page([]);
+        assert.equal(hint,plain);
+        clues.add(hint);
+        for(const correct of round.solutions){
+          if(round.count!=null)assert.equal(correct.length,round.count);
+          assert.match(page(correct).ask,lang?/Check/:/Comprobar/);
+        }
+        const first=round.solutions[0][0];
+        if(round.type==='order'){
+          const wrong=(first+1)%4;
+          assert.ok(page([wrong]).hint.includes(plain));
+          assert.match(page([first]).hint,lang?/good/i:/Vas bien/);
+        }
+        if(round.type==='pick'&&round.count===1)assert.match(page([first]).ask,lang?/Check/:/Comprobar/);
+      }
+    }
+    assert.equal(clues.size,132);
+  }
+});
+
+test('en parejas la cuenta de la mempool tiene un único escenario en la pizarra',()=>{
+  const lesson=lessons.find(x=>x.id==='mempool');
+  const {index:i}=practiceEntry('mempool','#practice-30-pair');
+  const page=classPage({lesson,lang:0,minutes:30},{i});
+  assert.deepEqual(page.lead.match(/\d+/g),['9','4','3']);
+  assert.equal(page.options[page.correct],'10 pagos');
+  assert.match(lesson.pair[0],/llegan 2 y se confirman 3, quedan 8/);
 });
 
 test('el bloque admite empates y cada variante conserva el intento de su propio modo',()=>{

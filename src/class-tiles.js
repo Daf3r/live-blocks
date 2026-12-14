@@ -8,7 +8,8 @@ export function createTiles({el,button,pic,toggleTile,records,s}){
   summary.setAttribute('role','status');summary.setAttribute('aria-atomic','true');
   meter.setAttribute('aria-hidden','true');
   previous.id='cl-comparison';
-  board.setAttribute('aria-describedby',previous.id);
+  board.tabIndex=-1;
+  board.setAttribute('aria-describedby','cl-lead '+previous.id+' cl-feedback');
   const controls=[0,1,2,3].map(i=>{
     const b=button('piece-'+i,'',()=>toggleTile(i));
     const stamp=el('b'),data=el('span','cl-data'),note=el('small');
@@ -28,28 +29,31 @@ export function createTiles({el,button,pic,toggleTile,records,s}){
     const {value:sum,space}=measure(r,picks);
     const order=r.type==='order',block=r.type==='block',total=r.type==='total';
     const names=ids=>ids.map(tileName).join(order?' → ':' + ');
+    const pick=r.type==='pick',count=r.count;
     const before=r.prior?records.previous(s.work.lesson.id,r.prior,s.teach):[];
     board.lang=lang?'en':'es';
     board.dataset.kind=r.type;
     board.classList.toggle('cl-solved',s.reveal);
     previous.textContent=before.length?t('Antes','Before')+' · '+names(before)+'   /   '+
-      t('Ahora','Now')+' · '+(names(picks)||'—'):t('Toca para elegir o quitar','Tap to select or remove');
-    if(s.reveal)previous.textContent=page.reflect||t('Solución','Solution')+' · '+names(picks);
+      t('Ahora','Now')+' · '+(names(picks)||'—'):picks.length?
+      t('Toca de nuevo para quitar la tarjeta','Tap again to remove the card'):
+      t('Puedes cambiar tu respuesta','You can change your answer');
+    if(s.reveal)previous.textContent=page.reflect||t('Solución','Solution')+' · '+(pick&&page.key==='try'?picks.map(i=>r.items[i]).join(' · '):names(picks));
     previous.classList.toggle('cl-reflect',!!page.reflect&&s.reveal);
-    board.classList.toggle('cl-over',block&&space>r.capacity);
+    board.classList.toggle('cl-over',block?space>r.capacity:count!=null&&picks.length>count);
     heading.textContent=block?t('Espacio','Space')+'  '+space+' / '+r.capacity:
       total?(r.size?r.size+t(' fichas',' tokens'):t('Tu suma','Your sum')):
-      order?t('Ordena las fichas','Put in order'):t('Elige las que cumplan','Pick all that fit');
+      order?t('Ordena las 4 tarjetas','Order all 4 cards'):count===1?t('Elige una opción','Pick one option'):
+        t('Elige '+count+' opciones','Pick '+count+' options');
     value.textContent=block?sum+(sum===1?' sat':' sats'):total?
       (picks.length?picks.map(i=>r.items[i]).join(' + ')+' = '+sum:'0'):
-      names(picks)||'—';
-    // Un pago ocupa tantas celdas como indique su tamaño. En selección libre
-    // la barra señala las fichas activas sin insinuar cuántas hay que elegir.
-    const slots=block?r.capacity:4;
+      pick?picks.length+t(' de ',' of ')+count:names(picks)||'—';
+    // Con una cantidad fija, cada espacio representa una elección.
+    const slots=block?r.capacity:count||4;
     const cells=block?picks.flatMap(i=>Array(r.payments[i][0]).fill(i)):picks;
     if(meter.childElementCount!==slots)meter.replaceChildren(...Array.from({length:slots},()=>el('i')));
     for(const [i,d] of Array.from(meter.children).entries()){
-      const piece=block||order?cells[i]:picks.includes(i)?i:null;
+      const piece=block||count?cells[i]:picks.includes(i)?i:null;
       if(piece==null)delete d.dataset.piece;
       else d.dataset.piece=tileName(piece);
     }
@@ -58,7 +62,7 @@ export function createTiles({el,button,pic,toggleTile,records,s}){
       stamp.textContent=tileName(i);
       data.textContent=block?r.payments[i][1]+(r.payments[i][1]===1?' sat':' sats'):r.items[i];
       note.textContent=block?r.payments[i][0]+(r.payments[i][0]===1?t(' espacio',' space'):t(' espacios',' spaces')):
-        order&&chosen?t('Posición ','Position ')+(rank+1):chosen?'✓':'+';
+        order&&chosen?t('Posición ','Position ')+(rank+1):chosen?(s.reveal?'✓':t('Marcada','Selected')):'+';
       b.setAttribute('aria-label',tileName(i)+' · '+r.items[i]+(order&&chosen?' · '+note.textContent:''));
       b.setAttribute('aria-pressed',String(chosen));
       b.disabled=s.reveal||s.tool!=='point';
