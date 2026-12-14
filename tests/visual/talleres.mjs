@@ -116,6 +116,34 @@ async function run(width,height,lang){
       await click('next');
       assert.match(await key('feedback').textContent(),/bitcoin o con dólares/);
 
+      // El paso del nodo abre la simulación de red y conserva el estado
+      // de la explicación mientras el profesor consulta los dibujos.
+      await click('step-5');await click('next');
+      assert.match(await key('feedback').textContent(),/recibió P/);
+      await snap('enviado');
+      await click('why');
+      const legend=key('side-guide').locator('details:has(.cl-guide-terms)');
+      await legend.locator('summary').click();
+      await legend.locator('canvas').first().waitFor();
+      assert.equal(await legend.locator('canvas').count(),6);
+      assert.match(await legend.locator('a').getAttribute('href'),/dibujos-es[.]pdf$/);
+      await snap('dibujos');
+      await click('work-board');await click('next');
+      assert.match(await key('feedback').textContent(),/mempool/);
+      await snap('revisado');
+      await click('practice');await click('teach');
+      await click('activity');
+      const graph=p.locator('.cl-graph');
+      await graph.waitFor();
+      const layer=await graph.locator('canvas:visible').boundingBox();
+      const wires=await graph.locator('svg:visible').boundingBox();
+      for(const k in layer)assert.ok(Math.abs(wires[k]-layer[k])<1,'Alineación de la red '+k);
+      await click('action-1');await click('action-0');
+      await snap('nodos');
+      await click('return-guide');await key('side-guide').waitFor();
+      assert.equal(await key('teach').getAttribute('aria-pressed'),'true');
+      assert.equal(await key('step-5').getAttribute('aria-current'),'step');
+      assert.match(await key('feedback').textContent(),/mempool/);
       await p.goto('http://localhost:3000/?demo=1&learn=work-mempool&lang=es#practice-30-build');
       await key('piece-0').waitFor();
       assert.equal(await key('practice').getAttribute('aria-pressed'),'true');

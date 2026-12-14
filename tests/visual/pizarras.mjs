@@ -59,17 +59,27 @@ async function run(width,height,lang){
         const page=classPage(work,{i,trial:0,numbers:false},1);
         await press('teach');
         assert.equal(await key('title').textContent(),page.question);
-        if(i<2){
+        if(page.diagram){
           assert.equal(await feedback.textContent(),page.ask);
           assert.ok((await p.locator('.cl-surface canvas[role=img]').getAttribute('aria-label')).includes(page.captions[2]));
         }
         await check(name,true);
-        for(let n=0;n<page.attempts;n++)await press('next');
+        for(let n=0;n<page.attempts;n++){
+          await press('next');
+          if(page.diagram==='nodeCheck'&&n===0){
+            const middle=classPage(work,{i,trial:1});
+            assert.equal(await feedback.textContent(),middle.middle);
+            assert.ok((await key('next').textContent()).includes(middle.action));
+          }
+        }
         assert.equal(await feedback.textContent(),page.result);
         await check(name+'-revealed');
         await press('practice');
         if(page.round){
           assert.equal(await p.locator('.cl-rack button:enabled').count(),4);
+          const pictures=await p.locator('.cl-rack canvas[aria-hidden=true]').evaluateAll(
+            list=>list.map(el=>el.parentElement.dataset.art));
+          assert.deepEqual(pictures,page.round.pictures||[]);
           if(page.round.prior)assert.match(await p.locator('.cl-exercise>span').textContent(),/^(Antes|Before) /);
           await press('next');
           assert.equal(await feedback.textContent(),page.hint);
@@ -87,9 +97,9 @@ async function run(width,height,lang){
         assert.equal(await key('title').textContent(),task);
         assert.equal(await feedback.textContent(),lang?'Choose one of the two answers.':'Elige una de las dos respuestas.');
         await check(name+'-practice');
-        // En la compra inicial también se puede responder tocando a Ana o a Leo.
+        // Elegir a los protagonistas de la compra y los equipos directamente en la pizarra.
         const respond=async n=>{
-          if(page.diagram!=='purchase')return press('answer-'+n);
+          if(!['purchase','nodeCheck','mineCheck'].includes(page.diagram))return press('answer-'+n);
           const ink=p.locator('.cl-surface canvas:last-child'),box=await ink.boundingBox();
           const position={x:box.width*(n ? .87 : .13),y:box.height*.45};
           if(mobile)await ink.tap({position});else await ink.click({position});

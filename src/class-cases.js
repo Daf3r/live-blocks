@@ -8,6 +8,11 @@ function exit(correct,es,en){
   return [es,en].map(([a,b,hint])=>({options:[a,b],correct,hint}));
 }
 
+function pictured(objects,make,...args){
+  const pictures=objects.split(' ');
+  return make(...args).map(task=>({...task,pictures}));
+}
+
 export const cases={
   bitcoin:{
     demonstrate:challenge(1,
@@ -16,16 +21,16 @@ export const cases={
     pair:challenge(0,
       ['¿Aceptas el segundo pago?','Ana pagó el libro con la moneda número 7. Ahora quiere comprar un lápiz con esa misma moneda. ¿Qué haces con el segundo pago?','Rechazar el segundo','Anotarlo otra vez','La moneda 7 ya aparece como gastada en la lista.','La moneda 7 ya se gastó. Intentar usar el mismo dinero en dos compras se llama intento de doble gasto.'],
       ['Do you accept the second payment?','Ana paid for the book with coin 7. Now she wants a pencil using that same coin. What do you do with the second payment?','Reject the second one','Record it again','Coin 7 is already marked as spent.','Coin 7 has already been spent. Trying to spend the same money twice is a double-spend attempt.']),
-    extend:challenge(1,
+    extend:pictured('network wallet',challenge,1,
       ['¿Dónde está el pago de Ana?','Ana aprueba el pago en su teléfono. Eso se llama firmar. Todavía no tiene internet y no lo ha enviado. ¿Quién tiene el mensaje?','Toda la red','Solo el teléfono','Piensa en un mensaje escrito con el teléfono en modo avión.','Por ahora el pago solo está en el teléfono de Ana. Las demás computadoras lo podrán revisar cuando lo reciban.'],
       ['Where is Ana’s payment?','Ana approves the payment on her phone. That’s called signing. She’s offline and hasn’t sent it. Where is the message?','The whole network','Only the phone','Think of typing a message in airplane mode.','Only Ana’s phone has it. Other computers can check it once they receive it.']),
-    discuss:challenge(0,
+    discuss:pictured('receipt fee',challenge,0,
       ['¿Son dos compras o dos copias?','Ves dos recibos por el mismo precio. ¿Qué dato te ayuda a comprobar si corresponden al mismo pago?','El código del pago','Solo el precio','Dos personas pueden pagar el mismo precio. Busca un dato único de cada pago.','Cada pago tiene un código llamado identificador. Dos compras distintas pueden costar lo mismo.'],
       ['Two purchases or two copies?','You see two receipts for the same amount. What helps you check whether they show the same payment?','Payment ID','Price alone','Two people can pay the same price. Look for a code that’s unique to the payment.','Each payment has a code called its transaction ID. Different purchases can cost the same.']),
     exit:exit(1,['Sí, son dos pagos','No, son 1.000 sats','Cuenta los gastos distintos, no las hojas.'],['Yes, two payments','No, just 1,000 sats','Count distinct spends instead of sheets.'])
   },
   wallet:{
-    demonstrate:challenge(0,
+    demonstrate:pictured('message block',challenge,0,
       ['¿Qué falta para que otros vean el pago?','Ana ya firmó el pago en su cartera. ¿Qué tiene que hacer para que las computadoras de la red puedan revisarlo?','Enviar el pago','Esperar un bloque','Los demás necesitan recibir el mensaje para poder leerlo.','Al firmar, Ana da permiso. Al enviar el mensaje, permite que los nodos lo revisen.'],
       ['How can others see the payment?','Ana signed the payment in her wallet. What must she do so computers on the network can check it?','Send the payment','Wait for a block','Others need to receive the message to read it.','Signing gives permission. Sending the message lets nodes check it.']),
     pair:challenge(1,
@@ -40,49 +45,49 @@ export const cases={
     exit:exit(0,['5 fichas','2 fichas','Resta lo que recibe Leo del total que usa Ana.'],['5 tokens','2 tokens','Subtract what Leo receives from the total Ana spends.'])
   },
   safety:{
-    demonstrate:challenge(1,
+    demonstrate:pictured('address backup',challenge,1,
       ['¿Qué recupera tu cartera?','Pierdes el teléfono. Tu cartera se puede recuperar con sus palabras de recuperación. ¿Qué debes tener guardado en privado?','Una dirección','Las palabras secretas','Una dirección te permite recibir dinero. Piensa qué dato permite recuperar la cartera entera.','Las palabras de recuperación dan acceso a esta cartera. Nunca las escribas en un chat ni las compartas en clase.'],
       ['What restores your wallet?','You lose your phone. This wallet can be restored with its recovery words. What should you keep private and safe?','An address','Recovery words','An address lets you receive money. Which detail restores the whole wallet?','The recovery words give access to this wallet. Never type them into a chat or share them in class.']),
-    pair:challenge(0,
+    pair:pictured('search chat',challenge,0,
       ['¿Es de verdad el equipo de ayuda?','Alguien dice que trabaja para tu cartera y te manda un enlace. ¿Cómo puedes comprobar quién es sin confiar en ese mensaje?','Buscar la web oficial','Usar su enlace','Quien manda el mensaje también eligió el enlace.','Cierra el chat. Busca por tu cuenta el sitio oficial que ya conoces. Mantén en secreto tus palabras de recuperación.'],
       ['Is it really support?','Someone claims to work for your wallet provider and sends a link. How can you check without relying on the message?','Find the official site','Use the link','The sender chose the link too.','Close the chat. Use the official site you already know. Keep your recovery words private.']),
-    extend:challenge(1,
+    extend:pictured('block wallet',challenge,1,
       ['¿Cuándo hace falta la clave privada?','Ana va a enviar un pago. Después, otras computadoras revisarán el bloque. ¿En cuál de esos momentos hace falta la clave privada de Ana?','Al verificar un bloque','Al firmar en la cartera','La firma se comprueba con información pública.','La clave se usa dentro de la cartera para firmar. Las otras computadoras pueden comprobar la firma sin conocer la clave privada.'],
       ['When is the private key needed?','Ana sends a payment. Other computers will check the block later. Which step needs Ana’s private key?','Verifying a block','Signing in the wallet','A signature is verified with public information.','The wallet uses the key to sign. Other computers can check the signature without knowing the private key.']),
-    discuss:challenge(0,
+    discuss:pictured('backup receipt',challenge,0,
       ['¿Qué podría dejar tu dinero en manos de otra persona?','Una foto muestra un recibo. Otra muestra todas las palabras que recuperan la cartera. ¿Cuál podría permitir a otra persona gastar el dinero?','Foto de las palabras','Foto del recibo','¿Cuál de las dos fotos permitiría abrir la cartera en otro teléfono?','Quien tenga esas palabras podría recuperar la cartera. El recibo revela datos del pago, pero por sí solo no permite gastar.'],
       ['Which photo could give someone access?','One photo shows a receipt. The other shows all the words needed to restore a wallet. Which could let someone spend the money?','Photo of the words','Photo of the receipt','Which photo would let someone restore the wallet on another phone?','Someone with those words could restore the wallet. A receipt reveals payment details but cannot authorize spending on its own.']),
     exit:exit(1,['Quien envía','Nadie','Para enviarte dinero, basta con saber adónde mandarlo.'],['The sender','Nobody','To pay you, someone only needs to know where to send the money.'])
   },
   payment:{
-    demonstrate:challenge(0,
+    demonstrate:pictured('pool block',challenge,0,
       ['¿Ya se confirmó el pago?','Un minero quiere incluir P en el próximo bloque. Todavía está preparando ese bloque. ¿Qué estado debe ver Leo?','Pendiente','Confirmado','Una propuesta todavía puede cambiar.','P sigue pendiente. Su primera confirmación llega cuando entra en un bloque que la red acepta.'],
       ['Is the payment confirmed yet?','A miner plans to include P in the next block. The block is still being built. What should Leo see?','Pending','Confirmed','A candidate can still change.','P is pending. Its first confirmation comes when it appears in an accepted block.']),
-    pair:challenge(1,
+    pair:pictured('block pool',challenge,1,
       ['¿Qué puede decir la tienda?','La computadora de la tienda ya vio el pago de Ana. No aparece todavía en ningún bloque. ¿Qué aviso corresponde?','Compra confirmada','Pago detectado','¿La computadora solo vio el mensaje o ya lo encontró en un bloque?','La tienda detectó el pago. Para anunciar que está confirmado, debe encontrarlo en un bloque aceptado.'],
       ['What can the shop say?','The shop’s computer has seen Ana’s payment. It hasn’t appeared in any block yet. Which message fits?','Purchase confirmed','Payment detected','Did the computer just see a message or find it in a block?','The shop detected the payment. To call it confirmed, it needs to find it in an accepted block.']),
     extend:challenge(0,
       ['¿Pueden tener razón los dos?','El nodo A dice «ya vi el pago». B dice «aún no lo veo». ¿Es posible que ambos digan la verdad al mismo tiempo?','Sí, tarda en llegar','No, es un fallo','Imagina que el mensaje sigue viajando hacia B.','El mensaje tarda en viajar. A puede tenerlo unos segundos antes que B.'],
       ['Can both be right?','Node A says “I’ve seen the payment”. Node B says “I haven’t seen it yet”. Can both be right at the same time?','Yes, messages take time','No, it’s a fault','Imagine the message is still on its way to B.','Messages take time to travel. A may see the payment a few seconds before B.']),
-    discuss:challenge(1,
+    discuss:pictured('twoNodes block',challenge,1,
       ['¿Qué prueba una confirmación?','Quieres comprobar que el pago P tiene su primera confirmación. ¿Qué prueba te sirve?','Dos nodos vieron P','P en bloque aceptado','Ver un mensaje y verlo dentro de un bloque son cosas distintas.','Ver un pago en dos computadoras solo indica que el mensaje llegó a las dos. Lo que cuenta es encontrarlo en un bloque aceptado.'],
       ['What proves a confirmation?','You want to check that payment P has its first confirmation. What evidence counts?','Two nodes saw P','P in an accepted block','Seeing a message and seeing it in a block are different things.','Seeing the payment on two computers only shows it reached both. A confirmation needs P in an accepted block.']),
-    exit:exit(0,['Un pago conocido','Dos confirmaciones','Cuenta bloques, no copias del mensaje.'],['One known payment','Two confirmations','Count blocks, not copies of the message.'])
+    exit:pictured('message twoBlocks',exit,0,['Un pago conocido','Dos confirmaciones','Cuenta bloques, no copias del mensaje.'],['One known payment','Two confirmations','Count blocks, not copies of the message.'])
   },
   mempool:{
-    demonstrate:challenge(0,
+    demonstrate:pictured('colors coin',challenge,0,
       ['¿Por qué cambió el color?','El mapa usaba colores para mostrar las tarifas. Ahora los usa para mostrar el tiempo de espera. El pago sigue igual. ¿Qué cambió?','Qué indica el color','La cantidad pagada','Al cambiar la vista, el pago sigue teniendo el mismo precio.','Cambió lo que significa el color. El mismo cuadro ahora indica cuánto tiempo lleva esperando el pago.'],
       ['Why did the color change?','Colors used to show fee rates. Now they show waiting time. The payment stayed the same. What changed?','What the color means','The payment amount','Switching views leaves the amount paid unchanged.','The meaning of the color changed. The same square now shows how long the payment has waited.']),
     pair:challenge(1,
       ['¿Cuántos pagos quedan en la fila?','Esperaban 9 pagos. Llegaron 4 más. Después, un bloque confirmó 3. ¿Cuántos siguen esperando?','6 pagos','10 pagos','Primero suma los 4 que llegaron a los 9 que ya estaban. Luego quita 3.','Primero había 9 + 4 = 13. Al salir 3 quedan 10. La fila creció porque llegaron más pagos de los que salieron.'],
       ['How many payments are still waiting?','There were 9 waiting. Another 4 arrived. Then a block confirmed 3. How many are still waiting?','6 payments','10 payments','Add the 4 arrivals to the 9 already waiting. Then remove 3.','First there were 9 + 4 = 13. Removing 3 leaves 10. More payments arrived than left.']),
-    extend:challenge(0,
+    extend:pictured('pool block',challenge,0,
       ['¿Qué cambia si ofreces más?','En este ejemplo caben 9 pagos. Se eligen primero los que ofrecen más por espacio. Si A sube su oferta, ¿qué puede cambiar?','La posición de A','El espacio del bloque','Hay nueve plazas durante todo el experimento.','A puede adelantarse a otro pago. En el bloque siguen cabiendo los mismos 9 pagos del ejemplo.'],
       ['What if you offer more?','There is room for 9 payments here. Higher offers per space go first. If A raises its offer, what can change?','The rank of A','Block capacity','There are nine slots throughout the experiment.','A can move ahead of another payment. The block in this example still holds 9 payments.']),
     discuss:challenge(1,
       ['¿Son los mismos seis pagos?','Dos nodos tienen seis pagos en espera cada uno. ¿Cómo compruebas si son exactamente los mismos pagos?','Contar de nuevo','Comparar sus listas','Dos grupos pueden tener igual tamaño y miembros diferentes.','Compara los pagos uno por uno. Dos listas pueden tener el mismo tamaño y contener pagos diferentes.'],
       ['Are they the same six payments?','Two nodes have six payments waiting each. How can you tell whether they have the exact same payments?','Count again','Compare the lists','Two groups can be equally large with different members.','Compare them one at a time. Lists can be the same size and still contain different payments.']),
-    exit:exit(0,['Ver P en un bloque activo','Ya no ver P en la fila','Un nodo puede dejar de guardar un pago por varios motivos.'],['P in an active block','P gone from the queue','A node can drop a payment for several reasons.'])
+    exit:pictured('block pool',exit,0,['Ver P en un bloque activo','Ya no ver P en la fila','Un nodo puede dejar de guardar un pago por varios motivos.'],['P in an active block','P gone from the queue','A node can drop a payment for several reasons.'])
   },
   relay:{
     demonstrate:challenge(1,
@@ -94,7 +99,7 @@ export const cases={
     extend:challenge(0,
       ['¿Se pueden aceptar los dos pagos?','Ana intenta usar la misma moneda para comprar un libro y unos zapatos en dos pagos distintos. ¿Qué ocurre con esos pagos?','Compiten entre sí','Pueden pasar los dos','Cada moneda se puede gastar una sola vez.','La misma moneda solo se puede gastar una vez. Los dos pagos compiten por usarla.'],
       ['Can both payments go through?','Ana tries to spend one coin on a book and again on shoes. What does that mean for the two payments?','They compete','Both can go through','A coin can only be spent once.','A coin can only be spent once. The two payments compete for it.']),
-    discuss:challenge(1,
+    discuss:pictured('fee coin',challenge,1,
       ['¿Qué bloque debe rechazar el nodo?','Un bloque tiene un pago con tarifa baja. En otro se usa dos veces la misma moneda. Todo lo demás está bien. ¿Cuál rompe las reglas de Bitcoin?','El de tarifa baja','El de doble gasto','Cada nodo puede pedir una tarifa distinta. Todos comprueban que el dinero no se gaste dos veces.','Gastar la misma moneda dos veces rompe las reglas. Un pago válido puede entrar en un bloque aunque el nodo pida más tarifa para su lista de espera.'],
       ['Which block must a node reject?','One block has a low-fee payment. Another spends the same coin twice. Everything else checks out. Which breaks Bitcoin’s rules?','Low-fee block','Double-spend block','Nodes can ask for different fee rates. They all check for double spending.','Spending a coin twice breaks the rules. A valid low-fee payment can be in a block even if a node would leave it off its waiting list.']),
     exit:exit(1,['Sí, por su mínimo','No, el bloque es válido','Un nodo puede pedir una tarifa para su lista de espera. Las reglas de los bloques son las mismas para todos.'],['Yes, below minimum','No, the block is valid','Nodes may set their own fee rates for their waiting lists. The rules for valid blocks apply to everyone.'])
@@ -103,7 +108,7 @@ export const cases={
     demonstrate:challenge(1,
       ['¿Cuánto debe ofrecer en total?','El pago ocupa 200 vB. Ana quiere pagar 4 sats por cada vB. ¿Cuánto debe ofrecer de comisión por el pago completo?','600 sats','800 sats','Multiplica lo que ocupa el pago por lo que cuesta cada vB.','200 × 4 = 800 sats. Esa es la comisión completa, aunque antes ofreciera menos.'],
       ['What is the total fee?','The payment takes up 200 vB. Ana wants to offer 4 sats per vB. How many sats should she offer for the whole payment?','600 sats','800 sats','Multiply the payment size by the price per vB.','200 × 4 = 800 sats. This is the whole fee, even if the earlier offer was lower.']),
-    pair:challenge(0,
+    pair:pictured('message sign',challenge,0,
       ['¿Qué puede hacer Leo si el pago tarda?','Leo puede usar el dinero que está por recibir de Ana. ¿Qué puede intentar para animar a un minero a incluir el pago de Ana?','Hacer otro pago','Firmar por Ana','Solo Ana puede dar permiso para gastar su dinero. Leo puede usar el pago que va a recibir.','Leo puede crear un segundo pago que depende del primero. Se llama pago hijo. Una comisión alta en el segundo puede hacer más atractivos los dos juntos.'],
       ['What can Leo do if a payment is slow?','Leo can spend the money he is about to receive from Ana. How could he encourage a miner to include her payment?','Make a new payment','Sign for Ana','Only Ana can spend her money. Leo can use what he is about to receive.','Leo can make a second payment that needs the first one. This is a child payment. A high fee on the child can make both more attractive together.']),
     extend:challenge(1,
@@ -130,19 +135,19 @@ export const cases={
     exit:exit(0,['No, cambia el orden','Sí, cabe uno más','Cuenta las plazas antes y después.'],['No, order changes','Yes, one more fits','Count slots before and after.'])
   },
   mining:{
-    demonstrate:challenge(1,
+    demonstrate:pictured('block block',challenge,1,
       ['¿En qué bloque ganó más el minero?','En el bloque 839.999 recibió 6,25 BTC nuevos y cerca de 1,04 en comisiones. En el 840.000 recibió 3,125 nuevos y cerca de 37,63 en comisiones. Compara los totales.','Bloque 839.999','Bloque 840.000','Suma el subsidio y las comisiones de cada bloque.','En el primero ganó cerca de 7,29 BTC. En el segundo superó los 40 BTC gracias a las comisiones.'],
       ['Which block paid the miner more?','Block 839,999 paid 6.25 new BTC plus about 1.04 in fees. Block 840,000 paid 3.125 new BTC plus about 37.63 in fees. Compare the totals.','Block 839,999','Block 840,000','Add the subsidy and fees for each block.','The first paid about 7.29 BTC. The second paid over 40 BTC because of the fees.']),
     pair:challenge(0,
       ['¿Qué es más difícil con dados?','Una persona intenta sacar un 1 con un dado. Otra quiere sacar dos unos a la vez con dos dados. ¿Qué suele requerir más intentos?','Dos unos a la vez','Un solo uno','Con dos dados, los dos tienen que mostrar un 1 en el mismo turno.','Con un dado hay una posibilidad entre 6. Con dos dados, sacar dos unos a la vez es una entre 36.'],
       ['Which dice roll is harder?','One person tries to roll a one with one die. Another wants two ones at once using two dice. Which usually takes more tries?','Two ones together','One single one','Both dice must show a one on the same roll.','One die gives a 1 in 6 chance. Two ones together have a 1 in 36 chance.']),
-    extend:challenge(1,
+    extend:pictured('block block',challenge,1,
       ['¿Puede pasar un bloque con un pago inválido?','El minero encontró una prueba de trabajo válida, pero su bloque gasta la misma moneda dos veces. ¿Qué debe hacer el nodo?','Aceptar el bloque','Rechazar el bloque','La prueba de trabajo es una de varias comprobaciones.','Debe rechazar el bloque. También tiene que comprobar que todos sus pagos respetan las reglas.'],
       ['Can a block with an invalid payment pass?','A miner found valid proof of work, but the block spends one coin twice. What should the node do?','Accept the block','Reject the block','Proof of work is one of several checks.','Reject the block. Its payments must also follow the rules.']),
     discuss:challenge(0,
       ['¿Qué parte se podía predecir?','Al llegar el halving en 2020 el total que ganó el minero bajó. En 2024 subió. ¿Qué parte sabíamos que iba a bajar en ambos años?','La caída del subsidio','La caída del total','Comparen por separado las dos fuentes de ingresos.','El subsidio, la cantidad de bitcoin nuevo, se redujo a la mitad. Las comisiones dependen de los pagos de cada bloque.'],
       ['What was predictable?','The miner’s total reward fell at the 2020 halving but rose at the 2024 halving. What did we know would fall both times?','The subsidy cut','A lower total','Compare the two income sources separately.','The subsidy, the amount of new bitcoin, halved. Fees depend on the payments in each block.']),
-    exit:exit(1,['Bajaron las comisiones','Bajó el subsidio','El halving cambia la cantidad de bitcoin nuevo que recibe el minero.'],['Fees were halved','The subsidy halved','The halving changes the amount of new bitcoin a miner gets.'])
+    exit:pictured('fee bitcoin',exit,1,['Bajaron las comisiones','Bajó el subsidio','El halving cambia la cantidad de bitcoin nuevo que recibe el minero.'],['Fees were halved','The subsidy halved','The halving changes the amount of new bitcoin a miner gets.'])
   },
   chain:{
     demonstrate:challenge(0,
@@ -154,19 +159,19 @@ export const cases={
     extend:challenge(0,
       ['¿Cuánto se llevan estos dos relojes?','Un bloque marca 1.589.225.003 segundos y el siguiente marca 1.589.225.023. ¿Qué diferencia hay entre esas dos horas registradas?','20 segundos','10 minutos','Los primeros dígitos coinciden. Compara 023 con 003.','Las marcas se llevan 20 segundos. Son horas que anotaron los mineros. No miden con exactitud cuánto tardaron en encontrar los bloques.'],
       ['How far apart are these timestamps?','One block shows 1,589,225,003 seconds and the next shows 1,589,225,023. How far apart are these recorded times?','20 seconds','10 minutes','The first digits match. Compare 023 with 003.','The timestamps differ by 20 seconds. Miners record these times. They don’t precisely measure how long mining took.']),
-    discuss:challenge(1,
+    discuss:pictured('clock chain',challenge,1,
       ['¿Cuándo entregarías la compra?','Vendes un lápiz y también una computadora cara. ¿Qué te ayuda a decidir cuánto esperar antes de entregar cada pedido?','Esperar diez minutos','Valorar riesgo y bloques','El tiempo transcurrido no indica cuántos bloques llegaron.','Piensa en lo que arriesgas y mira las confirmaciones reales. En diez minutos pueden llegar varios bloques o ninguno.'],
       ['When would you hand over the order?','You sell a pencil and an expensive computer. What helps you decide how long to wait before handing each one over?','Wait ten minutes','Weigh risk and blocks','Elapsed time cannot tell you how many blocks arrived.','Consider what you risk and check actual confirmations. Ten minutes might bring several blocks or none.']),
     exit:exit(0,['No, revisa la rama activa','Sí, conserva las tres','Busca si P también se incluyó en la nueva rama.'],['No, check active chain','Yes, it keeps all three','Check if P also appears on the new branch.'])
   },
   privacy:{
-    demonstrate:challenge(0,
+    demonstrate:pictured('address person',challenge,0,
       ['¿Qué te dicen estos dos pagos?','En el registro público ves dos pagos que llegan a la dirección X. ¿Qué puedes decir con seguridad?','Se repite el destino','Conoces su nombre','Distingue la dirección del nombre de una persona.','La dirección X aparece dos veces. El registro por sí solo no te dice el nombre de quien la usa.'],
       ['What do two payments tell you?','The public record shows two payments to address X. What do you know for sure?','Repeated destination','You know their name','Separate an address from a person’s name.','X appears twice. The record alone doesn’t name the person using it.']),
-    pair:challenge(1,
+    pair:pictured('clock receipt',challenge,1,
       ['¿Qué dato permite encontrar el pago?','Borraste el nombre de un recibo. Quedaron la hora y el código de la transacción. ¿Qué dato permite buscar ese pago exacto?','La hora','El código del pago','Muchos pagos pueden ocurrir a la misma hora. Busca un dato único de ese pago.','El identificador es el código del pago. Alguien puede usarlo en un explorador para ver la transacción.'],
       ['What lets you find the payment?','You hid the name on a receipt. The time and the transaction code remain. Which one lets you look up that exact payment?','The time','The payment ID','Many payments can happen at the same time. Look for a unique code.','The transaction ID is the payment’s code. Someone can use it to find that payment in an explorer.']),
-    extend:challenge(0,
+    extend:pictured('address address',challenge,0,
       ['¿Cómo evitas repetir una dirección?','Una tienda va a cobrar dos pedidos. Su cartera puede crear una dirección nueva cuando la necesita. ¿Cómo evita que los dos cobros lleguen al mismo destino?','Una dirección por cobro','Una dirección fija','Compara X e Y con X y X.','Usar una dirección nueva en cada cobro evita esa coincidencia. Otras pistas aún podrían relacionar los pagos.'],
       ['How can you avoid repeating an address?','A shop is about to receive two payments. Its wallet can create new addresses. How can the shop avoid using the same destination twice?','Fresh address each time','One fixed address','Compare X and Y with X and X.','A new address for each payment avoids that match. Other clues could still connect the payments.']),
     discuss:challenge(1,
@@ -181,7 +186,7 @@ export const cases={
     pair:challenge(0,
       ['¿Dónde se detiene el pago?','Para enviar 3 fichas a Sol, el pago pasa por Leo. Ana puede enviarle 5 a Leo. Leo solo puede pasarle 2 a Sol. ¿Dónde se detiene?','Leo → Sol','Ana → Leo','Comprueba si en cada tramo caben las tres fichas.','Las 3 fichas pueden salir de Ana, pero de Leo a Sol solo pueden pasar 2. Por aquí no llega el pago completo.'],
       ['Where does the payment stop?','Ana wants to send Sol 3 tokens through Leo. Ana can send Leo 5, but Leo can send Sol only 2. Where does the payment stop?','Leo → Sol','Ana → Leo','Check that both legs can carry all three tokens.','The 3 tokens fit from Ana to Leo. Only 2 fit from Leo to Sol, so the whole payment can’t get through.']),
-    extend:challenge(1,
+    extend:pictured('coffee block',challenge,1,
       ['¿Qué puede aparecer en la mempool?','Ana pagó dos cafés por Lightning y ahora cierra el canal. ¿Qué mensaje puede ver un nodo de Bitcoin en su lista de espera?','Cada café por separado','La transacción de cierre','Los pagos intermedios actualizan el canal.','El cierre puede esperar en la mempool antes de entrar en un bloque. Los dos cafés se pagaron dentro del canal.'],
       ['What can appear in the mempool?','Ana paid for two coffees over Lightning and closes the channel. Which message can a Bitcoin node see on its waiting list?','Each coffee separately','The closing transaction','Intermediate payments update the channel.','The closing transaction may wait in the mempool before going into a block. The coffees were paid for inside the channel.']),
     discuss:challenge(0,

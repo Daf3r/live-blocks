@@ -1,4 +1,5 @@
 // Controles nativos para trabajar sobre la pizarra con ratón, tacto o teclado.
+import {objectCanvas} from './class-objects.js';
 import {measure,tileName} from './class-experiments.js';
 
 export function createTiles({el,button,pic,toggleTile,records,s}){
@@ -13,8 +14,9 @@ export function createTiles({el,button,pic,toggleTile,records,s}){
   const controls=[0,1,2,3].map(i=>{
     const b=button('piece-'+i,'',()=>toggleTile(i));
     const stamp=el('b'),data=el('span','cl-data'),note=el('small');
-    b.replaceChildren(stamp,data,note);rack.append(b);
-    return {b,stamp,data,note};
+    const picture=el('span','cl-piece-art',null,stamp);
+    b.replaceChildren(picture,data,note);rack.append(b);
+    return {b,stamp,picture,data,note};
   });
   board.append(summary,meter,rack,previous);
   board.setAttribute('aria-labelledby','cl-title');
@@ -57,7 +59,17 @@ export function createTiles({el,button,pic,toggleTile,records,s}){
       if(piece==null)delete d.dataset.piece;
       else d.dataset.piece=tileName(piece);
     }
-    for(const [i,{b,stamp,data,note}] of controls.entries()){
+    for(const [i,{b,stamp,picture,data,note}] of controls.entries()){
+      const kind=r.pictures?.[i];
+      if(picture.dataset.art!==kind){
+        if(kind){
+          picture.dataset.art=kind;
+          picture.replaceChildren(objectCanvas(kind),stamp);
+        }else{
+          delete picture.dataset.art;
+          picture.replaceChildren(stamp);
+        }
+      }
       const rank=picks.indexOf(i),chosen=rank!==-1;
       stamp.textContent=tileName(i);
       data.textContent=block?r.payments[i][1]+(r.payments[i][1]===1?' sat':' sats'):r.items[i];

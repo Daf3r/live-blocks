@@ -3,6 +3,7 @@
 import { course, payment, rival, draws, proofFits, queueTrial } from './class-model.js';
 import { word } from './class-text.js';
 import { drawWorkshop } from './class-diagrams.js';
+import {illustrate} from './class-objects.js';
 import { nf } from './format.js';
 
 export function storyWord({i,numbers},field,t=word) {
@@ -124,62 +125,50 @@ export function drawJourney(ctx,s,progress,styles,tone){
     else tile(-17,-8,22.45,tone(4));
     ctx.restore();
   }
-  function wallet(x){
-    ctx.save();ctx.translate(x,0);
-    box(-38,19,73,63,9,'#272039','#8d76b6');
-    for(const [i,c] of [amber,rose].entries()){
-      ctx.save();ctx.translate(-29+i*7,13+i*6);ctx.rotate(i?.064:-.12);
-      box(0,0,57,37,4,c);box(6,6,13,4,1,dark);ctx.restore();
-    }
-    const g=ctx.createLinearGradient(-32,26,29,80);
-    g.addColorStop(0,'#a487ec');g.addColorStop(1,'#493891');
-    box(-38,30,75,55,8,g,'#caadfd',.7);
-    box(13,47,29,19,6,'#292144','#bf9df4');
-    box(18,52,8,8,4,amber);
-    box(-28,44,25,25,13,'#302052');
-    text(-15.5,56,'₿',16,'#ffc16b');ctx.restore();
+  function wallet(x){illustrate(ctx,'wallet',x,50,98);}
+  function nodePool(x,full=0){
+    illustrate(ctx,'node',x,52,98,{lit:true});
+    ctx.save();ctx.translate(x-44,19);ctx.scale(.68,.47);
+    pool(0,1,full);ctx.restore();
   }
   function route(){
     path([[100,50],[125,50],[120,45]],sub,.9);
     path([[125,50],[120,55]],sub,.9);
   }
   function arc(from,to,w){
-    if(u>0&&u<1)pay(from+(to-from)*u,50-23*Math.sin(u*Math.PI),w);
+    if(u>0&&u<1)pay(from+(to-from)*u,42-23*Math.sin(u*Math.PI),w);
   }
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   if(s.scene?.custom){
-    drawWorkshop(s.scene,u,{ctx,box,path,text,tile,pay,check,route,cube,tone,wallet,
+    drawWorkshop(s.scene,u,{ctx,box,path,text,tile,pay,check,route,cube,tone,wallet,trial:s.trial,teach:s.teach,
       fg,sub,base,line,orange,dark,amber,sky,mint,rose});
   }else if(key==='pool'){
     pool(0,1-u*.77);cube(176,50,89);
     pay(49,48,26+8*u);
     if(on)check(203,80,true);
   }else if(key==='send'){
-    wallet(49);
-    box(142,18,68,51,6,'#272544',sky,1.3);
-    box(147,23,58,40,3,'#17182b');
-    path([[176,69],[176,79],[161,79],[191,79]],sky,4);
+    wallet(46);illustrate(ctx,'node',176,52,98,{lit:u===1});
     route();
-    if(!on||u<1)text(176,43,'···',14,sky);
-    pay(66+110*u,62-19*u-28*Math.sin(u*Math.PI),25);
+    illustrate(ctx,'message',70+95*u,72-30*u-22*Math.sin(u*Math.PI),37+8*u);
   }else if(key==='verify'){
     box(22,11,57,77,6,'#fff1db','#cdb97d');
     pay(50,33,23);
     for(const y of [51,56])box(31,y,36,1.7,.65,'#aa9588');
     path([[32,72],[40,64],[37,74],[45,69],[47,74],[56,68],[62,71]],on?'#087352':'#bf3052',1.6);
-    check(71,72,on);route();pool(126);
-    if(on&&u===1)pay(175,48);
-    arc(79,175,23);
+    check(71,72,on);route();nodePool(176);
+    if(on&&u===1)pay(165,42);
+    arc(79,165,23);
   }else if(key==='relay'||key==='evict'||key==='mineP'){
     const gone=key==='evict', mined=key==='mineP';
-    pool(0,1,gone?u:0);
-    if(mined)cube(176,50,84,true);
-    else pool(126);
+    nodePool(50,gone?u:0);
+    if(mined)cube(176,50,84,on&&u===1);
+    else nodePool(176);
     if(!gone)route();
-    if(key==='relay'||!on||u<1)pay(49,48,26-((gone||mined)?u*22:0));
-    if(gone||key==='relay'&&u===1)pay(175,48);
-    if(key==='relay')arc(49,175,23);
-    if(mined&&on)check(202,81,true);
+    if(mined&&u<1)pay(39+131*u,42+11*u-24*Math.sin(Math.PI*u),26-4*u);
+    if(!mined&&(!gone||u<1))pay(39,42,26-(gone?u*22:0));
+    if(gone||key==='relay'&&u===1)pay(165,42);
+    if(key==='relay')arc(39,165,23);
+    if(mined&&u===1)check(202,81,true);
   }else if(key==='changeBack'){
     ctx.save();ctx.translate(19,-3);ctx.scale(.61,.61);wallet(49);ctx.restore();
     text(49,67,s.numbers?nf.format(payment().input)+' sats':'20',9);
@@ -276,9 +265,10 @@ export function drawJourney(ctx,s,progress,styles,tone){
     }
   }else if(key==='proof'){
     const win=proofFits(s.trial), accent=win?mint:rose;
-    box(14,12,72,61,9,'#202135',accent,1);
+    illustrate(ctx,'miner',42,37,83,{spin:u});
     const value=draws[s.trial];
-    text(50,42,u>0&&u<1?Math.floor(u*400)%100:value,31,'#fcfcff');
+    box(66,48,37,26,5,'#202135',accent,1);
+    text(84.5,61,u>0&&u<1?Math.floor(u*400)%100:value,16,'#fcfcff');
     for(const [j,v] of draws.entries()){
       box(16+j*24,79,20,16,4,j===s.trial?accent:line);
       text(26+j*24,87,j<=s.trial?v:'·',8,j===s.trial?dark:fg);

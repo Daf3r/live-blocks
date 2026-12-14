@@ -1,9 +1,12 @@
 // Ilustraciones vectoriales en las mismas coordenadas que la pizarra y la tinta.
 // u también puede saltar de 0 a 1 con movimiento reducido.
+import {illustrate} from './class-objects.js';
+
 export function drawFoundation({diagram,lang},u,art){
-  const {ctx,box,path,text,tile,pay,check,route,cube,wallet,fg,sub,line,base,dark,amber,sky,rose,mint}=art;
+  const {ctx,box,path,text,tile,pay,check,route,cube,wallet,trial,teach,fg,sub,line,base,dark,amber,sky,rose,mint}=art;
   const violet='#a486ff',paper='#fff3dd',ink='#302243',swatch='#30254b';
   const arc=Math.sin(Math.PI*u);
+  const object=(kind,x,y,w,opts)=>illustrate(ctx,kind,x,y,w,opts);
   function fade(amount,paint){
     if(amount<=0)return;
     ctx.save();ctx.globalAlpha*=amount;paint();ctx.restore();
@@ -12,23 +15,8 @@ export function drawFoundation({diagram,lang},u,art){
     const g=ctx.createLinearGradient(x-w/2,y-w/2,x+w/2,y+w/2);
     g.addColorStop(0,a);g.addColorStop(1,b);return g;
   }
-  function coin(x,y,w=31){
-    box(x-w/2,y-w/2+2,w,w,w/2,'#ae5627');
-    box(x-w/2,y-w/2,w,w,w/2,gradient(x,y,w,'#ffed95','#ff9025'),'#ffda79',.7);
-    box(x-w*.4,y-w*.4,w*.8,w*.8,w*.4,null,'#bf601e',.65);
-    text(x,y,'₿',w*.59,'#6a3016');
-  }
-  function book(x,y,w=34){
-    const h=w*1.23;
-    ctx.save();ctx.translate(x,y);ctx.rotate(-.11);
-    box(-w/2,4-h/2,w,h,3,'#412873','#9470e5');
-    box(-w/2+2,2-h/2,w-2,h,2,paper);
-    box(-w/2,-3-h/2,w,h,2.7,gradient(0,0,w,'#b398ff','#6b45c5'),'#caacfa');
-    path([[-w*.33,-h/2-2],[-w*.33,h/2-4]],'#573499',1.1);
-    for(let i=0;i<2;i++)box(-w*.18,-h*.29+4*i,w*(.5-i*.12),1.6,1,paper);
-    for(let i=0;i<4;i++)tile(w*(.05+.13*(i%2)),w*(.08+.13*(i>>1)),w*.117,[amber,paper,violet,rose][i]);
-    ctx.restore();
-  }
+  function coin(x,y,w=31){object('bitcoin',x,y,w*1.22);}
+  function book(x,y,w=34){object('book',x,y,w*1.4);}
   function person(x,y,color,hair){
     box(x-21,y-23,42,48,20,hair);
     box(x-23,y+10,46,26,11,color);
@@ -42,24 +30,12 @@ export function drawFoundation({diagram,lang},u,art){
     box(x-w/2,y-8,w,16,5,swatch,color,.65);
     text(x,y,value,9,color,w-5);
   }
-  function key(x,y){
-    box(x-25,y-10,20,20,10,amber);
-    box(x-20,y-5,10,10,5,swatch);
-    path([[x-6,y],[x+22,y],[x+22,y+9]],amber,5);
-    path([[x+12,y],[x+12,y+7]],amber,4);
-  }
   function slip(x,value,color=violet){
     box(x-34,11,68,82,6,swatch,color,.8);
     box(x-30,7,60,78,4,paper);
     box(x-21,15,18,4,1,color);
     for(const y of [25,31,73])box(x-21,y,42,2,1,'#c1aeac');
     if(value)text(x,51,value,15,ink,50);
-  }
-  function screen(x,color){
-    box(x-6,66,12,15,2,color);
-    box(x-21,79,42,4,2,color);
-    box(x-40,16,80,54,6,swatch,color,1.4);
-    box(x-35,21,70,42,3,dark);
   }
   function row(x,y,count,w,color){
     for(let i=0;i<count;i++)tile(x+(i-count/2)*(w+2)+1,y-w/2,w,color);
@@ -90,9 +66,36 @@ export function drawFoundation({diagram,lang},u,art){
       fade(u,()=>{badge(176,81,sum,amber,57);check(81,81,true);});
       break;
     }
+    case 'nodeCheck':{
+      // En modo Explicar se puede detener el pago antes de revisarlo.
+      const arrival=teach?(trial>1?1:u):Math.min(1,u*2);
+      const review=teach?(trial>1?u:0):Math.max(0,u*2-1);
+      wallet(46);object('node',176,52,99,{lit:review>.8});
+      route();
+      for(const [i,name] of (lang?['Signature','Funds']:['Firma','Fondos']).entries()){
+        const y=34+17*i,done=review>(i?.7:.32);
+        box(137,y-5,10,10,5,done?mint:null,done?mint:sky,.9);
+        if(done)path([[139,y],[141,y+2.2],[145,y-2.3]],dark,1.6);
+        text(171,y,name,8.4,done?mint:paper,42);
+      }
+      const x=70+95*arrival,y=73-5*arrival-19*Math.sin(Math.PI*arrival);
+      const done=Math.max(0,review*5-4);
+      fade(1-done,()=>object('message',x,y,37-8*arrival));
+      fade(done,()=>{pay(165,71,20);check(177,77,true);});
+      break;
+    }
+    case 'mineCheck':{
+      object('miner',41,50,80,{spin:u});
+      object('node',184,51,83,{lit:u>.85});
+      const x=111+64*u,y=47-4*u-13*arc;
+      if(u<.35)fade(1-u/.35,()=>text(175,43,'?',17,paper));
+      cube(x,y,53-12*u,true);
+      fade(Math.max(0,u*5-4),()=>check(194,57,true));
+      break;
+    }
     case 'wallet':
-      wallet(50);slip(176,'✓');badge(50,72,'',violet,58);
-      key(50,71);fade(u,()=>check(82,25,true));
+      wallet(48);object('receipt',176,50,90);
+      object('key',67,68,55);fade(u,()=>check(82,25,true));
       break;
     case 'available':
       row(50,46,2,25,rose);row(176,46,3,22,mint);
@@ -104,22 +107,23 @@ export function drawFoundation({diagram,lang},u,art){
       path([[9,42],[50,9],[91,42]],violet,1,true);
       box(38,50,24,35,2,swatch);text(50,65,'X',12,paper);
       fade(u,()=>{box(38,50,24,35,2,mint);check(50,67,true);});
-      ctx.save();ctx.translate(176-91*u,62-14*arc);ctx.scale(-1,1);key(0,0);ctx.restore();
+      ctx.save();ctx.translate(176-102*u,62-14*arc);ctx.rotate(-.57*u);
+      ctx.scale(-1,1);object('key',0,0,77);ctx.restore();
       break;
     case 'scam':
-      slip(50,'');for(const y of [41,51,61])text(50,y,'• • • •',9,ink);
-      box(139,17,74,49,9,swatch,sky);
-      path([[150,66],[150,78],[165,66]],sky,1,true);
-      text(176,42,'?',26,paper);
-      fade(u,()=>{check(75,73,true);check(202,65,false);});
+      object('backup',50,50,90);
+      object('phone',176,50,97);
+      object('chat',160,46,65);text(160,42,'?',23,ink);
+      fade(u,()=>{check(78,78,true);check(198,69,false);});
       break;
     case 'order':
     case 'review':{
       const changed=diagram==='review';
       for(const [i,x] of [50,176].entries()){
-        slip(x,'',i?sky:violet);
-        text(x,43,changed?(i?'Y':'X'):'Leo',13,ink);
-        row(x,61,2,12,amber);
+        if(i)object('phone',x,50,97);
+        else slip(x,'');
+        text(x,40,changed?(i?'Y':'X'):'Leo',13,i?paper:ink);
+        row(x,59,2,12,amber);
         fade(u,()=>check(x+27,43,!changed||!i));
       }
       route();break;
@@ -129,25 +133,29 @@ export function drawFoundation({diagram,lang},u,art){
       if(diagram==='include')route();
       waiting(diagram==='include');break;
     case 'nodes':
-      screen(50,mint);screen(176,sky);route();
-      pay(50,42,26);if(u)pay(50+126*u,42-17*arc,26);
-      fade(u,()=>check(205,61,true));
+      object('node',50,52,98,{lit:true});object('node',176,52,98,{lit:u>.8});route();
+      pay(39,42,26);
+      if(u)pay(39+126*u,42-17*arc,26);
+      fade(u,()=>check(187,54,true));
       break;
     case 'limits':
       for(const [i,x] of [50,176].entries()){
         const n=i?4:2;
-        text(x,22,n,15,fg);
-        for(let j=0;j<5;j++)box(x-39+16*j,41,14,22,2,j<n?sky:base,line);
+        object('node',x,52,98,{lit:!i&&u>.8});
+        text(x-11,33,n,15,paper);
+        for(let j=0;j<5;j++)box(x-39+11.5*j,46,10,12,1,j<n?sky:swatch,'#9eb2db');
         fade(u,()=>{
-          path([[x+8,35],[x+8,70]],fg,1.2);
-          badge(x+8,80,'3',amber,24);check(x+34,23,!i);
+          path([[x-5,43],[x-5,70]],paper,1.2);
+          badge(x-5,79,'3',amber,22);check(x+15,29,!i);
         });
       }
       badge(113,51,'3',amber,26);
       break;
     case 'cost':
-      row(50,46,3,24,amber);row(176,46,1,24,mint);
-      text(113,47,'+',18,fg);fade(u,()=>badge(113,81,'3 + 1 = 4',mint,62));
+      ctx.save();ctx.translate(50,24);ctx.scale(.69,.69);person(0,0,sky,'#503128');ctx.restore();
+      object('miner',176,25,60,{spin:u});
+      row(50,65,3,21,amber);row(176,65,1,21,mint);
+      text(113,64,'+',16,fg);fade(u,()=>badge(113,88,'3 + 1 = 4',mint,62));
       break;
     case 'space':
       for(const [i,x] of [50,153,199].entries()){
@@ -158,11 +166,16 @@ export function drawFoundation({diagram,lang},u,art){
       }
       break;
     case 'capacity':
+      // Los tres huecos son parte del bloque. La fila de la izquierda
+      // mantiene los otros dos pagos a la vista mientras llegan los tres.
+      path([[132,29],[143,18],[222,18],[212,29]],'#ffce71',1,true);
+      path([[212,29],[222,18],[222,71],[212,82]],'#aa435a',1,true);
       for(let j=0;j<3;j++){
-        box(135+28*j,23,26,26,3,base,sub,1);
-        tile(11+28*j+126*u,25-19*arc,22,amber);
+        box(132+27*j,29,25,25,3,base,sub,1);
+        tile(132+27*j,56,25,[rose,violet,rose][j]);
+        tile(11+27*j+122*u,30-19*arc,23,amber);
       }
-      row(50,66,2,22,violet);
+      row(50,66,2,23,violet);
       fade(u,()=>badge(50,89,'2',mint,29));
       break;
     case 'flow':
@@ -178,20 +191,21 @@ export function drawFoundation({diagram,lang},u,art){
       break;
     case 'build':
       cube(176,50,80);
+      object('miner',50,28,70,{spin:u});
       // Reservar nueve huecos de la cara frontal para las piezas que llegan.
       box(158.7,41.7,34.8,34.8,1,dark);
       for(let i=0;i<9;i++){
-        const col=i%3,row=Math.floor(i/3),x=11+col*29,y=12+row*28;
+        const col=i%3,row=Math.floor(i/3),x=28+col*16,y=55+row*15;
         const tx=159+col*11.5,ty=42+row*11.5;
         box(tx,ty,11,11,1,swatch,line,.35);
-        tile(x+(tx-x)*u,y+(ty-y)*u-10*arc,20-9.05*u,[violet,rose,amber][col]);
+        tile(x+(tx-x)*u,y+(ty-y)*u-10*arc,13-2.05*u,[violet,rose,amber][col]);
       }
       fade(u,()=>check(205,79,true));break;
     case 'verifyBlock':
       cube(50,50,77);check(44,53,false);
-      screen(176,sky);route();
-      fade(1-u,()=>text(176,42,'?',21,paper));
-      fade(u,()=>check(176,42,false));break;
+      object('node',176,52,98);route();
+      fade(1-u,()=>text(165,42,'?',21,paper));
+      fade(u,()=>check(165,42,false));break;
     case 'chain':
       cube(50,50,73,true,'1');cube(176,50,73,true,'2');
       fade(u,()=>{

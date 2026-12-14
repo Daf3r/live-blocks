@@ -27,15 +27,15 @@ const cards={
   duplicate:{
     easy:['Ana envía a Leo 1.000 sats. Dos computadoras reciben una copia del mismo mensaje de pago. En las dos se llama P.','Ana sends Leo 1,000 sats. Two computers each get a copy of the same payment message. Both copies say P.'],
     title:['¿Un pago o dos?','One payment or two?'],
-    lead:['Ana paga 1.000 sats por el libro. Dos computadoras que revisan pagos reciben una copia del mismo mensaje, marcado con la letra P. Estas computadoras se llaman nodos.','Ana pays 1,000 sats for the book. Two computers that check payments each get a copy of the same message, marked P. These computers are called nodes.'],
-    left:['Dos copias','Two copies'],right:['Pago a Leo','Payment to Leo'],
+    lead:['El nodo A pasa una copia del pago al nodo B. Compara la letra y la cantidad en las dos pantallas.','Node A shares a copy of the payment with node B. Compare the letter and the amount on both screens.'],
+    left:['Nodo A','Node A'],right:['Nodo B','Node B'],
     before:['Los nodos A y B muestran P por 1.000 sats.','Nodes A and B show P for 1,000 sats.'],
     after:['Ambas copias muestran el mismo pago de 1.000 sats.','Both copies show the same 1,000 sat payment.'],
     action:['Comparar las copias','Compare copies'],
     ask:['¿Cuánto le paga Ana a Leo?','How much does Ana pay Leo?'],
     options:[['1.000 sats','2.000 sats'],['1,000 sats','2,000 sats']],answer:0,
     hint:['Si le mandas la misma foto del recibo a dos personas, ¿cuántas compras hiciste?','If you send the same photo of a receipt to two people, how many purchases did you make?'],
-    result:['Leo recibe 1.000 sats. Los dos mensajes cuentan la misma compra. Si Ana intentara pagar otra cosa con ese mismo dinero, eso sí sería un intento de doble gasto.','Leo gets 1,000 sats. The two messages describe the same purchase. If Ana tried to buy something else with that same money, that would be a double-spend attempt.'],
+    result:['Leo recibe 1.000 sats una sola vez. Si Ana intenta pagar otra compra con ese mismo dinero, intenta hacer un doble gasto.','Leo gets 1,000 sats just once. If Ana tries to buy something else using those same funds, she is attempting a double spend.'],
     deep:['Los nodos verifican los gastos por separado. De dos pagos que gastan los mismos fondos, como máximo uno puede quedar en el historial aceptado.','Nodes check spends independently. Of two payments spending the same funds, at most one can remain in the accepted history.']
   },
   denomination:{

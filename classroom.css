@@ -42,7 +42,7 @@
 #classroom .cl-captions{justify-content:space-between;padding-bottom:.72em}
 #classroom .cl-captions b{font:655 1.14em/1.18 var(--sans);letter-spacing:-.015em;width:44.2478%;text-align:center}
 #classroom .cl-surface{position:relative;aspect-ratio:226/100;isolation:isolate;user-select:none;touch-action:none;-webkit-user-select:none}
-#classroom .cl-surface canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+#classroom .cl-surface>canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 #classroom .cl-surface canvas:last-child{cursor:pointer}
 #classroom .cl-draw canvas:last-child{cursor:crosshair}
 #classroom .cl-dir{position:absolute;color:var(--mute);inset:0 45%;display:flex;align-items:center;justify-content:center}
@@ -486,14 +486,22 @@
   #classroom .cl-filters .cl-flex:not(.cl-durations) button{width:42px}
 }
 #classroom .cl-graph{min-width:0;display:grid;place-items:center}
+#classroom .cl-graph>*{grid-area:1/1;min-width:0}
+#classroom .cl-graph canvas{pointer-events:none;object-fit:contain}
 #classroom .cl-portrait{display:none}
 #classroom .cl-graph .cl-map{max-height:33vh}
 #classroom .cl-graph .cl-map text{font-size:16px}
 #classroom .cl-graph .cl-map .cl-wire{color:var(--fg)}
+@media(min-width:761px){
+  #classroom:not(.cl-large) .cl-network.cl-activity{font-size:clamp(16px,min(2.2vw,2.2vh),28px);padding-block:1em}
+  #classroom .cl-network .cl-flow{gap:.58em}
+  #classroom .cl-network .cl-graph .cl-map{margin:.15em auto;max-height:28vh}
+  #classroom .cl-network .cl-scene-tools{margin-top:.16em;padding-top:.62em}
+}
 @media(max-width:610px){
   #classroom .cl-graph .cl-map{display:none}
   #classroom .cl-portrait{display:block;width:min(100%,345px);color:var(--fg)}
-  #classroom .cl-portrait text{font:650 14px var(--sans)}
+  #classroom .cl-portrait text{font:650 13px var(--sans)}
 }
 
 /* Talleres. Una sola pizarra con índice y guion intercambiables. */
@@ -591,6 +599,10 @@
 #classroom .cl-work-board .cl-side-guide summary::marker,#classroom .cl-work-board .cl-side-guide :is(b,a){color:var(--or2)}
 #classroom .cl-work-board .cl-side-guide p{margin:.42em 0 .66em;color:var(--dim);line-height:1.5;text-wrap:pretty}
 #classroom .cl-work-board .cl-side-guide .cl-brief>p{color:var(--fg)}
+#classroom .cl-guide-terms{margin:0}
+#classroom .cl-guide-terms dt{display:flex;gap:.6em;align-items:center;font-weight:720}
+#classroom .cl-guide-terms canvas{width:3.25em;height:auto}
+#classroom .cl-guide-terms dd{color:var(--dim);margin:.25em 0 .8em;line-height:1.42}
 #classroom .cl-work-board .cl-side-time{display:flex;margin:.9em 0;gap:3px}
 #classroom .cl-work-board .cl-side-time button{padding:4px;flex:auto;background:var(--panel2);font-size:.9em}
 #classroom .cl-work-board .cl-side-time button[aria-pressed=true]{background:var(--selected);color:var(--or2);border-color:var(--or2)}
@@ -828,6 +840,11 @@
   background:linear-gradient(145deg,color-mix(in srgb,#fff 22%,var(--ink)),var(--ink) 70%,color-mix(in srgb,#2a1228 17%,var(--ink)));
   border-radius:.3em;color:#201323;font-size:1.15em;display:grid;place-items:center;width:2em;height:2em
 }
+#classroom .cl-piece-art{display:grid;place-items:center;grid-row:1/3}
+#classroom .cl-piece-art canvas{display:block;width:clamp(42px,24cqh,90px);height:auto;pointer-events:none}
+#classroom .cl-piece-art[data-art] b{
+  position:absolute;top:.5em;left:.5em;width:1.65em;height:1.65em;font-size:.9em
+}
 #classroom .cl-rack button small{font-weight:650;color:var(--dim);font-size:.86em}
 #classroom .cl-rack button .cl-data{min-width:0;overflow-wrap:anywhere;text-wrap:balance}
 #classroom .cl-rack button[aria-pressed=true]{
@@ -848,7 +865,11 @@
   #classroom .cl-rack{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;grid-auto-rows:1fr}
   #classroom .cl-rack button{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;padding:.46em;gap:.12em .32em;border-radius:10px}
   #classroom .cl-rack button b{font-size:.98em;grid-row:1/3;width:1.74em;height:1.74em}
-  #classroom .cl-rack button .cl-data{align-self:end;font-size:.96em}
+  #classroom .cl-piece-art[data-art]{position:relative;padding-bottom:.45em}
+  #classroom .cl-piece-art[data-art] b{left:-.3em;top:auto;bottom:0;font-size:.76em;width:1.52em;height:1.52em}
+  #classroom .cl-piece-art canvas{width:clamp(30px,min(15cqh,12cqw),58px)}
+  #classroom .cl-rack button .cl-data{align-self:center;font-size:.96em}
+  #classroom .cl-rack button:has(.cl-piece-art[data-art]){grid-template-rows:auto auto;align-content:center}
   #classroom .cl-rack button small{align-self:start}
   #classroom .cl-exercise:is([data-kind=block],[data-kind=total]) .cl-data{font-size:1.14em}
   #classroom .cl-rack button[aria-pressed=true]{transform:none}
@@ -876,4 +897,21 @@
   #classroom .cl-exercise>.cl-reflect{font-size:.9em}
   #classroom .cl-rack button{padding:.25em;min-height:42px}
   #classroom .cl-meter i{height:4px}
+  #classroom .cl-piece-art canvas{width:32px}
+}
+@container (width<380px) and (height<230px){
+  #classroom .cl-piece-art canvas{width:28px}
+  #classroom .cl-piece-art[data-art] b{font-size:.76em;bottom:-.2em;left:-.2em}
+}
+/* La zona de dibujo conserva sitio en teléfonos bajos. El título de la
+   sesión sigue en la barra de talleres y los pasos en la fila de progreso. */
+@media(max-width:559px) and (max-height:680px){
+  #classroom .cl-work-board.cl-narrow:not(.cl-with-tiles) .cl-area{margin:.28em 0;min-height:146px}
+  #classroom .cl-work-board.cl-narrow:not(.cl-with-tiles) .cl-feedback{min-height:1.8em;padding-block:.22em;line-height:1.28}
+  #classroom .cl-work-board.cl-narrow:not(.cl-with-tiles) .cl-top{padding-top:.25em}
+  #classroom .cl-work-board.cl-narrow:not(.cl-with-tiles) .cl-line .cl-state{display:none}
+  #classroom .cl-work-board.cl-narrow:not(.cl-with-tiles) .cl-step-track{flex:1 1 5em;min-width:0}
+  #classroom .cl-work-board.cl-narrow:not(.cl-with-tiles) h2.cl-question{font-size:1.46em;margin:.2em auto}
+  #classroom .cl-work-board.cl-narrow:not(.cl-with-tiles) .cl-lead{font-size:1em;text-wrap:pretty}
+  #classroom .cl-work-board.cl-narrow .cl-captions{padding-bottom:.34em}
 }

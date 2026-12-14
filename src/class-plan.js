@@ -17,8 +17,8 @@ export const pickOne=['Elige una de las dos respuestas.','Choose one of the two 
 
 export function lessonPlan(id,minutes=60){
   const list=paths[id];
-  // Las unidades se entienden antes de comparar copias del mismo pago.
-  const concepts=id==='bitcoin'?['denomination','duplicate']:list;
+  // Seguimos el libro desde el precio hasta la primera confirmación. Respetamos los índices de los QR antiguos.
+  const concepts=id==='bitcoin'?['denomination','node','duplicate','mining']:list;
   return phases(minutes).flatMap(({field,from,to})=>{
     const extra=exercises[field];
     const keys=field==='intro'?['start','example',...extra]:field==='concept'?[...concepts,...extra]:
@@ -37,6 +37,7 @@ export function classPage(work,s,depth=1){
   const meta={field,from,to,count:plan.length,phase:headings[field][lang]};
   if(index!=null){
     const page=workshopPage(work,{trial:0,...s,i:index},depth);
+    if(key==='duplicate')page.activity='network';
     if(key==='pool'){
       page.question=lang?'Where is payment P waiting?':'¿Dónde espera el pago P?';
       page.lead=lang?'The loose squares are payments on the waiting list. The squares grouped in the block are confirmed. Find the square marked P.':'Los cuadros sueltos son pagos en espera. Los cuadros dentro del bloque ya se confirmaron. Busca el cuadro con la letra P.';
@@ -46,6 +47,19 @@ export function classPage(work,s,depth=1){
   const base={...workshopHeader(work),...meta};
   if(exercise){
     const page=exercisePage(lesson,field,key,lang,s.selection);
+    return {...base,...page};
+  }
+  if(field==='concept'){
+    const page=foundationPage(lesson.id,key,lang,depth);
+    page.activity='network';
+    if(key==='node'){
+      page.attempts=2;
+      if(s.trial===1){
+        page.action=lang?'Check payment':'Revisar el pago';
+        page.middle=lang?'The node received P. Is the signature valid? Has the money already been spent?':'El nodo recibió P. ¿La firma es válida? ¿Ya se gastó ese dinero?';
+        page.captions=[...page.captions.slice(0,2),page.middle];
+      }
+    }
     return {...base,...page};
   }
   if(field==='intro'){

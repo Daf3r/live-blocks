@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {classQR} from '../src/class-qr.js';
 import {lessons,readings,phases,workshopMatches} from '../src/class-curriculum.js';
+import {terms,lessonTerms} from '../src/class-legend.js';
 import {words} from '../src/class-library.js';
 import {paths,practiceLink,workshopPage} from '../src/class-workshops.js';
 import {lessonPlan,classPage,classPracticeLink,practiceEntry,classProgress} from '../src/class-plan.js';
@@ -221,12 +222,55 @@ test('cada taller se puede empezar desde cero y practicar antes del contenido t�
   }
   assert.equal(diagrams.size,24);
   assert.equal(lessons[0].question[0],'¿Qué es Bitcoin?');
-  assert.deepEqual(lessonPlan('bitcoin').slice(0,5).map(row=>row.key),['start','example','try','denomination','duplicate']);
+  assert.deepEqual(lessonPlan('bitcoin').slice(0,8).map(row=>row.key),['start','example','try','denomination','node','duplicate','mining','connect']);
   assert.equal(lessonPlan('bitcoin')[practiceEntry('bitcoin','#practice-1').index].key,'duplicate');
 });
 
+test('la compra se sigue desde la firma hasta la confirmación, también con los QR de papel',()=>{
+  const lesson=lessons.find(l=>l.id==='bitcoin');
+  for(const minutes of [30,45,60])for(const lang of [0,1]){
+    const work={lesson,minutes,lang};
+    const get=(id,trial=0)=>classPage(work,{i:practiceEntry(lesson.id,'#practice-'+minutes+'-'+id).index,trial});
+    const node=get('node'),arrived=get('node',1),miner=get('mining');
+    assert.equal(node.attempts,2);
+    assert.notEqual(arrived.action,node.action);
+    assert.equal(arrived.middle,arrived.captions[2]);
+    assert.equal(node.correct,1);
+    assert.equal(miner.correct,0);
+    assert.match(node.result,/mempool/);
+    assert.match(miner.result,/confirma/);
+    assert.equal(get('1').key,'duplicate');
+    assert.equal(get('2').key,'denomination');
+    for(const scene of [node,get('duplicate'),miner])assert.equal(scene.activity,'network');
+  }
+});
+test('los pictogramas acompañan a las mismas respuestas en ambos idiomas',()=>{
+  const seen=new Set();
+  for(const lesson of lessons){
+    const {id}=lesson;
+    for(const key of lessonTerms[id]){
+      seen.add(key);
+      assert.equal(terms[key].length,2);
+      for(const item of terms[key])assert.ok(item.length===2&&item.every(s=>s.trim()));
+    }
+    let illustrated=0;
+    lessonPlan(id).forEach(({key},i)=>{
+      const [es,en]=[0,1].map(lang=>classPage({lesson,minutes:60,lang},{i,trial:0}));
+      const pictures=page=>page.round?.pictures||page.pictures;
+      assert.deepEqual(pictures(es),pictures(en));
+      if(!pictures(es))return;
+      illustrated++;
+      assert.equal(pictures(es).length,es.round?4:2,id+' '+key);
+      if(id==='bitcoin'&&key==='try')assert.deepEqual(pictures(es),['book','bitcoin','notebook','cash']);
+      if(id==='payment'&&key==='build')assert.deepEqual(pictures(es),['person','node','node','miner']);
+    });
+    assert.ok(illustrated,id);
+  }
+  assert.deepEqual(seen,new Set(Object.keys(terms)));
+});
+
 test('doce clases de distinta duración con cierre, laboratorios, casos y respuesta razonada',()=>{
-  for(const [minutes,total] of [[30,174],[45,210],[60,246]]){
+  for(const [minutes,total] of [[30,176],[45,212],[60,248]]){
     let count=0;
     for(const lesson of lessons){
       const plan=lessonPlan(lesson.id,minutes);

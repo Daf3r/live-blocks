@@ -195,7 +195,11 @@ export async function open({el,lesson,read,demo,reduce}) {
     workshops:{
       open(work,guide,restore){
         activePanel?.close();studio.closeMobile();
-        const mode=startPractice?false:pending?.teach??(restore?records.lastMode(work.lesson.id):undefined)??s.teach;
+        // Si volvemos de una actividad del paso actual, switchTo aún no
+        // ha guardado el último cambio entre Explicar y Practicar.
+        const sameLesson=s.work?.lesson.id===work.lesson.id;
+        const last=restore&&!sameLesson?records.lastMode(work.lesson.id):undefined;
+        const mode=startPractice?false:pending?.teach??last??s.teach;
         switchTo('workshop',startPractice?.index??pending?.index,false,work,mode);
         pending=startPractice=null;
         if(guide&&s.teach)studio.showGuide();
@@ -365,13 +369,15 @@ export async function open({el,lesson,read,demo,reduce}) {
   // Solo se elige sobre el lienzo si los dos dibujos corresponden a las dos respuestas.
   function canPickSide(page){
     return page.challenge||['pool','receive','reuse'].includes(page.key)||
-      ['purchase','price','wallet','access','scam','waiting','nodes','limits','space','build','first'].includes(page.diagram);
+      ['purchase','price','wallet','access','scam','waiting','nodeCheck','mineCheck','nodes','limits','space','build','first'].includes(page.diagram);
   }
   function onPiece(p) {
     if(s.topic==='intro'||s.work){
       if(s.scene?.team||s.scene?.round)return;
       if(!s.teach&&(s.scene?.custom||s.scene?.direct)){
-        if(canPickSide(s.scene)&&(p.x<=100||p.x>=126))respond(p.x<=100?0:1);
+        // En la escena del minero el bloque central no es ninguna de las respuestas.
+        const [leftEdge,rightEdge]=s.scene.diagram==='mineCheck'?[83,141]:[100,126];
+        if(canPickSide(s.scene)&&(p.x<=leftEdge||p.x>=rightEdge))respond(p.x<=leftEdge?0:1);
         return;
       }
       if(p.missed&&!s.trial){answer='wrongSide';paintUI();return;}
@@ -637,7 +643,7 @@ export async function open({el,lesson,read,demo,reduce}) {
       answer==='hint'?page.hint:
       page.round?(answer==='try'?page.hint:teach&&!s.selection.length?
         (page.lang?'Ask the group to choose, or press “Show solution”.':'Pide al grupo que elija en la pantalla o pulsa «Ver solución».'):page.ask):
-      page.team||(page.diagram&&teach)?page.ask:
+      page.team||(page.diagram&&teach)?page.middle||page.ask:
       choosing?answer==='try'?page.word('try')+' '+page.hint:pickOne[page.lang]:
       answer?page.word(answer):page.middle||'';
     status.hidden=false;status.classList.toggle('cl-ok',reveal);

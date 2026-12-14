@@ -1,5 +1,6 @@
 // Un lienzo común a explicación y práctica. Todas las posiciones, incluida
 // la tinta, se guardan en el espacio lógico del dibujo, nunca en píxeles.
+import {illustrate} from './class-objects.js';
 import { drawJourney } from './class-journey.js';
 import { facet } from './tiles.js';
 import { slot, offers, traffic } from './class-model.js';
@@ -25,9 +26,10 @@ function lessonPieces(s) {
   const tile=(x,y,size,index,label='')=>items.push({x,y,s:size,col:tone(index),label,id:label});
   if (topic==='nodes') {
     for (const start of [0,126]) {
-      for (const [x,y,size,index] of scatter)tile(start+x,y,size,index);
-      tile(start+57,53,29,6);
-      if (!start || i) tile(start+13,25,30,1,'P');
+      // Las coordenadas y el área táctil de P se mueven con el monitor.
+      for(const [x,y,size,index] of scatter)tile(start+6+x*.64,17+y*.44,size*.43,index);
+      tile(start+44,42,13,6);
+      if(!start||i)tile(start+15,28,22,1,'P');
     }
   } else if (topic==='privacy') {
     for (const offset of [0,126]) {
@@ -104,7 +106,9 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
   }
   function paint(now=performance.now()) {
     if (!width)return;
-    const raw=Math.min(1,Math.max(0,(now-moveAt)/560)), t=raw*raw*(3-2*raw);
+    const duration=s.scene?.diagram==='nodeCheck'&&!s.teach?1400:
+      ['nodeCheck','mineCheck'].includes(s.scene?.diagram)?900:560;
+    const raw=moveAt<0?1:Math.min(1,Math.max(0,(now-moveAt)/duration)), t=raw*raw*(3-2*raw);
     ctx.setTransform(ppi,0,0,ppi,0,0);ctx.clearRect(0,0,W+2,H+2);
     ctx.save();ctx.translate(ox,oy);ctx.scale(zoom,zoom);
     const live=s.topic==='live', styles=getComputedStyle(surface), fg=styles.getPropertyValue('--fg');
@@ -133,6 +137,9 @@ export function createBoard({surface,canvas,ink,s,act,undo,freeze,reduce}) {
         ctx.strokeRect(x+1.5,y+1.5,step-3,step-3);
       }
       ctx.restore();
+    }
+    if(s.topic==='nodes'){
+      for(const x of [50,176])illustrate(ctx,'node',x,50,100,{lit:x===50||s.i>0});
     }
     if(s.topic==='privacy') for(const center of [50,176]) {
       ctx.strokeStyle=fg;ctx.lineWidth=1;ctx.beginPath();

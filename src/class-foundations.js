@@ -1,7 +1,35 @@
-// Dos escenas autónomas por taller. Cada par de textos sigue el orden ES, EN.
+// Escenas introductorias y recorridos guiados. Cada par de textos sigue el orden ES, EN.
 // Los nombres de las escenas también identifican las prácticas compartidas.
 export const foundations={
   bitcoin:{
+    node:{
+      diagram:'nodeCheck',correct:1,
+      question:['¿Qué es un nodo de Bitcoin?','What is a Bitcoin node?'],
+      lead:['La cartera de Ana firma y envía el pago P. Un nodo es una computadora con un programa de Bitcoin que revisa pagos y bloques.','Ana’s wallet signs payment P for the book and sends it. A node is a computer running Bitcoin software that checks payments and blocks.'],
+      easy:['Ana paga con la cartera del teléfono. Una computadora revisa su pago. En Bitcoin, esa computadora se llama nodo.','Ana pays with the wallet on her phone. A computer checks her payment. In Bitcoin, this computer is called a node.'],
+      captions:[['Cartera de Ana','Nodo de Bitcoin','A la izquierda, el teléfono con el pago P. A la derecha, una computadora que revisa pagos.'],['Ana’s wallet','Bitcoin node','On the left, a phone with payment P. On the right, a computer that checks payments.']],
+      action:['Enviar al nodo','Send to the node'],
+      ask:['¿Quién revisa el pago de Ana?','Who checks the payment after Ana sends it?'],
+      options:[['La cartera','El nodo'],['The wallet','The node']],
+      hint:['Busca la pantalla donde se comprueban la firma y el dinero disponible.','Find the screen that checks the signature and the available funds.'],
+      result:['Firma válida y dinero disponible. El nodo guarda P en su lista de espera, la mempool. Aún falta la confirmación.','The node checks that the signature is valid and Ana can still spend the money. It keeps P on its waiting list, the mempool. The payment still needs a confirmation.'],
+      guide:['Pide a alguien que haga de cartera y pase una nota con la letra P. Otra persona hace de nodo. ¿Qué revisaría antes de pasar una copia? Pulsa «Revisar el pago» y señala las dos marcas en la pantalla.','Ask someone to play the wallet and hand over a note marked P. Another person plays the node. What would they check before sharing a copy? Press “Check payment” and point to both marks on the screen.'],
+      deep:['Lo que hace que una computadora sea un nodo es el programa que ejecuta. Una misma computadora puede tener cartera y nodo.','Running node software is what makes a computer a node. A wallet and a node can run on the same computer.']
+    },
+    mining:{
+      diagram:'mineCheck',correct:0,
+      question:['¿Cómo se confirma un pago?','How is Ana’s payment confirmed?'],
+      lead:['Un minero agrupa pagos en un bloque. Sus máquinas prueban números hasta encontrar una solución. Entonces envía el bloque.','A miner groups payments into a block. The miner uses machines that try many numbers. Once the miner finds a solution, they send the block to the network.'],
+      easy:['El minero arma un bloque con varios pagos, incluido el de Ana. Los nodos revisan el bloque.','The miner builds a block with several payments, including Ana’s. Nodes check the block.'],
+      captions:[['Minero','Nodo de Bitcoin','A la izquierda, una máquina con dos ventiladores. En el centro, un bloque con P. A la derecha, la computadora que lo revisa.'],['Miner','Bitcoin node','On the left, a machine with two fans. In the middle, a block with P. On the right, the computer that checks it.']],
+      action:['Enviar el bloque','Send the block'],
+      ask:['¿Quién propone el bloque que incluye el pago P?','Who proposes the block that includes payment P?'],
+      options:[['El minero','El nodo que lo revisa'],['The miner','The node checking it']],
+      hint:['Busca la máquina con dos ventiladores que prueba números.','Look for the machine with two fans that tries numbers.'],
+      result:['El nodo revisa el bloque del minero y lo añade a su cadena. El pago P ya tiene una confirmación.','The node checks the miner’s block and adds it to its chain. Payment P now has one confirmation.'],
+      guide:['Señala P en el bloque. Pide que indiquen qué equipo propone el bloque y cuál lo revisa. Envía el bloque. ¿Qué cambió para Leo desde que el pago estaba en espera?','Point to P in the block. Ask the group to identify which machine proposes the block and which checks it. Send the block. What changed for Leo since the payment was waiting?'],
+      deep:['Cada nodo comprueba por su cuenta el trabajo del minero y los pagos del bloque. Un minero también puede tener su propio nodo.','Each node independently checks the miner’s proof of work and the payments in the block. A miner can also run a node.']
+    },
     start:{
       diagram:'purchase',correct:1,
       question:['¿Qué es Bitcoin?','What is Bitcoin?'],
@@ -187,7 +215,7 @@ export const foundations={
       question:['¿Qué es una comisión de Bitcoin?','What is a Bitcoin fee?'],
       lead:['Ana envía 3 fichas a Leo. También paga 1 ficha por incluir su pago en un bloque. Esa cantidad extra se llama comisión.','Ana sends Leo 3 tokens. She pays 1 extra to get her payment included in a block. That extra amount is called a fee.'],
       easy:['Ana paga tres fichas a Leo. Añade una más para quien registre el pago. Esa ficha extra es la comisión.','Ana pays Leo three tokens. She adds one for whoever records the payment. That extra token is the fee.'],
-      captions:[['Para Leo','Comisión','Tres fichas de pago y una de comisión.'],['For Leo','Fee','Three payment tokens and one fee token.']],
+      captions:[['Para Leo','Comisión','Leo recibe tres fichas. El minero puede cobrar una de comisión.'],['For Leo','Fee','Leo gets three tokens. The miner can collect one as a fee.']],
       action:['Sumar el gasto','Add up the cost'],
       ask:['¿Cuántas fichas gasta Ana en total?','How many tokens does Ana spend altogether?'],
       options:[['Tres','Cuatro'],['Three','Four']],
@@ -247,7 +275,7 @@ export const foundations={
       question:['¿Qué es la minería de Bitcoin?','What is Bitcoin mining?'],
       lead:['Los pagos de Bitcoin se registran en grupos llamados bloques. Los mineros eligen pagos y usan computadoras para intentar añadir el siguiente grupo al registro.','Bitcoin records payments in groups called blocks. Miners pick payments and use computers to try to add the next group to the record.'],
       easy:['Los mineros reúnen pagos como piezas de un rompecabezas. Con su computadora intentan añadir el grupo, o bloque, al registro de Bitcoin.','Miners gather payments like puzzle pieces. Their computers try to add the group, or block, to Bitcoin’s record.'],
-      captions:[['Pagos sueltos','Bloque candidato','Pagos separados a la izquierda y un bloque en construcción a la derecha.'],['Loose payments','Candidate block','Separate payments on the left and a block under construction on the right.']],
+      captions:[['Pagos sueltos','Bloque candidato','A la izquierda, el equipo del minero y nueve pagos sueltos. A la derecha, el bloque que está armando.'],['Loose payments','Candidate block','The miner’s machine and nine loose payments on the left. The block being assembled on the right.']],
       action:['Armar un bloque','Build a block'],
       ask:['¿Qué prepara un minero con esos pagos?','What does a miner build with those payments?'],
       options:[['Un pago suelto','Un bloque'],['A single payment','A block']],

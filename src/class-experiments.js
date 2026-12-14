@@ -101,7 +101,7 @@ export function exercisePage(lesson,field,key,lang,picks=[]){
   const [target,size]=Array.isArray(source.target)?source.target:[source.target];
   const items=source.items?.[lang]||source.values?.map(String)||source.payments.map(([w,v])=>
     w+(lang?(w===1?' space':' spaces'):(w===1?' espacio':' espacios'))+' · '+v+(v===1?' sat':' sats'));
-  const round={type,items,purchase:lesson.id==='bitcoin'&&key==='try',values:source.values,payments:source.payments,capacity:source.capacity,
+  const round={type,items,pictures:source.pictures,purchase:lesson.id==='bitcoin'&&key==='try',values:source.values,payments:source.payments,capacity:source.capacity,
     target,size,solutions:solutions(source),prior:n?exercises[field][0]:null};
   round.count=type==='pick'||type==='order'?round.solutions[0].length:size;
   const ask=nextAction(round,picks,lang),hint=feedback(round,picks,lang,clue);

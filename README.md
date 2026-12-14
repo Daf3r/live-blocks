@@ -281,7 +281,7 @@ o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opci
   | 45 min | 17–19 | 9 | 1 |
   | 60 min | 20–22 | 11 | 2 |
 
-  Los doce talleres completos reúnen 246 pasos con 54 escenas ilustradas, 60 casos y
+  Los doce talleres completos reúnen 248 pasos con 56 escenas ilustradas, 60 casos y
   132 prácticas con fichas. Las 24 rondas en equipo forman parte del experimento y el debate.
   Selecciona fichas para ordenar pasos, sumar cantidades o llenar un bloque. Al cambiar
   una condición, contrasta la selección anterior con la actual y justifica el resultado.
@@ -291,6 +291,15 @@ o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opci
   Toca de nuevo una tarjeta para quitarla. El símbolo ✓ aparece al comprobar el acierto.
   Si te atascas, pulsa **Pista**. En el [paso 3 de Bitcoin y dinero](https://live-blocks.polarzero.dev/?demo=1&learn=work-bitcoin&lang=es#practice-30-try)
   la pista te ayuda a distinguir lo que Ana compra de las formas de pagar.
+  En el [paso 5](https://live-blocks.polarzero.dev/?demo=1&learn=work-bitcoin&lang=es#practice-30-node)
+  sigue el pago P desde el teléfono de Ana hasta el nodo. En **Explicar**, pulsa
+  **Enviar al nodo** y luego **Revisar el pago**. En los dos pasos siguientes
+  compara las copias en dos computadoras y observa la primera confirmación.
+  El teléfono, el nodo, el equipo de minería y la tienda conservan su dibujo en el simulador de red.
+  Una computadora puede ejecutar tanto el programa de la cartera como el del nodo.
+  Abre **Guion → Qué significa cada dibujo** para leer las definiciones del taller.
+  La lámina de los 16 dibujos se puede imprimir en [español](dibujos-es.pdf)
+  o [inglés](dibujos-en.pdf).
   Al cambiar de modo se
   conserva el paso, con intentos independientes. Pulsa los números para saltar entre pasos.
   Las flechas del teclado retroceden y avanzan. Pulsa 1 o 2 para responder cuando hay dos opciones.
@@ -1774,7 +1783,8 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
 - `src/classroom.js` y `classroom.css` – vista Aprender, sesiones de clase y controles
 - `src/class-plan.js` y `src/class-studio.js` – guion, duración, navegación y avance por modo
-- `src/class-foundations.js` y `src/class-foundation-art.js` – los dos primeros pasos de cada taller y sus dibujos
+- `src/class-foundations.js` y `src/class-foundation-art.js` – los ejemplos iniciales y las escenas guiadas de los talleres
+- `src/class-objects.js` y `src/class-legend.js` – ilustraciones comunes y sus definiciones. `node tests/visual/laminas.mjs` regenera las dos láminas A4 con Playwright y Chromium.
 - `src/class-cases.js` y `src/class-teams.js` – casos guiados y retos de equipo en español e inglés
 - `src/class-rounds.js`, `src/class-experiments.js` y `src/class-tiles.js` – fichas, reglas y comprobación de respuestas de los talleres
 - `src/class-board.js` y `src/class-model.js` – pizarra, muestra del nodo y ejercicios simulados

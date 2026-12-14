@@ -5,6 +5,8 @@ import {classPage,headings,lessonPlan} from './class-plan.js';
 import {word as t} from './class-text.js';
 import {label as l} from './class-library.js';
 import {icon} from './icons.js';
+import {terms,lessonTerms} from './class-legend.js';
+import {objectCanvas} from './class-objects.js';
 import {createTiles} from './class-tiles.js';
 
 const titles=[
@@ -158,6 +160,22 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     sync();
     if(!guide.hidden)guide.querySelector('button').focus({preventScroll:true});
   }
+  function pictureGuide(id,lang){
+    const list=el('dl','cl-guide-terms');
+    const download=el('a','',lang?'Print all 16 drawings (PDF) ↓':'Imprimir los 16 dibujos (PDF) ↓');
+    download.href=new URL('../dibujos-'+(lang?'en':'es')+'.pdf',import.meta.url).href;
+    download.download=lang?'Live-Blocks-picture-guide.pdf':'Live-Blocks-dibujos.pdf';
+    const title=el('summary','',lang?'What each drawing means':'Qué significa cada dibujo');
+    const legend=el('details','',null,title,list,download);
+    legend.addEventListener('toggle',()=>{
+      if(!legend.open||list.childElementCount)return;
+      for(const kind of lessonTerms[id]){
+        const [name,meaning]=terms[kind][lang];
+        list.append(el('dt','',null,objectCanvas(kind),el('span','',name)),el('dd','',meaning));
+      }
+    });
+    return legend;
+  }
   function writeGuide(){
     const {lesson,lang,minutes}=s.work,page=s.scene;
     const close=button('work-board',l('openBoard'),()=>{closeMobile();more.focus({preventScroll:true});},'cross',true);
@@ -166,6 +184,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     const fold=(name,body)=>el('details','',null,el('summary','',name),el('p','',body));
     info.append(el('b','',page.phase+' · '+page.from+'–'+page.to+' min'),
       el('p','',page.guide||lesson[page.field][lang]));
+    info.append(pictureGuide(lesson.id,lang));
     if(page.field==='concept')info.append(fold(lesson.focus[lang],lesson.prompt[lang]));
     if(page.followUp||page.team){
       info.append(el('p','cl-round-time',lang?
