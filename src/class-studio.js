@@ -1,4 +1,4 @@
-import {openMap} from './class-map.js';
+import {openMap,examples} from './class-map.js';
 // La lista, el guion y los pasos comparten una única pizarra. Los talleres
 // no abren un diálogo al cambiar de tema, de ejemplo o de modo.
 import {lessons,phases,readings} from './class-curriculum.js';
@@ -224,6 +224,8 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     info.append(el('b','',page.phase+' · '+page.from+'–'+page.to+' min'),
       el('p','',page.guide||lesson[page.field][lang]));
     info.append(pictureGuide(lesson.id,lang));
+    const [worked,prompt,reason]=examples[lesson.id][lang+1];
+    info.append(fold(lang?'Worked example':'Ejemplo resuelto',worked),fold(prompt,reason));
     if(page.field==='concept')info.append(fold(lesson.focus[lang],lesson.prompt[lang]));
     if(page.followUp||page.team){
       info.append(el('p','cl-round-time',lang?
