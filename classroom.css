@@ -1014,16 +1014,16 @@
 @media(max-height:490px) and (min-width:560px),(max-height:680px) and (max-width:559px){
   #classroom .cl-work-board .cl-line .cl-lesson-tools{flex:1 1 10em}
 }
-#classroom .cl-map{overflow:auto;background:var(--bg2);color:var(--fg)}
-#classroom .cl-map section{text-align:left}
-#classroom .cl-map section:focus{outline:none}
-#classroom .cl-map :is(h3,p,details){margin:.85em 0}
-#classroom .cl-map :is(h3,summary){color:var(--or2)}
-#classroom .cl-map summary{cursor:pointer;padding:.62em 0}
-#classroom .cl-map section button{border:1px solid var(--line2);margin:.25em 0;padding:.55em;min-height:44px;width:100%}
-#classroom .cl-map-path{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2em .45em}
-#classroom .cl-map-path button:last-child{grid-column:1/-1}
-#classroom .cl-map-path button[aria-pressed=true]{background:var(--or2);color:var(--onor)}
+#classroom .cl-payment-map{overflow:auto;background:var(--bg2);color:var(--fg)}
+#classroom .cl-payment-map section{text-align:left}
+#classroom .cl-payment-map section:focus{outline:none}
+#classroom .cl-payment-map :is(h3,p,details){margin:.85em 0}
+#classroom .cl-payment-map :is(h3,summary){color:var(--or2)}
+#classroom .cl-payment-map summary{cursor:pointer;padding:.62em 0}
+#classroom .cl-payment-map section button{border:1px solid var(--line2);margin:.25em 0;padding:.55em;min-height:44px;width:100%}
+#classroom .cl-payment-map-path{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2em .45em}
+#classroom .cl-payment-map-path button:last-child{grid-column:1/-1}
+#classroom .cl-payment-map-path button[aria-pressed=true]{background:var(--or2);color:var(--onor)}
 @media(prefers-reduced-motion:no-preference){
-  #classroom .cl-map-path button[aria-pressed=true]{transition:background-color .18s}
+  #classroom .cl-payment-map-path button[aria-pressed=true]{transition:background-color .18s}
 }

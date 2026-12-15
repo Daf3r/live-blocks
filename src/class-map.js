@@ -73,8 +73,8 @@ export function openMap(dialog,id,lang){
     return b;
   }
   const pop=node('dialog'),body=node('section'),title=node('h2',t('Mapa de Bitcoin','Bitcoin map'));
-  pop.className='cl-pop cl-map';pop.lang=t('es','en');
-  pop.setAttribute('aria-labelledby','cl-map-title');title.id='cl-map-title';
+  pop.className='cl-pop cl-payment-map';pop.lang=t('es','en');
+  pop.setAttribute('aria-labelledby','cl-payment-map-title');title.id='cl-payment-map-title';
   const close=action(t('Volver a clase','Back to class'),()=>pop.close());
   pop.append(close,title,body);
   const [stage,es,en]=examples[id];
@@ -95,7 +95,7 @@ export function openMap(dialog,id,lang){
       buttons.append(action((i===6?t('Otra vía · ','Alternative · '):(i+1)+' · ')+row[offset],()=>choose(i)));
     }
     detail.setAttribute('role','status');
-    buttons.className='cl-map-path';
+    buttons.className='cl-payment-map-path';
     const explanation=node('details');
     explanation.append(node('summary',t('Comparar mi explicación','Compare my explanation')),node('p',reason));
     choose(stage);
