@@ -1,3 +1,4 @@
+import {openReview} from './class-review.js';
 import {createScenario} from './class-scenario.js';
 import {openMap,examples} from './class-map.js';
 // La lista, el guion y los pasos comparten una única pizarra. Los talleres
@@ -54,7 +55,12 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
   mapButton.type='button';
   mapButton.setAttribute('aria-haspopup','dialog');
   mapButton.onclick=()=>openMap(dialog,s.work.lesson.id,s.work.lang);
-  const lessonTools=el('div','cl-lesson-tools',null,mapButton,track);
+  const review=el('button');
+  review.type='button';
+  review.id='cl-evaluate';
+  review.setAttribute('aria-haspopup','dialog');
+  review.onclick=()=>openReview(el,dialog,s.work.lesson.id,s.work.lang);
+  const lessonTools=el('div','cl-lesson-tools',null,mapButton,track,review);
   lessonTools.hidden=true;
   progress.after(lessonTools);
   function alignSteps(){
@@ -343,6 +349,8 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
       if(!guide.hidden)writeGuide();
     }
     if(!s.teach&&!guide.hidden)closeMobile();
+    review.textContent=lang?'Assess':'Evaluar';
+    label(review,lang?'Assess · open questions for this workshop':'Evaluar · preguntas abiertas de este taller');
     mapButton.textContent=lang?'Map':'Mapa';
     label(mapButton,lang?'Map, worked example and final challenge':'Mapa, ejemplo resuelto y reto final');
     const currentPhase=titles[lang][index]+' · '+page.phase;

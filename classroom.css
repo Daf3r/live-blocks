@@ -1060,3 +1060,56 @@
   #classroom .cl-work-board .cl-scenario{grid-column:1/-1;margin-top:.15em}
   #classroom .cl-clock-pair time{font-size:1.6em}
 }
+
+/* Evaluación por explicación oral. La corrección queda al alcance del pulgar. */
+#classroom .cl-lesson-tools #cl-evaluate{order:3;border:1px solid var(--line2);color:var(--fg);background:var(--panel)}
+#classroom .cl-pop.cl-review[open]{
+  width:min(48em,96vw);max-height:94dvh;background:var(--bg2);color:var(--fg);padding:0;
+  display:flex;flex-direction:column;font:inherit;text-align:left;overflow:hidden
+}
+#classroom .cl-review-head,#classroom .cl-review-actions{
+  display:flex;align-items:center;justify-content:space-between;gap:.5em;padding:.7em 1.35em;
+  flex:none;border-bottom:1px solid var(--line2)
+}
+#classroom .cl-review-head strong{color:var(--or2);font-weight:690}
+#classroom .cl-review button{min-height:44px;padding:.55em .88em;border:1px solid var(--line2)}
+#classroom .cl-review-body{padding:1.3em 1.7em;overflow:auto;overscroll-behavior:contain;scroll-padding:.9em}
+#classroom .cl-review select{
+  font:600 1em var(--sans);max-width:100%;color:var(--fg);background:var(--panel);
+  border:1px solid var(--line2);border-radius:.53em;padding:.54em;min-height:44px
+}
+#classroom .cl-review-story{margin:1.55em 0 1em}
+#classroom .cl-review-story canvas{float:right;width:min(20%,5em);margin:0 0 .6em 1em}
+#classroom .cl-review-story h2{font-size:clamp(1.55em,3.2vw,2.28em);margin-bottom:.44em;line-height:1.13;text-wrap:balance}
+#classroom .cl-review p{margin:0;line-height:1.42}
+#classroom .cl-review-story p{font-size:1.15em}
+#classroom .cl-review .cl-review-instruction{clear:both;color:var(--dim)}
+#classroom .cl-review ol{margin:1.2em 0 0;padding:0;counter-reset:reason}
+#classroom .cl-review li{
+  display:block;font-weight:630;position:relative;counter-increment:reason;
+  font-size:1.09em;padding:.88em 0 .88em 2.7em;border-top:1px solid var(--line2)
+}
+#classroom .cl-review li::before{
+  content:counter(reason);position:absolute;left:0;top:.62em;width:1.95em;height:1.95em;
+  display:grid;place-items:center;font-weight:730;font-variant-numeric:tabular-nums;
+  background:color-mix(in srgb,var(--or2) 11%,var(--bg));color:var(--or2);border-radius:.58em
+}
+#classroom .cl-review li p{color:var(--dim);font-size:1em;margin-top:.48em}
+#classroom .cl-review li:has(p)::before{background:var(--ok);color:var(--bg)}
+#classroom .cl-review-actions{border-top:1px solid var(--line2);border-bottom:0}
+#classroom .cl-review-actions button:last-child{flex:1;background:var(--or2);color:var(--onor)}
+@media(max-width:559px){
+  #classroom .cl-review-head,#classroom .cl-review-actions{padding:.54em .85em}
+  #classroom .cl-review-body{padding:.8em 1em}
+  #classroom .cl-review-story{margin-top:1em}
+  #classroom .cl-review-story p,#classroom .cl-review li{font-size:1.07em}
+  #classroom .cl-review button{padding-inline:.66em}
+}
+@media(max-width:370px),(max-height:680px) and (max-width:559px){
+  #classroom .cl-work-board .cl-line .cl-lesson-tools{flex-basis:100%;gap:.3em}
+  #classroom .cl-work-board .cl-lesson-tools>button{padding-inline:.48em}
+}
+@media(prefers-reduced-motion:no-preference){
+  #classroom .cl-review li p{animation:cl-answer-in .22s ease-out}
+  @keyframes cl-answer-in{from{opacity:0;transform:translateY(.34em)}}
+}

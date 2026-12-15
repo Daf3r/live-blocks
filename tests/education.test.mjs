@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {classQR} from '../src/class-qr.js';
 import {lessons,readings,phases,workshopMatches} from '../src/class-curriculum.js';
+import {evaluations} from '../src/class-evaluation.js';
 import {terms,lessonTerms} from '../src/class-legend.js';
 import {words} from '../src/class-library.js';
 import {paths,practiceLink,workshopPage} from '../src/class-workshops.js';
@@ -614,4 +615,30 @@ test('segundo intento de Lightning por QR, con la respuesta separada por modo',(
   assert.ok(student.retry&&!student.reveal&&!student.team);
   assert.ok(records.restore(work,true,i,false).reveal);
   assert.match(classPage(work,student).question,/Pendiente/);
+});
+
+test('Evaluar ofrece tres preguntas abiertas y tres explicaciones por taller e idioma',()=>{
+  assert.deepEqual(Object.keys(evaluations),lessons.map(lesson=>lesson.id));
+  const titles=new Set();
+  for(const {art,versions} of Object.values(evaluations)){
+    assert.ok(art);
+    assert.equal(versions.length,2);
+    for(const {title,story,steps} of versions){
+      assert.ok(story.length>50);
+      assert.equal(steps.length,3);
+      titles.add(title);
+      for(const [prompt,reason] of steps){
+        assert.match(prompt,/\?$/);
+        assert.ok(reason.length>25);
+      }
+    }
+  }
+  assert.equal(titles.size,24);
+  const [es,en]=evaluations.bitcoin.versions;
+  assert.match(es.story,/125\.000 sats/);
+  assert.match(en.story,/125,000 sats/);
+  assert.match(es.steps[0][1],/0,00125 BTC/);
+  assert.match(es.steps[1][1],/claves privadas/);
+  assert.match(es.steps[2][1],/cadena activa.*no demuestra/);
+  assert.match(en.steps[2][1],/active chain.*does not prove/);
 });
