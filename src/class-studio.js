@@ -1,3 +1,4 @@
+import {openMap} from './class-map.js';
 // La lista, el guion y los pasos comparten una única pizarra. Los talleres
 // no abren un diálogo al cambiar de tema, de ejemplo o de modo.
 import {lessons,phases,readings} from './class-curriculum.js';
@@ -48,7 +49,13 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
   }
   sheet.onscroll=overflow;
   const track=el('div','cl-step-track',null,steps);
-  progress.after(track);
+  const mapButton=el('button');
+  mapButton.type='button';
+  mapButton.setAttribute('aria-haspopup','dialog');
+  mapButton.onclick=()=>openMap(dialog,s.work.lesson.id,s.work.lang);
+  const lessonTools=el('div','cl-lesson-tools',null,mapButton,track);
+  lessonTools.hidden=true;
+  progress.after(lessonTools);
   function alignSteps(){
     const active=steps.children[s.i];
     if(!active||track.scrollWidth<=track.clientWidth)return;
@@ -274,7 +281,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     more.removeAttribute('aria-haspopup');more.setAttribute('aria-controls',guide.id);
     label(exit,l('classExit'));exit.querySelector('span').textContent=l('classExit');
     symbol(exit,'classExit');
-    sheet.hidden=track.hidden=steps.hidden=run.hidden=false;
+    sheet.hidden=lessonTools.hidden=track.hidden=steps.hidden=run.hidden=false;
     progress.setAttribute('aria-live','polite');
     sync();
   }
@@ -294,7 +301,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     symbol(select,'book');symbol(more,'quiz');symbol(exit,'cross');
     label(exit,exitLabel);exit.querySelector('span').textContent=exitLabel;
     progress.removeAttribute('aria-live');
-    track.hidden=steps.hidden=run.hidden=topics.hidden=guide.hidden=sheet.hidden=true;
+    lessonTools.hidden=track.hidden=steps.hidden=run.hidden=topics.hidden=guide.hidden=sheet.hidden=true;
     guide.replaceChildren();steps.replaceChildren();
   }
   const exitLabel=exit.title;
@@ -332,6 +339,8 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
       if(!guide.hidden)writeGuide();
     }
     if(!s.teach&&!guide.hidden)closeMobile();
+    mapButton.textContent=lang?'Map':'Mapa';
+    label(mapButton,lang?'Map, worked example and final challenge':'Mapa, ejemplo resuelto y reto final');
     const currentPhase=titles[lang][index]+' · '+page.phase;
     if(marker.textContent!==currentPhase)marker.textContent=currentPhase;
     const position=page.word('step')+' '+(s.i+1)+' / '+page.count+' · '+(page.to-page.from)+' min';
