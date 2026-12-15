@@ -178,6 +178,23 @@ async function run(width,height,lang){
       await select(2);await select(1);
       assert.equal(await tally.last().textContent(),'Pago exacto');
       await snap('libro');
+      // Evaluar no altera la selección del libro ni muestra explicaciones por adelantado.
+      await key('evaluate').press('Enter');
+      const dialog=p.locator('.cl-review[open]'),answers=dialog.locator('li p');
+      await dialog.waitFor();
+      assert.equal(await dialog.locator('li').count(),3);
+      assert.equal(await answers.count(),0);
+      assert.match(await dialog.innerText(),/125\.000/);
+      await snap('evaluar');
+      for(let n=1;n<=3;n++){
+        await dialog.locator('.cl-review-actions button:last-child').click();
+        assert.equal(await answers.count(),n);
+      }
+      await dialog.locator('select').selectOption('fees');
+      assert.equal(await answers.count(),0);
+      await p.keyboard.press('Escape');
+      await dialog.waitFor({state:'hidden'});
+      assert.equal(await tally.last().textContent(),'Pago exacto');
       await click('next');await click('rewind');
       for(const i of [0,1,2])await select(i);
       await click('next');
@@ -210,6 +227,39 @@ async function run(width,height,lang){
         const steps=await p.locator('.cl-step-track').boundingBox(),title=await key('title').boundingBox();
         assert.ok(steps.y+steps.height<=title.y+1);
       }
+    }
+    if([320,390,1440].includes(width)){
+      const go=path=>p.goto('http://localhost:3000/?demo=1&lang=es&learn=work-'+path);
+      await go('lightning#practice-30-pair');
+      const state=()=>p.locator('.cl-path').getAttribute('data-state');
+      assert.equal(await state(),'pending');
+      await click('answer-0');
+      assert.equal(await state(),'failed');
+      await p.locator('.cl-path button').click();
+      assert.equal(await state(),'pending');
+      await click('answer-1');
+      assert.equal(await state(),'paid');
+      await go('lightning#practice-30-pair-retry');
+      await p.waitForFunction(()=>!location.hash);
+      assert.equal(await state(),'pending');
+      await click('answer-1');
+      assert.equal(await state(),'paid');
+      // Se fija la pareja del alumno. Su elección no pasa a la sala ni al profesor.
+      await go('mempool#practice-30-demonstrate');
+      await click('activity');
+      await key('predict:enabled').waitFor({timeout:12000});
+      const option=await key('answer-0').boundingBox();
+      assert.ok(option.y+option.height<=height+1);
+      await click('predict');
+      assert.equal(await key('ask-group').count(),0);
+      await click('predict-1');await click('return');await click('predict');
+      assert.equal(await key('predict-1').getAttribute('aria-pressed'),'true');
+      await snap('prediccion');
+      await click('return');await click('teach');await click('predict');
+      await key('ask-group').waitFor();
+      assert.equal(await key('predict-1').getAttribute('aria-pressed'),'false');
+      await click('return');await click('practice');await click('hold');await click('predict');
+      assert.equal(await key('predict-1').getAttribute('aria-pressed'),'false');
     }
     console.log(lang,width,'OK');
   }finally{await p.close()}

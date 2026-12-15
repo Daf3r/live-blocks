@@ -55,9 +55,10 @@ export function createScenario(el,top,retryRoute){
     if(kind==='clocks')panel.append(timePair(page));
     if(kind==='route')panel.append(route(page.lang,reveal,page.retry));
     if(kind==='nodes'){
-      const limits={demonstrate:'A ≥ 1 · B ≥ 3 · C ≥ 5',build:'A ≥ 2 · B ≥ 4 · C ≥ 1 · D ≥ 6',pair:'B ≥ 3'};
-      panel.append(el('b','cl-reset-label',page.lang?'New round · Minimums':'Nueva ronda · Mínimos'),
-        el('span','',limits[page.key]+' sat/vB'));
+      const limits={demonstrate:{A:1,B:3,C:5},build:{A:2,B:4,C:1,D:6},pair:{B:3}};
+      const label=page.lang?'New round · Minimum rates in sat/vB':'Nueva ronda · Mínimos en sat/vB';
+      const rates=Object.entries(limits[page.key]).map(([name,rate])=>name+' '+rate);
+      panel.append(el('b','cl-reset-label',label),el('span','',rates.join(' · ')));
     }
   };
 }

@@ -49,7 +49,8 @@ export async function open({el,lesson,read,demo,reduce}) {
   if(special)lesson=entry==='join'?'intro':'class';
   let depth=Number(/^#level-([012])$/.exec(location.hash)?.[1]??1);
   const join=entry==='join'&&demo?/^#class-([0-9a-f]{32})$/.exec(location.hash)?.[1]:null;
-  let startPractice=entry?.startsWith('work-')&&demo?practiceEntry(entry.slice(5),location.hash):null;
+  const linkedWorkshop=demo&&entry?.startsWith('work-')?entry.slice(5):null;
+  let startPractice=linkedWorkshop?practiceEntry(linkedWorkshop,location.hash):null;
   let pending=entry==='center'?lastClass:null;
   const records=classProgress();
   if(join||startPractice||/^#level-[012]$/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
@@ -244,12 +245,23 @@ export async function open({el,lesson,read,demo,reduce}) {
     },
     showHint(){answer=answer==='hint'?'':'hint';paintUI();}
   });
+  // Otro QR del mismo taller puede cambiar solo el fragmento sin recargar la pestaña.
+  function followPractice(){
+    const target=practiceEntry(linkedWorkshop,location.hash);
+    if(!target||!dialog.open)return;
+    history.replaceState(history.state,'',location.pathname+location.search);
+    for(const popup of dialog.querySelectorAll('dialog[open]'))popup.close();
+    startPractice=target;
+    extras.teacher.configure(target.minutes,getLang()==='en'?1:0);
+    extras.teacher.workshop(linkedWorkshop);
+  }
   document.body.append(dialog);
   let board;
   try{
     dialog.showModal();
     board=createBoard({surface,canvas:pic,ink,s,act:onPiece,undo,freeze:fixFrame,reduce:()=>reduce.matches||document.documentElement.classList.contains('eco')});
     document.addEventListener('fullscreenchange',onFull);
+    if(linkedWorkshop)window.addEventListener('hashchange',followPractice);
     if(s.topic==='live')tick();
     paintUI();
     if(pending)extras.teacher.configure(pending.minutes,pending.lang);
@@ -263,6 +275,7 @@ export async function open({el,lesson,read,demo,reduce}) {
   } finally {
     if(s.work)lastClass={id:s.work.lesson.id,minutes:s.work.minutes,index:s.i,team:s.team,retry:s.retry,teach:s.teach,lang:s.work.lang};
     document.removeEventListener('fullscreenchange',onFull);
+    window.removeEventListener('hashchange',followPractice);
     activePanel?.close();board?.stop();
     if(previous&&document.fullscreenElement===document.documentElement)await document.exitFullscreen().catch(()=>{});
     dialog.remove();
@@ -318,8 +331,12 @@ export async function open({el,lesson,read,demo,reduce}) {
     s.topic=work?'workshop':topicFor(topic);
     fresh();
     if(work){
-      const entry=startPractice??pending;
-      s.teach=mode;loadStep(step,entry?.retry?'retry':entry?.team);dialog.scrollTop=0;paintUI();return;
+      s.teach=mode;
+      if(startPractice){
+        // Un enlace comparte el enunciado. Solo se reinicia este intento.
+        s.i=startPractice.index;s.retry=!!startPractice.retry;s.team=!!startPractice.team;
+      }else loadStep(step,pending?.retry?'retry':pending?.team);
+      dialog.scrollTop=0;paintUI();return;
     }
     const prior=saved.get(s.topic);
     if(prior){
@@ -509,6 +526,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     explore.hidden=!intro||!!page;
     predict.hidden=!live;predict.disabled=!frame||stale&&!held||!teach&&marked.length!==2;
     root.classList.toggle('cl-student',!teach);
+    root.classList.toggle('cl-live-study',qa);
     if(!page)demoLabel.textContent=live?[demo?t('sim'):'',stale&&!held?t('offline'):held?t('capture')+' · '+fmtHM(frame.at,true):demo?'':t('now')].filter(Boolean).join(' · '):t(topic)+' · '+t('sim');
     demoLabel.classList.toggle('cl-on',live&&!held&&!stale&&!demo);
     if(!page)progress.textContent=data||qa?t('step')+' '+(i+1)+' / '+(data?.length||2):'';
@@ -596,6 +614,11 @@ export async function open({el,lesson,read,demo,reduce}) {
     liveTools.hidden=!live;
     pair.hidden=another.hidden=!teach;
     for(const b of [hold,pair,another,layers])b.disabled=!frame;
+    const action=!teach?'replay':held?'play':'pause';
+    if(live&&hold.dataset.action!==action){
+      hold.firstElementChild.replaceWith(icon(action,18));
+      hold.dataset.action=action;
+    }
     change(hold,t(!teach?'newSample':held?(demo?'backDemo':'backLive'):'freeze'));
     change(another,t(marked.length?'other':'choose'));
     plus.hidden=!marked.length||!teach;

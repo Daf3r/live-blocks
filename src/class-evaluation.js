@@ -7,7 +7,7 @@ function task(art,es,en){
 export const evaluations={
   bitcoin:task('wallet',
     ['La cartera de la feria','Una cartera de solo lectura muestra 125.000 sats. Un nodo vio el pago P, pero P no aparece en el siguiente bloque aceptado.',
-      ['¿Cuánto muestra el saldo en BTC?','125.000 ÷ 100.000.000 = 0,00125000 BTC. También puedes escribir 0,00125 BTC.'],
+      ['¿A cuántos BTC equivalen esos sats?','125.000 ÷ 100.000.000 = 0,00125000 BTC. También puedes escribir 0,00125 BTC.'],
       ['¿Puede esa cartera firmar un pago por sí sola? ¿Por qué?','No. Puede mostrar el saldo, pero no tiene las claves privadas para firmar.'],
       ['¿Qué prueba falta para decir que P se confirmó?','Hay que encontrar P en un bloque de la cadena activa. Que falte en ese bloque no demuestra que lo rechazaran.']],
     ['The fair wallet','A watch-only wallet shows 125,000 sats. A node saw payment P, but P is missing from the next accepted block.',

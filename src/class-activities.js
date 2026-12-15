@@ -14,7 +14,7 @@ const same=(a,b)=>a&&b&&a.length===b.length&&a.every((n,i)=>n===b[i]);
 const select=(b,on)=>b.setAttribute('aria-pressed',String(on));
 const quantities=v=>trim0(fix(v/100,2))+' sat/vB';
 const liveQuestion=a=>({
-  context:'#'+nf.format(a[1])+' → #'+nf.format(a[1]+1)+'\nA · '+a[2]+' vB · '+quantities(a[3])+'\nB · '+a[4]+' vB · '+quantities(a[5]),
+  context:'#'+nf.format(a[1])+' → #'+nf.format(a[1]+1)+'\nA · '+nf.format(a[2])+' vB · '+quantities(a[3])+'\nB · '+nf.format(a[4])+' vB · '+quantities(a[5]),
   prompt:l('inBlock'),options:['A','B',t('both'),l('neither')]
 });
 const activityName=key=>['live','traffic','privacy','build','fit','nodes'].includes(key)?t(key):l(key);
@@ -363,6 +363,7 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     const {a,pair}=p,q=liveQuestion(a);
     const body=block(state(t(demo?'demo':'live')),text(q.context),label(q.prompt));
     const pop=show(l('predict'),body);
+    pop.classList.add('cl-forecast');
     const stats=el('div','cl-stats'), status=output();
     const buttons=q.options.map((name,i)=>button('predict-'+i,name,()=>{p.pick=i;refresh();}));
     const share=button('ask-group',l(room?'vote':'invite'),()=>{
