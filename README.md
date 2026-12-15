@@ -268,6 +268,9 @@ o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opci
   [español](talleres-es.pdf) o [inglés](talleres-en.pdf). Cada guía incluye un QR por taller y 12 hojas con fichas y soluciones.
   Desde **Guion** también puedes imprimir [las hojas del grupo](fichas-es.pdf) o
   [su versión en inglés](fichas-en.pdf). Incluyen espacio para responder sin revelar la solución.
+  Para evaluar al grupo, usa el caso del taller desde la página 13 de las fichas.
+  Las respuestas orientativas empiezan en la página 26 de la guía docente. La página 32
+  propone una prueba de 15 minutos con una persona que empieza y espacio para anotar dudas sin nombres.
   En **Opciones** puedes buscar en ambos idiomas con o sin tildes y elegir el nivel.
   Cada taller comienza con una explicación desde cero, un ejemplo y una primera práctica
   de 2 minutos cada uno. Siguen 8 minutos de explicación, 5 de laboratorio,
@@ -306,6 +309,10 @@ o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opci
   En las prácticas, las teclas del 1 al 4 eligen o quitan las fichas A, B, C y D.
   **Actividad**, o **Laboratorio** en las diapositivas con fichas, abre una práctica adicional.
   Vuelve a la pizarra para retomar la clase.
+  Junto a **Mapa**, **Evaluar** abre un caso nuevo con tres preguntas sin opciones ni pistas.
+  Pide al grupo que responda en voz alta o en papel. Revela cada explicación por separado
+  y usa **Ocultar** para repetir el caso. **Volver a clase** recupera el paso y las fichas elegidas.
+  Las respuestas abiertas no se graban ni se envían. Esta práctica es opcional y queda fuera del tiempo del guion.
   Desde **Opciones** puedes compartir el ejercicio exacto mediante un QR. El enlace abre la
   [práctica individual en simulación](https://live-blocks.polarzero.dev/?demo=1&learn=work-lightning&lang=es#practice-60-example).
   El enlace identifica la actividad por su nombre. Los QR numéricos anteriores siguen
@@ -349,7 +356,10 @@ elige dos piezas de la misma captura. El resultado solo se contrasta con un bloq
 verificable de la misma fuente. Si no llega a tiempo, usa **El último hueco**. Vuelve al guion
 para probar dos niveles de demanda sin perder la captura. En el [reto de los dos nodos](https://live-blocks.polarzero.dev/?demo=1&learn=work-mempool&lang=es#practice-60-6-team),
 tacha los pagos del bloque en cada lista. Compara cuántos quedan y cuáles comparten los nodos.
-Al reanudar el directo se descarta la predicción.
+En **Practicar**, la captura se fija automáticamente. **Predecir el bloque** usa las mismas
+piezas A y B que se ven en la pizarra. La elección se mantiene en ese dispositivo mientras
+se conserva la pareja. **Nueva muestra** descarta la predicción y vuelve a fijar la imagen.
+Para abrir una votación del aula, cambia a **Explicar**. Al reanudar el directo se descarta la predicción.
 
 #### Aula compartida opcional
 
@@ -1786,6 +1796,9 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/class-foundations.js` y `src/class-foundation-art.js` – los ejemplos iniciales y las escenas guiadas de los talleres
 - `src/class-objects.js` y `src/class-legend.js` – ilustraciones comunes y sus definiciones. `node tests/visual/laminas.mjs` regenera las dos láminas A4 con Playwright y Chromium.
 - `src/class-cases.js` y `src/class-teams.js` – casos guiados y retos de equipo en español e inglés
+- `src/class-scenario.js` – relojes UTC, mínimos de los nodos y estados de los intentos de Lightning
+- `src/class-evaluation.js` y `src/class-review.js` – casos abiertos por taller y corrección paso a paso
+- [Generación de guías y fichas](docs/print/README.md) – exportación opcional para imprimir en español e inglés
 - `src/class-rounds.js`, `src/class-experiments.js` y `src/class-tiles.js` – fichas, reglas y comprobación de respuestas de los talleres
 - `src/class-board.js` y `src/class-model.js` – pizarra, muestra del nodo y ejercicios simulados
 - `src/class-journey.js` – escenas del viaje de un pago y sus descripciones accesibles
