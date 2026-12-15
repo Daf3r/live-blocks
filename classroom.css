@@ -1027,3 +1027,36 @@
 @media(prefers-reduced-motion:no-preference){
   #classroom .cl-payment-map-path button[aria-pressed=true]{transition:background-color .18s}
 }
+
+/* Enunciados que se resuelven con datos de la pantalla. */
+#classroom .cl-scenario{margin:.85em auto 0;width:min(100%,39em);font-variant-numeric:tabular-nums;text-align:center}
+#classroom .cl-clock-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(6px,1.6vw,24px)}
+#classroom .cl-clock-pair>div,#classroom .cl-path{border-radius:.85em;background:var(--bg2);border:1px solid var(--line2);padding:.65em .4em}
+#classroom .cl-clock-pair span{font-weight:570;font-size:clamp(.76em,3.5vw,1em);color:var(--dim)}
+#classroom .cl-clock-pair time{display:block;font:650 clamp(1.38em,6.6vw,2.85em)/1.2 var(--mono);letter-spacing:-.04em;margin-top:.14em}
+#classroom .cl-clock-pair time b,#classroom .cl-reset-label{color:var(--or2)}
+#classroom .cl-reset-label{display:inline-block;padding:.34em .7em;background:var(--selected);border-radius:.45em;margin:0 .55em .25em}
+#classroom .cl-scenario>span{display:inline-block;font-weight:620}
+#classroom .cl-path{--path-tone:var(--or2);padding:.75em 1em}
+#classroom .cl-path[data-state=paid]{--path-tone:var(--ok)}
+#classroom .cl-path[data-state=failed]{--path-tone:var(--bad,#f4778f)}
+#classroom .cl-path-names{display:flex;gap:.5em;align-items:center;font-weight:630}
+#classroom .cl-path-names .cl-leg{flex:1;position:relative;background:var(--bg);border-radius:2em;isolation:isolate;overflow:hidden;padding:.2em 0}
+#classroom .cl-leg::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--path-tone) 20%,transparent)}
+#classroom .cl-path-state{display:flex;align-items:center;justify-content:center;gap:.28em .9em;flex-wrap:wrap;margin-top:.6em}
+#classroom .cl-path-state strong{color:var(--path-tone)}
+#classroom .cl-path-state span{color:var(--dim);font-size:.94em}
+#classroom .cl-path button{margin-top:.5em;color:var(--or2);background:var(--selected);min-height:42px}
+@media(prefers-reduced-motion:no-preference){
+  #classroom .cl-path[data-state=pending] .cl-leg::before{animation:cl-route-wait 1.55s ease-in-out 2}
+  #classroom .cl-path[data-state=failed] .cl-leg:last-of-type::before{animation:cl-route-return .65s ease-out}
+  #classroom .cl-path[data-state=paid] .cl-leg::before{animation:cl-route-pass .45s ease-out both}
+  #classroom .cl-path[data-state=paid] .cl-leg:last-of-type::before{animation-delay:.42s}
+  @keyframes cl-route-wait{0%,100%{transform:translateX(-65%)}50%{transform:translateX(65%)}}
+  @keyframes cl-route-return{50%{transform:translateX(-70%)}}
+  @keyframes cl-route-pass{from{transform:translateX(-100%)}}
+}
+@media(max-height:490px) and (min-width:560px){
+  #classroom .cl-work-board .cl-scenario{grid-column:1/-1;margin-top:.15em}
+  #classroom .cl-clock-pair time{font-size:1.6em}
+}

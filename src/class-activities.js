@@ -33,7 +33,7 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     target.scrollIntoView({block:'nearest'});
   };
   const go=key=>button('open-'+key,activityName(key),()=>launch(key),'go');
-  let room=null, update=null, guestRole=-1, path=[], prediction=null;
+  let room=null, update=null, guestRole=-1, path=[], prediction=null, personal=null;
   const badge=button('room-status',l('group'),()=>invite(),'qr');
   const backGuide=button('back-guide',l('backGuide'),()=>teacher.resume(),'book');
   badge.hidden=backGuide.hidden=true;register(badge);register(backGuide);
@@ -344,16 +344,23 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
 
   // Conservar solo las dos piezas elegidas mientras la captura siga vigente. La verificación
   // se apoya en resultOf(), que descarta muestras incompletas, saltos y cambios de servidor.
-  function predict(frame,read){
-    if(!frame||frame.partial||!frame.height||prediction?.frame!==frame){
-      const pieces=frame?.pieces.filter(p=>p.size>0&&p.rate!=null).sort((a,b)=>a.rate-b.rate);
-      if(!frame?.height||frame.partial||pieces.length<2){
+  function predict(frame,read,practice=null){
+    // Practicar mantiene las letras A y B de la comparación que ya está en pantalla.
+    // No envía votos a una sala ni revela la elección del docente.
+    let p=practice?personal:prediction;
+    if(!frame?.height||frame.partial){
+      show(l('predict'),block(text(l('missing')),go('timeline')));return;
+    }
+    if(p?.frame!==frame||practice&&practice.some((piece,i)=>p.pair[i]!==piece)){
+      const pieces=practice||frame.pieces.filter(p=>p.size>0&&p.rate!=null).sort((a,b)=>a.rate-b.rate);
+      if(pieces.length<2||pieces.some(piece=>piece.rate==null)){
         show(l('predict'),block(text(l('missing')),go('timeline')));return;
       }
       const pair=[pieces[0],pieces.at(-1)];
-      prediction={frame,pair,a:[2,frame.height,...pair.flatMap(p=>[p.size,Math.round(p.rate*100)])],pick:null};
+      p={frame,pair,a:[2,frame.height,...pair.flatMap(p=>[p.size,Math.round(p.rate*100)])],pick:null};
+      if(practice)personal=p;else prediction=p;
     }
-    const p=prediction,{a,pair}=p, q=liveQuestion(a);
+    const {a,pair}=p,q=liveQuestion(a);
     const body=block(state(t(demo?'demo':'live')),text(q.context),label(q.prompt));
     const pop=show(l('predict'),body);
     const stats=el('div','cl-stats'), status=output();
@@ -362,7 +369,9 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
       const open=()=>{if(!read().arrived)room.post(a);predict(frame,read);};
       if(room)open();else invite(open);
     },'qr');
-    body.append(el('div','cl-answers',null,...buttons),status,stats,share,go('timeline'));
+    body.append(el('div','cl-answers',null,...buttons),status);
+    if(!practice)body.append(stats,share);
+    body.append(go('timeline'));
     let sent=false;
     function refresh(){
       const {news,arrived}=read();
@@ -370,7 +379,7 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
       const result=hit[0]?hit[1]?2:0:hit[1]?1:3;
       const closed=news||arrived;
       buttons.forEach((b,i)=>{select(b,p.pick===i);b.disabled=!!closed;});
-      const sharing=room&&same(a,room.a);
+      const sharing=!practice&&room&&same(a,room.a);
       share.hidden=!!closed||!!sharing;
       const own=p.pick!==null?l('prediction')+' · '+q.options[p.pick]+'\n':'';
       const message=own+(news?l('actual')+' · '+q.options[result]+' · #'+nf.format(news.height):arrived?l('unverified'):l('pending'));
@@ -489,5 +498,5 @@ export function activities({el,button,panel,qr,dialog,openTopic,level,setLevel,p
     })));
     render();return pop;
   }
-  return {demo,center,hub,levels,lesson,launch,challenge,invite,predict,teacher,resetPrediction(){prediction=null;}};
+  return {demo,center,hub,levels,lesson,launch,challenge,invite,predict,teacher,resetPrediction(){prediction=personal=null;}};
 }

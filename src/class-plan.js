@@ -86,23 +86,25 @@ export function classPage(work,s,depth=1){
         (lang?'Talk it over, then press “Compare results”.':'Comenten sus respuestas y pulsen «Comparar resultados».'),
       captions:[a[0],b[0],describe(a),describe(b)]};
   }
-  const task=cases[lesson.id][field][lang],end=field==='exit';
+  const retry=lesson.id==='lightning'&&field==='pair'&&!!s.retry;
+  const task=cases[lesson.id][retry?'retry':field][lang],end=field==='exit';
   const question=end?['Para terminar','One last question'][lang]:task.question;
   const lead=end?lesson.exit[lang]:task.lead;
   const result=end?lesson.answer[lang]:task.result;
   const balances=task.sats&&s.reveal?task.options.map((option,i)=>option+' = '+amount(task.sats[i],'sats',lang)):task.options;
-  return {...base,...task,key,question,lead,result,custom:true,challenge:true,attempts:1,middle:'',
+  return {...base,...task,key,retry,question,lead,result,custom:true,challenge:true,attempts:1,middle:'',
     action:lang?'Reveal answer':'Ver respuesta',ask:pickOne[lang],deep:'',
     captions:['A','B',...balances],activity,followUp:second?(lang?'Team challenge':'Reto en equipo'):''};
 }
 
-export function classPracticeLink(origin,path,work,i,team=false){
+export function classPracticeLink(origin,path,work,i,team=false,retry=false){
   const {lesson,minutes=60}=work;
   const slot=lessonPlan(lesson.id,minutes)[i];
   if(!Number.isInteger(i)||!slot||team&&(slot.exercise||!teams[lesson.id][slot.field]))return null;
+  if(retry&&(team||lesson.id!=='lightning'||slot.key!=='pair'))return null;
   const url=practiceLink(origin,path,work,slot.index??0);
   // Un nombre estable permite insertar y reordenar escenas sin romper nuevos QR.
-  return url?url.split('#')[0]+'#practice-'+minutes+'-'+slot.key+(team?'-team':''):null;
+  return url?url.split('#')[0]+'#practice-'+minutes+'-'+slot.key+(team?'-team':retry?'-retry':''):null;
 }
 
 // Estas posiciones corresponden a la versión que usaba números en los QR.
@@ -113,7 +115,7 @@ const legacyCases={
   60:['demonstrate','pair','extend','discuss','exit']
 };
 export function practiceEntry(id,hash){
-  const m=/^#practice-(?:(30|45|60)-)?([1-9]|[a-zA-Z]+)(-team)?$/.exec(hash);
+  const m=/^#practice-(?:(30|45|60)-)?([1-9]|[a-zA-Z]+)(-team|-retry)?$/.exec(hash);
   if(!m||!Object.hasOwn(paths,id))return null;
   const minutes=Number(m[1]||60),plan=lessonPlan(id,minutes);
   // El primer formato enlazaba solo a dibujos. El segundo añadía los casos.
@@ -121,6 +123,7 @@ export function practiceEntry(id,hash){
   const key=Number(m[2])?legacy[Number(m[2])-1]:m[1]&&m[2];
   const index=plan.findIndex(row=>row.key===key),slot=plan[index];
   if(!slot)return null;
+  if(m[3]==='-retry')return id==='lightning'&&slot.key==='pair'?{index,minutes,retry:true}:null;
   if(m[3])return !slot.exercise&&teams[id][slot.field]?{index,minutes,team:true}:null;
   return {index,minutes};
 }
@@ -135,9 +138,9 @@ export function classProgress(){
     const row=records.get(id)||{steps:new Map(),rounds:new Map()};
     row.key=s.scene.key;
     row.teach=s.teach;
-    const team=!!s.scene.team;
-    row.rounds.set(row.key,team);
-    row.steps.set(row.key+'-'+s.teach+'-'+team,{trial:s.trial,reveal:s.reveal,crossed:s.crossed||[],selection:s.selection||[],answer});
+    const round=s.scene.retry?'retry':!!s.scene.team;
+    row.rounds.set(row.key,round);
+    row.steps.set(row.key+'-'+s.teach+'-'+round,{trial:s.trial,reveal:s.reveal,crossed:s.crossed||[],selection:s.selection||[],answer});
     records.set(id,row);
   }
   function locate(row,plan){
@@ -154,8 +157,8 @@ export function classProgress(){
     restore(work,teach,step,round){
       const id=work.lesson.id,plan=lessonPlan(id,work.minutes),row=records.get(id);
       const i=step??locate(row,plan);
-      const key=plan[i].key,team=round??row?.rounds.get(key)??false;
-      return {i,team,trial:0,reveal:false,crossed:[],selection:[],answer:'',...row?.steps.get(key+'-'+teach+'-'+team)};
+      const key=plan[i].key,variant=round??row?.rounds.get(key)??false;
+      return {i,team:variant===true,retry:variant==='retry',trial:0,reveal:false,crossed:[],selection:[],answer:'',...row?.steps.get(key+'-'+teach+'-'+variant)};
     },
     previous(id,key,teach){
       const saved=records.get(id)?.steps.get(key+'-'+teach+'-false');

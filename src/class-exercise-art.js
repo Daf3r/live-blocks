@@ -199,6 +199,13 @@ export function drawExercise(kind,value,art){
       }else path([[50,53],[50,26]],white,4);
       path([[50,53],[50+24*Math.sin(angle),53-24*Math.cos(angle)]],gold,6);disc(50,53,5,apricot);break;
     }
+    case 'spend':{
+      const [name,receipt]=value;
+      draw(receipt?'store':'wallet',32,49,59);
+      arrow(55,49,16,ice);
+      disc(82,50,16,receipt?gold:mint);label(name,82,50,21,navy);
+      break;
+    }
     case 'inputs':
       value.forEach((n,i)=>{
         const x=value.length===1?50:i?74:26;

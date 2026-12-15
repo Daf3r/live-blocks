@@ -565,3 +565,53 @@ test('una suma exacta también respeta el número de tarjetas cuando se especifi
   assert.match(classPage(work,{i,selection:[2,3]}).hint,/Sobran 200 sats/);
   assert.ok(isSolved(second.round,[2,3]));
 });
+
+test('CPFP depende del control de cada salida y no del rol del emisor',()=>{
+  const lesson=lessons.find(d=>d.id==='fees');
+  for(const lang of [0,1])for(const minutes of [30,45,60]){
+    const page=key=>classPage({lesson,lang,minutes},{i:practiceEntry('fees','#practice-'+minutes+'-'+key).index});
+    const both=page('partners'),one=page('swap');
+    assert.deepEqual(both.round.items,one.round.items);
+    assert.ok(isSolved(both.round,[2,0]));
+    assert.ok(!isSolved(both.round,[0]));
+    assert.ok(isSolved(one.round,[0]));
+    assert.ok(!isSolved(one.round,[2,0]));
+    assert.match(both.result,/CPFP/);
+    assert.match(one.result,/RBF/);
+  }
+});
+test('el experimento de horas muestra marcas UTC consecutivas y la práctica corta usa espacio del bloque',()=>{
+  for(const lang of [0,1]){
+    const page=(id,minutes,key)=>classPage({lesson:lessons.find(d=>d.id===id),minutes,lang},{i:practiceEntry(id,'#practice-'+minutes+'-'+key).index});
+    const c=page('chain',45,'extend');
+    assert.deepEqual(c.clocks.map(d=>d.time),['19:23:23','19:23:43']);
+    assert.equal(c.clocks[1].height,c.clocks[0].height+1);
+    assert.match(c.options[c.correct],/^20 /);
+    assert.match(c.result,/nod/);
+    const size=page('traffic',30,'partners');
+    assert.ok(isSolved(size.round,[0,2]));
+    assert.match(size.round.items[0],/400 vB/);
+    assert.match(size.round.items[2],/2 × 200 vB/);
+    assert.match(page('privacy',30,'pair').question,/transac/);
+  }
+});
+test('segundo intento de Lightning por QR, con la respuesta separada por modo',()=>{
+  const work={lesson:lessons.find(d=>d.id==='lightning'),minutes:30,lang:0};
+  const i=practiceEntry('lightning','#practice-30-pair').index;
+  const link=classPracticeLink('https://live-blocks.polarzero.dev','/',work,i,false,true);
+  assert.ok(classQR(link));
+  assert.deepEqual(practiceEntry('lightning',new URL(link).hash),{index:i,minutes:30,retry:true});
+  assert.equal(practiceEntry('fees','#practice-30-pair-retry'),null);
+  assert.equal(practiceEntry('lightning','#practice-30-start-retry'),null);
+  assert.equal(classPracticeLink('https://live-blocks.polarzero.dev','/',work,0,false,true),null);
+  const records=classProgress();
+  for(const retry of [false,true]){
+    const scene=classPage(work,{i,retry});
+    assert.equal(scene.correct,+retry);
+    records.save({work,scene,teach:true,trial:1,reveal:true},'');
+  }
+  const student=records.restore(work,false);
+  assert.ok(student.retry&&!student.reveal&&!student.team);
+  assert.ok(records.restore(work,true,i,false).reveal);
+  assert.match(classPage(work,student).question,/Pendiente/);
+});

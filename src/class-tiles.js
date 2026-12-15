@@ -76,7 +76,7 @@ export function createTiles({el,button,pic,toggleTile,records,s}){
       heading.replaceChildren(book,'+',pencil,picks.length+t(' de 2',' of 2'));
       value.textContent=fmt(sum);
     }else{
-      heading.textContent=block?t('Espacio','Space')+'  '+space+' / '+r.capacity:
+      heading.textContent=block?t('Espacio del bloque','Block space')+'  '+space+' / '+r.capacity:
         total?(r.size?r.size+t(' tarjetas',' cards'):t('Tu suma','Your sum')):
         order?(r.compareAmounts?t('De menor a mayor','Smallest to largest'):t('Tu orden','Your order')):
         count===1?t('Elige una opción','Pick one option'):t('Elige '+count+' opciones','Pick '+count+' options');

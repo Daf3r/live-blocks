@@ -119,7 +119,12 @@ export async function open({el,lesson,read,demo,reduce}) {
   const chips=ids.map((id,index)=>button('pick-'+id,id,()=>pick(id,index)));
   const row=el('div','cl-chips',null,...chips);
   const layers=button('layer',t('age'),()=>{s.layer=s.layer==='fee'?'age':'fee';paintUI();},'layers');
-  const hold=button('hold',t('freeze'),()=>{if(s.held)resume();else fixFrame();paintUI();},'pause');
+  const hold=button('hold',t('freeze'),()=>{
+    if(!s.teach){resetStep();resume();}
+    else if(s.held)resume();
+    else fixFrame();
+    paintUI();
+  },'pause');
   const pair=button('pair',t('selectPair'),()=>{if(fixFrame()){s.marked=examplePair(s.frame)||[];s.zoom=false;s.tool='point';paintUI();}},'compare');
   const plus=button('zoom',t('zoom'),()=>{s.zoom=!s.zoom;paintUI();},'search',true);
   const another=button('other',t('choose'),()=>{
@@ -130,8 +135,8 @@ export async function open({el,lesson,read,demo,reduce}) {
   const evidence=button('result',t('blockEvent'),()=>{asked=!asked;paintUI();},'report');
   const predict=button('predict',l('predict'),()=>{
     if(!fixFrame())return;
-    const picks=extras.predict(s.frame,()=>({news,arrived}));
-    if(picks){s.marked=picks;paintUI();}
+    const picks=extras.predict(s.frame,()=>({news,arrived}),s.teach?null:s.marked);
+    if(picks&&s.teach){s.marked=picks;paintUI();}
   },'quiz');
   const liveTools=el('div','cl-live',null,hold,another,pair,plus,layers,predict,evidence);
   const drawTools=['point','laser','pen','high'].map((key,index)=>button(key,t(['point','laser','draw','high'][index]),()=>{
@@ -218,6 +223,11 @@ export async function open({el,lesson,read,demo,reduce}) {
   head.insertBefore(levelButton,modes);head.insertBefore(laboratory,modes);
   const studio=createStudio({el,button,dialog,root,head,top,area,select,exit,more,draw,progress,marker:demoLabel,
     tray,status,foot,actions,rewind,back,next,choice,s,extras,records,jump:goStep,changeDuration,
+    retryRoute(){
+      records.save(s,answer);resetStep();s.retry=true;paintUI(true);
+      root.querySelector('#cl-title').scrollIntoView({block:'nearest'});
+      focusAction();
+    },
     toggleTile(index){
       if(!s.scene?.round||s.reveal||s.tool!=='point')return;
       const remove=s.selection.includes(index);
@@ -251,7 +261,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     try { await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true})); }
     finally { clearInterval(interval); }
   } finally {
-    if(s.work)lastClass={id:s.work.lesson.id,minutes:s.work.minutes,index:s.i,team:s.team,teach:s.teach,lang:s.work.lang};
+    if(s.work)lastClass={id:s.work.lesson.id,minutes:s.work.minutes,index:s.i,team:s.team,retry:s.retry,teach:s.teach,lang:s.work.lang};
     document.removeEventListener('fullscreenchange',onFull);
     activePanel?.close();board?.stop();
     if(previous&&document.fullscreenElement===document.documentElement)await document.exitFullscreen().catch(()=>{});
@@ -266,7 +276,7 @@ export async function open({el,lesson,read,demo,reduce}) {
       s.i?'rateWhy':'largerWhy',s.i?'again':'compare'];
   }
   function resetStep(){
-    answer='';s.reveal=false;s.trial=0;s.spot='';s.tool='point';s.crossed=[];s.selection=[];drawing=false;
+    answer='';s.reveal=false;s.retry=false;s.trial=0;s.spot='';s.tool='point';s.crossed=[];s.selection=[];drawing=false;
   }
   function fresh(){
     s.i=0;resetStep();s.picks=[];s.level=1;s.rate=2;
@@ -308,7 +318,8 @@ export async function open({el,lesson,read,demo,reduce}) {
     s.topic=work?'workshop':topicFor(topic);
     fresh();
     if(work){
-      s.teach=mode;loadStep(step,startPractice?.team??pending?.team);dialog.scrollTop=0;paintUI();return;
+      const entry=startPractice??pending;
+      s.teach=mode;loadStep(step,entry?.retry?'retry':entry?.team);dialog.scrollTop=0;paintUI();return;
     }
     const prior=saved.get(s.topic);
     if(prior){
@@ -496,7 +507,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     plan.hidden=!teach;
     change(levelButton,l('d'+depth));
     explore.hidden=!intro||!!page;
-    predict.hidden=!live||!teach;predict.disabled=!frame||stale&&!held;
+    predict.hidden=!live;predict.disabled=!frame||stale&&!held||!teach&&marked.length!==2;
     root.classList.toggle('cl-student',!teach);
     if(!page)demoLabel.textContent=live?[demo?t('sim'):'',stale&&!held?t('offline'):held?t('capture')+' · '+fmtHM(frame.at,true):demo?'':t('now')].filter(Boolean).join(' · '):t(topic)+' · '+t('sim');
     demoLabel.classList.toggle('cl-on',live&&!held&&!stale&&!demo);
@@ -583,10 +594,9 @@ export async function open({el,lesson,read,demo,reduce}) {
     else readout.textContent=info;
     readout.hidden=!info;
     liveTools.hidden=!live;
-    hold.hidden=pair.hidden=another.hidden=!teach;
+    pair.hidden=another.hidden=!teach;
     for(const b of [hold,pair,another,layers])b.disabled=!frame;
-    change(hold,t(held?'backLive':'freeze'));
-    if(held&&demo)change(hold,t('backDemo'));
+    change(hold,t(!teach?'newSample':held?(demo?'backDemo':'backLive'):'freeze'));
     change(another,t(marked.length?'other':'choose'));
     plus.hidden=!marked.length||!teach;
     change(plus,t(s.zoom?'unzoom':'zoom'));pressed(plus,s.zoom);
@@ -650,7 +660,7 @@ export async function open({el,lesson,read,demo,reduce}) {
     if(status.textContent!==text)status.textContent=text;
     foot.hidden=actions.hidden=false;
     back.hidden=i===0;
-    rewind.hidden=!trial&&!answer&&!s.crossed.length&&!s.selection.length;
+    rewind.hidden=!trial&&!page.retry&&!answer&&!s.crossed.length&&!s.selection.length;
     choice.forEach((b,n)=>{
       b.hidden=!choosing||n>=page.options.length;
       if(!b.hidden)change(b,(page.challenge?ids[n]+' · ':'')+page.options[n]);
@@ -822,7 +832,7 @@ export async function open({el,lesson,read,demo,reduce}) {
   }
   function showCode(){
     if(s.work){
-      const url=classPracticeLink(location.origin,location.pathname,s.work,s.i,s.team);
+      const url=classPracticeLink(location.origin,location.pathname,s.work,s.i,s.team,s.retry);
       if(!url)return;
       const [graphic,link,copy]=qrControls(url,s.scene.question);
       panel(t('handout'),[el('strong','',s.scene.question),graphic,link,el('p','',l('workshopShare')),copy]);

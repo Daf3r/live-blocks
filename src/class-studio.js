@@ -1,3 +1,4 @@
+import {createScenario} from './class-scenario.js';
 import {openMap,examples} from './class-map.js';
 // La lista, el guion y los pasos comparten una única pizarra. Los talleres
 // no abren un diálogo al cambiar de tema, de ejemplo o de modo.
@@ -27,7 +28,7 @@ function symbol(b,key){
 }
 
 export function createStudio({el,button,dialog,root,head,top,area,select,exit,more,draw,progress,marker,
-  tray,status,foot,actions,rewind,back,next,choice,s,extras,records,jump,changeDuration,reset,showHint,toggleTile,togglePayment}){
+  tray,status,foot,actions,rewind,back,next,choice,s,extras,records,jump,changeDuration,reset,showHint,toggleTile,togglePayment,retryRoute}){
   const small=matchMedia('(max-width:960px)');
   const topics=el('nav','cl-sidebar'), guide=el('aside','cl-side-guide');
   const sheet=el('div','cl-slide'), steps=el('div','cl-steps');
@@ -70,6 +71,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
   const pic=area.querySelector('canvas'),lists=el('div','cl-lists');
   lists.hidden=true;pic.after(lists);
   const tiles=createTiles({el,button,pic,toggleTile,records,s});
+  const scenario=createScenario(el,top,retryRoute);
   const conversion=el('div','cl-conversion'),start=el('b'),factor=el('span'),end=el('b');
   const reference=el('div','cl-reference'),digits=el('div','cl-places');
   const decimal=el('span'),places=Array.from({length:8},()=>el('i'));
@@ -292,7 +294,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
     active=false;menu=false;guide.hidden=curtain.hidden=true;
     for(const n of [sheet,tray,foot])n.inert=false;
     below.hidden=true;pageKey=identity='';
-    more.hidden=false;updateLists(null);tiles.render(null);showConversion(null);root.classList.remove('cl-with-tiles');
+    more.hidden=false;scenario(null);updateLists(null);tiles.render(null);showConversion(null);root.classList.remove('cl-with-tiles');
     root.classList.remove('cl-work-board','cl-folded','cl-narrow','cl-case-board');
     head.after(top,area);
     foot.insertBefore(status,actions);
@@ -309,7 +311,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
   const exitLabel=exit.title;
   function refresh(page){
     if(!active)enter();
-    updateLists(page);tiles.render(page);showConversion(page);
+    scenario(page,s.work.lesson.id,s.reveal);updateLists(page);tiles.render(page);showConversion(page);
     root.classList.toggle('cl-with-tiles',!!page.round);
     label(below,page.round?(page.lang?'Show cards':'Ver las tarjetas'):l('classPicture'));
     const {lang,lesson,minutes}=s.work,index=lessons.indexOf(lesson);
@@ -335,7 +337,7 @@ export function createStudio({el,button,dialog,root,head,top,area,select,exit,mo
       }));
       align();
     }
-    const addr=id+'-'+page.key+(page.team?'-team':'');
+    const addr=id+'-'+page.key+(page.team?'-team':'')+(page.retry?'-retry':'');
     if(pageKey!==addr){
       pageKey=addr;sheet.scrollTop=0;
       if(!guide.hidden)writeGuide();

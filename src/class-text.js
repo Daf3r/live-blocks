@@ -15,6 +15,7 @@ export const copy = {
   sim: ["Simulación", "Simulation", "Simulação", "Simulation"],
   demo: ["Mempool simulada", "Simulated mempool", "Mempool simulada", "Mempool simulée"],
   now: ["En vivo", "Live", "Ao vivo", "En direct"],
+  newSample: ["Nueva muestra", "New sample", "Nova amostra", "Nouvel échantillon"],
   freeze: ["Fijar", "Freeze", "Fixar", "Figer"],
   capture: ["Captura", "Snapshot", "Captura", "Capture"],
   backLive: ["Volver al directo", "Back to live", "Voltar ao vivo", "Retour au direct"],
