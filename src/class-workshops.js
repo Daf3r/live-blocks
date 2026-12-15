@@ -27,7 +27,7 @@ const cards={
   duplicate:{
     easy:['Ana envía a Leo 1.000 sats. Dos computadoras reciben una copia del mismo mensaje de pago. En las dos se llama P.','Ana sends Leo 1,000 sats. Two computers each get a copy of the same payment message. Both copies say P.'],
     title:['¿Un pago o dos?','One payment or two?'],
-    lead:['El nodo A pasa una copia del pago al nodo B. Compara la letra y la cantidad en las dos pantallas.','Node A shares a copy of the payment with node B. Compare the letter and the amount on both screens.'],
+    lead:['P es el pago del libro. El nodo A envía una copia a B. Compara la letra y la cantidad en las dos pantallas.','P is the book payment. Node A sends a copy to B. Compare the letter and the amount on both screens.'],
     left:['Nodo A','Node A'],right:['Nodo B','Node B'],
     before:['Los nodos A y B muestran P por 1.000 sats.','Nodes A and B show P for 1,000 sats.'],
     after:['Ambas copias muestran el mismo pago de 1.000 sats.','Both copies show the same 1,000 sat payment.'],
@@ -35,7 +35,7 @@ const cards={
     ask:['¿Cuánto le paga Ana a Leo?','How much does Ana pay Leo?'],
     options:[['1.000 sats','2.000 sats'],['1,000 sats','2,000 sats']],answer:0,
     hint:['Si le mandas la misma foto del recibo a dos personas, ¿cuántas compras hiciste?','If you send the same photo of a receipt to two people, how many purchases did you make?'],
-    result:['Leo recibe 1.000 sats una sola vez. Si Ana intenta pagar otra compra con ese mismo dinero, intenta hacer un doble gasto.','Leo gets 1,000 sats just once. If Ana tries to buy something else using those same funds, she is attempting a double spend.'],
+    result:['Hay un solo pago de 1.000 sats. Las copias no prueban que esté confirmado. Si Ana intenta pagar otra compra con ese mismo dinero, intenta hacer un doble gasto.','There is one 1,000 sat payment. Copies do not prove confirmation. If Ana tries to buy something else using those same funds, she is attempting a double spend.'],
     deep:['Los nodos verifican los gastos por separado. De dos pagos que gastan los mismos fondos, como máximo uno puede quedar en el historial aceptado.','Nodes check spends independently. Of two payments spending the same funds, at most one can remain in the accepted history.']
   },
   denomination:{
@@ -111,7 +111,7 @@ const cards={
   packageFee:{
     easy:['Juntos necesitan 1.200 sats de comisión. U ya pone 200. ¿Cuánto falta para que viajen juntos?','They need a total fee of 1,200 sats. U already pays 200. How much more do they need to travel together?'],
     title:['¿Puede un pago ayudar a otro?','Can one payment help another?'],
-    lead:['El pago U ocupa 200 vB y el pago V ocupa 100 vB. Para incluirlos juntos queremos 4 sats por cada vB. U ya aporta 200 sats de comisión.','Payment U takes 200 vB and payment V takes 100 vB. We want a fee of 4 sats per vB for the two together. U already contributes 200 sats.'],
+    lead:['Ejemplo. 200 vB × 4 sat/vB = 800 sats. Ahora U ocupa 200 vB y paga solo 200 sats. V gasta una salida de U y ocupa 100 vB. Busca un promedio de 4 sat/vB entre ambos.','Example. 200 vB × 4 sat/vB = 800 sats. Now U uses 200 vB and pays only 200 sats. V spends an output of U and uses 100 vB. Aim for an average of 4 sat/vB across both.'],
     left:['Pagos vinculados','Linked payments'],right:['Paquete · 300 vB','Package · 300 vB'],
     before:['U ya paga 200 sats. La comisión de V está por decidir.','U already pays 200 sats. The fee for V is undecided.'],
     after:['U aporta 200 y V aporta 1.000. El paquete paga 1.200 sats.','U pays 200 and V pays 1,000. The package pays 1,200 sats.'],
