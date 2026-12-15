@@ -41,7 +41,7 @@ export function classPage(work,s,depth=1){
     if(key==='duplicate')page.activity='network';
     if(key==='pool'){
       page.question=lang?'Where is payment P waiting?':'¿Dónde espera el pago P?';
-      page.lead=lang?'The loose squares are payments on the waiting list. The squares grouped in the block are confirmed. Find the square marked P.':'Los cuadros sueltos son pagos en espera. Los cuadros dentro del bloque ya se confirmaron. Busca el cuadro con la letra P.';
+      page.lead=lang?'The loose squares are payments on the waiting list. This mined block was accepted. A candidate alone gives zero confirmations. Find the square marked P.':'Los cuadros sueltos son pagos en espera. Este bloque fue minado y aceptado. Un bloque candidato solo es una propuesta y da cero confirmaciones. Busca el cuadro con la letra P.';
     }
     return {...page,...meta,direct:['pool','funds','send','verify','relay','trail','evict','clash'].includes(key)};
   }
