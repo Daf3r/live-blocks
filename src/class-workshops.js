@@ -49,7 +49,7 @@ const cards={
     ask:['¿Cuánto vale el libro con la nueva etiqueta?','How much is the book worth with the new tag?'],
     options:[['Vale menos','Vale lo mismo'],['It is worth less','Same value']],answer:1,
     hint:['Piensa en un metro y cien centímetros.','Think of a meter and a hundred centimeters.'],
-    result:['1.000 sats y 0,00001 BTC son la misma cantidad. Solo cambiamos de unidad.','1,000 sats and 0.00001 BTC are the same amount. Only the unit changed.'],
+    result:['Escribe 1000 en las ocho casillas decimales desde la derecha. Completa con ceros a la izquierda. 1.000 sats = 0,00001000 BTC = 0,00001 BTC. El precio es el mismo.','Write 1000 in eight decimal places from the right. Fill the left with zeros. 1,000 sats = 0.00001000 BTC = 0.00001 BTC. The price stays the same.'],
     deep:['Para pasar de sats a BTC divide entre 100.000.000. Prueba ahora con 100.000 sats.','Divide sats by 100,000,000 to get BTC. Now try 100,000 sats.']
   },
   receive:{
