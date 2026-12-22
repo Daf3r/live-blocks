@@ -142,7 +142,7 @@ const fitZoom = () => {
 };
 fitZoom(); addEventListener('resize', fitZoom);            // antes que la escena: su resize ya ve el zoom nuevo
 const cssBox = n => { const r = n.getBoundingClientRect(), z = pageZoom; return z === 1 ? r : { left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z, width: r.width / z, height: r.height / z }; };
-let live = !!tv || !overlay && !['block','vs','tx'].some(k => params.has(k)) && (params.get('view') === 'live' || !kiosk && params.get('view') !== 'explorer');
+let live = !!tv || !overlay && !['block','vs','tx'].some(k => params.has(k)) && params.get('view') !== 'explorer';
 document.body.classList.toggle('live', live);
 const scene = new Scene($('scene'));
 // Mientras se lee o se escribe, reservar el siguiente fotograma para la interfaz.
@@ -3497,6 +3497,7 @@ function applyKiosk() {
 function setKiosk(on, lock = false) {
   if (on) { scene.setZoom(null); scene.assembly?.release(); }
   if (overlay) return;                              // del fondo transparente no se sale: es la URL la que manda
+let kBack = false;
   on = !!on; lock = on && !!lock;
   if (on === kiosk && lock === kLock) return;
   if (lock && shot?.isOpen) return;
@@ -3504,6 +3505,9 @@ function setKiosk(on, lock = false) {
   if (!on) kAlias = false;
   if (on && guideOpen()) showGuide(false,!lock);
   kiosk = on; kLock = lock; modeState(); if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
+  // Hay un solo Inmersivo, el de En vivo. Al salir se vuelve al Explorador si se venía de él.
+  const back = !on && kBack;
+  if (on && !kiosk && !live) { kBack = true; setLive(true); }
   if (!on) leaveFull();
   if (tv && !kLock) {
     const prior = tv;
@@ -3516,6 +3520,7 @@ function setKiosk(on, lock = false) {
   setPublicView(privateScreen());
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
+  if (back) { kBack = false; setLive(false); }
   B.classList.add('kswap');
   kSwapT = setTimeout(() => { applyKiosk(); requestAnimationFrame(() => requestAnimationFrame(() => B.classList.remove('kswap'))); }, 70);
 }

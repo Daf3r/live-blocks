@@ -3024,38 +3024,39 @@ body:not(.paused) #a-pause path+path,.paused #a-pause path:first-child{display:n
 html:not(.hc) .live.kiosk.idle #assembly :is(.a-title,.a-previous,.a-pool h2,#a-count){opacity:.92}
 .live.kiosk #assembly .a-title{justify-content:space-between}
 body.live.kiosk>header #kclock{order:9}
-body.live.kiosk>header .stats{
+/* Inmersivo es una pantalla para mirar: las cifras de la cabecera quedan para Exhibición. */
+body.live.tv>header .stats{
   position:absolute;left:50%;transform:translateX(-50%);align-self:center;
   gap:clamp(16px,2.6vw,48px);justify-content:center;margin:0;padding:0;border:0
 }
-body.live.kiosk.idle>header .stats{display:flex!important}
-body.live.kiosk>header .stats .st:is(.p2,.p3){display:flex!important}
-body.live.kiosk>header .stats .num:empty::before{content:'—'}
+body.live.tv.idle>header .stats{display:flex!important}
+body.live.tv>header .stats .st:is(.p2,.p3){display:flex!important}
+body.live.tv>header .stats .num:empty::before{content:'—'}
 @media(min-width:1280px) and (min-height:560px){
-  body.live.kiosk>header .stats{display:flex!important}
+  body.live.tv>header .stats{display:flex!important}
 }
 @media(min-width:860px){
-  body.live.kiosk>header .stats :is(#st-height,#st-mem,#st-halving,#st-moscow,#fee-spark){display:none!important}
-  body.live.kiosk>header .stats .st{border:0;padding:0}
-  body.live.kiosk>header .stats dt{font-size:clamp(10px,.83vw,15px)}
-  body.live.kiosk>header .stats dd{font-size:clamp(15px,1.16vw,22px)}
-  body.live.kiosk>header .stats dd u{font-size:.74em}
+  body.live.tv>header .stats :is(#st-height,#st-mem,#st-halving,#st-moscow,#fee-spark){display:none!important}
+  body.live.tv>header .stats .st{border:0;padding:0}
+  body.live.tv>header .stats dt{font-size:clamp(10px,.83vw,15px)}
+  body.live.tv>header .stats dd{font-size:clamp(15px,1.16vw,22px)}
+  body.live.tv>header .stats dd u{font-size:.74em}
 }
 @media(max-width:859px){
-  body.live.kiosk.idle>header .stats{left:auto;right:max(3vw,env(safe-area-inset-right));transform:none;gap:5vw}
-  body.live.kiosk>header .stats .st:not(.p3,.p2){display:none!important}
-  body.live.kiosk>header .stats :is(.p2,.p3){display:flex!important;margin:0;padding:0;border:0}
-  body.live.kiosk>header .stats dt{position:static;width:auto;height:auto;clip-path:none;font-size:10px}
-  body.live.kiosk>header .stats dd{font-size:14px}
-  body.live.kiosk>header .stats dd u{font-size:11px}
-  body.live.kiosk.idle>header #kclock{opacity:0}
+  body.live.tv.idle>header .stats{left:auto;right:max(3vw,env(safe-area-inset-right));transform:none;gap:5vw}
+  body.live.tv>header .stats .st:not(.p3,.p2){display:none!important}
+  body.live.tv>header .stats :is(.p2,.p3){display:flex!important;margin:0;padding:0;border:0}
+  body.live.tv>header .stats dt{position:static;width:auto;height:auto;clip-path:none;font-size:10px}
+  body.live.tv>header .stats dd{font-size:14px}
+  body.live.tv>header .stats dd u{font-size:11px}
+  body.live.tv.idle>header #kclock{opacity:0}
 }
 @media(max-width:390px){
-  body.live.kiosk.idle>header .stats{gap:3vw}
-  body.live.kiosk>header .stats dd{font-size:13px;gap:3px}
+  body.live.tv.idle>header .stats{gap:3vw}
+  body.live.tv>header .stats dd{font-size:13px;gap:3px}
 }
 @media(max-width:315px){
-  body.live.kiosk>header .stats .p2{display:none!important}
+  body.live.tv>header .stats .p2{display:none!important}
 }
 @media(prefers-reduced-motion:no-preference){
   .live.kiosk #assembly :is(.a-pool>*,.a-title,.a-metrics,.a-previous,.a-by,#a-fill){transition:opacity .45s}
@@ -3200,8 +3201,6 @@ body.live:not(.kiosk)>footer .chain{padding:0 0 0 2vw;border:0;border-left:1px s
   body.live.kiosk:not(.klock) #ktv{display:inline-flex;padding:0;width:36px}
   body.live.kiosk:not(.klock) #ktv+#kfull{margin-left:0}
   body.live.kiosk:not(.klock)>header{gap:8px}
-  body.live.kiosk:not(.klock)>header .brand{margin-right:0}
-  body.live.kiosk:not(.klock)>header .stats{position:static;transform:none;margin:0 auto;flex:none}
   body.live.kiosk:not(.klock)>header #tools-btn{width:40px;padding:0}
   body.live.kiosk:not(.klock)>header #tools-btn .lbl{display:none}
   #ktv svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-width:1.65}
@@ -3235,8 +3234,8 @@ body.live.kiosk>footer{
 @media(min-width:700px) and (orientation:portrait){
   body.live.kiosk #assembly{--edge:min(90cqw,58cqh,100cqh - 280px)}
   body.live.kiosk>header :is(.name,#kclock){display:none}
-  body.live.kiosk:not(.idle)>header .stats{display:none!important}
-  body.live.kiosk.idle>header .stats{left:auto;right:4%;transform:none}
+  body.live.tv:not(.idle)>header .stats{display:none!important}
+  body.live.tv.idle>header .stats{left:auto;right:4%;transform:none}
 }
 
 /* Exhibición (?tv=1). Pantalla solo para mirar: rótulos públicos y mandos de salida. */
@@ -3870,10 +3869,10 @@ html.light .pressure-show{color:white}
 .pressure-rocks i+i{opacity:.86}
 #pressure-panel .pressure-detail{margin:.8em 0 .25em;color:var(--fg)}
 @media(orientation:landscape) and (max-width:1050px),(orientation:landscape) and (max-height:575px){
+  body.live.kiosk #assembly #a-pressure:not([hidden]){gap:.42em;padding:.54em;margin-top:.6em;font-size:clamp(11px,1.46vw,13px);min-height:32px}
   body.live.kiosk #assembly #a-pressure:not([hidden]):has(.a-queue){display:grid;grid-template-columns:auto auto auto;justify-content:start;row-gap:.1em}
   #a-pressure :is(.pressure-meter,.a-chevron){grid-row:1/3}
   #a-pressure b{grid-area:1/2}#a-pressure .a-queue{grid-area:2/2}
-  body.live.kiosk #assembly #a-pressure:not([hidden]){gap:.42em;padding:.54em;margin-top:.6em;font-size:clamp(11px,1.46vw,13px);min-height:32px}
   .live.kiosk #a-flow{height:15cqh}
   body.live.kiosk #assembly #a-color{margin-top:.5em}
   .live.kiosk .a-pool{font-size:min(2.4cqw,4.9cqh)}

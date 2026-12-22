@@ -95,9 +95,9 @@ La raíz abre la visualización en vivo. La firma de la cabecera abre una presen
 | `…/?demo=1&learn=live&lang=es` | ensayar la explicación con transacciones simuladas |
 | `…/?demo=1&learn=fit&lang=es` | empezar el taller El último hueco |
 | `…/?view=explorer` | Explorador con la cola, el corte y los datos de red |
-| `…/?view=live&screen=1` | montaje del candidato en modo inmersivo |
-| `…/?demo=1&view=live&screen=1&pressure=3` | simula la cola y el corte con ritmo máximo |
-| `…/?view=live&screen=1&ambient=1` | Inmersivo con luz, sonido y movimiento atenuados |
+| `…/?screen=1` | montaje del candidato en modo inmersivo |
+| `…/?demo=1&screen=1&pressure=3` | simula la cola y el corte con ritmo máximo |
+| `…/?screen=1&ambient=1` | Inmersivo con luz, sonido y movimiento atenuados |
 | `…/?tv=1` | exhibición con datos públicos para una pantalla compartida |
 | `…/?api=https://tu-nodo` | con tu propio servidor de mempool |
 | `…/?lang=en` | interfaz en inglés (`pt` portugués, `fr` francés, `es` español) |
@@ -232,8 +232,8 @@ bloque es imprevisible.
 - **Inmersivo** mantiene visibles la cola del mempool y los últimos cambios de la plantilla. En el
   centro se ven altura, cantidad de transacciones, tamaño, tarifa mínima estimada y ocupación. Del
   último bloque se muestran la altura, quién lo minó y hace cuánto. Tras cuatro segundos sin actividad,
-  se retiran los controles y la ficha al pasar el ratón. La cabecera muestra el caudal de entrada y
-  la tarifa estimada para una hora. Si hay espacio, incluye el reloj y la tarifa para el próximo bloque.
+  se retiran los controles y la ficha al pasar el ratón. La cabecera no lleva cifras, solo el reloj si hay
+  espacio. Hay un solo Inmersivo, el de En vivo: si se abre desde el Explorador, al salir se vuelve a él.
   Mueve el ratón o toca la pantalla para recuperar los controles. El atajo `F` alterna la pantalla completa de la página.
   «Salir» cierra tanto el modo inmersivo como la pantalla completa solicitada por la aplicación.
   Si activaste la del navegador con `F11`, vuelve a pulsar esa tecla o usa el menú del navegador.
@@ -1095,15 +1095,15 @@ Hace falta que la página lleve al menos 4 minutos abierta y, como mucho, avisa 
 
 ### Modo pantalla
 
-`?screen=1` (o Herramientas → Ver → **Modo pantalla**, tecla `k`) es la vista inmersiva: el lienzo
-llega hasta abajo, el pie (leyenda y cadena) flota encima y solo sale al acercarte al borde inferior,
-con el teclado o cuando cae un bloque; los botones de la cabecera se apagan a los 4 s sin actividad
-y las cifras se quedan, con un reloj discreto. **Todo sigue funcionando**: tooltip, clic en una tx,
+`?screen=1` (o Herramientas → Ver → **Modo pantalla**, tecla `k`) abre Inmersivo: el próximo bloque a
+lo grande, sin pie y con los botones de la cabecera apagados a los 4 s sin actividad. La fila de bloques
+recientes se queda si hay espacio, y el aviso bajo el total abre la presión del mempool.
+
+Un enlace que pide el Explorador, un bloque o una tx (`?view=explorer&screen=1`, `?block=N&screen=1`)
+lo abre a pantalla completa: el pie (leyenda y cadena) flota encima y solo sale al acercarte al borde
+inferior, con el teclado o cuando cae un bloque, y las cifras se quedan. **Todo sigue funcionando**: tooltip, clic en una tx,
 `←` `→`, informe, búsqueda, menú y alertas. En pantallas grandes todo crece a la vez (1080p ≈ ×1,25,
 4K ≈ ×2,45) y en vertical el pie va en dos filas. `f` (o el botón ⛶) pasa a **pantalla completa**.
-
-En la vista En vivo con Inmersivo (`?view=live&screen=1`), la fila de bloques recientes
-permanece visible si hay espacio. La presión se abre con el indicador bajo el total del mempool.
 
 **Modo exhibición (TV)** se activa desde Herramientas → Ver, con `T` o con `?tv=1`.
 Mantiene la escena en vivo, la vista discreta y los mandos bloqueados. Ignora enlaces de tx,

@@ -43,8 +43,7 @@ async function run(width,height,lang='es') {
     return hidden;
   });
   assert.equal(await p.locator('#tip').isVisible(),false,'sin tarjeta sobre el bloque en reposo');
-  assert.ok(await p.locator('#s-inflow').isVisible(),'caudal en la cabecera');
-  assert.equal(await p.locator('#s-inflow').evaluate(e=>e.getBoundingClientRect().left>0),true);
+  assert.equal(await p.locator('header .stats').isVisible(),false,'la cabecera no lleva cifras');
   assert.deepEqual(bad,[],width+' · datos que desaparecen en pantalla completa');
   assert.equal(await p.locator('#kexit').evaluate(e=>getComputedStyle(e).opacity),'0');
   if (mobile) await p.touchscreen.tap(4,height*.53);

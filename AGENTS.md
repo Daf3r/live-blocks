@@ -14,7 +14,7 @@ La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afec
 |---|---|---|---|
 | En vivo (el de entrada) | `/` | `live` | `assembly.js`, `scene.js` |
 | Explorador | `?view=explorer` | `!live` | `scene.js`, `explorer-paint.js`, `explore.js`, `report.js` |
-| Inmersivo, o «Modo pantalla» en Herramientas | `?screen=1` (antes `?kiosk=1`) | `kiosk` | `setKiosk` en `main.js` |
+| Inmersivo, o «Modo pantalla» en Herramientas | `?screen=1` (antes `?kiosk=1`) | `kiosk`, `live` | `setKiosk` en `main.js`; si se entra desde el Explorador, `kBack` lo devuelve al salir |
 | Bloqueado | `?screen=1&lock=1` | `kiosk`, `kLock` | igual; no escribe en el navegador ni enseña el servidor |
 | Exhibición (TV) | `?tv=1` | `tv`, `kiosk`, `kLock` | `tv.js`; solo datos públicos |
 | Fondo transparente | `?overlay=1` | `overlay`, `kiosk`, `kLock` | sin controles ni salida: manda la URL |
