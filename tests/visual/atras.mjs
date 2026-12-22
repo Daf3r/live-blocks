@@ -41,6 +41,7 @@ async function modes(view){
   // Aprender: clase → portada → app, y se retoma donde se dejó.
   await p.click('#view-learn');await until(p,{play:'portada'},'Aprender');
   await p.locator('.pl-card').nth(3).click();await until(p,{play:'clase'},'clase');
+  await p.locator('.pl-asks button').first().click();
   await p.click('.pl-next');await p.click('.pl-next');await p.click('.pl-next');
   const step=await p.innerText('.pl-when');
   await back(p);await until(p,{play:'portada'},'de la clase a la portada');

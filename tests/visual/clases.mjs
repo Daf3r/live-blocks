@@ -22,16 +22,23 @@ async function check(page,name){
 }
 async function play(page,kind,snap){
   const main=page.locator('#play .pl-main').first();
-  if(kind==='auction')while(!/Repetir|Start over/.test(await page.locator('#play .pl-tools').innerText())){await page.locator('#play .pl-tools button').first().click();if(/vendidos|cuesta|se llevan|loaves sold|costs|take all/.test(await page.locator('#play .pl-side>.pl-line').innerText()))await snap('ronda');}
-  if(kind==='melt'){await page.locator('#play input').fill('8');await snap('8');}
+  const tools=page.locator('#play .pl-tools button'),next=page.locator('#play .pl-next'),line=()=>page.locator('#play .pl-side>.pl-line').innerText();
+  if(kind==='meal'){await page.locator('#play input').nth(0).fill('3,5');await page.locator('#play input').nth(1).fill('9');await snap('escrito');}
+  if(kind==='auction')while(!/Repetir|Start over/.test(await page.locator('#play .pl-tools').innerText())){await tools.first().click();if(/endidos|cuesta|old at|costs/.test(await line()))await snap('ronda');}
+  if(kind==='melt'){await page.locator('#play input').fill('8');await snap('8');await page.locator('#play .pl-side>button').click();await snap('sueldo');}
   if(kind==='supply'){await page.locator('#play input').fill('4');await snap('4');}
-  if(kind==='ride'){await page.locator('#play .pl-tools button').nth(2).click();await snap('techo');for(let i=0;i<4;i++)await main.click();await snap('final');}
-  if(kind==='years'){await page.locator('#play .pl-tools button').nth(2).click();await page.locator('#play canvas').hover();await snap('todo');}
+  if(kind==='market'){await tools.nth(1).click();await snap('concierto');}
+  if(kind==='ride')for(const [k,plan] of [[0,1],[2,3]]){await tools.nth(k).click();await snap('sobre'+(k+1));await tools.nth(plan).click();await snap('techo');for(let i=0;i<4;i++)await main.click();await snap('final'+(k+1));await page.locator('#play .pl-main-area').evaluate(n=>n.scrollTo(0,1e5));await snap('sobres'+(k+1));if(!k)await tools.first().click();}
+  if(kind==='years'){await tools.nth(3).click();await page.locator('#play canvas').hover();await snap('todo');await tools.nth(2).click();await page.locator('#play .pl-in').focus();await page.keyboard.press('ArrowLeft');await snap('ultimo');}
+  if(kind==='news')for(let i=0;i<5;i++){await main.click();await snap('noticia'+(i+1));if(i<4)await next.click();}
+  if(kind==='adopt'){await page.locator('#play .pl-option').nth(2).click();await snap('adoptado');}
   if(kind==='block'){await page.locator('#play .pl-chips button').nth(1).click();for(let i=0;i<4;i++)if(!/Repetir|Repeat/.test(await main.innerText()))await main.click();await snap('atasco');}
   if(kind==='live'){await main.click();await snap('comparado');}
-  if(kind==='choice'){await page.locator('#play .pl-option').nth(1).click();await snap('elegida');}
-  if(kind==='cases'){for(let i=0;i<9;i++){await main.click();if(!i)await snap('respuesta');const before=await page.locator('#play .pl-label').innerText();if(before.match(/\d+/g)[0]===before.match(/\d+/g)[1])break;await page.keyboard.press('ArrowRight');}}
-  if(kind==='spot'){for(let i=0;i<5;i++){await page.locator('#play .pl-bubble').nth(1).click();await main.click();await snap('mensaje'+(i+1));if(i<4)await page.locator('#play .pl-next').click();}}
+  if(kind==='choice'){await page.locator('#play .pl-option').nth(1).click();await snap('elegida');const twist=page.locator('#play .pl-twist button');if(await twist.count()){await twist.click();await snap('imprevisto');}}
+  if(kind==='cases')for(let i=0;i<9;i++){await main.click();await snap('caso'+(i+1));const [a,b]=(await page.locator('#play .pl-label').first().innerText()).match(/\d+/g);if(a===b)break;await page.keyboard.press('ArrowRight');}
+  if(kind==='spot')for(let i=0;;i++){await page.locator('#play .pl-bubble').nth(1).click();await main.click();await snap('mensaje'+(i+1));const [a,b]=(await page.locator('#play .pl-label').first().innerText()).match(/\d+/g);if(a===b)break;await next.click();}
+  if(kind==='forge'){for(const k of [1,5,9])await page.locator('#play .pl-chips button').nth(k).click();await main.click();await snap('senales');}
+  if(kind==='close'){await page.locator('#play .pl-again button').first().click();await snap('otra-vez');await page.locator('#play .pl-main-area').evaluate(n=>n.scrollTo(0,1e5));await snap('abajo');}
 }
 try{
   await Promise.all(Object.entries(views).filter(([n])=>!where||where===n).map(async([view,viewport])=>{
@@ -45,11 +52,13 @@ try{
     for(const [k,l] of lessons.entries()){
       if(only&&only!==l.id)continue;
       await page.locator('#play .pl-card').nth(k).click();
+      await page.locator('#play .pl-asks').waitFor();await check(page,`${view} ${l.id} pregunta`);await page.screenshot({path:`${out}/${view}-${l.id}-0-pregunta.png`});
+      await page.locator('#play .pl-asks button').first().click();
       for(const [i,s] of l.steps.entries()){
         let n=0;
         const snap=async tag=>{await check(page,`${view} ${l.id} ${i+1} ${tag}`);await page.screenshot({path:`${out}/${view}-${l.id}-${i+1}-${n++}-${tag}.png`});};
         assert.equal(new URL(page.url()).searchParams.get('learn'),'play-'+l.id);
-        if(s.kind==='live')await page.locator('#play canvas').waitFor();
+        if(['live','adopt'].includes(s.kind))await page.locator('#play .pl-stage canvas').waitFor({timeout:30000});   // en la demo, un bloque sellándose tarda
         await snap('inicio');
         await play(page,s.kind,snap);
         for(let b=1;b<(s.beats?.length||1);b++){await page.keyboard.press('ArrowRight');await snap('parte'+(b+1));}

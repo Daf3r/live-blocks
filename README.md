@@ -46,7 +46,7 @@ Las salas compartidas y los avisos push son opcionales y tienen sus propios serv
 - **El bloque se arma a la vista.** Cada cuadrado del candidato representa una transacción.
   El tamaño refleja sus vbytes y el color indica su tarifa. La plantilla cambia con la red.
 - **Aprender.** Cuatro clases ilustradas de 30 a 60 minutos: por qué suben los precios, qué pasa si algo
-  vale la mitad mañana, cómo se llena un bloque y cómo reconocer una estafa. Hay además una
+  vale mañana el doble o la mitad, cómo se llena un bloque y cómo reconocer una estafa. Hay además una
   pizarra para explicar en grupo, talleres de práctica y un glosario para consultar al explorar.
 - **Es tuyo.** Pensada para funcionar con tu propio nodo (Umbrel, Start9, RaspiBlitz…): la guía está
   más abajo. Lo que sigues, buscas y ajustas se queda en tu navegador.
@@ -257,18 +257,21 @@ bloque es imprevisible.
 [Aprender](https://live-blocks.polarzero.dev/?learn=play&lang=es) abre cuatro clases listas para dar o para hacer a solas.
 Cada paso tiene un dibujo, una pregunta o un juego. **Guía** muestra los minutos y la ayuda para quien da la clase.
 Mientras un juego no termina, el botón de avanzar dice **Saltar**.
+Cada clase empieza y termina con la misma pregunta, y al acabar propone la siguiente.
 Están en español e inglés.
 
 | Clase | Duración | Qué se hace |
 |---|---|---|
-| ¿Por qué todo sube de precio? | 60 min | Subasta de tres panes, canasta que se encoge, decisión en parejas |
-| ¿Y si mañana vale la mitad? | 45 min | Cinco años de un precio real sin decir cuál, entrar y salir en otros años |
-| ¿Por qué mi pago tarda? | 40 min | El bloque como un autobús con doce asientos, tres pagos con prisas distintas y la fila real de ese momento |
-| Estafas que te van a intentar | 30 min | Qué son las 12 palabras, cinco mensajes para revisar y un reto por parejas |
+| ¿Por qué todo sube de precio? | 60 min | Tu propio plato antes y ahora, subasta de tres panes, una canasta que se encoge y dónde guardar 1.000 si se rompe la nevera |
+| ¿Y si mañana vale el doble? ¿O la mitad? | 45 min | Una botella en la tienda y en un concierto, tres sobres con cinco años de un precio real, entrar y salir en otros años y cinco noticias para adivinar |
+| ¿Por qué mi pago tarda? | 40 min | El bloque como un autobús con doce asientos, un pago real que se adopta al empezar, cuándo dar por cobrada una bici y la fila de ese momento |
+| Estafas que te van a intentar | 30 min | Qué son las 12 palabras, ocho mensajes para revisar y una trampa que se arma por piezas para encontrarle la señal |
 
 La dirección guarda la clase y el paso: al recargar sigues donde estabas. Las clases no piden nada nuevo a la red ni guardan
-nada. Los precios de bitcoin van dentro de la app: uno por año, cerca del 1 de enero, tomados del historial público de
-mempool.space. No son un consejo para invertir.
+nada: lo que escribes, lo que contestas al empezar y el pago que adoptas viven en memoria hasta que cierras las clases.
+Los precios de bitcoin van dentro de la app, tomados del historial público de mempool.space: uno por año, cerca del 1 de
+enero, y los de las fechas de cinco noticias. El de hoy es el que ya muestra la app. Las subidas de precios vienen de
+Eurostat, DANE, INDEC y BLS; cada clase las cita al final. No son un consejo para invertir.
 
 ### Centro educativo
 

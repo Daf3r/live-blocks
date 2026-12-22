@@ -1,22 +1,47 @@
 // Los juegos de las clases. Cada uno devuelve su contenido y, si tiene partes, qué hacen Atrás y Siguiente.
 import {nf,fix,trim0} from './format.js';
-import {drawAuction,drawBasket,drawRide,drawYears,drawQueue,drawReal,drawSupply,picture,yearX,W} from './play-art.js';
+import {drawAuction,drawBasket,drawMarket,drawRide,drawYears,drawQueue,drawReal,drawScene,drawSupply,picture,tileOf,yearX,W} from './play-art.js';
 import * as m from './play-model.js';
 import {snapshot} from './class-model.js';
+import {rank} from './plain.js';
 
 const whole=v=>nf.format(Math.round(v));
 const short=(v,d=2)=>trim0(fix(v,d));
 
+// Un plato y dos precios escritos por quien juega. No se guardan ni salen de aquí.
+function meal(step,{el,L,lang,button,art,ready}){
+  const canvas=art(),line=el('p','pl-line'),extra=el('p','pl-small');
+  line.setAttribute('role','status');
+  const field=(text,id)=>{
+    const input=el('input','num');Object.assign(input,{type:'text',inputMode:'decimal',maxLength:9,autocomplete:'off',id:'pl-'+id,placeholder:'0'});
+    input.oninput=paint;return {input,node:el('label','pl-field',null,el('span','',L(text)),input)};
+  };
+  const before=field(['Antes pagaba','I used to pay'],'before'),now=field(['Ahora pago','Now I pay'],'now');
+  const read=f=>+f.input.value.trim().replace(',','.')||0;
+  function paint(){
+    const x=m.times(read(before),read(now)),up=Math.round((x-1)*100);
+    drawScene(canvas,'lunch',x||0,lang);
+    line.textContent=!x?L(['Piensa en una comida que repites. ¿Cuánto pagabas antes? ¿Y ahora?','Think of a meal you often have. What did you use to pay? And now?']):
+      x>=1.95?L([`Tu comida cuesta ${short(x,1)} veces lo de antes.`,`Your meal costs ${short(x,1)} times what it did.`]):
+      up>0?L([`Tu comida cuesta un ${up} % más que antes.`,`Your meal costs ${up}% more than before.`]):
+      up?L([`Tu comida cuesta un ${-up} % menos. No es lo habitual.`,`Your meal costs ${-up}% less. That is unusual.`]):L(['Tu comida cuesta lo mismo. No es lo habitual.','Your meal costs the same. That is unusual.']);
+    extra.textContent=x?L(['El plato es el mismo. Lo que cambió es cuántos billetes hacen falta.','The meal is the same. What changed is how many notes it takes.']):L(['Usa tu moneda. No se guarda.','Use your own currency. It is not saved.']);
+    canvas.setAttribute('aria-label',line.textContent);ready(!!x);
+  }
+  paint();
+  return {main:canvas,side:[line,el('div','pl-fields',null,before.node,now.node),extra,button(L(['No me acuerdo: usar un ejemplo','I don’t remember: use an example']),()=>{before.input.value='4';now.input.value='10';paint();})]};
+}
+
 // Tres rondas: lo de siempre, el doble de fichas y las mismas fichas repartidas primero a tres.
 function auction(step,{el,L,lang,button,art,ready}){
-  const canvas=art(),line=el('p','pl-line'),tools=el('div','pl-tools'),table=el('table','pl-table');
+  const canvas=art(),line=el('p','pl-line'),extra=el('p','pl-small'),tools=el('div','pl-tools'),table=el('table','pl-table');
   line.setAttribute('role','status');
   const start=[['Seis personas quieren pan y solo hay tres. Cada una tiene 10 fichas. Mano arriba significa «yo lo pago».','Six people want bread and there are only three loaves. Each has 10 tokens. A raised hand means “I’ll pay that”.'],
     ['Ahora todos reciben el doble: 20 fichas. Panes hay los mismos. ¿A cuánto se venderán?','Now everyone gets double: 20 tokens. Same three loaves. What will they sell for?'],
     ['Otra vez 120 fichas, pero las nuevas llegaron a tres personas. A las demás, todavía no.','120 tokens again, but the new ones reached three people. The rest do not have them yet.']];
   const end=[['Tres panes vendidos a 7. Tres personas se quedan sin pan.','Three loaves sold at 7. Three people go without.'],
     ['Con el doble de fichas, el pan cuesta el doble: 14. Comen las mismas tres personas.','With twice the tokens, bread costs twice as much: 14. The same three people eat.'],
-    ['Quienes recibieron primero se llevan todo el pan. Las demás tienen lo mismo que antes y ya no les alcanza.','Those who got them first take all the bread. The rest have what they had before, and it is no longer enough.']];
+    ['Vendidos a 12, todos a quienes recibieron primero. Las demás ofrecieron sus 10 fichas y no les alcanzó.','Sold at 12, all to those who got the tokens first. The rest offered all 10 of theirs, and it was not enough.']];
   let round=0,price=1;
   const done=[];
   function paint(focus){
@@ -30,13 +55,15 @@ function auction(step,{el,L,lang,button,art,ready}){
     const again=button(L(['Repetir desde el principio','Start over']),()=>{round=0;price=1;done.length=0;paint(true);});
     tools.replaceChildren(sold?(round<2?next:again):raise);
     if(sold&&round===2)ready();
+    extra.hidden=!(sold&&round===2);
+    extra.textContent=L(['Cuando el dinero nuevo llegue a las demás, el pan ya costará 14, como en la ronda 2.','By the time the new money reaches the rest, bread will already cost 14, as in round 2.']);
     if(focus)tools.firstChild.focus({preventScroll:true});
     table.hidden=!done.length;
     table.replaceChildren(row(el,'th',[L(['Ronda','Round']),L(['Fichas','Tokens']),L(['Panes','Loaves']),L(['Precio','Price'])]),
       ...done.map((v,i)=>row(el,'td',[i+1,m.auctions[i].chips.reduce((a,b)=>a+b),m.LOAVES,v])));
   }
   paint();
-  return {main:canvas,side:[line,tools,table]};
+  return {main:canvas,side:[line,extra,tools,table]};
 }
 const row=(el,tag,cells)=>{const r=el('tr');cells.forEach(v=>r.append(el(tag,'',String(v))));return r;};
 
@@ -58,20 +85,26 @@ function choices(el,button,list,chosen,run){
 function melt(step,{el,L,lang,button,art,ready}){
   const canvas=art(),line=el('p','pl-line'),extra=el('p','pl-small');
   line.setAttribute('role','status');
-  let rise=10;
+  let rise=10,paid=false;
+  // Un caso real cerca de cada cifra. Las fuentes van en el cierre de la clase.
+  const real={2:['Es la subida que buscan muchos bancos centrales.','It is the rise many central banks aim for.'],5:['Como en Colombia en 2024: 5,2 %.','Like Colombia in 2024: 5.2%.'],10:['Como en la zona euro en octubre de 2022: 10,6 %.','Like the euro area in October 2022: 10.6%.'],
+    30:['Como en Argentina en 2025: 31,5 %.','Like Argentina in 2025: 31.5%.'],100:['Como en Argentina en 2024: 117,8 %.','Like Argentina in 2024: 117.8%.']};
+  const place=el('p','pl-small'),wage=button(L(['Mi sueldo también sube','My wage rises too']),()=>{paid=!paid;wage.setAttribute('aria-pressed',String(paid));paint();});
+  wage.setAttribute('aria-pressed','false');
   const time=slider(el,L(['Años que esperas','Years you wait']),{min:0,max:20,value:0},paint);
   const chips=choices(el,button,[2,5,10,30,100].map(v=>[v,v+(lang?'%':' %')]),rise,v=>{rise=v;paint();});
   function paint(){
     const n=+time.input.value,part=m.remains(rise,n);
     time.out.textContent=n;
-    drawBasket(canvas,part,lang);
+    drawBasket(canvas,part,lang,paid?whole(100/part):0);
+    place.textContent=L(real[rise]);
     const loaves=Math.floor(part*20+1e-9);
     line.textContent=n?L([`En ${n} ${n===1?'año':'años'}, con 100 ${loaves?'compras '+loaves+(loaves===1?' pan':' panes'):'ya no compras ni un pan'}. Hoy compras 20.`,`In ${n} ${n===1?'year':'years'}, 100 ${loaves?'buys '+loaves+(loaves===1?' loaf':' loaves'):'will not buy a single loaf'}. Today it buys 20.`]):L(['Hoy, con 100 compras 20 panes.','Today, 100 buys 20 loaves.']);if(n)ready();
-    extra.textContent=n?L([`Para comprar los 20 te harían falta ${whole(100/part)}.`,`To buy all 20 you would need ${whole(100/part)}.`]):L(['Guardas el billete en un cajón. Mueve los años y mira qué pasa.','You put the note in a drawer. Move the years and see.']);
+    extra.textContent=n&&paid?L(['Si tu sueldo sube igual que los precios, compra lo mismo. Pierde lo que se queda quieto, y quien cobra siempre igual.','If your wage rises as fast as prices, it buys the same. What sits still loses, and so does anyone whose pay never changes.']):n?L([`Para comprar los 20 te harían falta ${whole(100/part)}.`,`To buy all 20 you would need ${whole(100/part)}.`]):L(['Guardas el billete en un cajón. Mueve los años y mira qué pasa.','You put the note in a drawer. Move the years and see.']);
     canvas.setAttribute('aria-label',line.textContent);
   }
   paint();
-  return {main:canvas,side:[line,extra,el('p','pl-label',L(['Cada año los precios suben','Each year prices rise'])),chips,time.node]};
+  return {main:canvas,side:[line,extra,el('p','pl-label',L(['Cada año los precios suben','Each year prices rise'])),chips,place,time.node,wage]};
 }
 
 function supply(step,{el,L,lang,button,art,read,ready}){
@@ -89,40 +122,68 @@ function supply(step,{el,L,lang,button,art,read,ready}){
   }
   const today=tip>0&&button(L(['Ver hoy','See today']),()=>{ready();paint(m.issued(tip+1),null);});
   paint(0,0);
-  return {main:canvas,side:[line,extra,time.node,el('div','pl-tools',null,today),el('p','pl-ask',L(['Que haya poco no basta. ¿Qué más hace falta para que algo valga?','Being scarce is not enough. What else gives something value?']))]};
+  return {main:canvas,side:[line,extra,time.node,el('div','pl-tools',null,today),el('p','pl-small',L(['¿Quién lo vigila? Miles de computadoras revisan cada bloque. Si alguien crea de más, lo rechazan.','Who enforces it? Thousands of computers check every block. If anyone creates extra, they reject it.'])),
+    el('p','pl-ask',L(['Que haya poco no da valor por sí solo: tu dibujo es único y quizá nadie lo compre. Hace falta que otras personas lo quieran.','Being scarce does not create value by itself: your drawing is unique and maybe nobody will buy it. Other people have to want it.']))]};
 }
 
-// Cinco años de precio real sin decir de qué. En el primero hay que pagar un arreglo.
+// La misma botella, con más o menos gente y más o menos botellas.
+function market(step,{el,L,lang,button,art,ready}){
+  const canvas=art(),line=el('p','pl-line'),extra=el('p','pl-small pl-hold');
+  line.setAttribute('role','status');
+  const moved=new Set();
+  const b=slider(el,L(['Botellas','Bottles']),{min:1,max:12,value:12},()=>touch('b')),n=slider(el,L(['Gente que la quiere','People who want one']),{min:1,max:12,value:3},()=>touch('n'));
+  const touch=k=>{moved.add(k);paint();};
+  const set=(bottles,people)=>{b.input.value=bottles;n.input.value=people;moved.add('b').add('n');paint();};
+  function paint(){
+    const bottles=+b.input.value,people=+n.input.value,r=m.market(bottles,people),out=people-bottles;
+    b.out.textContent=bottles;n.out.textContent=people;
+    drawMarket(canvas,{bottles,people,...r},lang);
+    line.textContent=out<=0?L(['Hay para todos. Nadie necesita ofrecer más: cuesta 1.','There is enough for everyone. Nobody needs to offer more: it costs 1.']):L([`${out===1?'Una persona se queda':out+' personas se quedan'} sin agua. La botella sube a ${r.price}.`,`${out===1?'One person goes':out+' people go'} without. The bottle rises to ${r.price}.`]);
+    extra.textContent=moved.size<2?L(['Mueve los dos controles y mira el precio.','Move both controls and watch the price.']):L(['La botella es la misma. Su precio es un acuerdo entre quien compra y quien vende, y nadie lo garantiza.','The bottle is the same. Its price is an agreement between buyers and sellers, and nobody guarantees it.']);
+    canvas.setAttribute('aria-label',line.textContent);if(moved.size>1)ready();
+  }
+  paint();
+  return {main:canvas,side:[line,extra,b.node,n.node,el('div','pl-tools',null,button(L(['En la tienda','At the shop']),()=>set(12,3)),button(L(['En un concierto','At a concert']),()=>set(2,12)))]};
+}
+
+// Cinco años de precio real sin decir de qué ni desde cuándo. En el primero hay que pagar un arreglo.
 function ride(step,{el,L,lang,button,art,ready}){
   const canvas=art(),line=el('p','pl-line'),purse=el('div','pl-purse'),tools=el('div','pl-tools'),ending=el('div','pl-ending');
   line.setAttribute('role','status');
-  const news=[['Tienes 1.000 ahorrados. Todo el mundo habla de una cosa que no para de subir. ¿Cuánto metes?','You saved 1,000. Everyone talks about something that keeps rising. How much do you put in?'],
-    ['Cayó a la cuarta parte. Además se rompió el techo y pagaste 200.','It fell to a quarter. Your roof also broke and you paid 200.'],
-    ['Casi se duplicó, pero vale menos de la mitad que al principio.','It nearly doubled, but is still worth less than half of where it began.'],
-    ['Se multiplicó por cuatro. Vuelve a salir en todas partes.','It went up fourfold. It is all over the news again.'],
-    ['Subió otra vez: vale el triple que al principio. ¿Sales, entras o esperas?','It rose again: three times where it began. Get out, get in or wait?'],
-    ['Cayó 64 %. Cinco años después está casi donde empezó.','It fell 64%. Five years later it is almost where it began.']];
-  let g;
-  function reset(){g=null;paint();}
-  function go(next){g=next;paint(true);}
+  const plans=[[0,['Nada','Nothing']],['bit',['200 cada año','200 a year']],[.5,['La mitad','Half']],[1,['Todo','Everything']]];
+  let g=null,start=null,plan=null;
+  const go=next=>{g=next;paint(true);};
+  // Lo que se cuenta cada año sale del dato, no de un texto escrito para un solo comienzo.
+  function tale(i){
+    const x=g.path[i]/g.path[i-1],p=whole(Math.abs(x-1)*100);
+    const what=x<.5?[`Cayó un ${p} %. Hay quien dice que esto se acabó.`,`It fell ${p}%. Some say it is over.`]:x<1?[`Bajó un ${p} %.`,`It fell ${p}%.`]:
+      x<1.95?[`Subió un ${p} %.`,`It rose ${p}%.`]:[`Se multiplicó por ${short(x,1)}. Sale en todas partes.`,`It went up ${short(x,1)} times over. It is all over the news.`];
+    const roof=i===1?[' Además se rompió tu techo y pagaste 200.',' Your roof also broke and you paid 200.']:['',''];
+    const cheap=i===1&&g.sold>0?[' Tuviste que vender para pagarlo.',' You had to sell to pay for it.']:['',''];
+    return L([0,1].map(k=>what[k]+roof[k]+cheap[k]));
+  }
   function paint(focus){
-    const i=g?.i||0,last=i===m.ride.length-1;
-    drawRide(canvas,m.ride,i,lang);
-    line.textContent=L(news[i])+(i===1&&g.sold>0?L([' Tuviste que vender barato para pagarlo.',' You had to sell cheap to pay for it.']):'');
-    canvas.setAttribute('aria-label',L([`Año ${i}: los 1.000 del principio valen ${whole(m.ride[i]*10)}.`,`Year ${i}: the first 1,000 is worth ${whole(m.ride[i]*10)}.`]));
+    const i=g?.i||0,last=i===m.YEARS;
+    drawRide(canvas,g?.path||[100],i,lang);
+    line.textContent=g?.i?tale(i):start?L(['Tienes 1.000 ahorrados. Te hablan de una cosa que sube y baja mucho. ¿Cuánto metes?','You saved 1,000. People tell you about something that rises and falls a lot. How much do you put in?']):L(['Elige un sobre. Cada uno empieza en un año distinto, y no dice cuál.','Pick an envelope. Each one starts in a different year, and does not say which.']);
+    canvas.setAttribute('aria-label',L([`Año ${i}: los 1.000 del principio valen ${whole((g?.path[i]||100)*10)}.`,`Year ${i}: the first 1,000 is worth ${whole((g?.path[i]||100)*10)}.`]));
     const cell=(name,v)=>el('div','',null,el('span','',L(name)),el('b','num',whole(v)));
-    purse.replaceChildren(...(g?[cell(['En efectivo','In cash'],g.cash),cell(['Invertido','Invested'],g.units*m.ride[i]),cell(['Total','Total'],m.worth(g))]:[]));
+    purse.replaceChildren(...(g?[cell(['En efectivo','In cash'],g.cash),cell(['Invertido','Invested'],g.units*g.path[i]),cell(['Total','Total'],m.worth(g))]:[]));
     purse.hidden=!g;ending.hidden=!last;
-    if(!g)tools.replaceChildren(...[[0,['Nada','Nothing']],[.5,['La mitad','Half']],[1,['Todo','Everything']]].map(([v,t])=>button(L(t),()=>go(m.year(m.begin(v))),'pl-main')));
-    else if(!last)tools.replaceChildren(button(L(['Lo dejo así','Leave it']),()=>go(m.year(g)),'pl-main'),button(L(['Vendo todo','Sell it all']),()=>go(m.year(m.move(g,'out')))),button(L(['Meto todo','Put it all in']),()=>go(m.year(m.move(g,'in')))));
+    if(!start)tools.replaceChildren(...m.starts.map((y,k)=>button(L(['Sobre ','Envelope '])+(k+1),()=>{start=y;paint(true);},'pl-main')));
+    else if(!g)tools.replaceChildren(...plans.map(([v,t])=>button(L(t),()=>{plan=v;go(m.year(m.begin(v,start)));},'pl-main')));
+    else if(!last)tools.replaceChildren(button(L(g.plan&&g.cash>0?['Sigo metiendo 200','Keep adding 200']:['Lo dejo así','Leave it']),()=>go(m.year(g)),'pl-main'),button(L(['Vendo todo','Sell it all']),()=>go(m.year(m.move(g,'out')))),button(L(['Meto todo','Put it all in']),()=>go(m.year(m.move(g,'in')))));
     else{
       ready();
-      tools.replaceChildren(button(L(['Jugar otra vez','Play again']),reset));
-      const list=[[['Tú','You'],m.worth(g)],[['Quien no metió nada','Who put in nothing'],m.hold(0)],[['Quien metió la mitad y esperó','Who put in half and waited'],m.hold(.5)],[['Quien metió todo y esperó','Who put in everything and waited'],m.hold(1)]];
-      const max=Math.max(...list.map(v=>v[1]));
-      ending.replaceChildren(el('p','pl-reveal',L(['Era bitcoin, de enero de 2018 a enero de 2023.','It was bitcoin, from January 2018 to January 2023.'])),
-        ...list.map(([t,v],k)=>{const bar=el('i');bar.style.width=v/max*100+'%';return el('div','pl-result'+(k?'':' pl-you'),null,el('span','',L(t)),el('b','num',whole(v)),bar);}),
-        el('p','pl-small',L(['Todos pagaron el techo. Quien tenía todo dentro vendió en el peor momento.','Everyone paid for the roof. Whoever had it all in sold at the worst moment.'])));
+      tools.replaceChildren(button(L(['Abrir otro sobre','Open another envelope']),()=>{g=start=null;paint(true);}));
+      const bars=(list,mine)=>{const max=Math.max(...list.map(v=>v[1]));return list.map(([t,v],k)=>{const bar=el('i');bar.style.width=v/max*100+'%';return el('div','pl-result'+(k===mine?' pl-you':''),null,el('span','',L(t)),el('b','num',whole(v)),bar);});};
+      const same=plan||.5,name={bit:['meter 200 cada año','adding 200 a year'],.5:['meter la mitad y esperar','putting in half and waiting'],1:['meter todo y esperar','putting in everything and waiting']}[same];
+      ending.replaceChildren(el('p','pl-reveal',L([`Era bitcoin, de enero de ${start} a enero de ${start+m.YEARS}.`,`It was bitcoin, from January ${start} to January ${start+m.YEARS}.`])),
+        ...bars([[['Tú','You'],m.worth(g)],[['Quien no metió nada','Who put in nothing'],m.hold(0,start)],[['Quien metió 200 cada año','Who added 200 a year'],m.hold('bit',start)],[['Quien metió la mitad y esperó','Who put in half and waited'],m.hold(.5,start)],[['Quien metió todo y esperó','Who put in everything and waited'],m.hold(1,start)]],0),
+        el('p','pl-small',L([`Todos pagaron el techo. El efectivo tampoco quedó igual: en Estados Unidos, esos 800 compraban lo que ${whole(m.buys(800,start))} al empezar.`,`Everyone paid for the roof. Cash did not stay the same either: in the United States, that 800 bought what ${whole(m.buys(800,start))} did at the start.`])),
+        el('p','pl-ask',L([`El mismo plan, ${name[0]}, en los tres sobres:`,`The same plan, ${name[1]}, in all three envelopes:`])),
+        ...bars(m.starts.map((y,k)=>[[`Sobre ${k+1}: de ${y} a ${y+m.YEARS}`,`Envelope ${k+1}: ${y} to ${y+m.YEARS}`],m.hold(same,y)]),m.starts.indexOf(start)),
+        el('p','pl-small',L(['El sobre 1 es el tramo de cinco años que menos subió. Quien entra no sabe qué sobre le tocó.','Envelope 1 is the five-year stretch that rose least. Nobody knows which envelope they got when they join.'])));
     }
     if(focus)tools.firstChild.focus({preventScroll:true});
   }
@@ -130,31 +191,67 @@ function ride(step,{el,L,lang,button,art,ready}){
   return {main:canvas,side:[line,purse,tools,ending]};
 }
 
-function years(step,{el,L,lang,button,art,ready}){
-  const canvas=art(),line=el('p','pl-line'),extra=el('p','pl-small'),rows=m.prices,last=rows.length-1;
+function years(step,{el,L,lang,button,art,read,demo,ready}){
+  const canvas=art(),line=el('p','pl-line'),extra=el('p','pl-small'),usd=demo?0:read().usd,rows=m.withToday(usd),last=rows.length-1;
   line.setAttribute('role','status');
-  const money=v=>lang?'$'+whole(v):whole(v)+' $';
-  let from=4,to=5,hover=null;
-  const a=slider(el,L(['Entras en enero de','You join in January']),{min:0,max:last-1,value:from},v=>{from=v;if(to<=from)to=from+1;ready();paint();});
-  const b=slider(el,L(['Sales en enero de','You leave in January']),{min:1,max:last,value:to},v=>{to=v;if(from>=to)from=to-1;ready();paint();});
-  const draw=()=>drawYears(canvas,rows,{from,to,hover},money,lang);
+  const money=v=>lang?'$'+whole(v):whole(v)+' $',when=i=>rows[i][0]?L(['enero de ','January '])+rows[i][0]:usd>0?L(['hoy','today']):L(['el 22 de diciembre de 2026','December 22, 2026']);
+  let from=4,to=5,hover=null,held=null;
+  // Una sola línea con dos puntos: entrar y salir. Se arrastran en ella o en la gráfica.
+  const knob=(cls,text,run)=>{const i=el('input',cls);Object.assign(i,{type:'range',min:0,max:last,step:1});i.setAttribute('aria-label',L(text));i.oninput=()=>run(+i.value);return i;};
+  const setFrom=v=>{from=Math.min(v,last-1);if(to<=from)to=from+1;ready();paint();},setTo=v=>{to=Math.max(v,1);if(from>=to)from=to-1;ready();paint();};
+  const a=knob('pl-in',['Entras','You join'],setFrom),b=knob('pl-out',['Sales','You leave'],setTo),span=el('i');
+  const pair=el('div','pl-two',null,span,a,b);
+  pair.style.setProperty('--x0',yearX(0)/W);pair.style.setProperty('--x1',yearX(last)/W);
+  const legend=el('p','pl-keys'),draw=()=>drawYears(canvas,rows,{from,to,hover},money,lang);
   function paint(){
-    a.input.value=from;b.input.value=to;a.out.textContent=rows[from][0];b.out.textContent=rows[to][0];
-    for(const [s,i] of [[a,from],[b,to]])s.input.setAttribute('aria-valuetext',String(rows[i][0]));
-    const v=m.between(from,to)*100,down=rows.slice(from+1,to+1).filter((r,i)=>r[1]<rows[from+i][1]).length;
-    line.textContent=L([`Si metes 100 en ${rows[from][0]} y los sacas en ${rows[to][0]}, recibes ${whole(v)}.`,`Put in 100 in ${rows[from][0]}, take it out in ${rows[to][0]}, and you get ${whole(v)}.`]);
-    extra.textContent=to-from>1?L([`En el camino hubo ${down} ${down===1?'año':'años'} de caída, de ${to-from}.`,`Along the way, ${down} of ${to-from} years ended lower.`]):v<100?L(['Un solo año bastó para perder.','A single year was enough to lose.']):L(['Un solo año, y salió bien. Nadie lo sabía al entrar.','A single year, and it went well. Nobody knew that going in.']);
-    canvas.setAttribute('aria-label',line.textContent);
-    draw();
+    a.value=from;b.value=to;a.setAttribute('aria-valuetext',when(from));b.setAttribute('aria-valuetext',when(to));
+    pair.style.setProperty('--a',from/last);pair.style.setProperty('--b',to/last);
+    legend.replaceChildren(el('span','pl-from',L(['Entras: ','You join: '])+when(from)),el('span','pl-to',L(['Sales: ','You leave: '])+when(to)));
+    const v=m.between(from,to,rows)*100,down=rows.slice(from+1,to+1).filter((r,i)=>r[1]<rows[from+i][1]).length;
+    line.textContent=L([`Metes 100 y sales con ${whole(v)}.`,`You put in 100 and leave with ${whole(v)}.`]);
+    extra.textContent=to-from>1?L([`En el camino, ${down} de los ${to-from} tramos ${down===1?'fue':'fueron'} de caída.`,`Along the way, ${down} of ${to-from} stretches went down.`]):v<100?L(['Un solo tramo bastó para perder.','A single stretch was enough to lose.']):L(['Un solo tramo, y salió bien. Nadie lo sabía al entrar.','A single stretch, and it went well. Nobody knew that going in.']);
+    canvas.setAttribute('aria-label',line.textContent);draw();
   }
-  canvas.onpointermove=e=>{const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)/box.width*W;hover=rows.reduce((n,_,i)=>Math.abs(yearX(i)-x)<Math.abs(yearX(n)-x)?i:n,0);draw();};
-  canvas.onpointerleave=()=>{hover=null;draw();};
+  const at=e=>{const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)/box.width*W;return rows.reduce((n,_,i)=>Math.abs(yearX(i)-x)<Math.abs(yearX(n)-x)?i:n,0);};
+  canvas.classList.add('pl-drag');
+  canvas.onpointerdown=e=>{const i=at(e);held=Math.abs(i-from)<Math.abs(i-to)||i<from?setFrom:setTo;held(i);canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointermove=e=>{hover=at(e);if(held)held(hover);else draw();};
+  canvas.onpointerup=canvas.onpointercancel=()=>{held=null;hover=null;draw();};
+  canvas.onpointerleave=()=>{if(!held){hover=null;draw();}};
   const jump=(t,f,g)=>button(L(t),()=>{from=f;to=g;ready();paint();});
-  const table=el('table','pl-table',null,row(el,'th',[L(['Enero de','January']),L(['Precio aproximado','Approximate price'])]),...rows.map(([y,v])=>row(el,'td',[y,money(v)])));
+  const table=el('table','pl-table',null,row(el,'th',[L(['Fecha','Date']),L(['Precio aproximado','Approximate price'])]),...rows.map(([,v],i)=>row(el,'td',[when(i),money(v)])));
   paint();
-  a.node.classList.add('pl-from');b.node.classList.add('pl-to');
-  return {main:canvas,side:[line,extra,a.node,b.node,el('p','pl-label',L(['La gráfica muestra el precio de un bitcoin. Cada raya vale diez veces más que la de abajo.','The chart shows the price of one bitcoin. Each line is worth ten times the one below.'])),el('div','pl-tools',null,jump(['El peor año','Worst year'],4,5),jump(['El mejor año','Best year'],3,4),jump(['Todo el recorrido','Whole period'],0,last)),
-    el('details','pl-more',null,el('summary','',L(['Ver los precios','See the prices'])),table)]};
+  return {main:el('div','pl-chart',null,canvas,pair),side:[line,extra,legend,el('div','pl-tools',null,jump(['El peor año','Worst year'],4,5),jump(['El mejor año','Best year'],3,4),jump(['El último año','Latest year'],last-1,last),jump(['Todo','All of it'],0,last)),
+    el('p','pl-ask',L(['Mirar atrás es fácil: nadie conocía estos números entonces. Otras monedas cayeron y nunca volvieron; aquí solo ves una que sigue.','Looking back is easy: nobody knew these numbers then. Other coins fell and never came back; you only see one that is still here.'])),
+    el('details','pl-more',null,el('summary','',L(['Ver los precios','See the prices'])),el('p','pl-small',L(['Es el precio de un bitcoin. En la gráfica, cada raya vale diez veces más que la de abajo.','It is the price of one bitcoin. On the chart, each line is worth ten times the one below.'])),table)]};
+}
+
+// Noticias reales. Primero se apuesta y luego se ve qué hizo el precio.
+function news(step,{el,L,lang,button,ready}){
+  const card=el('div','pl-case'),count=el('p','pl-label'),line=el('p','pl-line'),tools=el('div','pl-tools'),reply=el('div','pl-reply'),total=step.news.length;
+  line.setAttribute('role','status');
+  const guess=[],money=v=>lang?'$'+whole(v):whole(v)+' $';
+  let i=0;
+  function paint(){
+    const v=step.news[i],up=v.to>v.from,p=whole(Math.abs(v.to/v.from-1)*100),done=guess[i]!=null;
+    count.textContent=L([`Noticia ${i+1} de ${total}`,`Story ${i+1} of ${total}`]);
+    card.replaceChildren(picture(v.pic),el('span','pl-when-news',L(v.when)),el('p','',L(v.t)));
+    line.textContent=done?(guess[i]===up?L(['Acertaste. ','You got it. ']):L(['No esta vez. ','Not this time. ']))+(up?L([`Subió un ${p} % ${v.span[0]}.`,`It rose ${p}% ${v.span[1]}.`]):L([`Bajó un ${p} % ${v.span[0]}.`,`It fell ${p}% ${v.span[1]}.`])):L(['¿Qué hizo el precio de bitcoin en los días siguientes?','What did bitcoin’s price do in the following days?']);
+    tools.hidden=done;reply.hidden=!done;
+    tools.replaceChildren(...[[true,'up',['Subió','It rose']],[false,'down',['Bajó','It fell']]].map(([v,pic,t])=>{const b=button(L(t),()=>{guess[i]=v;paint();},'pl-main');b.prepend(picture(pic));return b;}));
+    if(done){
+      const hits=guess.filter((g,k)=>g===(step.news[k].to>step.news[k].from)).length;
+      reply.className='pl-reply '+(guess[i]===up?'pl-good':'pl-wrong');
+      reply.replaceChildren(...[el('p','num',money(v.from)+' → '+money(v.to)),el('p','',L(v.why)),
+        v.later&&el('p','',L([`${v.later.t[0]} había subido un ${whole((v.later.v/v.from-1)*100)} %.`,`${v.later.t[1]} it had risen ${whole((v.later.v/v.from-1)*100)}%.`])),
+        i===total-1&&el('p','pl-ask',L([`Acertaste ${hits} de ${total}. A cara o cruz salen 2 o 3. Ni sabiendo la noticia es fácil adivinar el precio.`,`You got ${hits} of ${total}. Flipping a coin gets 2 or 3. Even knowing the news, guessing the price is hard.`]))].filter(Boolean));
+    }
+    ready(done,done);if(done)reply.scrollIntoView({block:'nearest'});
+  }
+  paint();
+  return {main:card,side:[count,line,tools,reply],
+    next(){if(guess[i]==null||i===total-1)return false;i++;paint();return true;},
+    back(){if(!i)return false;i--;paint();return true;}};
 }
 
 const pays=[['A','ticket',['Las entradas','The tickets'],['En el próximo bloque','In the next block']],['B','home',['El alquiler','The rent'],['En 2 bloques','Within 2 blocks']],['C','gift',['Un regalo','A gift'],['En 4 bloques','Within 4 blocks']]];
@@ -202,9 +299,42 @@ function block(step,{el,L,lang,button,art,ready}){
   return {main:canvas,side:[tabs,line,list,tools]};
 }
 
+const unit=v=>short(v)+' sat/vB';
+// Un pago real de la fila, elegido al empezar. play.js lo sigue en memoria mientras la clase está abierta.
+function adopt(step,{el,L,button,art,read,demo,ready,pet}){
+  const canvas=art('pl-square'),line=el('p','pl-line'),extra=el('p','pl-small'),tools=el('div','pl-options pl-three');
+  line.setAttribute('role','status');
+  let pieces=null,three=null;
+  function load(){
+    const shot=snapshot(read()),frame=read().frame;
+    pieces=shot?shot.pieces.slice(0,shot.n).filter(e=>e.col).map(e=>({...e,x:e.x-126})):null;
+    three=pieces?.length?m.adoptable(pieces,frame.waiting):null;
+    paint();
+  }
+  function choose(e){pet.set({id:e.id,rate:e.rate,col:e.col,height:read().tip?.height,time:Date.now()});paint();}
+  function paint(){
+    canvas.hidden=!three;tools.hidden=false;
+    if(!three){line.textContent=L(['Ahora no llegan datos de la red. Puedes intentarlo otra vez o seguir.','No network data right now. You can try again or move on.']);extra.textContent='';tools.replaceChildren(button(L(['Intentar otra vez','Try again']),load));return;}
+    const mine=pet.get(),n=mine&&rank(mine.rate,pieces.map(e=>e.rate));
+    drawReal(canvas,pieces,null,mine?.id);
+    line.textContent=mine?L(['Este es el tuyo. Al final de la clase miramos si entró en un bloque.','This one is yours. At the end of class we will check whether it got into a block.']):L(['Estos pagos esperan ahora mismo. Elige uno: ¿entrará antes de que acabe la clase?','These payments are waiting right now. Pick one: will it get in before class ends?']);
+    extra.textContent=(mine?(typeof n==='number'?L([`Ofrece ${unit(mine.rate)}: más que ${n} de cada 10 del próximo bloque.`,`It offers ${unit(mine.rate)}: more than ${n} in 10 of the next block.`]):n==='top'?L([`Ofrece ${unit(mine.rate)}: es de los que más.`,`It offers ${unit(mine.rate)}: among the highest.`]):L([`Ofrece ${unit(mine.rate)}: es de los que menos.`,`It offers ${unit(mine.rate)}: among the lowest.`])):L(['También puedes tocar un cuadrado. Cuanto más amarillo, más ofrece.','You can also tap a square. The yellower it is, the more it offers.']))+(demo?L([' Datos simulados.',' Simulated data.']):'');
+    canvas.setAttribute('aria-label',line.textContent);
+    tools.replaceChildren(...three.map((e,k)=>{
+      const b=el('button','pl-option',null,tileOf(e.col),el('b','',L([['Ofrece mucho','Offers a lot'],['Ofrece lo normal','Offers the usual'],['Ofrece poco','Offers little']][k])));
+      b.type='button';b.setAttribute('aria-pressed',String(mine?.id===e.id));b.onclick=()=>choose(e);return b;
+    }));
+    if(mine)ready();
+  }
+  canvas.onclick=ev=>{const box=canvas.getBoundingClientRect(),x=(ev.clientX-box.left)/box.width*100,y=(ev.clientY-box.top)/box.height*100,e=pieces?.find(p=>x>=p.x&&x<=p.x+p.s&&y>=p.y&&y<=p.y+p.s);if(e?.rate>0)choose(e);};
+  load();
+  const wait=three?0:setInterval(()=>{if(!canvas.isConnected||!canvas.hidden)clearInterval(wait);else if(snapshot(read()))load();},1000);
+  return {main:canvas,side:[line,tools,extra]};
+}
+
 // Los pagos reales que la red prepara para el próximo bloque. Primero se apuesta y luego se compara.
-function live(step,{el,L,button,art,read,demo,ready}){
-  const canvas=art('pl-square'),line=el('p','pl-line'),extra=el('p','pl-small'),tools=el('div','pl-tools');
+function live(step,{el,L,button,art,read,demo,ready,pet}){
+  const canvas=art('pl-square'),line=el('p','pl-line'),price=el('p','pl-price'),extra=el('p','pl-small'),tools=el('div','pl-tools'),mine=el('div','pl-pet');
   line.setAttribute('role','status');
   let pieces=null,shown=false;
   const offer=slider(el,L(['Tu oferta','Your offer']),{min:0,max:m.offers.length-1,value:3},paint);
@@ -214,13 +344,29 @@ function live(step,{el,L,button,art,read,demo,ready}){
     if(!pieces?.length)pieces=null;
     shown=false;paint();
   }
+  // Un pago sencillo, en dinero de verdad si se conoce el precio de hoy.
+  function money(v){
+    const {sats,usd}=m.cost(v,demo?m.latest.usd:read().usd),cents=usd*100;
+    const real=usd==null?'':cents<1?L([': menos de un centavo de dólar',': less than one US cent']):cents<99.5?L([`: ${whole(cents)} ${Math.round(cents)===1?'centavo':'centavos'} de dólar`,`: ${whole(cents)} US ${Math.round(cents)===1?'cent':'cents'}`]):L([`: ${short(usd)} dólares`,`: ${short(usd)} US dollars`]);
+    return L([`Un pago sencillo costaría ${whole(sats)} sats${real}.`,`A simple payment would cost ${whole(sats)} sats${real}.`]);
+  }
+  function news(){
+    const p=pet.get(),s=p&&pet.where();
+    mine.hidden=!s;if(!s)return;
+    const text=s.at==='block'?L([`El pago que adoptaste entró en el bloque ${whole(s.height)}.`,`The payment you adopted got into block ${whole(s.height)}.`]):
+      s.at==='next'?L(['El pago que adoptaste sigue en la fila, pero está entre los próximos en entrar.','The payment you adopted is still in line, but among the next to get in.']):
+      s.at==='line'?L(['El pago que adoptaste sigue esperando. Hay quien ofrece más.','The payment you adopted is still waiting. Others offer more.']):
+      L(['El pago que adoptaste ya no está a la vista: pudo entrar en un bloque o cambiarse por otro.','The payment you adopted is no longer in view: it may have got into a block or been replaced.']);
+    mine.replaceChildren(tileOf(p.col),el('p','',text));
+  }
   function paint(){
-    const v=m.offers[+offer.input.value],unit=short(v)+' sat/vB',r=pieces&&m.standing(pieces,v);
-    offer.out.textContent=unit;offer.input.setAttribute('aria-valuetext',unit);offer.node.hidden=!r;
-    canvas.hidden=!r;
+    const v=m.offers[+offer.input.value],r=pieces&&m.standing(pieces,v);
+    offer.out.textContent=unit(v);offer.input.setAttribute('aria-valuetext',unit(v));offer.node.hidden=price.hidden=!r;
+    canvas.hidden=!r;news();
     if(!r){line.textContent=L(['Ahora no llegan datos de la red. Puedes intentarlo otra vez o seguir.','No network data right now. You can try again or move on.']);extra.textContent='';tools.replaceChildren(button(L(['Intentar otra vez','Try again']),load));return;}
-    drawReal(canvas,pieces,shown?v:null);
+    drawReal(canvas,pieces,shown?v:null,pet.get()?.id);
     line.textContent=shown?L([`Pasarías por delante de ${whole(r.below)} de ${whole(r.total)} pagos.`,`You would go ahead of ${whole(r.below)} of ${whole(r.total)} payments.`]):L(['Estos pagos esperan entrar en el próximo bloque. ¿Cuánto ofrecerías tú?','These payments are waiting for the next block. How much would you offer?']);
+    price.textContent=money(v);
     extra.textContent=(shown?L([`Casi todos los de este bloque ofrecen ${short(r.floor)} o más. La mitad, ${short(r.middle)} o más.`,`Nearly all in this block offer ${short(r.floor)} or more. Half offer ${short(r.middle)} or more.`]):L(['El amarillo ofrece más; el violeta, menos. Se mide en sat/vB: cuántos sats, o pedacitos de bitcoin, por cada unidad de espacio.','Yellow offers more, violet less. It is measured in sat/vB: how many sats, tiny bits of bitcoin, per unit of space.']))+(demo?L([' Datos simulados.',' Simulated data.']):'');
     canvas.setAttribute('aria-label',line.textContent);
     tools.replaceChildren(shown?button(L(['Mirar la fila de ahora','Look at the line now']),load):button(L(['Comparar con la red','Compare with the network']),()=>{shown=true;ready();paint();tools.firstChild.focus({preventScroll:true});},'pl-main'));
@@ -228,7 +374,7 @@ function live(step,{el,L,button,art,read,demo,ready}){
   load();
   // Al entrar por un enlace la red puede tardar unos segundos en llegar.
   const wait=pieces?0:setInterval(()=>{if(!canvas.isConnected||!canvas.hidden)clearInterval(wait);else if(snapshot(read()))load();},1000);
-  return {main:canvas,side:[line,extra,offer.node,tools]};
+  return {main:canvas,side:[mine,line,price,extra,offer.node,tools]};
 }
 
 function spot(step,{el,L,button,icon,ready}){
@@ -262,4 +408,22 @@ function spot(step,{el,L,button,icon,ready}){
     next(){if(answer===null||i===step.messages.length-1)return false;i++;show();return true;},
     back(){if(!i)return false;i--;show();return true;}};
 }
-export const games={auction,melt,supply,ride,years,block,live,spot};
+// Quien arma la trampa aprende a verla. El mensaje se compone con piezas y luego se le buscan las señales.
+function forge(step,{el,L,button,icon,ready}){
+  const phone=el('div','pl-phone'),line=el('p','pl-line'),extra=el('p','pl-small'),tools=el('div','pl-tools');
+  line.setAttribute('role','status');
+  const pick=step.parts.map(()=>0);
+  function paint(shown){
+    const said=step.parts.map((p,i)=>p.list[pick[i]]);
+    phone.replaceChildren(el('div','pl-who',null,picture('chat'),el('b','',L(['Mensaje nuevo','New message']))),
+      ...said.map(v=>el('div','pl-said'+(shown?' pl-bad':''),null,el('p','pl-bubble',L(v.said)),shown&&el('p','pl-why',null,icon('search',18),el('span','',L(v.why))))));
+    line.textContent=shown?L(['Así se delata.','That gives it away.']):L(['Elige las piezas. ¿Caería alguien que conoces?','Pick the pieces. Would someone you know fall for it?']);
+    extra.textContent=shown?L(['Cambia las piezas y busca otra vez. Todas caen con lo mismo: para, pregunta y comprueba.','Swap the pieces and look again. They all fail against the same thing: stop, ask and check.']):'';
+    tools.hidden=shown;if(shown){ready();phone.scrollIntoView({block:'nearest'});}
+  }
+  tools.append(button(L(['¿Qué la delata?','What gives it away?']),()=>paint(true),'pl-main'));
+  const rows=step.parts.map((p,i)=>el('div','pl-part',null,el('p','pl-label',L(p.t)),choices(el,button,p.list.map((v,k)=>[k,L(v.t)]),0,k=>{pick[i]=k;paint(false);})));
+  paint(false);
+  return {main:phone,side:[line,extra,tools,...rows]};
+}
+export const games={meal,auction,melt,supply,market,ride,years,news,adopt,block,live,spot,forge};

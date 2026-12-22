@@ -3748,7 +3748,7 @@ async function openClassroom(lesson = 'class') {
           const meta = scene.block.meta;
           const tip = chain[0];
           return {
-            frame: assembly.classroom(), meta, tip, mined: scene.block.ents,
+            frame: assembly.classroom(), meta, tip, usd, mined: scene.block.ents,
             source:host, count:mem?.count, stale: !!offAt || connState === 'error' || !!lag,
             partial: !candidate.ids?.size || Date.now()-candidateAt >= 120000 || !tip || meta?.id !== tip.id
           };

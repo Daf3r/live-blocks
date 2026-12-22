@@ -38,17 +38,40 @@ test('cada paso, opción e idea tiene un dibujo que existe',()=>{
       if(s.kind==='scene')assert.ok(sceneNames.includes(s.art),s.art);
       else assert.ok(games[s.kind]||['choice','cases','close'].includes(s.kind),s.kind);
       for(const v of [...(s.options||[]),...(s.cases||[]),...(s.ideas||[]),...(s.messages||[])])if(!Array.isArray(v))assert.ok(has(v.pic),`${l.id} ${v.pic}`);
-      for(const c of s.cases||[])assert.ok(s.options[c.a]);
+      for(const v of [...(s.news||[]),...(s.twist?[s.twist]:[])])assert.ok(has(v.pic),`${l.id} ${v.pic}`);
+      for(const c of s.cases||[]){
+        const options=c.options||s.options;
+        if(c.a==null)assert.equal(c.why.length,options.length,'un caso abierto responde a cada opción');
+        else for(const a of [c.a].flat())assert.ok(options[a]);
+      }
+      if(s.twist)assert.ok(s.options.every(o=>o.then),'el imprevisto responde a cada opción');
     }
   }
 });
 
 test('la subasta: el doble de fichas dobla el precio, y quien recibe antes se lleva el pan',()=>{
-  assert.deepEqual([0,1,2].map(m.soldAt),[7,14,10]);
+  assert.deepEqual([0,1,2].map(m.soldAt),[7,14,12]);
   const total=m.auctions.map(a=>a.chips.reduce((x,y)=>x+y));
   assert.equal(total[1],2*total[0]);assert.equal(total[2],total[1]);
   assert.deepEqual(m.hands(0,7),m.hands(1,14));
-  assert.deepEqual(m.hands(2,10),[false,false,false,true,true,true]);
+  assert.deepEqual(m.hands(2,12),[false,false,false,true,true,true]);
+  assert.ok(m.soldAt(2)>m.auctions[2].chips[0],'a quien no recibió no le alcanza ni con todo lo que tiene');
+  assert.ok(m.soldAt(2)<m.soldAt(1),'y el pan subirá más cuando el dinero llegue a todos');
+});
+
+test('el plato y la canasta',()=>{
+  assert.equal(m.times(4,10),2.5);assert.equal(m.times(0,10),null);assert.equal(m.times(4,0),null);assert.equal(m.times(NaN,3),null);
+});
+
+test('la botella: más gente sube el precio, más botellas lo bajan',()=>{
+  assert.equal(m.market(12,3).price,1);assert.equal(m.market(5,5).price,1);
+  for(let b=1;b<=12;b++)for(let n=1;n<=12;n++){
+    const r=m.market(b,n);
+    assert.equal(r.gets.filter(Boolean).length,Math.min(b,n));
+    if(n<12)assert.ok(m.market(b,n+1).price>=r.price);
+    if(b<12)assert.ok(m.market(b+1,n).price<=r.price);
+    if(n>b)assert.ok(m.thirst.slice(0,n).filter(v=>v>=r.price).length<=b,'al precio de venta no quedan más manos que botellas');
+  }
 });
 
 test('la canasta y la emisión',()=>{
@@ -57,15 +80,42 @@ test('la canasta y la emisión',()=>{
   assert.ok(m.issued(7e6)<=21e6);assert.equal(m.reward(4),3.125);
 });
 
-test('el precio: los textos del juego cuadran con los datos',()=>{
-  const r=m.ride;
-  assert.ok(r[1]>23&&r[1]<26);assert.ok(r[2]/r[1]>1.8&&r[2]/r[1]<2&&r[2]<50);
-  assert.ok(r[3]/r[2]>3.9&&r[3]/r[2]<4.1);assert.ok(r[4]>290&&r[4]<310);
-  assert.equal(Math.round((1-r[5]/r[4])*100),64);
-  assert.equal(m.hold(0),800);assert.ok(m.hold(1)<250);assert.ok(m.hold(.5)>800);
-  const all=m.year(m.begin(1));assert.equal(all.cash,0);assert.equal(all.sold,200);assert.ok(m.worth(all)>0);
+test('cinco años: tres comienzos, un mismo techo y un plan que gasta el efectivo',()=>{
+  for(const start of m.starts){
+    const path=m.track(start);
+    assert.equal(path.length,m.YEARS+1);assert.equal(path[0],100);
+    assert.equal(m.hold(0,start),800);assert.ok(m.buys(800,start)<800);
+    for(const plan of ['bit',.5,1]){let g=m.begin(plan,start);while(g.i<m.YEARS){g=m.year(g);assert.ok(g.cash>=0&&g.units>=0&&Number.isFinite(m.worth(g)));}}
+  }
+  // El texto dice que el sobre 1 es el tramo de cinco años que menos subió.
+  const all=m.prices.slice(0,-m.YEARS).map((_,i)=>m.between(i,i+m.YEARS));
+  assert.equal(all.length,8);assert.equal(Math.min(...all),m.between(4,9));assert.equal(m.starts[0],2018);
+  const g=m.year(m.begin(1));assert.equal(g.cash,0);assert.equal(g.sold,200);
+  let slow=m.begin('bit');const put=[slow.units*100];
+  assert.equal(slow.cash,800);slow=m.year(slow);assert.equal(slow.cash,400);while(slow.i<m.YEARS)slow=m.year(slow);assert.equal(slow.cash,0);assert.equal(put[0],200);
+  assert.equal(m.move(m.begin('bit'),'out').plan,false,'vender o meter todo termina el plan');
+});
+
+test('el precio: hasta hoy, con el dato de la red si lo hay',()=>{
+  assert.equal(m.withToday(50000).at(-1)[1],50000);assert.equal(m.withToday(null).at(-1)[1],m.latest.usd);
   const steps=m.prices.slice(1).map((_,i)=>m.between(i,i+1));
   assert.equal(Math.min(...steps),m.between(4,5));assert.equal(Math.max(...steps),m.between(3,4));
+  assert.equal(Math.round((1-m.between(4,5))*100),75,'la caída de 2018 que cuenta la clase');
+  for(const v of lessons.flatMap(l=>l.steps).flatMap(s=>s.news||[]))assert.ok(v.from>0&&v.to>0&&v.from!==v.to);
+  const news=lessons.flatMap(l=>l.steps).find(s=>s.news).news,up=news.filter(v=>v.to>v.from).length;
+  assert.ok(up>=2&&news.length-up>=2,'no se acierta diciendo siempre lo mismo');
+});
+
+test('las estafas: decir siempre «trampa» no basta',()=>{
+  const {messages}=lessons.find(l=>l.id==='estafas').steps.find(s=>s.messages);
+  const safe=messages.filter(v=>!v.trap);
+  assert.ok(safe.length/messages.length>.33);
+  for(const v of messages)assert.equal(v.lines.some(x=>x.bad),v.trap,v.who[0]);
+});
+
+test('la misma pregunta al empezar y al terminar, y un camino entre las clases',()=>{
+  for(const l of lessons){assert.ok(l.ask.options.length>=3&&l.ask.end);if(l.next)assert.ok(lessons.some(v=>v.id===l.next&&v.id!==l.id));}
+  assert.equal(lessons.filter(l=>!l.next).length,1);
 });
 
 test('el bloque: entran las doce ofertas más altas y lo de fuera sigue esperando',()=>{
@@ -86,4 +136,15 @@ test('el bloque: entran las doce ofertas más altas y lo de fuera sigue esperand
 test('la red real se compara sin contar lo que no se sabe',()=>{
   const r=m.standing([{rate:1},{rate:2},{rate:3},{rate:null}],2.5);
   assert.equal(r.total,3);assert.equal(r.below,2);assert.equal(m.standing([],1),null);
+});
+
+test('el pago adoptado: tres para elegir y dónde está ahora',()=>{
+  const next=Array.from({length:50},(_,i)=>({id:'n'+i,rate:i+1})),waiting=Array.from({length:40},(_,i)=>({id:'w'+i,rate:.1+i/100}));
+  const [a,b,c]=m.adoptable(next,waiting);
+  assert.ok(a.rate>b.rate&&b.rate>c.rate);assert.ok(c.id.startsWith('w'));
+  assert.equal(m.adoptable(next.slice(0,5)),null);assert.equal(m.adoptable(next)[2].id,'n0');
+  assert.deepEqual(m.whereIs('x',{next,mined:[{id:'x'}],height:9}),{at:'block',height:9});
+  assert.equal(m.whereIs('n3',{next}).at,'next');assert.equal(m.whereIs('w3',{next,waiting}).at,'line');
+  assert.equal(m.whereIs('z',{next,waiting}).at,'gone');assert.equal(m.whereIs('z',{next:null}),null,'mientras se sella un bloque no se sabe');
+  assert.equal(m.cost(1,100000).sats,141);assert.ok(Math.abs(m.cost(1,100000).usd-.141)<1e-9);assert.equal(m.cost(1,null).usd,null);
 });

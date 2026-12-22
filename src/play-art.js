@@ -82,14 +82,17 @@ const folk=[
   {skin:'#6f432c',hair:'#120c10',shirt:'#4c7df0',cut:'short'},{skin:'#dba274',hair:'#8a8a92',shirt:'#c04f3f',cut:'bald'}];
 
 const scenes={
-  // El mismo plato, antes y hoy: lo que cambia es cuántos billetes hacen falta.
+  // El mismo plato, antes y hoy: lo que cambia es cuántos billetes hacen falta (b: cuántas veces).
   lunch(p,b,t){
     p.box(20,18,290,324,20,'#221a2b');p.box(330,18,290,324,20,'#2b1d18');
     p.text(t('Antes','Back then'),165,50,30,dim);p.text(t('Hoy','Today'),475,50,30,dim);
     p.plate(165,176,200);p.plate(475,176,200);
     p.bill(115,248,100);
     if(!b)p.text('?',475,275,84,gold);
-    else for(let i=0;i<5;i++)p.bill(368+i*30,236+i%2*22,96);
+    else for(let i=0;i<Math.min(10,Math.ceil(b-.04));i++){
+      const x=352+i%5*32,y=226+Math.floor(i/5)*44+i%2*8,part=Math.min(1,b-i);
+      p.c.save();p.c.beginPath();p.c.rect(x-2,y-2,100*part+(part===1?8:0),70);p.c.clip();p.bill(x,y,96);p.c.restore();
+    }
   },
   // Un billete no cambia de número. Cambia lo que cabe en la canasta.
   shrink(p,b,t){
@@ -104,76 +107,36 @@ const scenes={
     }
     p.text([t('Hace años: 6 panes','Years ago: 6 loaves'),t('Después: 3 panes','Later: 3 loaves'),t('Ahora: 1 pan','Now: 1 loaf')][b],467,322,28,b===2?red:ink);
   },
-  // Tres causas distintas de que suba un precio.
+  // Cuatro causas distintas de que suba un precio.
   causes(p,b,t){
     const on=i=>b===0||b===i+1?1:.22;
-    const col=(i,name,run)=>p.fade(on(i),()=>{p.box(16+i*207,20,194,320,18,['#1c2a24','#2f2419','#1c2434'][i]);run(113+i*207);p.text(name,113+i*207,308,26);});
-    col(0,t('Más dinero','More money'),x=>{for(let i=0;i<6;i++)p.bill(x-70+i%2*52-(i>3?6:0),62+Math.floor(i/2)*58+i%2*14,84);});
+    const col=(i,name,run)=>p.fade(on(i),()=>{const x=10+i*157;p.box(x,20,149,320,16,['#1c2a24','#2f2419','#1c2434','#2c1b30'][i]);run(x+74);p.text(name,x+74,308,25);});
+    col(0,t('Más dinero','More money'),x=>{for(let i=0;i<6;i++)p.bill(x-60+i%2*44-(i>3?6:0),62+Math.floor(i/2)*58+i%2*14,74);});
     col(1,t('Menos pan','Less bread'),x=>{
-      p.disc(x+50,72,24,gold);
-      p.shape([[x-90,232],[x-40,204],[x+30,214],[x+90,198],[x+90,270],[x-90,270]],'#a8743c');
-      for(const k of [-60,-22,18,56]){p.line([[x+k,232],[x+k+8,172]],'#8a5a28',5);p.line([[x+k+6,190],[x+k+22,178]],'#8a5a28',5);}
-      p.line([[x-70,250],[x-40,240],[x-20,256],[x+14,244],[x+40,258]],'#6b431c',3);
+      p.disc(x+36,72,22,gold);
+      p.shape([[x-68,232],[x-30,204],[x+24,214],[x+68,198],[x+68,270],[x-68,270]],'#a8743c');
+      for(const k of [-46,-14,18,46]){p.line([[x+k,232],[x+k+8,172]],'#8a5a28',5);p.line([[x+k+6,190],[x+k+18,178]],'#8a5a28',5);}
+      p.line([[x-54,250],[x-30,240],[x-14,256],[x+12,244],[x+34,258]],'#6b431c',3);
     });
     col(2,t('Más gastos','Higher costs'),x=>{
-      p.box(x-82,128,102,84,8,'#e9edf5');p.bread(x-31,172,62);p.box(x+24,152,56,60,[6,16,6,6],or);p.box(x+44,162,28,22,4,'#cfe9ff');
-      p.disc(x-50,216,18,'#0d0a10','#aeb6c6',6);p.disc(x+50,216,18,'#0d0a10','#aeb6c6',6);
-      p.box(x-84,58,40,52,6,red);p.box(x-77,66,26,16,3,'#ffe1dc');p.line([[x-44,74],[x-32,82],[x-32,104]],red,5);p.arrow(x+18,110,x+18,62,red,7);
+      p.box(x-66,136,82,72,8,'#e9edf5');p.bread(x-25,174,52);p.box(x+18,158,48,50,[6,14,6,6],or);p.box(x+36,166,22,20,4,'#cfe9ff');
+      p.disc(x-40,212,16,'#0d0a10','#aeb6c6',6);p.disc(x+42,212,16,'#0d0a10','#aeb6c6',6);
+      pump(p,x-44,86,52);p.arrow(x+22,112,x+22,64,red,7);
     });
-  },
-  // La misma botella vale distinto según dónde y cuánta gente la quiere.
-  water(p,b,t){
-    if(b===0){
-      p.box(0,0,W,H,0,'#1d2433');for(const y of [120,300])p.box(40,y,560,12,4,'#53617c');
-      for(let i=0;i<9;i++)p.fade(i===4?0:.5,()=>p.bottle(76+i*61,120,84));
-      for(let i=0;i<9;i++)if(i<3||i>5)p.fade(.5,()=>p.bottle(76+i*61,300,120));
-      p.bottle(320,300,160);p.tag('1',400,262,34);
-    }else if(b===1){
-      p.box(0,0,W,H,0,'#24123a');
-      for(const [x,k,cc] of [[110,90,'#ff5f9a44'],[320,0,'#ffc43d44'],[530,-90,'#6cb8ff44']])p.shape([[x-14,0],[x+14,0],[x+k+90,250],[x+k-90,250]],cc);
-      for(let i=0;i<13;i++){const x=20+i*50,y=352-i%2*24;p.disc(x,y-34,20,'#0c0713');p.box(x-28,y-18,56,60,18,'#0c0713');if(i%3===0)p.line([[x+20,y-10],[x+32,y-76]],'#0c0713',12);}
-      p.bottle(320,268,190);p.tag('5',412,170,40);
-    }else{
-      p.box(0,0,W,H,0,'#e58a3c');p.disc(520,78,46,'#ffe08a');
-      p.shape([[0,250],[180,190],[380,250],[640,196],[640,360],[0,360]],'#c96a2b');p.shape([[0,306],[260,250],[640,318],[640,360],[0,360]],'#a9521f');
-      p.box(84,170,26,120,13,'#3f8a4e');p.box(58,204,40,20,10,'#3f8a4e');p.box(54,176,20,44,10,'#3f8a4e');p.box(98,220,42,20,10,'#3f8a4e');p.box(124,190,20,46,10,'#3f8a4e');
-      p.person(214,336,170,{...folk[4],mood:'oh'});p.bottle(340,330,170);p.tag('100',446,232,44);
-    }
-    p.sign([t('En la tienda','At the shop'),t('En un concierto','At a concert'),t('En el desierto','In the desert')][b],18,16);
-  },
-  // El precio sube si hay más gente comprando que vendiendo, y al revés.
-  scale(p,b,t){
-    const tilt=[0,-34,34][b];
-    p.box(311,96,18,190,8,'#8f7f9c');p.box(250,280,140,18,9,'#8f7f9c');
-    p.line([[130,120-tilt],[510,120+tilt]],'#c7b8d4',12);p.disc(320,120,15,gold);
-    for(const [x,k] of [[130,-tilt],[510,tilt]]){p.line([[x,120+k],[x-66,216+k]],'#8f7f9c',3);p.line([[x,120+k],[x+66,216+k]],'#8f7f9c',3);p.box(x-84,214+k,168,14,7,'#c7b8d4');}
-    const L=[2,4,1][b],R=[2,1,4][b];
-    // El lado con más gente pesa más. El platillo que sube es el del precio de quien falta.
-    for(let i=0;i<L;i++)p.person(130+(i-(L-1)/2)*38,214-tilt,82,{...folk[i],mood:b===1?'oh':'ok'});
-    for(let i=0;i<R;i++)p.person(510+(i-(R-1)/2)*38,214+tilt,82,{...folk[(i+3)%6],mood:b===2?'sad':'ok'});
-    p.text(t('Quieren comprar','Want to buy'),130,334,26,'#ffd9a0');p.text(t('Quieren vender','Want to sell'),510,334,26,'#bfe0ff');
-    p.tag([t('Precio','Price'),t('Precio','Price'),t('Precio','Price')][b],320,42,30);
-    if(b===1)p.arrow(420,64,420,22,green,9);if(b===2)p.arrow(420,22,420,64,red,9);
+    col(3,t('Más gente','More people'),x=>{
+      p.bread(x,78,66);
+      for(let i=0;i<5;i++){const y=i<2?204:262;p.person(x+(i<2?i*52-26:(i-3)*44),y,82,{...folk[i],mood:i%2?'ok':'oh'});}
+    });
   },
   // Doblar y luego caer a la mitad deja donde se empezó.
   swing(p,b){
+    if(b>2)return fall(p,b-3);
     const bar=(x,v,c)=>{const h=v*1.1;p.box(x,296-h,110,h,10,c);p.text(String(v),x+55,296-h-24,38);};
     p.line([[40,298],[600,298]],'#5b4f66',4);
     bar(66,100,or);
     if(b>0){p.arrow(188,190,252,116,green,8);p.text('+100 %',200,64,32,green);bar(266,200,or);}else p.fade(.3,()=>p.text('?',321,220,70));
     if(b>1){p.arrow(388,116,452,190,red,8);p.text('−50 %',462,92,32,red);bar(466,100,or);}else p.fade(.3,()=>p.text('?',521,220,70));
     p.text('1',121,330,26,dim);p.text('2',321,330,26,dim);p.text('3',521,330,26,dim);
-  },
-  // Qué mueve el precio, y qué no cambia en tu cartera.
-  forces(p,b,t){
-    const pts=[[30,150],[92,112],[142,170],[196,86],[262,140],[318,60],[378,176],[442,120],[500,150],[610,54]];
-    p.line(pts,or,8);
-    const f=[[72,t('Noticias','News'),x=>{p.box(x-26,222,52,40,5,'#e9edf5');p.box(x-20,229,24,12,2,'#7c8aa8');for(const y of [247,254])p.box(x-20,y,40,3,1,'#9aa6bd');}],
-      [204,t('Moda','Hype'),x=>{p.person(x-24,264,56,folk[1]);p.person(x+24,264,56,folk[2]);p.person(x,268,64,{...folk[0],mood:'oh'});}],
-      [336,t('Leyes','Laws'),x=>p.thing('bank',x,240,58)],
-      [468,t('Miedo','Fear'),x=>p.person(x,266,68,{...folk[3],mood:'sad'})]];
-    p.fade(b?.25:1,()=>{for(const [x,name,run] of f){run(x);p.text(name,x,296,26);}});
-    p.fade(b?1:.25,()=>{p.box(536,186,92,158,16,'#2a1d3a',violet,4);p.thing('stack',582,236,66);p.text(t('50.000','50,000'),582,292,22);p.text('sats',582,320,24,dim);});
   },
   // Un bloque es como un autobús: sale cada cierto tiempo y caben los que caben.
   bus(p,b,t){
@@ -193,10 +156,12 @@ const scenes={
     p.box(150,82,474,198,[24,40,20,20],or);p.box(150,236,474,16,0,'#c96a10');p.disc(606,258,9,'#ffe9a8');
     for(let i=0;i<12;i++){
       const x=170+i%6*70,y=98+Math.floor(i/6)*68;
-      p.box(x-3,y-3,66,66,8,'#2a1705');if(b===2)p.piece(x,y,60,best[i],String(best[i]));
+      p.box(x-3,y-3,66,66,8,'#2a1705');if(b>1)p.piece(x,y,60,best[i],String(best[i]));
     }
     for(const x of [246,536]){p.disc(x,284,30,'#0d0a10');p.disc(x,284,13,'#aeb6c6');}
     p.text(b===1?t('El bloque: 12 asientos','The block: 12 seats'):t('El bloque sale lleno','The block leaves full'),387,46,30);
+    // Quien arma el bloque cobra las ofertas de quienes suben.
+    if(b>2){p.box(168,90,436,154,18,'#141018f2',gold,4);p.person(250,238,132,folk[2]);p.arrow(436,168,340,168,gold,7);p.thing('stacks',516,172,120);}
   },
   // Qué son las doce palabras, para qué sirven y qué pasa si alguien las tiene.
   words(p,b,t){
@@ -208,6 +173,9 @@ const scenes={
     }else if(b===1){
       p.thing('phone',108,156,160);p.line([[56,84],[160,228]],red,12);p.arrow(186,156,232,156,dim);list(316,156);p.arrow(402,156,448,156,dim);p.thing('wallet',528,156,170);
       p.text(t('Se rompe','It breaks'),108,302,26);p.text(t('Las palabras','The words'),316,302,26);p.text(t('Otro teléfono','New phone'),528,302,26);
+    }else if(b===3){
+      p.thing('bank',150,156,170);p.arrow(262,156,330,156,dim);p.thing('phone',400,156,170);p.thing('lock',520,166,110);
+      p.text(t('Lo guarda una empresa','A company holds it'),170,302,26);p.text(t('Tu contraseña','Your password'),470,302,26);
     }else{
       thief(p,120,256,190);list(316,156);p.arrow(402,156,448,156,red);p.thing('stacks',532,156,150);
       p.text(t('Quien las tenga…','Whoever has them…'),180,310,26);p.text(t('se lo lleva','takes it all'),532,310,26);
@@ -215,6 +183,14 @@ const scenes={
   },
   // Pagan lo mismo, pero uno ocupa cuatro lugares.
   weight(p,b,t){
+    if(b===3){
+      p.box(16,20,296,322,18,'#1e1826');p.box(328,20,296,322,18,'#1e1826');
+      p.piece(114,78,100,12);p.piece(426,78,100,12);
+      p.text(t('Envía','Sends'),164,226,26,dim);p.text(t('Envía','Sends'),476,226,26,dim);
+      p.text('10',164,266,44);p.text(t('10.000','10,000'),476,266,44);
+      p.text(t('1 asiento','1 seat'),164,314,26,gold);p.text(t('1 asiento','1 seat'),476,314,26,gold);
+      return;
+    }
     p.box(16,20,296,322,18,'#1e1826');p.box(328,20,296,322,18,'#1e1826');
     p.piece(84,66,160,b?3:9);p.piece(436,106,80,b?12:9);
     if(b){for(const k of [1]){p.line([[84+80*k,66],[84+80*k,226]],'#ffffff66',3);p.line([[84,66+80*k],[244,66+80*k]],'#ffffff66',3);}}
@@ -232,26 +208,35 @@ const scenes={
     hook(544,96,b>=1,t('Premio','Prize'),(x,y)=>gift(p,x,y+20,86));
     if(b>1)p.fade(1,()=>{p.box(16,236,190,106,18,'#4a1a22',red,4);siren(p,62,288,60);p.text(t('Miedo','Fear'),140,290,28);});
     else p.fade(.16,()=>{p.box(16,236,190,106,18,'#4a1a22',red,4);siren(p,62,288,60);});
-  },
-  // Quien inventa la trampa aprende a verla.
-  mask(p,b,t){
-    p.box(20,30,290,300,20,'#3a1a22');p.box(330,30,290,300,20,'#16302a');
-    thief(p,165,268,190);
-    p.person(475,268,190,{...folk[3],mood:'ok'});p.thing('search',548,206,92);
-    p.text(t('Inventa la trampa','Makes up the trick'),165,302,26);p.text(t('Busca la señal','Finds the clue'),475,302,26);
   }
 };
+// Cuanto más cae, más tiene que subir para volver.
+function fall(p,b){
+  const bar=(x,v,c)=>{const h=v*1.1;p.box(x,296-h,110,h,Math.min(10,h/2),c);p.text(String(v),x+55,296-h-24,38);};
+  p.line([[40,298],[600,298]],'#5b4f66',4);
+  bar(66,100,or);p.arrow(188,190,252,240,red,8);p.text('−75 %',262,170,32,red);bar(266,25,or);
+  if(b){p.arrow(388,240,452,190,green,8);p.text('× 4',398,170,38,green);bar(466,100,or);}else p.fade(.3,()=>p.text('?',521,220,70));
+}
+function pump(p,x,y,s){p.box(x-s*.4,y-s*.5,s*.8,s,s*.12,red);p.box(x-s*.26,y-s*.34,s*.52,s*.32,s*.06,'#ffe1dc');p.line([[x+s*.4,y-s*.2],[x+s*.62,y-s*.05],[x+s*.62,y+s*.4]],red,s*.1);}
 function thief(p,x,y,s){p.person(x,y,s,{...folk[2],mood:'ok'});const k=s/190;p.box(x-58*k,y-136*k,116*k,36*k,16*k,'#120b10');p.disc(x-22*k,y-118*k,9*k,'#fff');p.disc(x+22*k,y-118*k,9*k,'#fff');}
 function gift(p,x,y,s){p.box(x-s*.42,y-s*.12,s*.84,s*.56,s*.06,'#e0457b');p.box(x-s*.48,y-s*.26,s*.96,s*.2,s*.05,'#ff6fa0');p.box(x-s*.08,y-s*.26,s*.16,s*.7,0,gold);p.disc(x-s*.15,y-s*.36,s*.13,null,gold,s*.07);p.disc(x+s*.15,y-s*.36,s*.13,null,gold,s*.07);}
 function siren(p,x,y,s){p.box(x-s*.4,y+s*.22,s*.8,s*.18,s*.05,'#d7cfe2');p.box(x-s*.28,y-s*.3,s*.56,s*.54,[s*.28,s*.28,0,0],red);p.box(x-s*.16,y-s*.16,s*.1,s*.3,s*.05,'#ffd0ca');for(const [a,b,c,d] of [[-.5,-.3,-.38,-.2],[.5,-.3,.38,-.2],[0,-.58,0,-.42]])p.line([[x+a*s,y+b*s],[x+c*s,y+d*s]],red,s*.07);}
 
 // Dibujos pequeños de las opciones. Lo que no está aquí es un objeto del aula.
 const small={
+  pump(p){pump(p,42,52,72);},
+  exchange(p){p.bill(8,14,66,'$');p.bill(26,52,66);p.arrow(84,20,84,46,gold,6);},
+  mail(p){p.box(10,24,80,56,8,'#e9edf5');p.line([[12,28],[50,58],[88,28]],'#7c8aa8',5);},
+  qr(p){p.box(12,12,76,76,8,'#fff');for(const [x,y] of [[20,20],[60,20],[20,60]]){p.box(x,y,20,20,2,dark);p.box(x+4,y+4,12,12,1,'#fff');p.box(x+7,y+7,6,6,1,dark);}for(const [x,y] of [[46,22],[46,34],[22,46],[34,46],[46,48],[58,46],[70,50],[48,62],[60,60],[72,64],[56,74],[70,76]])p.box(x,y,7,7,1,dark);},
+  paper(p){p.box(14,12,72,78,6,'#e9edf5');p.box(22,20,56,12,2,'#3a3145');p.box(22,40,26,24,3,'#7c8aa8');for(const y of [41,50,59])p.box(54,y,24,4,2,'#9aa6bd');for(const y of [71,80])p.box(22,y,56,4,2,'#9aa6bd');},
+  car(p){p.box(8,46,84,26,[10,14,6,6],'#4c7df0');p.shape([[24,47],[36,26],[64,26],[78,47]],'#4c7df0');p.shape([[32,45],[40,32],[49,32],[49,45]],'#cfe9ff');p.shape([[53,45],[53,32],[62,32],[70,45]],'#cfe9ff');for(const x of [28,72])p.disc(x,72,10,'#0d0a10','#aeb6c6',4);},
+  bag(p){p.box(36,10,28,20,6,null,'#aeb6c6',5);p.box(16,28,68,54,10,'#2fa3a0');for(const x of [30,64])p.box(x,28,6,54,0,'#1f7c7a');p.disc(30,86,5,'#0d0a10');p.disc(70,86,5,'#0d0a10');},
+  fridge(p){p.box(24,6,52,88,8,'#dfe6f5');p.line([[24,38],[76,38]],'#9aa6bd',4);p.box(32,18,5,14,2,'#7c8aa8');p.box(32,46,5,22,2,'#7c8aa8');p.line([[62,48],[52,62],[62,64],[52,82]],red,6);},
+  woman(p){p.person(50,96,96,folk[3]);},man(p){p.person(50,96,96,folk[2]);},
   jar(p){p.box(25,30,50,60,12,'#cfe9ff55','#cfe9ff',4);p.box(22,18,56,14,5,'#b9824a');for(const [x,y] of [[40,76],[58,76],[49,64],[38,56],[60,56]])p.disc(x,y,9,gold,'#c4761b',2);},
   up(p){p.line([[14,80],[38,54],[54,66],[84,24]],green,9);p.line([[62,22],[86,22],[86,46]],green,9);},
   down(p){p.line([[14,22],[38,48],[54,36],[84,78]],red,9);p.line([[62,80],[86,80],[86,56]],red,9);},
   zigzag(p){p.line([[10,66],[28,26],[46,76],[64,20],[90,58]],or,9);},
-  pizza(p){p.disc(50,52,40,'#d08a3a');p.disc(50,52,33,'#ffd166');for(const [x,y] of [[38,42],[62,40],[50,64],[32,60],[68,60]])p.disc(x,y,6.5,'#d9443a');for(const a of [0,60,120]){const r=a*Math.PI/180;p.line([[50-33*Math.cos(r),52-33*Math.sin(r)],[50+33*Math.cos(r),52+33*Math.sin(r)]],'#c98a2f',2);}},
   ticket(p){p.c.save();p.c.translate(50,50);p.c.rotate(-.2);p.box(-42,-25,84,50,7,'#e05a87');p.disc(-42,0,8,'#201a27');p.disc(42,0,8,'#201a27');for(let i=0;i<5;i++)p.box(14,-20+i*9,3,5,1,'#fff');p.shape([[-12,-14],[-8,-4],[3,-4],[-6,3],[-3,14],[-12,7],[-21,14],[-18,3],[-27,-4],[-16,-4]],gold);p.c.restore();},
   bike(p){for(const x of [26,76])p.disc(x,66,18,null,'#dfe6f5',5);p.line([[26,66],[42,38],[68,38],[76,66]],or,6);p.line([[42,38],[52,66],[68,38]],or,6);p.line([[26,66],[52,66]],or,6);p.line([[68,38],[66,26],[78,24]],'#dfe6f5',5);p.line([[34,34],[50,34]],'#dfe6f5',7);},
   sun(p){p.disc(50,48,19,gold);for(let i=0;i<8;i++){const a=i*Math.PI/4;p.line([[50+27*Math.cos(a),48+27*Math.sin(a)],[50+38*Math.cos(a),48+38*Math.sin(a)]],gold,6);}},
@@ -262,7 +247,6 @@ const small={
   raise(p){p.piece(18,30,52,17);p.arrow(84,76,84,28,green,8);},
   wait(p){p.piece(10,38,44,3);p.thing('clock',70,44,54);},
   undo(p){p.piece(24,34,52,8);p.line([[16,18],[84,90]],red,9);},
-  eye(p){p.oval(50,50,40,24,'#fff');p.disc(50,50,15,'#2f7fd1');p.disc(50,50,7,dark);},
   stopHand(p){p.shape([[32,10],[68,10],[90,32],[90,68],[68,90],[32,90],[10,68],[10,32]],red);p.box(44,26,12,34,5,'#fff');p.disc(50,72,7,'#fff');},
   words(p){p.box(16,8,68,84,8,'#fff3d6');for(let i=0;i<6;i++){p.box(24,18+i*12,22,5,2,'#b88a5a');p.box(54,18+i*12,22,5,2,'#b88a5a');}p.thing('lock',72,74,42);},
   spread(p){p.bill(6,20,44);p.bill(16,36,44);p.thing('bitcoin',72,62,46);},
@@ -321,45 +305,70 @@ export function drawAuction(canvas,{chips,up,price,sold,first},lang=0){
   });
   return canvas;
 }
-// Veinte panes. Los que ya no alcanzan se apagan.
-export function drawBasket(canvas,part,lang=0){
+// Veinte panes. Los que ya no alcanzan se apagan. Con el sueldo, dos filas: el suyo sube con los precios.
+export function drawBasket(canvas,part,lang=0,wage=0){
   const p=fresh(canvas),t=words(lang),n=part*20;
-  p.bill(20,116,172,'100');p.text(t('Tus 100','Your 100'),106,240,26,dim);p.arrow(208,162,246,162,dim);
-  p.box(258,20,366,320,18,'#2b1d18');
-  for(let i=0;i<20;i++){
-    const x=306+i%5*68,y=66+Math.floor(i/5)*78,k=Math.max(0,Math.min(1,n-i));
-    p.fade(.16,()=>p.bread(x,y,58));
-    if(k>0){p.c.save();p.c.beginPath();p.c.rect(x-32,y-30,64*k,60);p.c.clip();p.bread(x,y,58);p.c.restore();}
+  const loaves=(count,put,s)=>{for(let i=0;i<20;i++){
+    const [x,y]=put(i),k=Math.max(0,Math.min(1,count-i));
+    p.fade(.16,()=>p.bread(x,y,s));
+    if(k>0){p.c.save();p.c.beginPath();p.c.rect(x-s*.55,y-s*.52,s*1.1*k,s*1.04);p.c.clip();p.bread(x,y,s);p.c.restore();}
+  }};
+  if(!wage){
+    p.bill(20,116,172,'100');p.text(t('Tus 100','Your 100'),106,240,26,dim);p.arrow(208,162,246,162,dim);
+    p.box(258,20,366,320,18,'#2b1d18');
+    loaves(n,i=>[306+i%5*68,66+Math.floor(i/5)*78],58);
+    return canvas;
   }
+  [[t('En el cajón','In the drawer'),'100',n],[t('Tu sueldo','Your wage'),wage,20]].forEach(([name,money,count],k)=>{
+    const y=14+k*172;
+    p.box(12,y,616,160,18,k?'#1c2a24':'#2b1d18');
+    p.bill(28,y+20,140,String(money));p.text(name,98,y+126,24,dim);
+    loaves(count,i=>[214+i%10*42,y+50+Math.floor(i/10)*62],36);
+  });
   return canvas;
 }
-// Un precio sin nombre ni fecha. Solo se ve hasta hoy.
+// Botellas a un lado, gente al otro y un precio en medio. Quien compra se lleva la suya.
+export function drawMarket(canvas,{bottles,people,price,gets},lang=0){
+  const p=fresh(canvas),t=words(lang);
+  p.box(12,84,300,264,18,'#1d2433');p.box(328,84,300,264,18,'#24123a');
+  for(const y of [206,326])p.box(26,y,272,8,4,'#53617c');
+  for(let i=0;i<bottles;i++)p.bottle(50+i%6*45,206+Math.floor(i/6)*120,96);
+  for(let i=0;i<people;i++){
+    const x=364+i%6*46,y=206+Math.floor(i/6)*122,on=gets[i];
+    p.fade(on?1:.42,()=>p.person(x,y,88,{...folk[(i*5+1)%6],mood:on?'ok':'sad'}));
+    if(on)p.bottle(x+18,y+4,42);
+  }
+  p.tag(t('Una botella: ','One bottle: ')+price,320,42,34);
+  return canvas;
+}
+// Un precio sin nombre ni fecha. Solo se ve hasta hoy, y la altura se ajusta a lo que ya pasó.
 export function drawRide(canvas,values,i,lang=0){
-  const p=fresh(canvas),t=words(lang),X=k=>64+k*104,Y=v=>302-v*.68;
+  const p=fresh(canvas),t=words(lang),k0=204/Math.max(300,...values.slice(0,i+1)),X=k=>64+k*104,Y=v=>302-v*k0;
   p.line([[30,304],[614,304]],'#5b4f66',3);
   if(i<5){p.box(X(i)+44,48,590-X(i),248,14,'#1c1624');p.text('?',(X(i)+44+634)/2,174,70,'#6d5f7b');}
   p.line([[30,Y(100)],[X(i)+20,Y(100)]],'#ffffff30',2);
   p.text(t('Lo que valen los 1.000 del principio','What the first 1,000 is worth'),30,26,24,dim,'left');
   p.line(values.slice(0,i+1).map((v,k)=>[X(k),Y(v)]),or,5);
   values.slice(0,i+1).forEach((v,k)=>{
+    const under=k&&v<values[k-1]&&Y(v)<256;
     p.disc(X(k),Y(v),k===i?12:8,k===i?gold:or,'#141018',3);
-    p.text(Math.round(v*10).toLocaleString(lang?'en':'es',{useGrouping:'always'}),X(k)+(k===5?-6:k?0:6),Y(v)+(k&&v<values[k-1]&&v>60?36:-28),k===i?34:26,k===i?ink:dim);
+    p.text(Math.round(v*10).toLocaleString(lang?'en':'es',{useGrouping:'always'}),X(k)+(k===5?-10:!k?6:k<i&&Y(v)-Y(values[k+1])>40&&!under?-18:0),Y(v)+(under?36:-28),k===i?34:26,k===i?ink:dim);
     p.text(k?t('Año ','Yr ')+k:t('Hoy','Now'),X(k),332,26,dim);
   });
   return canvas;
 }
-// Precio al empezar cada año, en escala de diez en diez. El tramo elegido va en naranja.
-export const yearX=i=>136+i*38.5;
+// Precio al empezar cada año y hoy, en escala de diez en diez. El tramo elegido va en naranja.
+export const yearX=i=>136+i*36;
 export function drawYears(canvas,rows,{from,to,hover=null},money,lang=0){
   const p=fresh(canvas),Y=v=>300-(Math.log10(v)-2)/3*262,pts=rows.map(([,v],i)=>[yearX(i),Y(v)]);
   for(const v of [100,1000,10000,100000]){p.line([[122,Y(v)],[626,Y(v)]],'#ffffff1c',2);p.text(lang?'$'+(v<1000?v:v/1000+'k'):(v<1000?v:v/1000+' mil')+' $',114,Y(v),24,dim,'right');}
-  rows.forEach(([y],i)=>{if(i%3===0)p.text(String(y),yearX(i),334,26,dim);});
+  rows.forEach(([y],i)=>{if(!y)p.text(lang?'Now':'Hoy',yearX(i)-4,334,26,dim);else if(i%3===0&&i<rows.length-2)p.text(String(y),yearX(i),334,26,dim);});
   p.line(pts,'#7b6d88',4);
   p.line(pts.slice(from,to+1),or,6);
   for(const [i,color] of [[from,blue],[to,gold]]){p.line([[pts[i][0],pts[i][1]],[pts[i][0],300]],color+'88',2);p.disc(...pts[i],11,color,'#141018',3);}
   if(hover!=null){
     p.line([[pts[hover][0],34],[pts[hover][0],300]],'#ffffff66',2);p.disc(...pts[hover],9,ink,'#141018',3);
-    const s=rows[hover][0]+' · '+money(rows[hover][1]);
+    const s=(rows[hover][0]||(lang?'Now':'Hoy'))+' · '+money(rows[hover][1]);
     p.c.font='750 26px system-ui,sans-serif';
     const w=p.c.measureText(s).width+28,x=Math.max(98,Math.min(626-w,pts[hover][0]-w/2));
     p.box(x,2,w,42,10,'#33283f');p.text(s,x+14,24,26,ink,'left');
@@ -381,8 +390,8 @@ export function drawQueue(canvas,{waiting,closed,height},lang=0){
   else p.text(t('12 asientos','12 seats'),489,186,30,dim);
   return canvas;
 }
-// El bloque que la red prepara ahora. Lo que paga menos que tu oferta se apaga.
-export function drawReal(canvas,pieces,offer){
+// El bloque que la red prepara ahora. Lo que paga menos que tu oferta se apaga. «mine» es el pago adoptado.
+export function drawReal(canvas,pieces,offer,mine){
   const p=sheet(canvas,360,360);
   for(const e of pieces){
     p.c.globalAlpha=offer!=null&&!(e.rate<offer)?.2:1;
@@ -390,5 +399,14 @@ export function drawReal(canvas,pieces,offer){
     p.c.fillRect(e.x*3.6,e.y*3.6,Math.max(.8,e.s*3.6-.7),Math.max(.8,e.s*3.6-.7));
   }
   p.c.globalAlpha=1;
+  const e=mine&&pieces.find(v=>v.id===mine);
+  if(e){const s=e.s*3.6,x=e.x*3.6+s/2,y=e.y*3.6+s/2,q=Math.max(12,s/2+4);p.box(x-q,y-q,2*q,2*q,5,null,'#000',8);p.box(x-q,y-q,2*q,2*q,5,null,'#fff',4);}
+  return canvas;
+}
+// El pago adoptado, solo: su color dice cuánto ofrece.
+export function tileOf(color){
+  const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
+  const p=sheet(canvas,100,100);
+  p.box(14,14,72,72,8,color);p.box(14,14,72,5,3,'#ffffff66');p.box(14,81,72,5,3,'#00000030');
   return canvas;
 }
