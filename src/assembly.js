@@ -2,7 +2,7 @@
 // a partir de los percentiles de un bloque o del tamaño agregado del mempool.
 import { pack, cellsFor } from './pack.js';
 import { legendRate } from './color.js';
-import { nf, fix, ago, fmtHM } from './format.js';
+import { nf, ago, fmtHM, payCost } from './format.js';
 import { T, getLang } from './i18n.js';
 import { createLayers } from './block-layers.js';
 import { createMoments } from './moment.js';
@@ -184,7 +184,6 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   let waiting = [], queue = new Map(), before, prevQueue, hits = [], active, moved;
   let lensPos, tracking = null, buildAt = null, clock = 0, wall, queueStart = 0, pointer, pressed;
   const flights = new Map(), poolPositions = new Map();
-  const rebuild = $('rebuild'), progress = $('progress');
   const moments = createMoments();
   document.addEventListener('visibilitychange', () => { if (document.hidden) moments.interrupt(); });
   let manual = false, riverAt = 0, observing = false, immersive = false, lastMotion;
@@ -223,7 +222,8 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     // Invertir el avance con las primeras piezas aún visibles en la entrada.
     return dt < 0 ? mix(turnAt,buildMs,ease(-dt/rewindMs)) : turnAt+dt/slow;
   }
-  rebuild.onclick = () => {
+  // Desmonta el bloque y lo vuelve a armar. Se pide desde Herramientas.
+  function rebuild() {
     if (frozen || scene.replay || scene.eco || reduce.matches || !board?.tiles.size || sealed) return;
     clear(); release(); pointer = null;
     for (const [id,f] of flights) {
@@ -236,13 +236,6 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     buildAt = manual ? clock+rewindMs : null;
     record(state());
     moved = true;
-  };
-  function rebuildState(motion) {
-    rebuild.hidden = !motion;
-    rebuild.disabled = !!(frozen || !board.tiles.size || sealed || (!manual && buildAt != null));
-    rebuild.classList.toggle('running',manual);
-    const title = manual ? T`Mostrar el bloque completo` : T`Volver a armar el bloque`;
-    rebuild.title = title; rebuild.setAttribute('aria-label',title);
   }
   const tracker = $('tracking'), lens = $('lens'), glass = lens.querySelector('canvas');
   const steps = $('steps');
@@ -490,17 +483,21 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const n = est ? est.nTx : count;
     let v = est ? est.blockVSize : view.weight, min = Infinity;
     if (R) v = 0;
+    const rates = [];
     for (const {e} of view.tiles.values()) {
       if (R && e.rp >= count) continue;
       if (R) v += size(e);
-      if (!e.coinbase && !e.unknown) min = Math.min(min,e.rate);
+      if (e.coinbase || e.unknown) continue;
+      if (R) min = Math.min(min,e.rate); else rates.push(e.rate);
     }
-    const ready = !sample || !!count || !!est;
+    // Los huecos se rellenan con algún pago muy barato: no marca lo que cuesta entrar.
+    if (!R && rates.length) min = rates.sort((a,b)=>a-b)[Math.floor(rates.length*.03)];
+    const ready = !sample || !!count || !!est, rate = est ? est.feeRange?.[0] : min, cost = payCost(rate,scene.usd);
     text('label', R ? T`Repetición` : data.paused ? T`En pausa` : closing ? T`Minado` : sample && count ? T`Muestra` : T`Próximo bloque`);
-    text('txs', ready && n != null ? nf.format(n) + (n === 1 ? T` tx` : T` txs`) : '— txs');
-    text('size', ready && v != null ? (v < 1000 ? nf.format(v)+' vB' : nf.format(Math.round(v/1000))+' kvB') : '— kvB');
-    text('rate', legendRate(est ? est.feeRange?.[0] : min) + ' sat/vB');
-    text('pct', ready && v != null ? fix(Math.min(100,100*v/fund),1)+' %' : '— %');
+    text('txs', ready && n != null ? nf.format(n) : '—');
+    text('cost', T`Entrar, desde` + (cost ? ' (US$)' : ''));
+    text('rate', cost || legendRate(rate) + ' sat/vB');
+    $('rate').title = cost ? T`Un pago corriente, a ${legendRate(rate)} sat/vB` : '';
     $('fill').value = v || 0;
     $('empty').hidden = !!count || !!R || closing;
     if (!count) text('empty', frame?.gap ? T`Sin datos` : !sample ? T`Sin transacciones` : T`Esperando transacciones…`);
@@ -909,10 +906,6 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const settle = seal ? ease((elapsed-120)/810) : 1;
     let age = buildAge(now,buildAt,manual);
     if (age >= buildMs) age = null;
-    if (manual && !observing) {
-      const k = (now-buildAt+rewindMs)/manualMs;
-      progress.setAttribute('stroke-dashoffset',(100*(1-k)).toFixed(1));
-    }
     const a = motion ? ease((now-changed)/540) : 1;
     const lift = seal ? ease((elapsed-775)/595) : 1;
     const cinema = !scene.ambient && scene.quality && ((view.immersive ?? immersive) || scene.cinema);
@@ -996,7 +989,6 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     if (replay?.moment) {
       if (!observing) {
         layers.refresh(board,timeAt,getLang(),true);
-        layers.spark(board,timeAt,true);
         moments.interrupt();
         clear(); release(); cv.inert = true; observing = true; replayLag = scene.lag;
         cached = facts = pointer = null; status = '';
@@ -1085,7 +1077,6 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
         const difference=layers.refresh(board,timeAt,getLang(),off);
         if (colorDirty || difference || wasSealed && !sealed) moved=true;
       }
-      layers.spark(board,timeAt,off || partial || data.offline);
       colorDirty=false;
     }
     if (fresh || update || now > nextTick || (replay && replayed !== (replay.displayCount ?? replay.n))) {
@@ -1099,7 +1090,6 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     if (resized || fresh || update || moved || (!data.paused && active) || scene.replay?.p !== replayP) {
       replayP = scene.replay?.p;
       active = draw(now,motion,replaySecs);
-      if (fresh || update || wasBuilding !== (buildAt != null) || wasSealed !== !!sealed || manual !== rebuild.classList.contains('running')) rebuildState(motion);
       moved = false;
     } else if (motion && !data.paused && (queue.size || faces.length) && !scene.replay) {
       // Reservar la frecuencia completa para los vuelos y la interacción.
@@ -1179,7 +1169,12 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     const p = hits.find(h => h.e === e);
     return p && { x:p.x+p.s/2 + cv.parentNode.offsetLeft, y:p.y+p.s/2, s:p.s };
   }
-  return { frame, pause, position, canFollow, follow, release,
+  return { frame, pause, position, canFollow, follow, release, rebuild,
+    // '' si ahora no se puede; con el armado en marcha, la parte que falta.
+    get building() {
+      if (reduce.matches || scene.eco || scene.replay || frozen && !manual || !board?.tiles.size || sealed) return '';
+      return manual ? 1-(clock-buildAt+rewindMs)/manualMs : buildAt == null ? 'ready' : '';
+    },
     // Lectura síncrona. El aula toma copias y nunca retiene entidades de Scene.
     classroom() {
       if (!board || manual || sealed || scene.replay || last !== scene.block) return null;

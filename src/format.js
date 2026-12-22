@@ -21,6 +21,12 @@ export const fmtSize = v => (v >= 1000 ? fix(v / 1000, 1) + ' kvB' : nf.format(M
 // regtest) se dice en vB, como fmtSize: «320 vB», nunca «0 kvB»; y lo que redondea a 1.000 kvB ya es «1,0 MvB».
 export const fmtVsize = v => (v >= 999500 ? fix(v / 1e6, 1) + ' MvB' : v < 999.5 ? fmtSize(Math.max(0, v)) : nf.format(Math.round(v / 1e3)) + ' kvB');
 export const fmtUSD = v => '$' + (v >= 100 ? nf.format(Math.round(v)) : fix(v, 2));
+// Lo que cuesta un pago corriente (unos 141 vB), en dólares. Sin tarifa o sin precio, null: quien llama enseña sat/vB.
+export function payCost(rate, usd) {
+  const cents = rate * 141 * usd / 1e6;
+  if (!(cents > 0 && cents < Infinity)) return null;
+  return cents < 1 ? T`menos de 1 ¢` : cents < 1.5 ? T`1 centavo` : cents < 99.5 ? T`${Math.round(cents)} centavos` : fmtUSD(cents / 100);
+}
 export function ago(ts) {
   const s = Math.max(0, Date.now() / 1000 - ts);
   if (s < 60) return T`hace ${Math.floor(s)} s`;

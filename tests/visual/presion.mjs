@@ -99,7 +99,7 @@ try{
     const bad=await page.evaluate(()=>{
       const area=document.querySelector('main').getBoundingClientRect();
       const errors=[];
-      for(const s of ['#a-pressure','#a-color','#a-count','#a-activity','#a-flow','#a-key','.a-title','.a-metrics','#a-square','.a-mined']) {
+      for(const s of ['#a-pressure','#a-color','#a-count','#a-flow','#a-key','.a-title','.a-metrics','#a-square','.a-mined']) {
         const e=document.querySelector(s), b=e.getBoundingClientRect();
         if(b.width>0 && (b.x<-.5 || b.right>innerWidth+1 || b.top<area.top-1 || b.bottom>area.bottom+1 ||
           e.scrollWidth>b.width+4 || s==='#a-flow' && b.height<18)) errors.push([s,Math.round(b.top-area.top),Math.round(b.height),e.scrollWidth-Math.round(b.width)]);

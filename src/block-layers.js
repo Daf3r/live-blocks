@@ -3,7 +3,6 @@
 import { T } from './i18n.js';
 import { palette } from './color.js';
 import { FLAG, hasFlag } from './flags.js';
-import { fix } from './format.js';
 
 const minute = 60000;
 const modes = ['fee','age','recent','stability','type'];
@@ -73,21 +72,14 @@ export function group(mode,e,record,now) {
 // acotado de las ausentes para detectar reingresos sin retener plantillas.
 export function activityLog() {
   const records=new Map(), away=new Map();
-  let since=null, last, bins=[], previous;
-  function reset() { records.clear(); away.clear(); since=last=previous=null; bins=[]; }
+  let last, previous;
+  function reset() { records.clear(); away.clear(); last=previous=null; }
   function observe(board,now) {
     if (last!=null && (now<last || now-last>minute)) reset();
     if (previous===board) { last=now; return; }
     previous=board;
-    if (since==null) since=now;
-    const bucket=Math.floor(now/2000);
-    if (bins.at(-1)?.bucket!==bucket) {
-      bins.push({bucket,plus:0,minus:0});
-      if (bins.length>31) bins.shift();
-    }
-    const b=bins.at(-1);
     for (const [id,r] of records) if (!board.tiles.has(id)) {
-      records.delete(id); r.turns++; b.minus++;
+      records.delete(id);
       away.set(id,r);
     }
     for (const [id,t] of board.tiles) {
@@ -97,8 +89,8 @@ export function activityLog() {
       } else {
         r=away.get(id);
         if (r) { away.delete(id); r.returns++; }
-        else r={first:now,turns:0,moves:0,returns:0,entered:null};
-        if (last!=null) { r.entered=now; r.turns++; b.plus++; }
+        else r={first:now,moves:0,returns:0,entered:null};
+        if (last!=null) r.entered=now;
         records.set(id,r);
       }
       r.x=t.x; r.y=t.y;
@@ -106,20 +98,12 @@ export function activityLog() {
     while (away.size>4096) away.delete(away.keys().next().value);
     last=now;
   }
-  function windowAt(board,now) {
-    if (since==null || now<last || now-last>minute) return null;
-    let added=0;
-    for (const [id,r] of records) if (r.entered!=null && now-r.entered<minute)
-      added+=board.tiles.get(id)?.e.vsize || 0;
-    return {bins, seconds:Math.min(60,Math.floor((now-since)/1000)),
-      share:board.weight>0 ? 100*added/board.weight : null};
-  }
-  return {reset,observe,windowAt,get:id=>records.get(id)};
+  return {reset,observe,get:id=>records.get(id)};
 }
 
 export function createLayers({el,loadFail,repaint}) {
   const get=k=>document.getElementById('a-'+k);
-  const log=activityLog(), btn=get('color'), chart=get('spark'), legend=get('key');
+  const log=activityLog(), btn=get('color'), legend=get('key');
   let mode=new URLSearchParams(location.search).get('layer');
   if (!modes.includes(mode)) mode='fee';
   let shown, board, now=0, counts=[], signature, marks, painted;
@@ -175,28 +159,6 @@ export function createLayers({el,loadFail,repaint}) {
     const i=group(shown,e,log.get(e.id),now);
     return {col:marks.get(e.id),label:layerName(shown)+' · '+(keys(shown)[i] || T`Sin datos`)};
   }
-  function spark(m,at,hide) {
-    const stats=!hide && log.windowAt(m,at);
-    get('activity').hidden=!stats || stats.share==null;
-    if (!stats || stats.share==null) return;
-    const value=stats.seconds ? fix(stats.share,1)+' %' : '—';
-    const time=stats.seconds+' s';
-    const txt=T`Espacio renovado en ${time}`+' · '+value;
-    get('rotation').textContent=value+' · '+time;
-    get('activity').title=txt;
-    chart.setAttribute('aria-label',txt);
-    const g=chart.getContext('2d'), bucket=Math.floor(at/2000);
-    g.clearRect(0,0,240,48);
-    const data=stats.bins.filter(b=>bucket-b.bucket<30);
-    let max=1;
-    for(const b of data) max=Math.max(max,b.plus,b.minus);
-    g.fillStyle='#787f9b88'; g.fillRect(0,23,240,2);
-    for (const b of data) {
-      const x=232-8*(bucket-b.bucket);
-      if (b.plus) { g.fillStyle='#48daa1'; g.fillRect(x,22,6,-Math.ceil(22*b.plus/max)); }
-      if (b.minus) { g.fillStyle='#ff686f'; g.fillRect(x,26,6,Math.ceil(22*b.minus/max)); }
-    }
-  }
-  return {log,refresh,info,spark, get marks(){return marks;}, get mode(){return mode;},
-    reset(){log.reset();board=painted=marks=signature=null;get('activity').hidden=true;}};
+  return {log,refresh,info, get marks(){return marks;}, get mode(){return mode;},
+    reset(){log.reset();board=painted=marks=signature=null;}};
 }

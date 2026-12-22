@@ -129,8 +129,10 @@ async function layoutAndControls() {
 }
 async function movement(width,height) {
   const p = await open(width,height,'es',true,120);
-  const rebuild = p.locator('#a-rebuild');
-  await p.waitForSelector('#a-rebuild:enabled');
+  const building = () => p.evaluate(()=>window.__scene.assembly.building);
+  const until = state => p.waitForFunction(s=>{const b=window.__scene?.assembly?.building; return s==='running' ? b>0 : b===s},state);
+  const rebuild = () => p.evaluate(()=>window.__scene.assembly.rebuild());
+  await until('ready');
   await check(p);
   const drift = await p.evaluate(async()=>{
     const {pool,assembly} = window.__scene;
@@ -153,11 +155,12 @@ async function movement(width,height) {
     return count;
   });
   const full=await pixels();
-  const button=await rebuild.boundingBox();
+  const button=await p.locator('#a-discover').boundingBox();
   assert.ok(await p.evaluate(({x})=>['a-label','a-height'].every(id=>document.getElementById(id).getBoundingClientRect().right<x),button));
-  if (width<500) await rebuild.tap();
-  else { await rebuild.focus(); await p.keyboard.press('Enter'); }
-  await p.waitForSelector('#a-rebuild.running');
+  await p.click('#tools-btn');
+  await p.fill('#tools-q','volver a armar');
+  await p.press('#tools-q','Enter');
+  await until('running');
   await p.waitForTimeout(1100);
   assert.ok(await pixels()<full*.52,'el mosaico se desarma');
   await p.waitForTimeout(900);
@@ -166,7 +169,7 @@ async function movement(width,height) {
   await p.waitForSelector('#a-pause[aria-pressed=true]');
   const image = () => p.locator('#assembly-canvas').evaluate(cv=>cv.toDataURL());
   const frame = await image();
-  const remaining = async()=>Number(await p.getAttribute('#a-progress','stroke-dashoffset'));
+  const remaining = async()=>Math.round(1000*await building())/10;
   const stopped = await remaining();
   assert.ok(stopped>0 && stopped<100);
   await p.waitForTimeout(3100); // más de lo que faltaba para terminar
@@ -177,16 +180,16 @@ async function movement(width,height) {
   await p.keyboard.press('p');
   await p.waitForSelector('#a-pause[aria-pressed=false]');
   await p.waitForTimeout(180);
-  assert.ok(await rebuild.evaluate(el=>el.matches('.running:enabled')),'retoma el armado al salir de una pausa larga');
+  assert.ok(await building()>0,'retoma el armado al salir de una pausa larga');
   const resumed = await remaining();
   assert.ok(resumed<stopped && resumed>stopped-20,'ni salta ni vuelve al principio después de redimensionar');
   await p.setViewportSize({width,height});
-  await p.waitForSelector('#a-rebuild:not(.running):enabled');
+  await until('ready');
   assert.ok(await pixels()>full*.65,'el candidato ha vuelto a armarse');
-  await rebuild.click();
-  await p.waitForSelector('#a-rebuild.running');
-  await rebuild.click();
-  await p.waitForSelector('#a-rebuild:not(.running):enabled');
+  await rebuild();
+  await until('running');
+  await rebuild();
+  await until('ready');
   // Un dedo quieto sobre la cola debe abrir la pieza que se tocó.
   const selected = await p.evaluate(async()=>{
     const cv = document.querySelector('#assembly-canvas'), r = cv.getBoundingClientRect();
@@ -206,13 +209,13 @@ async function movement(width,height) {
   assert.equal(await p.getAttribute('#txv-id','data-id'),selected);
   await p.click('#txv-x');
   await p.emulateMedia({reducedMotion:'reduce'});
-  await rebuild.waitFor({state:'hidden'});
+  await until('');
   await p.emulateMedia({reducedMotion:'no-preference'});
-  await rebuild.waitFor({state:'visible'});
+  await until('ready');
   await p.evaluate(()=>localStorage.setItem('lb.eco','1'));
   await p.reload();
   await p.waitForFunction(()=>document.querySelector('#a-fill').value>0);
-  assert.ok(await rebuild.isHidden(),'el ahorro de energía evita las animaciones');
+  assert.equal(await building(),'','el ahorro de energía evita las animaciones');
   await p.close();
   console.log(width+' · caudal, armado, pausa exacta, vuelta, movimiento reducido y ahorro');
 }
@@ -225,7 +228,7 @@ async function mine() {
   await p.waitForSelector('#assembly:not(.sealing) #a-replay:enabled');
   await p.waitForFunction(()=>document.querySelector('#a-height').textContent==='#900.002');
   assert.equal(await p.innerText('#a-last'),'#900.001');
-  await p.waitForSelector('#a-rebuild:enabled',{timeout:3500});
+  await p.waitForFunction(()=>window.__scene.assembly.building==='ready',null,{timeout:3500});
   await shot(p,'siguiente');
   const size = await p.evaluate(()=>window.__scene.block.ents.reduce((s,e)=>s+e.vsize,0));
   assert.ok(size<=1e6,'la demo reserva sitio para la coinbase y las transacciones privadas');

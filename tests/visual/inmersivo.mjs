@@ -34,7 +34,7 @@ async function run(width,height,lang='es') {
   if (out) await p.screenshot({path:path.join(out,'inmersivo-'+width+'.png')});
   const bad = await p.evaluate(()=>{
     const hidden = [];
-    for (const key of ['count','in','out','height','txs','size','rate','pct','fill','last','miner','ago']) {
+    for (const key of ['count','in','out','height','txs','rate','fill','last','miner','ago']) {
       const e = document.getElementById('a-'+key), r = e.getBoundingClientRect();
       let alpha = 1;
       for (let n=e;n;n=n.parentElement) alpha *= Number(getComputedStyle(n).opacity);

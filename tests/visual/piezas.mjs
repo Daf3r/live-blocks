@@ -54,7 +54,7 @@ try {
     await p.waitForSelector('#a-report:enabled');
     assert.ok(ws);
     ws.send(JSON.stringify({'projected-block-transactions':{sequence:1,blockTransactions:txs}}));
-    await p.waitForFunction(n=>document.querySelector('#a-txs').innerText===n,new Intl.NumberFormat('es',{useGrouping:'always'}).format(txs.length)+' txs');
+    await p.waitForFunction(n=>document.querySelector('#a-txs').innerText===n,new Intl.NumberFormat('es',{useGrouping:'always'}).format(txs.length));
     await p.waitForSelector('#lg-t button.auto',{state:'attached'});
     if (!sample) await p.waitForFunction(()=>document.querySelector('#legend-ticks').innerText.includes('0,14'));
     await shot('tarifas');
@@ -87,7 +87,7 @@ try {
       for (let i=0; i<30; i++) {
         await new Promise(requestAnimationFrame);
         const n=document.querySelector('#rp-t').textContent.split(' /')[0];
-        if (n!==document.querySelector('#a-txs').textContent.split(' ')[0]) return false;
+        if (n!==document.querySelector('#a-txs').textContent) return false;
         start ??= n;
         if (i===29) return n!==start;
       }

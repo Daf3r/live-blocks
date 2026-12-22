@@ -32,7 +32,7 @@ const exit = async () => {
 };
 try {
   await p.goto(base+'/?demo=1&lang=es&every=3600');
-  await p.waitForSelector('#a-rebuild:enabled');
+  await p.waitForFunction(()=>window.__scene?.assembly?.building==='ready');
   await p.waitForFunction(()=>window.__scene.assembly.replay()?.timeline?.events.length>1);
   await open();
   assert.match(await p.innerText('#rp-t'),/Cronología/);
@@ -125,7 +125,7 @@ try {
   await p.waitForSelector('#rp',{state:'hidden'});
   assert.ok(await p.evaluate(()=>!window.__scene.assembly.replay()?.timeline));
   await p.emulateMedia({reducedMotion:'reduce'});
-  await p.waitForSelector('#a-rebuild',{state:'hidden'});
+  await p.waitForFunction(()=>!window.__scene.assembly.building);
   await p.tap('#a-replay');
   await p.waitForSelector('#rp:not(.instant)');
   assert.equal(await p.locator('.rp-browse').count(),0);

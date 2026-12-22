@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { fmtVsize, fmtSize, VERSION, BUILD, VER } from '../src/format.js';
+import { fmtVsize, fmtSize, payCost, VERSION, BUILD, VER } from '../src/format.js';
 import { setLang, LANGS } from '../src/i18n.js';
 
 const NB = ' ';                                  // el separador de miles del francés (espacio fino sin salto)
@@ -58,4 +58,13 @@ test('versión y marca de publicación: lo que enseñan Ajustes → App y el dia
   assert.equal(VER, `v${VERSION} · ${BUILD}`);
   const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /\$\('cfg-ver'\)\.textContent = VER;/); assert.match(fs.readFileSync(new URL('../src/diagnostics.js', import.meta.url), 'utf8'), /`Live·Blocks \$\{VER\}`/);
+});
+
+test('lo que cuesta un pago corriente se dice en centavos y, sin precio o sin tarifa, no se dice', () => {
+  assert.equal(payCost(3,100000),'42 centavos');
+  assert.equal(payCost(.1,95000),'1 centavo');
+  assert.equal(payCost(.05,60000),'menos de 1 ¢');
+  assert.equal(payCost(7.1,100000),'$1,00');
+  assert.equal(payCost(20,100000),'$2,82');
+  for (const [r,u] of [[0,1e5],[NaN,1e5],[Infinity,1e5],[undefined,1e5],[3,0],[3,undefined],[3,NaN]]) assert.equal(payCost(r,u),null);
 });

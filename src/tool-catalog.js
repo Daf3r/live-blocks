@@ -31,7 +31,8 @@ export function toolGroups({
       { label: T`Cómo leerlo`, icon:'book', kbd: '?', kw: T`ayuda guía`, run: () => showGuide(true) },
       hasKeys.matches && { label: T`Atajos de teclado`, icon:'keyboard', keep: true, run: () => tools.show(T`Atajos de teclado`, keysView()) }].filter(Boolean) },
     { title: T`Transacciones`, tab: 'acc', items: [
-      live && !kiosk && !scene.replay && { label:T`Descubre una transacción`, icon:'search', note:T`Lupa`, run:discover },
+      live && !kiosk && !scene.replay && { label:T`Descubre un pago`, icon:'search', note:T`Lupa`, run:discover },
+      live && scene.assembly?.building && { label:scene.assembly.building==='ready' ? T`Volver a armar el bloque` : T`Mostrar el bloque completo`, icon:'motion', run:() => scene.assembly.rebuild() },
       { label:T`Explorar transacciones`, icon:'grid', note:T`Lista · filtros · A/B`, keep:true, run:()=>openExplore() },
       { label:T`Entender las tarifas`, icon:'fee', keep:true, run:openFees },
       !discrete && !demo && { label: T`Siguiendo`, note: watch.list.length ? T`★ ${watch.list.length} de ${watch.max}` : T`ninguna todavía`, keep: true, kw: T`seguir estrella confirmación`, run: () => follow.open(), quick: { icon: 'star', m: 1 } },

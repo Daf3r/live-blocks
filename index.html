@@ -124,7 +124,6 @@
       <button id="a-color" type="button" aria-haspopup="dialog" aria-label="Color de los cuadrados"><span class="a-chip"></span><b>Tarifa</b><i class="a-chevron"></i></button>
       <div id="a-flow"></div>
       <div class="a-changes" title="Últimos cambios de la plantilla"><strong>Cambios</strong><span><b id="a-in">—</b> <span id="a-arrivals">entraron</span></span><span><b id="a-out">—</b> <span id="a-departures">salieron</span></span></div>
-      <div id="a-activity" hidden><canvas id="a-spark" width="240" height="48" role="img"></canvas><span>Renovado</span><b id="a-rotation" class="num"></b></div>
     </div>
     <div class="a-center">
       <div class="a-title">
@@ -133,22 +132,17 @@
         <button id="a-steps" type="button" hidden aria-haspopup="dialog" title="Recorrido de la transacción" aria-label="Recorrido de la transacción">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6v12M11 6h9m-9 6h6m-6 6h9"/><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/></svg><span>Recorrido</span>
         </button>
-        <button id="a-discover" type="button" aria-haspopup="dialog" title="Descubre una transacción" aria-label="Descubre una transacción">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="m15.4 15.4 6 6M7.5 7.5h5v5h-5z"/></svg>
-        </button>
-        <button id="a-rebuild" type="button" hidden title="Volver a armar el bloque" aria-label="Volver a armar el bloque">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a9 9 0 1 1 0 7M4 4v5h5"/><path fill="currentColor" stroke="none" d="M9 10h3v3H9zm4 0h3v3h-3zm-4 4h3v3H9zm4 0h3v3h-3z"/></svg>
-          <svg viewBox="0 0 40 40" aria-hidden="true"><rect id="a-progress" x="1" y="1" width="38" height="38" rx="7" pathLength="100" stroke-dasharray="100"/></svg>
+        <button id="a-discover" type="button" aria-haspopup="dialog" title="Descubre un pago" aria-label="Descubre un pago">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="m15.4 15.4 6 6M7.5 7.5h5v5h-5z"/></svg><span>Descubre</span>
         </button>
         <button id="a-pause" type="button" title="Pausar la escena" aria-label="Pausar la escena" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z"/><path d="m7 4 12 8-12 8z"/></svg></button>
       </div>
       <div id="a-square"><span id="a-empty">Conectando…</span></div>
       <progress id="a-fill" max="1000000" value="0" aria-label="Ocupación estimada del bloque"></progress>
       <div class="a-metrics num">
-        <div><small>Transacciones</small><span id="a-txs">— txs</span></div>
-        <div><small>Tamaño</small><span id="a-size">— kvB</span></div>
-        <div><small>Mínima</small><span id="a-rate" title="Tarifa mínima estimada">— sat/vB</span></div>
-        <div><small>Ocupación</small><span id="a-pct">— %</span></div>
+        <div><small>Pagos dentro</small><span id="a-txs">—</span></div>
+        <div><small id="a-cost">Entrar, desde</small><span id="a-rate">—</span></div>
+        <div><small>Suele salir uno cada</small><span>10 min</span></div>
       </div>
       <div id="a-key" hidden></div>
     </div>

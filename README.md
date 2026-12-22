@@ -161,18 +161,21 @@ bloque es imprevisible.
   `stability` o `type`. El gris indica que falta información. Si hay varias marcas, la prioridad es
   OP_RETURN, Taproot, SegWit v0 y otros. El menú da recuentos y la ficha de la pieza explica su color.
   La cola y el bloque minado mantienen las tarifas. Cambiar de color conserva la posición y el tamaño.
-- El gráfico de **Renovado** cuenta entradas y salidas observadas en intervalos de dos segundos.
-  El porcentaje mide los vbytes que entraron en los segundos indicados y siguen en la plantilla.
-  El primer lote sirve de referencia. Un regreso cuenta si la pieza está entre las últimas 4.096
-  ausentes. El registro está en memoria y se reinicia al perder la plantilla, cambiar de servidor,
-  reanudar la escena o pasar al bloque siguiente.
-- **Descubre una transacción** se abre con la lupa junto al título o desde Herramientas → Transacciones.
-  Puedes elegir por tamaño, tarifa, tiempo observado, última entrada o movimientos. **Actualizar** toma
+- **Estabilidad** y **Actividad** se apoyan en lo observado desde que se abrió la página. El primer lote
+  sirve de referencia. Un regreso cuenta si la pieza está entre las últimas 4.096 ausentes. El registro
+  está en memoria y se reinicia al perder la plantilla, cambiar de servidor, reanudar la escena o pasar
+  al bloque siguiente.
+- **Descubre** es el botón junto al título (también está en Herramientas → Transacciones). Ofrece cinco pagos
+  para seguir: el que más ocupa, el que lleva más rato aquí, el último en entrar, el que más se ha movido
+  y el que más paga. **Actualizar** toma
   otra muestra. En el móvil, al tocar una pieza puedes elegir entre ella y hasta ocho vecinas de ese
   instante. La lupa y el recorrido trabajan en el dispositivo. Abrir **Detalles** consulta el ID elegido.
-- **Volver a armar el bloque** es la flecha circular junto a Pausa. El borde del botón marca el
-  avance. Las piezas se separan y encajan de nuevo con la misma plantilla. Las actualizaciones
-  pendientes se aplican al terminar. Pulsa el mismo botón para saltar al presente en cualquier momento.
+- **Volver a armar el bloque** está en Herramientas → Transacciones, solo en En vivo. Las piezas se separan
+  y encajan de nuevo con la misma plantilla. Las actualizaciones pendientes se aplican al terminar. La
+  misma opción, con el armado en marcha, salta al presente.
+- Debajo del bloque hay tres cifras: los **pagos dentro**, desde cuánto cuesta **entrar** y cada cuánto **suele
+  salir** un bloque. El precio es el de un pago corriente (unos 141 vB) a la tarifa mínima estimada, en
+  dólares; al pasar el ratón se lee en sat/vB. Sin cotización se enseña en sat/vB.
 - Si llegan muchas transacciones a la vez, unas pocas trazan el recorrido desde la cola y las demás
   aparecen en su celda. La vista reduce las estelas y los vuelos simultáneos cuando el navegador
   tarda más en dibujar. Las piezas de mayor tamaño tardan más en llegar y las entradas se aceleran
@@ -191,7 +194,7 @@ bloque es imprevisible.
 - **Pausa** congela el fotograma hasta que vuelvas o pasen diez minutos. También funciona la tecla `P`.
   Al volver continúa el movimiento desde donde quedó. Si se minó un bloque, la escena pasa al nuevo.
   El ahorro de energía y la preferencia de movimiento reducido desactivan las animaciones automáticas
-  y ocultan el botón de armado.
+  y quitan de Herramientas la opción de volver a armarlo.
 - Toca un cuadrado y elige **Lupa**. El rótulo indica si la transacción está en espera, en el candidato
   o fuera de la muestra. Solo indica **Confirmada** cuando aparece en el bloque minado. Si deja de
   verse un momento, la lupa se recupera al reaparecer la pieza. También puedes usar la rueda en PC.
@@ -231,7 +234,7 @@ bloque es imprevisible.
   de minarse el bloque. Resalta las transacciones minadas que faltaban en esa plantilla, excluyendo la
   coinbase. El informe permite consultar también las que quedaron fuera.
 - **Inmersivo** mantiene visibles la cola del mempool y los últimos cambios de la plantilla. En el
-  centro se ven altura, cantidad de transacciones, tamaño, tarifa mínima estimada y ocupación. Del
+  centro se ven la altura, los pagos que lleva, lo que cuesta entrar y cada cuánto sale un bloque. Del
   último bloque se muestran la altura, quién lo minó y hace cuánto. Tras cuatro segundos sin actividad,
   se retiran los controles y la ficha al pasar el ratón. La cabecera no lleva cifras, solo el reloj si hay
   espacio. Hay un solo Inmersivo, el de En vivo: si se abre desde el Explorador, al salir se vuelve a él.

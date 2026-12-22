@@ -28,7 +28,8 @@ async function run(width,height,lang='es') {
   if (width!==320) {
     if (!mobile) {
       // Pulsar y soltar en fotogramas distintos mientras se desmonta la plantilla.
-      await p.click('#a-rebuild:enabled');
+      await p.waitForFunction(()=>window.__scene?.assembly?.building==='ready');
+      await p.evaluate(()=>window.__scene.assembly.rebuild());
       await p.waitForTimeout(360);
       const txid = await p.evaluate(async ()=>{
         const cv = document.getElementById('assembly-canvas'), r = cv.getBoundingClientRect();

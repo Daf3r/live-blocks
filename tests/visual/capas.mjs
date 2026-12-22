@@ -21,7 +21,7 @@ try {
       await p.waitForTimeout(440);
       const bad=await p.evaluate(()=>{
         const main=document.querySelector('main').getBoundingClientRect();
-        const list=['.a-changes','#a-count','#a-activity','#a-color','.a-title','.a-metrics','#a-flow','#a-square','#a-cube','#a-key','.a-by'];
+        const list=['.a-changes','#a-count','#a-color','.a-title','.a-metrics','#a-flow','#a-square','#a-cube','#a-key','.a-by'];
         return list.filter(sel=>{
           const e=document.querySelector(sel), b=e.getBoundingClientRect();
           return b.width && (b.x<-.5 || b.right>innerWidth+1 || b.top<main.top-1 || b.bottom>main.bottom+1 || e.scrollWidth>b.width+4 || (sel==='#a-flow' && b.height<16));
@@ -43,8 +43,7 @@ try {
     await p.keyboard.press('Escape');
     await p.waitForSelector('#a-picker',{state:'detached'});
     if(width===1440) {
-      await p.waitForFunction(()=>!document.getElementById('a-activity').hidden);
-      await p.waitForTimeout(3000);
+      await p.waitForTimeout(4000);
       await p.click('#a-discover');
       assert.ok(await p.locator('.discover-list button:enabled').count()>=3);
       await p.keyboard.press('Escape');

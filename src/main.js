@@ -840,7 +840,7 @@ src.on('fees', f => {
 src.on('price', p => {
   if (!(p?.USD > 0)) return;
   const first = !usd;
-  usd = p.USD;
+  usd = scene.usd = p.USD;
   const sats = Math.round(1e8 / usd);
   $('st-moscow').hidden = false;
   $('s-moscow').textContent = nf.format(sats);

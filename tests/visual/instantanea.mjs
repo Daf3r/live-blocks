@@ -25,7 +25,7 @@ try {
     Object.defineProperty(navigator,'vibrate',{value:ms=>window.buzz.push(ms)});
   });
   await page.goto(base+'/?demo=1&lang=es&every=12');
-  await page.waitForSelector('#a-rebuild:enabled');
+  await page.waitForFunction(()=>window.__scene?.assembly?.building==='ready');
   await page.touchscreen.tap(2,2);
   // Introducir una tx conocida en la muestra y después en la plantilla.
   const id = await page.evaluate(()=>{
