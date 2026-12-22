@@ -1,0 +1,85 @@
+# Instrucciones para agentes · Live·Blocks
+
+Web estática que muestra Bitcoin en vivo: cada cuadrado es una transacción (área = vbytes, color = sat/vB).
+HTML, canvas 2D y módulos ES. **Sin dependencias, sin build y sin `package.json`**: lo que se sube es lo que se sirve.
+
+Lee solo lo que necesites: `CONTRIBUTING.md` (reglas y cómo probar) y la sección «Estructura» de `README.md`
+(una línea por módulo). El README pasa de 1.800 líneas: busca en él, no lo cargues entero.
+
+## Modos
+
+La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afecta y pruébalos.
+
+| Modo | URL | Estado en `src/main.js` | Dónde vive |
+|---|---|---|---|
+| En vivo (el de entrada) | `/` | `live` | `assembly.js`, `scene.js` |
+| Explorador | `?view=explorer` | `!live` | `scene.js`, `explorer-paint.js`, `explore.js`, `report.js` |
+| Inmersivo, o «Modo pantalla» en Herramientas | `?screen=1` (antes `?kiosk=1`) | `kiosk` | `setKiosk` en `main.js` |
+| Bloqueado | `?screen=1&lock=1` | `kiosk`, `kLock` | igual; no escribe en el navegador ni enseña el servidor |
+| Exhibición (TV) | `?tv=1` | `tv`, `kiosk`, `kLock` | `tv.js`; solo datos públicos |
+| Fondo transparente | `?overlay=1` | `overlay`, `kiosk`, `kLock` | sin controles ni salida: manda la URL |
+| Ambiental | `?ambient=1` | clase y `lb.ambient` | `theme.js` y `main.js`; se suma a otro modo |
+| Aprender (aula) | `?learn=…` | `teaching` | `classroom.js`, `class-*.js`, `classroom.css` |
+| Demo | `?demo=1` | `demo` | `demo.js`; se suma a otro modo |
+
+- Son variables sueltas, no una máquina de estados. Al añadir una condición, comprueba las combinaciones.
+- El cambio de modo usa `history.replaceState`: el botón Atrás sale de la app, no vuelve al modo anterior.
+- `?learn=` se ignora sin avisar si va con `?view=explorer`, `?screen=1` o `?api=`.
+- El Explorador solo muestra «En vivo» en la barra de modos.
+
+## Aula
+
+- Hay dos recorridos con cabeceras distintas: **12 talleres** (`?learn=work-…`, `class-studio.js`, `class-plan.js`) y
+  **8 temas** más laboratorios (`?learn=class`, `intro`, `live`, `network`…, `classroom.js`, `class-activities.js`).
+- El contenido de los talleres está **solo en español e inglés**. En portugués y francés los controles se traducen y el
+  contenido sale en español.
+- Los enlaces de los QR impresos deben seguir abriendo: no cambies identificadores de escena ni el orden que leen
+  `#practice-…` numéricos (`practiceEntry` en `class-plan.js`).
+- Si cambia una clase, hay que regenerar los PDF: `docs/print/README.md`.
+- La sala compartida (`worker/aula.mjs`, Durable Object) solo admite las tres actividades de `src/class-protocol.js`.
+  Cliente y Worker comparten ese archivo. No guarda nombres, texto ni respuestas; termina si se corta el docente.
+
+## Reglas que no se negocian
+
+- Nada de `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` ni `eval`: la CI falla. Todo dato externo entra
+  por `textContent`, validado y recortado.
+- CSP estricta: sin scripts ni estilos en línea. No toques `_headers` sin que el usuario lo pida.
+- Ninguna petición de red nueva sin explicarla en el README (*Qué se pide*).
+- Promesas de privacidad: el relé no guarda txids; las direcciones y los xpub solo van al servidor principal; un aviso
+  o un diagnóstico no lleva identificadores. Cambiar una de ellas se consulta antes.
+- `localStorage` solo a través de `src/store.js`. Un ajuste nuevo se apunta en el README (*Privacidad*) y en `BACKUP_KEYS`.
+- Accesible: teclado, `prefers-reduced-motion`, 44 px en táctil y nada que dependa solo del color.
+
+## Textos
+
+- El español va en el código con T`…`, N`…` o `tr()`. Cada frase nueva necesita entrada en `i18n-en.js`, `i18n-pt.js` e
+  `i18n-fr.js` (lo vigila `tests/i18n.test.mjs`). Las cifras se escriben con las funciones de `format.js`.
+- Dentro de la app se trata de **tú**. Las portadas, el manifiesto y los metadatos usan **vos**. No lo mezcles en un mismo sitio.
+- Pocas palabras, claras y sin copiar la interfaz de otros exploradores.
+
+## Arranque
+
+`tests/startup.test.mjs` limita el JavaScript inicial a 195 kB comprimidos y 25 módulos, y queda muy poco margen.
+Lo nuevo se carga al usarlo, con `import()`. Si `main.js` pasa a importar algo de entrada, añádelo a los `modulepreload`
+de `index.html`. `main.js` y `style.css` ya son enormes: el código de un modo nuevo va en su propio archivo.
+
+## Probar
+
+```sh
+node --test --test-concurrency=1 tests/*.mjs        # como la CI (Node 22)
+python3 -m http.server 3000 --bind 127.0.0.1        # y abre /?demo=1
+NODE_PATH=$(npm root -g) node tests/visual/en-vivo.mjs /tmp/salida   # recorridos con Playwright; ver CONTRIBUTING
+```
+
+- Usa `?demo=1` para capturas: no hace peticiones. Mira el resultado en 1440×900 y 390×844, en cada modo afectado.
+- Playwright abre la app en inglés por defecto: añade `&lang=es` o `locale: 'es-ES'`.
+- Los gestos de iOS, la app instalada, el sonido y el push solo se dan por buenos en un dispositivo real. Dilo si no se probó.
+
+## Publicar
+
+- `claude/admiring-pascal-tal0qd` es la rama por defecto y **producción**: cada push despliega con Workers Builds en
+  live-blocks.polarzero.dev. Trabaja en otra rama y no subas ahí sin que el usuario lo pida.
+- La raíz del repo **se sirve en público**. Un archivo que no sea del sitio se añade a `.assetsignore`.
+- El repositorio es público: ni txids, direcciones o datos del usuario en tests, docs o commits.
+- Sube `BUILD` en `src/format.js` en cada despliegue. Un commit por tema, en español, que diga qué cambia para quien usa la app.
+- El relé (`relay/`) corre en el servidor del usuario: un cambio ahí no llega con el push y se despliega aparte.
