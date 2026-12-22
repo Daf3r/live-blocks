@@ -25,7 +25,7 @@
   ],
   "shortcuts": [
     {"name": "Live", "url": "./?view=live&lang=en", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]},
-    {"name": "Classroom", "url": "./?learn=center&lang=en", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Learn", "url": "./?learn=play&lang=en", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]},
     {"name": "Display mode", "url": "./?screen=1&lang=en", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]},
     {"name": "Demo", "url": "./?demo=1&lang=en", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]}
   ]

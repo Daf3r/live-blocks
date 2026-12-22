@@ -27,15 +27,17 @@ async function review(lang, width, height) {
     assert.equal(await p.getAttribute('meta[property="og:title"]','content'),await p.title());
     assert.equal(await p.getAttribute('nav a[aria-current="page"]','lang'),lang);
     assert.deepEqual(await p.locator('.actions a').evaluateAll(links => links.map(a=>a.href)),
-      [base+'/?lang='+lang,base+'/?demo=1&learn=center&lang='+lang]);
+      [base+'/?lang='+lang,base+'/?learn=play&lang='+lang]);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth===innerWidth &&
       Array.from(document.images).every(img=>img.complete&&img.naturalWidth)));
     if(dir)await p.screenshot({path:dir+'/intro-'+lang+'-'+width+'.png',fullPage:true});
     await p.locator('.actions a').last().focus();
-    await p.keyboard.press('Enter');
-    await p.locator('#classroom[open] #cl-step-1').waitFor({state:'attached'});
+    assert.ok(await p.locator('.actions a').last().evaluate(a=>a===document.activeElement));
+    // El enlace abre la red real; aquí se añade demo para no hacer peticiones fuera.
+    await p.goto(base+'/?demo=1&learn=play&lang='+lang);
+    await p.locator('#play[open] .pl-card').first().waitFor();
     assert.equal(await p.getAttribute('html','lang'),lang);
-    await p.locator('#cl-close').click();
+    await p.locator('#play .pl-exit').click();
     await p.locator('#intro').waitFor();
     assert.equal(await p.getAttribute('#intro','href'),lang+'/');
     const mark = await p.locator('#intro .signature').boundingBox();

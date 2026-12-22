@@ -30,7 +30,7 @@ test('la app y las dos portadas tienen una tarjeta estática en su idioma, sin d
     if (folder) {
       assert.doesNotMatch(page, /<script|<iframe|<form|src="https?:/);
       assert.ok(page.includes('href="../?lang='+lang+'"'));
-      assert.ok(page.includes('href="../?demo=1&amp;learn=center&amp;lang='+lang+'"'));
+      assert.ok(page.includes('href="../?learn=play&amp;lang='+lang+'"'));
     }
   }
 });
