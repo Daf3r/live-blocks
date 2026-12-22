@@ -16,6 +16,7 @@ export function loadStyles(){
   });
 }
 // Al cerrar devuelve qué abrir después: 'center' son los talleres.
+const linked=id=>[find(id.replace(/^play-?/,'')),+(/^#step-(\d{1,2})$/.exec(location.hash)?.[1]||1)-1];
 export async function open({el,lesson,read,demo}){
   // En portugués y francés las clases salen en español, y la portada lo dice.
   const lang=getLang()==='en'?1:0,L=pair=>pair[lang];
@@ -25,6 +26,7 @@ export async function open({el,lesson,read,demo}){
   dialog.onkeydown=key;
   const root=el('div','pl-root');dialog.append(root);
   let current=null,at=0,part=null,then=null,projected=false,clock=null;
+  const reached=new Map();      // hasta dónde llegó en cada clase, solo mientras esto está abierto
 
   function button(text,run,cls='',symbol){
     const b=el('button',cls,null,symbol&&icon(symbol,20),el('span','',text));
@@ -37,17 +39,34 @@ export async function open({el,lesson,read,demo}){
     q.set('learn',current?'play-'+current.id:'play');
     history.replaceState(history.state,'',location.pathname+'?'+q+(current&&at?'#step-'+(at+1):''));
   }
+  // Atrás del navegador o del teléfono: de la clase a la portada y de la portada a la app.
+  // El camino va en history.state para que también sirva tras recargar.
+  const trail=[...history.state?.play||[]];let landed=null;
+  function enter(from){
+    history.replaceState({...history.state,play:[...trail]},'');
+    trail.push(from);
+    history.pushState({...history.state,play:[...trail]},'',location.href);
+  }
+  function pop(){
+    const to=history.state?.play;
+    if(landed)return landed();
+    if(!to)return;                                   // cambió solo el #: no es un paso atrás
+    if(to.length>trail.length){const q=linked(new URLSearchParams(location.search).get('learn')||'');if(q[0]){trail.push('home');start(...q);}return;}
+    let from;while(trail.length>to.length)from=trail.pop();
+    if(from==='app')dialog.close();else if(from)home();
+  }
+  const up=()=>trail.at(-1)==='home'?history.back():home();
   const stop=()=>{clearInterval(clock);clock=null;};
   const exit=()=>button(L(['Salir','Exit']),()=>dialog.close(),'pl-exit','cross');
 
   // ---------- Portada ----------
   function home(){
-    stop();current=null;part=null;place();
+    stop();if(current)reached.set(current.id,at);current=null;part=null;place();
     const title=el('h2','pl-title',L(['¿Qué quieres entender hoy?','What do you want to understand today?']));title.tabIndex=-1;
     const cards=lessons.map(l=>{
       const cover=drawScene(el('canvas'),l.cover[0],l.cover[1],lang);cover.setAttribute('aria-hidden','true');
-      const b=el('button','pl-card',null,cover,el('span','pl-card-text',null,el('b','',L(l.t)),el('span','',L(l.d)),el('i','',L([`${l.min} min en grupo`,`${l.min} min in a group`]))));
-      b.type='button';b.onclick=()=>start(l);return b;
+      const b=el('button','pl-card',null,cover,el('span','pl-card-text',null,el('b','',L(l.t)),el('span','',L(l.d)),el('i','',L([`${l.min} min en grupo`,`${l.min} min in a group`])+(reached.get(l.id)?L([` · sigue en el paso ${reached.get(l.id)+1}`,` · continue at step ${reached.get(l.id)+1}`]):''))));
+      b.type='button';b.onclick=()=>{enter('home');start(l,reached.get(l.id));};return b;
     });
     root.className='pl-root pl-home';
     root.replaceChildren(el('header','pl-head',null,el('span','pl-name',L(['Aprender','Learn'])),exit()),
@@ -87,7 +106,7 @@ export async function open({el,lesson,read,demo}){
     const side=[...part.side,step.timer&&timer(step.timer)].filter(Boolean);
     const body=el('div','pl-step'+(part.wide?' pl-wide':''),null,el('div','pl-stage',null,part.main),el('div','pl-side',null,...side));
     root.replaceChildren(
-      el('header','pl-head',null,button(L(['Clases','Classes']),home,'pl-quiet','grid'),el('span','pl-name',L(current.t)),exit()),bar,
+      el('header','pl-head',null,button(L(['Clases','Classes']),up,'pl-quiet','grid'),el('span','pl-name',L(current.t)),exit()),bar,
       el('div','pl-main-area',null,el('p','pl-when',L([`Paso ${at+1} de ${current.steps.length}`,`Step ${at+1} of ${current.steps.length}`])),title,body),
       note,el('footer','pl-foot',null,back,notes,full,forward));
     dialog.scrollTop=0;root.querySelector('.pl-main-area').scrollTop=0;
@@ -102,11 +121,11 @@ export async function open({el,lesson,read,demo}){
   }
   function next(){
     if(!current||part?.next?.())return;
-    if(at<current.steps.length-1){at++;show();}else home();
+    if(at<current.steps.length-1){at++;show();}else{at=0;up();}
   }
   function previous(){
     if(!current||part?.back?.())return;
-    if(at){at--;show();}else home();
+    if(at){at--;show();}else up();
   }
   function key(e){
     e.stopPropagation();
@@ -186,13 +205,18 @@ export async function open({el,lesson,read,demo}){
   };
   const tools={el,L,lang,button,art,read,demo,icon,ready};
 
-  dialog.oncancel=e=>{e.preventDefault();if(note&&!note.hidden&&current){note.hidden=true;notes.setAttribute('aria-expanded','false');notes.focus();}else if(current)home();else dialog.close();};
+  dialog.oncancel=e=>{e.preventDefault();if(note&&!note.hidden&&current){note.hidden=true;notes.setAttribute('aria-expanded','false');notes.focus();}else if(current)up();else dialog.close();};
   document.body.append(dialog);
   dialog.showModal();
-  const wanted=find(lesson.replace(/^play-?/,'')),step=+(/^#step-(\d{1,2})$/.exec(location.hash)?.[1]||1)-1;
+  // Una dirección con ?learn= ya es su propia entrada; desde la app se añade una para poder volver.
+  if(!new URLSearchParams(location.search).has('learn'))enter('app');
+  addEventListener('popstate',pop);
+  const [wanted,step]=linked(lesson);
   if(wanted)start(wanted,step);else home();
   await new Promise(done=>dialog.addEventListener('close',done,{once:true}));
   stop();dialog.remove();
+  if(trail.length){await new Promise(done=>{landed=done;setTimeout(done,700);history.go(-trail.length);});}
+  removeEventListener('popstate',pop);
   if(/^#step-\d+$/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
   if(projected&&document.fullscreenElement)try{await document.exitFullscreen();}catch{ /* ya había salido */ }
   return then;

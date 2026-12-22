@@ -345,7 +345,8 @@ export default {
   "Tarjeta PNG lista para descargar.": "Cartão PNG pronto para baixar.",
   "Tamaños estimados en bytes virtuales.": "Tamanhos estimados em bytes virtuais.",
   // index.html
-  'Modo demo: datos simulados, nada de lo que ves es real': 'Modo demo: dados simulados, nada do que você vê é real',
+  "Datos simulados: nada de lo que ves es real. Toca para ver la red real.": "Dados simulados: nada do que você vê é real. Toque para ver a rede real.",
+  "Datos simulados. Toca DEMO para ver la red real.": "Dados simulados. Toque em DEMO para ver a rede real.",
   'Altura de la cadena y tiempo desde el último bloque': 'Altura da cadeia e tempo desde o último bloco',
   'Transacciones sin confirmar y lo que ocupan': 'Transações não confirmadas e o espaço que ocupam',
   'Ritmo de llegada al mempool': 'Ritmo de chegada à mempool',

@@ -99,6 +99,9 @@ html.light .signature{content:url(brand/firma-claro.svg)}
 .dot.err{background:var(--err);box-shadow:0 0 0 3px rgba(255,90,79,.22)}
 .dot.bk.on,.dot.bk.warn{background:var(--amb)}
 @keyframes beat{0%{box-shadow:0 0 0 0 rgba(70,212,131,.5)}70%,100%{box-shadow:0 0 0 8px rgba(70,212,131,0)}}
+a.badge{position:relative;text-decoration:none}
+a.badge::after{content:"";position:absolute;inset:-14px -6px}
+.klock a.badge{pointer-events:none}
 .badge{font:800 10px var(--sans);letter-spacing:.08em;color:var(--onor);background:var(--or);padding:3px 7px;border-radius:4px;white-space:nowrap}
 
 .stats{display:flex;gap:22px;flex:1;min-width:0;overflow:hidden}

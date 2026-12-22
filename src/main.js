@@ -184,6 +184,7 @@ function serverLabel() {
 }
 serverLabel();
 $('demo-badge').hidden = !demo;
+if (demo) { const q = new URLSearchParams(location.search); for (const k of ['demo','every','learn']) q.delete(k); $('demo-badge').href = './?' + q; }
 
 // ---------- leyenda ----------
 const paintLegend = () => { $('legend-bar').style.background = legendGradient; document.querySelector('.g-col').style.background = legendGradient; };   // la barra de la leyenda y la de la guía
@@ -3501,6 +3502,7 @@ function applyKiosk() {
   } else if (live && kiosk) q.set('view','live'); else if (q.get('view') === 'live') q.delete('view');
   if (kiosk && !tv) { q.set(kAlias ? 'kiosk' : 'screen', '1'); if (kLock) q.set('lock', '1'); }
   history.replaceState(history.state, '', pageUrl(q));
+  if (!kiosk && history.state?.screen) history.back();      // se salió con el botón: su entrada sobra
 }
 // Un fundido corto tapa el cambio de tamaño (≈ 70 ms de ida y 100 de vuelta); el fondo no cambia.
 function setKiosk(on, lock = false) {
@@ -3678,6 +3680,22 @@ function setLive(on) {
   fitHeader(); scene.resize();
 }
 scene.assembly = live ? assembly : null;
+// Atrás, en el navegador o en el teléfono, deshace el último cambio de vista. Antes salía de la app.
+// Solo mira las entradas que creó un cambio de vista: las de una tx las lleva tx.js.
+let viewAt = history.state?.view || 0, inRoom = false;
+function viewStep(more) { viewAt++; history.pushState({ view:viewAt, ...more }, '', location.href); }
+addEventListener('popstate', () => {
+  if (teaching) { if (inRoom && !history.state?.room) $('classroom')?.close(); return; }
+  if (kLock || overlay) return;
+  const q = new URLSearchParams(location.search), at = history.state?.view || 0;
+  if (q.has('learn')) { openClassroom(q.get('learn')); return; }
+  if (at === viewAt) return;
+  viewAt = at;
+  const on = q.has('screen') || q.has('kiosk');
+  if (on !== kiosk) { setKiosk(on); if (on) return; }
+  const next = q.get('view') !== 'explorer' && !['block','vs','tx'].some(k => q.has(k));
+  if (next !== live) setLive(next);
+});
 function modeState() {
   syncPressure();
   $('view-live').setAttribute('aria-pressed', String(live && !kiosk));
@@ -3718,6 +3736,9 @@ async function openClassroom(lesson = 'class') {
     if (paused) setPause(false);
     if (!live) setLive(true);
     teaching = true;
+    // Las clases llevan su propio historial (play.js); talleres y pizarras, una entrada.
+    inRoom = !/^play/.test(lesson) && !new URLSearchParams(location.search).has('learn');
+    if (inRoom) history.pushState({ ...history.state, room:1 }, '', location.href);
     sound?.hushScene();
     hideTip(); setPublicView(true); updateTitle();
     try {
@@ -3739,17 +3760,20 @@ async function openClassroom(lesson = 'class') {
       if (!previous && live) setLive(false);
       const url = new URLSearchParams(location.search);
       if (url.has('learn')) { url.delete('learn'); history.replaceState(history.state,'',pageUrl(url)); }
+      if (inRoom && history.state?.room) history.back();
+      inRoom = false;
+      if (demo && !then) note(T`Datos simulados. Toca DEMO para ver la red real.`);
       (from?.isConnected && from.getClientRects().length && from !== document.body ? from : $('view-learn')).focus({ preventScroll:true });
     }
   } catch (error) { loadFail(); }
   if (then) openClassroom(then);
 }
 $('view-learn').onclick = () => openClassroom('play');
-$('view-live').onclick = () => { scene.stopReplay(); setLive(true); };
+$('view-live').onclick = () => { scene.stopReplay(); if (!live) { viewStep(); setLive(true); } };
 $('view-explorer').onclick = () => {
-  setLive(false);
+  if (live) { viewStep(); setLive(false); }
 };
-$('view-immersive').onclick = () => { scene.stopReplay(); setKiosk(true); };
+$('view-immersive').onclick = () => { scene.stopReplay(); viewStep({ screen:1 }); setKiosk(true); };
 $('a-pause').onclick = () => setPause(!paused);
 $('a-report').onclick = () => toggleReport();
 $('a-replay').onclick = startReplay;

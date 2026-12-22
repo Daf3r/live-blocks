@@ -104,7 +104,7 @@ La raíz abre la visualización en vivo. La firma de la cabecera abre una presen
 | `…/?tx=<txid>` · `…/?block=<altura>` | abre una tx o un bloque |
 
 Usa `/` para buscar, `i` para abrir el informe del bloque, `Ctrl+K` para ver las herramientas y
-`?` para consultar la ayuda. En el Explorador, cambia de bloque con `←` y `→` o controla la lupa con
+`?` para consultar la ayuda. El botón Atrás deshace el último cambio de vista. En el Explorador, cambia de bloque con `←` y `→` o controla la lupa con
 `+`, `−` y `0`. También puedes arrastrar el mosaico, pellizcar para acercarte, tocar una tx para
 abrirla y deslizar sobre el cubo para cambiar de bloque.
 

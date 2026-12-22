@@ -369,7 +369,8 @@ export default {
   "Tamaños estimados en bytes virtuales.": "Estimated sizes in virtual bytes.",
   // index.html
   'Conectando…': 'Connecting…',
-  'Modo demo: datos simulados, nada de lo que ves es real': 'Demo mode: simulated data, nothing you see is real',
+  "Datos simulados: nada de lo que ves es real. Toca para ver la red real.": "Simulated data: nothing here is real. Tap to see the real network.",
+  "Datos simulados. Toca DEMO para ver la red real.": "Simulated data. Tap DEMO to see the real network.",
   'Altura de la cadena y tiempo desde el último bloque': 'Chain height and time since the last block',
   'Transacciones sin confirmar y lo que ocupan': 'Unconfirmed transactions and the space they take',
   'Ritmo de llegada al mempool': 'Rate of arrival into the mempool',

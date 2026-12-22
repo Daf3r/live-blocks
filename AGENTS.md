@@ -24,7 +24,8 @@ La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afec
 | Demo | `?demo=1` | `demo` | `demo.js`; se suma a otro modo |
 
 - Son variables sueltas, no una máquina de estados. Al añadir una condición, comprueba las combinaciones.
-- El cambio de modo usa `history.replaceState`: el botón Atrás sale de la app, no vuelve al modo anterior.
+- El botón Atrás deshace el último cambio de modo (`viewStep` en `main.js`) y, en las clases, va de la clase a la portada y de ahí a
+  la app (`trail` en `play.js`). Un cambio de modo que no salga de la barra sigue con `replaceState`. Pruébalo con `tests/visual/atras.mjs`.
 - `?learn=` se ignora sin avisar si va con `?view=explorer`, `?screen=1` o `?api=`.
 - La barra de modos enseña los cuatro en todas las vistas. En el Explorador, si falta sitio, solo lleva nombre el modo abierto.
 - La tarjeta «Cada cuadrado es un pago de bitcoin» sale una vez (`lb.guide`), también en En vivo. En pantalla se dice
