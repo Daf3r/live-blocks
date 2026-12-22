@@ -67,13 +67,20 @@ function pen(c){
     oval(x-s*.02,y-s*.11,s*.12,s*.06,'#fff');disc(x-s*.02,y-s*.118,s*.035,gold);
     for(const [a,b] of [[-.27,-.0],[-.22,.03],[-.3,-.04]])oval(x+a*s,y+b*s,s*.05,s*.028,'#62c06a');
   };
+  const shell=(x,y,s,color='#ff8f7a')=>{
+    c.beginPath();c.moveTo(x-s*.14,y);c.quadraticCurveTo(x-s*.56,y-s*.3,x-s*.4,y-s*.56);
+    for(let i=0;i<4;i++){const a=x-s*.4+i*s*.2;c.quadraticCurveTo(a+s*.1,y-s*(i===1||i===2?.96:.84),a+s*.2,y-s*(i===1?.72:i===3?.56:.68));}
+    c.quadraticCurveTo(x+s*.56,y-s*.3,x+s*.14,y);c.closePath();c.fillStyle=color;c.fill();
+    for(const k of [-.26,-.09,.09,.26])line([[x+k*s*.35,y-s*.08],[x+k*s*1.15,y-s*.56]],'#fff3ec99',Math.max(1.5,s*.035));
+    box(x-s*.17,y-s*.07,s*.34,s*.12,s*.05,'#d8614f');
+  };
   const bottle=(x,y,s)=>{
     box(x-s*.07,y-s*.98,s*.14,s*.1,s*.02,blue);box(x-s*.055,y-s*.9,s*.11,s*.12,s*.02,'#d7efff');
     box(x-s*.17,y-s*.8,s*.34,s*.8,[s*.12,s*.12,s*.05,s*.05],'#bfe4ff');box(x-s*.17,y-s*.52,s*.34,s*.26,0,'#2f7fd1');
     c.beginPath();c.moveTo(x,y-s*.49);c.quadraticCurveTo(x+s*.1,y-s*.35,x,y-s*.3);c.quadraticCurveTo(x-s*.1,y-s*.35,x,y-s*.49);c.fillStyle='#e8f6ff';c.fill();
     box(x-s*.12,y-s*.74,s*.04,s*.68,s*.02,'#ffffffb0');
   };
-  return {c,box,disc,oval,line,shape,text,fade,thing,arrow,piece,tag,sign,person,bill,bread,plate,bottle};
+  return {c,box,disc,oval,line,shape,text,fade,thing,arrow,piece,tag,sign,person,bill,bread,plate,bottle,shell};
 }
 
 const folk=[
@@ -129,6 +136,7 @@ const scenes={
     });
   },
   // Doblar y luego caer a la mitad deja donde se empezó.
+  three,
   swing(p,b){
     if(b>2)return fall(p,b-3);
     const bar=(x,v,c)=>{const h=v*1.1;p.box(x,296-h,110,h,10,c);p.text(String(v),x+55,296-h-24,38);};
@@ -211,6 +219,13 @@ const scenes={
   }
 };
 // Cuanto más cae, más tiene que subir para volver.
+// Tres preguntas que sirven para cualquier cosa.
+function three(p,b,t){
+  [[t('¿Cuántos hay?','How many?'),'#2b1d18',()=>{for(let i=0;i<9;i++)p.piece(60+i%3*40,112+Math.floor(i/3)*40,35,19-i*1.6);}],
+   [t('¿Para qué sirve?','What is it for?'),'#1c2a34',()=>{p.thing('phone',320,176,150);}],
+   [t('¿Y después?','Who is next?'),'#24123a',()=>{p.person(500,232,100,folk[1]);p.fade(.45,()=>p.person(566,232,100,folk[4]));p.text('?',566,102,52,gold);}]
+  ].forEach(([name,back,draw],i)=>p.fade(!b||b===i+1?1:.25,()=>{p.box(16+i*206,40,196,280,18,back,b===i+1?gold:null,4);draw();p.text(name,114+i*206,288,22);}));
+}
 function fall(p,b){
   const bar=(x,v,c)=>{const h=v*1.1;p.box(x,296-h,110,h,Math.min(10,h/2),c);p.text(String(v),x+55,296-h-24,38);};
   p.line([[40,298],[600,298]],'#5b4f66',4);
@@ -224,6 +239,19 @@ function siren(p,x,y,s){p.box(x-s*.4,y+s*.22,s*.8,s*.18,s*.05,'#d7cfe2');p.box(x
 
 // Dibujos pequeños de las opciones. Lo que no está aquí es un objeto del aula.
 const small={
+  shell(p){p.shell(50,86,82);},
+  boat(p){p.shape([[10,60],[90,60],[76,82],[24,82]],'#b9824a');p.line([[48,60],[48,12]],'#dfe6f5',5);p.shape([[53,14],[53,52],[84,52]],'#fff6df');p.shape([[43,22],[43,52],[20,52]],'#ff8f7a');p.line([[6,90],[26,86],[46,90],[66,86],[94,90]],blue,5);},
+  star(p){p.person(50,98,84,folk[3]);p.shell(76,40,34);p.shape([[24,8],[29,20],[42,20],[32,28],[36,41],[24,33],[12,41],[16,28],[6,20],[19,20]],gold);},
+  fad(p){p.person(34,92,64,{...folk[1],mood:'sad'});p.arrow(60,50,92,50,dim,6);p.fade(.45,()=>p.shell(78,92,34));},
+  beach(p){p.box(6,46,88,44,14,'#e8c383');p.box(6,18,88,30,[14,14,0,0],'#4aa7d8');for(const [x,y] of [[24,68],[48,64],[72,70],[34,86],[60,88],[82,88]])p.shell(x,y,22);},
+  storm(p){for(const [x,y,r] of [[34,34,18],[54,28,22],[70,38,16]])p.disc(x,y,r,'#8794b0');p.shape([[50,48],[36,70],[48,70],[42,92],[64,62],[52,62],[58,48]],gold);p.line([[22,58],[16,72]],blue,5);p.line([[76,58],[70,72]],blue,5);},
+  copies(p){for(const [x,y,a] of [[30,58,1],[50,74,1],[70,90,1]])p.fade(a,()=>p.shell(x,y,46,'#c3a5ff'));},
+  sticker(p){p.box(20,8,60,84,8,'#fff');p.box(26,14,48,56,4,violet);p.person(50,70,56,folk[2]);p.box(30,76,40,8,3,gold);},
+  ingot(p){p.shape([[22,38],[78,38],[94,76],[6,76]],gold);p.shape([[22,38],[78,38],[72,28],[28,28]],'#ffe08a');p.text('Au',50,58,24,'#7a4d00');},
+  jersey(p){p.shape([[30,14],[70,14],[96,34],[84,52],[74,46],[74,92],[26,92],[26,46],[16,52],[4,34]],'#4c7df0');p.oval(50,14,13,7,'#141018');p.text('10',50,46,28,'#fff');p.line([[34,76],[42,64],[46,78],[54,66],[58,76],[68,70]],'#fff',4);},
+  doodle(p){p.box(12,10,76,80,6,'#fff6df');p.disc(70,28,8,gold);p.box(26,50,30,26,2,'#ff8f7a');p.shape([[22,50],[41,32],[60,50]],'#8b63f0');p.line([[70,76],[70,56]],'#5fae6a',5);p.disc(70,52,9,'#62c06a');p.line([[18,78],[82,78]],'#62c06a',4);},
+  water(p){p.bottle(50,96,90);},
+  song(p){for(const [x,y,a] of [[34,8,.35],[22,18,.6],[10,28,1]])p.fade(a,()=>p.box(x,y,56,64,8,'#8b63f0'));p.disc(28,76,8,'#fff');p.disc(50,70,8,'#fff');p.line([[35,76],[35,46],[57,40],[57,70]],'#fff',5);},
   pump(p){pump(p,42,52,72);},
   exchange(p){p.bill(8,14,66,'$');p.bill(26,52,66);p.arrow(84,20,84,46,gold,6);},
   mail(p){p.box(10,24,80,56,8,'#e9edf5');p.line([[12,28],[50,58],[88,28]],'#7c8aa8',5);},
@@ -339,6 +367,50 @@ export function drawMarket(canvas,{bottles,people,price,gets},lang=0){
     if(on)p.bottle(x+18,y+4,42);
   }
   p.tag(t('Una botella: ','One bottle: ')+price,320,42,34);
+  return canvas;
+}
+// Conchas en la arena, gente que las quiere y lo que vale cada una.
+export function drawIsle(canvas,{shells,people,price,gets},lang=0){
+  const p=fresh(canvas),t=words(lang);
+  p.box(12,84,300,264,18,'#e8c383');p.box(12,84,300,58,[18,18,0,0],'#3f97c9');p.line([[14,142],[60,136],[110,144],[164,136],[216,144],[268,136],[310,142]],'#e9f7ff',6);
+  p.box(328,84,300,264,18,'#1d2433');
+  for(let i=0;i<shells;i++)p.shell(48+i%6*46,226+Math.floor(i/6)*96+i%2*8,44);
+  for(let i=0;i<people;i++){
+    const x=364+i%6*46,y=206+Math.floor(i/6)*122,on=gets[i];
+    p.fade(on?1:.42,()=>p.person(x,y,88,{...folk[(i*5+1)%6],mood:on?'ok':'sad'}));
+    if(on)p.shell(x+16,y+4,30);
+  }
+  p.tag(t('Una concha: ','One shell: ')+price,320,42,34);
+  return canvas;
+}
+// Una cosa que pasa de mano en mano. holder: quién la tiene. next: cuántas ofertas se han visto. gone: ya no viene nadie más.
+export function drawChain(canvas,{kind,offer,seen,holder,gone,mood='ok'},lang=0){
+  const p=fresh(canvas),t=words(lang);
+  p.line([[24,262],[616,262]],'#5b4f66',4);
+  for(let k=0;k<6;k++){
+    const x=68+k*101,known=k<=seen;
+    if(known){
+      p.fade(k===holder||k===0||k===seen?1:.5,()=>p.person(x,258,108,{...folk[(k+2)%6],mood:k===holder?mood:'ok'}));
+      if(k===holder){p.box(x-38,56,76,82,14,'#33283f',gold,4);p.c.save();p.c.translate(x-32,62);p.c.scale(.64,.68);small[kind](p);p.c.restore();}
+      p.text(String(offer(k)),x,296,32,k===holder?gold:ink);
+      p.text(k?'':t('Tú','You'),x,332,24,dim);
+    }else if(gone){if(k===seen+1){p.line([[x-24,186],[x+24,234]],red,9);p.line([[x+24,186],[x-24,234]],red,9);p.text(t('Nadie','Nobody'),x,296,24,red);}}
+    else p.fade(k===seen+1?.7:.3,()=>p.text('?',x,212,72,'#8d7f9b'));
+  }
+  return canvas;
+}
+// Lo que comprabas con 100 y lo que compras con lo que te dieron al vender.
+export function drawGain(canvas,money,n,lang=0){
+  const p=fresh(canvas),t=words(lang);
+  [[t('Al comprar','When you bought'),100,10,'#24202e'],[t('Al vender','When you sold'),money,n,n>=10?'#1c2a24':'#3a1c22']].forEach(([name,cash,count,back],k)=>{
+    const y=14+k*172;
+    p.box(12,y,616,160,18,back);p.bill(28,y+20,140,String(cash));p.text(name,98,y+126,24,dim);
+    for(let i=0;i<15;i++){
+      const x=222+i%8*52,z=y+50+Math.floor(i/8)*62,s=44,part=Math.max(0,Math.min(1,count-i));
+      p.fade(.14,()=>p.bread(x,z,s));
+      if(part>0){p.c.save();p.c.beginPath();p.c.rect(x-s*.55,z-s*.52,s*1.1*part,s*1.04);p.c.clip();p.bread(x,z,s);p.c.restore();}
+    }
+  });
   return canvas;
 }
 // Un precio sin nombre ni fecha. Solo se ve hasta hoy, y la altura se ajusta a lo que ya pasó.

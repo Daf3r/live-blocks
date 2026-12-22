@@ -148,3 +148,26 @@ test('el pago adoptado: tres para elegir y dónde está ahora',()=>{
   assert.equal(m.whereIs('z',{next,waiting}).at,'gone');assert.equal(m.whereIs('z',{next:null}),null,'mientras se sella un bloque no se sabe');
   assert.equal(m.cost(1,100000).sats,141);assert.ok(Math.abs(m.cost(1,100000).usd-.141)<1e-9);assert.equal(m.cost(1,null).usd,null);
 });
+
+test('la isla: cada reto se resuelve, y ninguno viene resuelto',()=>{
+  const ids=m.tides.map(t=>t.id);
+  for(const q of m.quests){
+    const free=ids.filter(x=>!q.fixed.includes(x)&&!q.closed.includes(x));let wins=0;
+    for(let b=0;b<1<<free.length;b++){
+      const s=m.isle(new Set([...q.fixed,...free.filter((_,j)=>b>>j&1)]));
+      assert.ok(s.shells>=1&&s.shells<=12&&s.people>=1&&s.people<=12,'cabe en el dibujo');
+      if(q.ok(s))wins++;
+    }
+    assert.ok(wins>0);assert.ok(!q.ok(m.isle(new Set(q.fixed))));
+  }
+  assert.ok(m.isle(new Set(['storm'])).shells===2,'el tercer reto dice que quedan dos');
+  assert.deepEqual([m.isle(new Set(['boat','star'])).people,m.isle(new Set(['boat','star'])).price],[12,12],'lo que dice el segundo');
+});
+
+test('de mano en mano, en panes y en diez años',()=>{
+  for(const c of Object.values(m.chains))for(const n of c.lengths){assert.ok(n>=1&&n<=4,'cabe en el dibujo');assert.ok(c.offer(n)>c.offer(0));}
+  assert.equal(m.loaves(0),15);assert.equal(m.loaves(.5),10);assert.ok(m.loaves(1)<10);assert.ok(m.loaves(.4,20)<10);
+  assert.ok(m.grown('home')>m.grown('prices')&&m.grown('gold')>m.grown('home')&&m.grown('phone')<10);
+  const falls=m.prices.slice(1).filter(([y,v],i)=>y>2017&&v<m.prices[i][1]/2);
+  assert.equal(falls.length,2,'las dos caídas que cuenta el cofre');
+});

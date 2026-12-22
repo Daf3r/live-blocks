@@ -30,6 +30,7 @@ export async function open({el,lesson,read,demo}){
   // Solo mientras esto está abierto: hasta dónde llegó en cada clase, qué contestó al empezar y el pago adoptado.
   const reached=new Map(),said=new Map();
   let chosen=null,seen=null,follow=null,asking=false;
+  const memo=new Map();         // lo que un paso le deja a otro de la misma clase
   const pet={
     get:()=>chosen,
     set(p){chosen=p;seen=null;follow??=setInterval(pet.where,2000);},
@@ -250,7 +251,7 @@ export async function open({el,lesson,read,demo}){
     const l=current.next&&find(current.next);
     return l&&button(L(['Seguir con: ','Continue with: '])+L(l.t),()=>{reached.delete(current.id);start(l,reached.get(l.id));},'pl-follow','go');
   }
-  const tools={el,L,lang,button,art,read,demo,icon,ready,pet};
+  const tools={el,L,lang,button,art,read,demo,icon,ready,pet,memo};
 
   dialog.oncancel=e=>{e.preventDefault();if(note&&!note.hidden&&current){note.hidden=true;notes.setAttribute('aria-expanded','false');notes.focus();}else if(current)up();else dialog.close();};
   document.body.append(dialog);

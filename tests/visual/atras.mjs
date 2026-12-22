@@ -40,14 +40,14 @@ async function modes(view){
   await back(p);await until(p,{live:true},'sin pulsaciones muertas tras Escape');
   // Aprender: clase → portada → app, y se retoma donde se dejó.
   await p.click('#view-learn');await until(p,{play:'portada'},'Aprender');
-  await p.locator('.pl-card').nth(3).click();await until(p,{play:'clase'},'clase');
+  await p.locator('.pl-card').last().click();await until(p,{play:'clase'},'clase');
   await p.locator('.pl-asks button').first().click();
   await p.click('.pl-next');await p.click('.pl-next');await p.click('.pl-next');
   const step=await p.innerText('.pl-when');
   await back(p);await until(p,{play:'portada'},'de la clase a la portada');
-  assert.match(await p.locator('.pl-card').nth(3).innerText(),/sigue en el paso/);
+  assert.match(await p.locator('.pl-card').last().innerText(),/sigue en el paso/);
   if(out)await p.screenshot({path:out+'/portada-'+view.width+'.png'});
-  await p.locator('.pl-card').nth(3).click();await until(p,{play:'clase'},'retoma');
+  await p.locator('.pl-card').last().click();await until(p,{play:'clase'},'retoma');
   assert.equal(await p.innerText('.pl-when'),step);
   await p.reload();await until(p,{play:'clase'},'recargar');assert.equal(await p.innerText('.pl-when'),step);
   await back(p);await until(p,{play:'portada'},'Atrás tras recargar');

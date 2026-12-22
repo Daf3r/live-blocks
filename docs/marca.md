@@ -10,7 +10,7 @@
 | `/` | Abre el directo. La firma de la cabecera lleva a la presentación en otra pestaña, sin la búsqueda, el nodo, la transacción ni el fragmento de la página de origen. En modo bloqueado es inerte. |
 | `/?demo=1&lang=es` | Datos simulados, indicador DEMO y cuatro vistas. Revisar móvil, teclado, tema claro, movimiento reducido y ahorro. |
 | `/?demo=1&view=explorer&lang=en` | Explorador en inglés. Comprobar la lupa, el informe y el texto de la cabecera tras un evento. |
-| `/?demo=1&learn=play&lang=es` | Las cuatro clases. Es lo que abre «Probar una clase» en las portadas, allí con la red real y no con la demo. |
+| `/?demo=1&learn=play&lang=es` | Las cinco clases. Es lo que abre «Probar una clase» en las portadas, allí con la red real y no con la demo. |
 | `/?demo=1&learn=center&lang=es` | Aula con doce talleres. La primera visita empieza en «¿Qué es Bitcoin?». Cambiar entre explicar y practicar sin salir del taller. |
 | `/?demo=1&learn=work-mempool&lang=es#practice-30-build` | Práctica del paso 8. Probar A y C o B y D, avanzar, comprobar las tres plazas y comparar la respuesta anterior. |
 | `/?demo=1&learn=work-mempool&lang=es#practice-60-6-team` | Enlace anterior al reto en equipo de los dos nodos. Ahora es el paso 16. Se consume el fragmento al entrar. Marcar 7, 8 y 9, comparar y localizar las dos diferencias. |

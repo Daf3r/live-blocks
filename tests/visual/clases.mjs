@@ -27,6 +27,11 @@ async function play(page,kind,snap){
   if(kind==='auction')while(!/Repetir|Start over/.test(await page.locator('#play .pl-tools').innerText())){await tools.first().click();if(/endidos|cuesta|old at|costs/.test(await line()))await snap('ronda');}
   if(kind==='melt'){await page.locator('#play input').fill('8');await snap('8');await page.locator('#play .pl-side>button').click();await snap('sueldo');}
   if(kind==='supply'){await page.locator('#play input').fill('4');await snap('4');}
+  if(kind==='bet'){await page.locator('#play .pl-option').nth(1).click();await snap('apuesta');}
+  if(kind==='isle'){const card=n=>page.locator('#play .pl-tide').nth(n).click();await card(0);await card(4);await snap('reto1');await next.click();await snap('reto2-inicio');await card(3);await card(5);await snap('reto2');await next.click();await card(2);await snap('reto3');}
+  if(kind==='chain'){await main.click();await snap('vendida');await tools.nth(1).click();await tools.nth(1).click();await snap('nadie');await tools.first().click();await tools.nth(1).click();await tools.nth(1).click();await snap('bici');}
+  if(kind==='gain'){await page.locator('#play input').fill('50');await snap('50');await page.locator('#play .pl-side>button').click();await page.locator('#play input').fill('100');await snap('100');}
+  if(kind==='chest'){await main.click();await snap('abierto');await page.locator('#play .pl-option').nth(4).click();await snap('bitcoin');}
   if(kind==='market'){await tools.nth(1).click();await snap('concierto');}
   if(kind==='ride')for(const [k,plan] of [[0,1],[2,3]]){await tools.nth(k).click();await snap('sobre'+(k+1));await tools.nth(plan).click();await snap('techo');for(let i=0;i<4;i++)await main.click();await snap('final'+(k+1));await page.locator('#play .pl-main-area').evaluate(n=>n.scrollTo(0,1e5));await snap('sobres'+(k+1));if(!k)await tools.first().click();}
   if(kind==='years'){await tools.nth(3).click();await page.locator('#play canvas').hover();await snap('todo');await tools.nth(2).click();await page.locator('#play .pl-in').focus();await page.keyboard.press('ArrowLeft');await snap('ultimo');}

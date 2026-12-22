@@ -35,6 +35,30 @@ export function market(bottles,people){
   return {price:people>bottles?order[bottles][0]+1:1,gets:pay.map((_,i)=>order.findIndex(o=>o[1]===i)<bottles)};
 }
 
+// ---------- La isla de las conchas ----------
+// El mismo mercado, pero aquí quien juega decide qué pasa. Cada suceso cambia cuántas hay o cuánta gente las quiere.
+export const tides=[{id:'boat',people:4},{id:'star',people:3},{id:'fad',people:-4},{id:'beach',shells:5},{id:'storm',shells:-2},{id:'copies',shells:3}];
+export function isle(on){
+  const sum=k=>tides.reduce((n,t)=>n+(on.has(t.id)&&t[k]||0),0),shells=4+sum('shells'),people=5+sum('people');
+  return {shells,people,...market(shells,people)};
+}
+// fixed: ya pasó y no se puede quitar. closed: ese día no puede pasar.
+export const quests=[{fixed:[],closed:[],ok:s=>s.price>=10},{fixed:['boat','star'],closed:['fad'],ok:s=>s.price===1},{fixed:['storm'],closed:['beach','copies'],ok:s=>s.price===1}];
+
+// ---------- ¿Quién compra después? ----------
+// lengths: cuántas ofertas llegan en cada partida antes de que no venga nadie. offer(0) es lo que pagaste.
+export const chains={sticker:{offer:i=>10*2**i,left:1,lengths:[3,1,4,2]},bike:{offer:i=>60+5*i,left:60,lengths:[2,1,3]}};
+
+// ---------- ¿Subió de verdad? ----------
+// Compraste por 100 y vendes por 150. Un pan costaba 10 y ahora cuesta más.
+export const loaves=(up,care=0)=>(150-care)/(10*(1+up));
+
+// ---------- Diez años de verdad ----------
+// Septiembre de 2016 y de 2026. Casas e inflación: Estados Unidos (S&P Case-Shiller y BLS, en FRED). Oro: Banco Mundial,
+// dólares por onza. Bitcoin: mempool.space. Teléfono: precio de salida y de segunda mano (Swappa) del mismo modelo.
+export const decade={home:[183.925,335.754],gold:[1327,4319],phone:[649,61],bitcoin:[612.5,78193],prices:[241.428,336.94]};
+export const grown=(k,now)=>100*(now||decade[k][1])/decade[k][0];
+
 // ---------- Los 21 millones ----------
 export const eras=['2009','2012','2016','2020','2024','2028','2032','2036','2040'];
 export function issued(blocks){

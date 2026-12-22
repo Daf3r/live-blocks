@@ -1,6 +1,6 @@
 // Los juegos de las clases. Cada uno devuelve su contenido y, si tiene partes, qué hacen Atrás y Siguiente.
 import {nf,fix,trim0} from './format.js';
-import {drawAuction,drawBasket,drawMarket,drawRide,drawYears,drawQueue,drawReal,drawScene,drawSupply,picture,tileOf,yearX,W} from './play-art.js';
+import {drawAuction,drawBasket,drawChain,drawGain,drawIsle,drawMarket,drawRide,drawYears,drawQueue,drawReal,drawScene,drawSupply,picture,tileOf,yearX,W} from './play-art.js';
 import * as m from './play-model.js';
 import {snapshot} from './class-model.js';
 import {rank} from './plain.js';
@@ -144,6 +144,125 @@ function market(step,{el,L,lang,button,art,ready}){
   }
   paint();
   return {main:canvas,side:[line,extra,b.node,n.node,el('div','pl-tools',null,button(L(['En la tienda','At the shop']),()=>set(12,3)),button(L(['En un concierto','At a concert']),()=>set(2,12)))]};
+}
+
+// Cinco cosas para guardar diez años. Se elige al empezar la clase y se abre al final, con lo que pasó de verdad.
+const goods=[['home',['Una casa','A house']],['gold',['Oro','Gold']],['shirt',['Una camiseta firmada','A signed shirt']],['phone',['Un teléfono nuevo','A new phone']],['bitcoin',['Bitcoin','Bitcoin']]];
+const face={gold:'ingot',shirt:'jersey'};
+function tiles(el,L,mine,pick,under){
+  const list=goods.map(([id,t])=>{const b=el('button','pl-option',null,picture(face[id]||id),el('b','',L(t)),under&&el('span','num pl-grown'+under(id)[1],under(id)[0]));b.type='button';b.setAttribute('aria-pressed',String(id===mine));b.onclick=()=>{for(const n of list)n.setAttribute('aria-pressed',String(n===b));pick(id);};return b;});
+  return list;
+}
+function bet(step,{el,L,ready,memo}){
+  const line=el('p','pl-line',L(['Solo una. ¿Cuál crees que valdrá más?','Only one. Which do you think will be worth more?'])),reply=el('p','pl-reply'),mine=memo.get('bet');
+  reply.setAttribute('role','status');
+  const pick=id=>{memo.set('bet',id);reply.hidden=false;reply.textContent=L(['Guardada en el cofre. Lo abrimos al final de la clase. Antes, di por qué la elegiste.','It is in the chest. We open it at the end of class. First, say why you picked it.']);ready();reply.scrollIntoView({block:'nearest'});};
+  reply.hidden=true;
+  const list=tiles(el,L,mine,pick);if(mine)pick(mine);
+  return {main:el('div','pl-options pl-five',null,...list),side:[line,reply],wide:true};
+}
+function chest(step,{el,L,button,read,demo,ready,memo}){
+  const line=el('p','pl-line'),reply=el('p','pl-reply'),box=el('div','pl-options pl-five'),tools=el('div','pl-tools'),end=el('div','pl-ending'),mine=memo.get('bet');
+  line.setAttribute('role','status');reply.setAttribute('role','status');reply.hidden=end.hidden=true;
+  const all=whole(m.grown('prices')),now=(!demo&&read().usd)||m.latest.usd;
+  const said={home:['Es la media de Estados Unidos. En ella se puede vivir, y también hay que arreglarla.','That is the United States average. You can live in it, and you also have to repair it.'],
+    gold:['Cada año se saca poco y mucha gente lo quiere para guardar.','Little is mined each year and many people want it as savings.'],
+    shirt:['Nadie lleva esa cuenta. Depende de quién la firmó y de si alguien lo recuerda.','Nobody keeps that count. It depends on who signed it and whether anyone remembers them.'],
+    phone:['Cada año sale otro mejor, y se fabrican millones.','A better one comes out every year, and millions are made.'],
+    bitcoin:[`Fue lo que más subió. Por el camino cayó dos veces a menos de la mitad, y hoy esos 100 serían ${whole(m.grown('bitcoin',now))}.`,`It rose the most. Along the way it twice fell to less than half, and today that 100 would be ${whole(m.grown('bitcoin',now))}.`]};
+  const under=id=>id==='shirt'?['100 → ?','']:['100 → '+whole(m.grown(id)),m.grown(id)>m.grown('prices')?' pl-more-than':' pl-less-than'];
+  const tell=id=>{reply.hidden=false;reply.replaceChildren(...[id===mine&&el('b','',L(['Tu apuesta. ','Your bet. '])),el('span','',L(said[id]))].filter(Boolean));};
+  line.textContent=mine?L([`Elegiste: ${L(goods.find(g=>g[0]===mine)[1]).toLowerCase()}. Alguien guardó 100 en cada una en 2016. ¿Qué tiene hoy?`,`You picked: ${L(goods.find(g=>g[0]===mine)[1]).toLowerCase()}. Someone put 100 in each in 2016. What do they have now?`]):L(['Alguien guardó 100 en cada una en 2016. ¿Qué tiene hoy?','Someone put 100 in each in 2016. What do they have now?']);
+  box.append(...tiles(el,L,mine,()=>{}));for(const b of box.children)b.disabled=true;
+  tools.append(button(L(['Abrir el cofre','Open the chest']),()=>{
+    box.replaceChildren(...tiles(el,L,mine,tell,under));tools.hidden=true;end.hidden=false;
+    line.textContent=L([`De septiembre de 2016 a septiembre de 2026. Lo que costaba 100 pasó a costar ${all}: por debajo de eso, perdiste.`,`From September 2016 to September 2026. What cost 100 came to cost ${all}: below that, you lost.`]);
+    tell(mine||'bitcoin');ready();line.scrollIntoView({block:'nearest'});
+  },'pl-main'));
+  end.append(el('p','pl-ask',L(['¿Y en los próximos diez años? Nadie lo sabe, y en 2016 tampoco lo sabía nadie. Otras monedas de entonces ya no valen nada.','And the next ten years? Nobody knows, and nobody knew in 2016 either. Other coins from back then are now worth nothing.'])));
+  return {main:box,side:[line,tools,reply,end],wide:true};
+}
+
+// Tres retos en una isla: subir el precio, bajarlo sin que nadie se vaya, y algo raro que nadie quiere.
+function isle(step,{el,L,lang,button,art,ready}){
+  const canvas=art(),count=el('p','pl-label'),line=el('p','pl-line pl-two-lines'),extra=el('p','pl-small pl-hold'),box=el('div','pl-tides');
+  line.setAttribute('role','status');
+  const text={boat:['Llega un barco','A boat arrives'],star:['Una famosa lleva una','A celebrity wears one'],fad:['Se pasa la moda','The fad passes'],beach:['Aparece otra playa','Another beach turns up'],storm:['Una tormenta se lleva dos','A storm takes two'],copies:['Alguien hace copias iguales','Someone makes perfect copies']};
+  const goal=[['Haz que una concha valga 10 o más.','Make one shell worth 10 or more.'],['Hay 12 personas y valen 12. Haz que valgan 1 sin que nadie se vaya.','There are 12 people and they cost 12. Bring them down to 1 without anyone leaving.'],['Solo quedan dos conchas en toda la isla. Haz que valgan 1.','Only two shells are left on the whole island. Make them worth 1.']];
+  const won=[['¡Lo lograste! La concha es la misma: cambió lo que hay alrededor.','You did it! The shell is the same: what changed is everything around it.'],['¡Lo lograste! Todos la siguen queriendo, pero ahora hay de sobra.','You did it! Everyone still wants one, but now there are plenty.'],['¡Lo lograste! Quedan dos y casi nadie las quiere. Que haya pocas no basta.','You did it! Two are left and hardly anyone wants them. Being scarce is not enough.']];
+  let q=0,on=new Set();const done=new Set(),last=m.quests.length-1;
+  function load(n){q=n;on=new Set(m.quests[q].fixed);paint();}
+  function paint(){
+    const s=m.isle(on),quest=m.quests[q],ok=quest.ok(s),first=ok&&!done.has(q);
+    if(ok)done.add(q);
+    drawIsle(canvas,s,lang);
+    count.textContent=L([`Reto ${q+1} de ${m.quests.length}`,`Challenge ${q+1} of ${m.quests.length}`]);
+    line.textContent=L(ok?won[q]:goal[q]);line.classList.toggle('pl-won',ok);
+    extra.textContent=L([`${s.shells} ${s.shells===1?'concha':'conchas'}, ${s.people} ${s.people===1?'persona':'personas'}. ${ok?'Quita y pon sucesos para ver qué cambia.':'Toca lo que quieras que pase. Se puede deshacer.'}`,`${s.shells} ${s.shells===1?'shell':'shells'}, ${s.people} ${s.people===1?'person':'people'}. ${ok?'Switch events on and off to see what changes.':'Tap what you want to happen. You can undo it.'}`]);
+    canvas.setAttribute('aria-label',L([`Una concha vale ${s.price}.`,`One shell is worth ${s.price}.`]));
+    m.tides.forEach((t,i)=>{const b=box.children[i];b.setAttribute('aria-pressed',String(on.has(t.id)));b.disabled=quest.fixed.includes(t.id)||quest.closed.includes(t.id);});
+    ready(done.has(q),first);
+  }
+  for(const t of m.tides){
+    const n=t.people||t.shells,b=el('button','pl-tide',null,picture(t.id),el('span','',null,el('b','',L(text[t.id])),el('i','num',(n>0?'+':'−')+Math.abs(n)+' '+L(t.people?['personas','people']:['conchas','shells']))));
+    b.type='button';b.onclick=()=>{if(!on.delete(t.id))on.add(t.id);paint();};box.append(b);
+  }
+  load(0);
+  return {main:canvas,side:[count,line,extra,box],
+    next(){if(q===last||!done.has(q))return false;load(q+1);return true;},
+    back(){if(!q)return false;load(q-1);return true;}};
+}
+
+// Una figurita que solo se compra para revenderla, y una bici que además sirve. ¿Qué queda cuando no viene nadie más?
+function chain(step,{el,L,lang,button,art,ready}){
+  const canvas=art(),line=el('p','pl-line'),extra=el('p','pl-small'),end=el('p','pl-ask'),tools=el('div','pl-tools'),plays={sticker:0,bike:0};
+  line.setAttribute('role','status');end.hidden=true;
+  end.textContent=L(['Casi todo se compra un poco para usarlo y un poco por si sube. Pregúntate: si nadie me lo comprara, ¿me seguiría sirviendo?','We buy most things partly to use and partly in case they rise. Ask yourself: if nobody would buy it from me, would it still be useful?']);
+  let kind='sticker',i=1,state='open';
+  const start=k=>{if(state!=='open')plays[kind]++;kind=k;i=1;state='open';paint(true);};
+  function paint(focus){
+    const c=m.chains[kind],length=c.lengths[plays[kind]%c.lengths.length],card=kind==='sticker',price=c.offer(i),paid=c.offer(0),last=c.offer(length);
+    // Al vender, la figurita sigue de mano en mano hasta quien ya no encuentra a nadie. La bici se queda con quien la usa.
+    const holder=state!=='sold'?0:card?length:i,seen=state==='sold'?holder:state==='stuck'?length:i;
+    drawChain(canvas,{kind,offer:c.offer,seen,holder,gone:state==='stuck'||state==='sold'&&card,mood:card&&state!=='open'?'sad':'ok'},lang);
+    if(state==='open'){
+      line.textContent=i>1?L([`Llega otra persona y te ofrece ${price}.`,`Someone else comes and offers you ${price}.`]):card?L([`Compraste una figurita por ${paid}. No sirve para nada, pero dicen que mañana valdrá más. Te ofrecen ${price}.`,`You bought a trading card for ${paid}. It is no use, but they say it will be worth more tomorrow. You are offered ${price}.`]):L([`Compraste una bici por ${paid} para ir al trabajo. Te ofrecen ${price}.`,`You bought a bike for ${paid} to get to work. You are offered ${price}.`]);
+      extra.textContent=L(['¿Vendes o esperas a la siguiente persona?','Do you sell, or wait for the next person?']);
+    }else if(state==='sold'){
+      line.textContent=L([`Vendiste por ${price}. Ganaste ${price-paid}.`,`You sold for ${price}. You made ${price-paid}.`]);
+      extra.textContent=card?L([`Quien pagó ${last} no encontró a nadie más. Tiene una figurita que vale ${c.left}. Lo que ganaste salió de quienes vinieron después.`,`Whoever paid ${last} found nobody else. They hold a card worth ${c.left}. What you made came from those who arrived later.`]):L(['Quien te la compró ya va en bici. Tú vuelves a pie.','Whoever bought it is already riding. You walk home.']);
+    }else{
+      line.textContent=L(['Hoy no vino nadie.','Nobody came today.']);
+      extra.textContent=card?L([`Todos la compraban para venderla más cara. Ahora vale ${c.left} y la tienes tú.`,`Everyone bought it to sell it for more. Now it is worth ${c.left} and you have it.`]):L(['No pasa nada: mañana vas al trabajo en bici. Te sirve igual.','No problem: tomorrow you ride to work. It is just as useful.']);
+    }
+    canvas.setAttribute('aria-label',line.textContent);
+    if(state!=='open'&&!card){end.hidden=false;ready();}
+    tools.replaceChildren(...(state==='open'?[button(L([`Vendo por ${price}`,`Sell for ${price}`]),()=>{state='sold';paint(true);},'pl-main'),button(L(['Espero','Wait']),()=>{if(i>=length)state='stuck';else i++;paint(true);},'pl-main')]:
+      [button(card?L(['Ahora con una bici','Now with a bike']):L(['Otra vez con la figurita','The card again']),()=>start(card?'bike':'sticker'),card?'pl-main':''),button(L(['Repetir','Repeat']),()=>start(kind))]));
+    if(focus)tools.firstChild.focus({preventScroll:true});
+  }
+  paint();
+  return {main:canvas,side:[line,extra,tools,end]};
+}
+
+// Más billetes no es lo mismo que más cosas. La cuenta se hace en panes.
+function gain(step,{el,L,lang,button,art,ready}){
+  const canvas=art(),line=el('p','pl-line'),extra=el('p','pl-small');
+  line.setAttribute('role','status');
+  let care=0;
+  const up=slider(el,L(['Mientras tanto, los precios subieron','Meanwhile, prices rose']),{min:0,max:100,step:10,value:0},()=>{if(+up.input.value>=50)ready();paint();});
+  const keep=button(L(['Y cuidarla costó 20','And looking after it cost 20']),()=>{care=care?0:20;keep.setAttribute('aria-pressed',String(!!care));paint();});
+  keep.setAttribute('aria-pressed','false');
+  function paint(){
+    const x=+up.input.value/100,n=m.loaves(x,care),s=short(n,1);
+    up.out.textContent=whole(x*100)+(lang?'%':' %');
+    drawGain(canvas,150-care,n,lang);
+    line.textContent=n>10.05?L([`Ganaste: antes comprabas 10 panes y ahora ${s}.`,`You gained: you could buy 10 loaves and now ${s}.`]):n>9.95?L(['Te quedaste igual: 10 panes antes y 10 ahora.','You broke even: 10 loaves then and 10 now.']):L([`Perdiste: tienes más billetes, pero compras ${s} panes y no 10.`,`You lost: you have more notes, but they buy ${s} loaves, not 10.`]);
+    extra.textContent=L(['Compraste una bici antigua por 100 y la vendes por 150. Mueve el control hasta que dejes de ganar.','You bought a vintage bike for 100 and sell it for 150. Move the control until you stop gaining.']);
+    canvas.setAttribute('aria-label',line.textContent);
+  }
+  paint();
+  return {main:canvas,side:[line,extra,up.node,keep]};
 }
 
 // Cinco años de precio real sin decir de qué ni desde cuándo. En el primero hay que pagar un arreglo.
@@ -426,4 +545,4 @@ function forge(step,{el,L,button,icon,ready}){
   paint(false);
   return {main:phone,side:[line,extra,tools,...rows]};
 }
-export const games={meal,auction,melt,supply,market,ride,years,news,adopt,block,live,spot,forge};
+export const games={bet,chest,isle,chain,gain,meal,auction,melt,supply,market,ride,years,news,adopt,block,live,spot,forge};

@@ -35,7 +35,7 @@ La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afec
 
 ## Aula
 
-- El botón **Aprender** abre las **clases** (`play.js`): 4 clases de 30 a 60 min, cada una con su duración. Reglas:
+- El botón **Aprender** abre las **clases** (`play.js`): 5 clases de 30 a 60 min, cada una con su duración. Reglas:
   cada paso lleva dibujo (`play-art.js`), tiempo y notas del docente (`play-lessons.js`); los minutos de los pasos suman
   los de la clase; las cuentas de los juegos van en `play-model.js`, sin pantalla (`tests/play.test.mjs`). Pocos botones.
   Cada clase abre y cierra con la misma pregunta (`ask`); la respuesta y el pago adoptado (`pet` en `play.js`) solo viven en memoria.

@@ -98,6 +98,15 @@
 #play .pl-pet{display:flex;align-items:center;gap:.8em;background:var(--panel2);border-radius:12px;padding:.5em .9em}#play .pl-pet canvas{width:2.6em;height:auto;flex:none}
 #play .pl-pet[hidden],#play .pl-twist[hidden],#play .pl-tools[hidden],#play .pl-reply[hidden]{display:none}
 #play .pl-price{font-weight:620}
+#play .pl-tides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em;width:100%}
+#play .pl-tide{display:grid;grid-template-columns:2.9em minmax(0,1fr);gap:.6em;align-items:center;text-align:left;padding:.4em .6em;border-radius:13px;border-width:2px;line-height:1.2}
+#play .pl-tide canvas{width:100%;height:auto;background:#141018;border-radius:9px}
+#play .pl-tide b{display:block;font-size:.92em}#play .pl-tide i{font-style:normal;color:var(--dim);font-size:.85em}
+#play .pl-tide:disabled{opacity:.45}#play .pl-tide[aria-pressed=true]:disabled{opacity:.8}
+#play .pl-won{color:var(--ok)}#play .pl-two-lines{min-height:2.7em}
+#play .pl-option:disabled{opacity:1;cursor:default}
+#play .pl-grown{font-weight:750;font-size:1.05em;white-space:nowrap}
+#play .pl-more-than::before{content:"▲ ";color:var(--ok);font-size:.75em}#play .pl-less-than::before{content:"▼ ";color:var(--err);font-size:.75em}
 /* Una línea de tiempo con dos puntos. Los dos controles son nativos y comparten la misma escala que la gráfica. */
 #play .pl-chart{width:100%}
 #play .pl-two{--t:34px;position:relative;height:44px;margin-left:calc(var(--x0)*100% - var(--t)/2);width:calc((var(--x1) - var(--x0))*100% + var(--t))}
@@ -160,6 +169,8 @@ html.light #play :is(.pl-option,.pl-ideas,.pl-pay,.pl-twist) canvas{background:#
   #play .pl-ideas canvas{width:100%}
   #play .pl-options{grid-template-columns:repeat(2,minmax(0,1fr))}
   #play .pl-option canvas{width:4.6em}
+  #play .pl-five{grid-template-columns:minmax(0,1fr);gap:.5em}
+  #play .pl-five .pl-option{display:grid;grid-template-columns:3em minmax(0,1fr) auto;align-items:center;text-align:left;padding:.4em .9em;gap:.9em}#play .pl-five .pl-option canvas{width:3em}
   #play .pl-title{font-size:1.45em}
   #play .pl-full span,#play .pl-exit span{display:none}
   #play .pl-foot{gap:0}#play .pl-foot .pl-quiet{padding:.45em .6em}
