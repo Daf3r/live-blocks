@@ -634,9 +634,10 @@ scene.onLayout = L => {
   box($('blk-msg'), L.block);
   box($('ghost-pool'), L.pool); box($('ghost-block'), scene.box || L.block);
   const t = $('toast');
-  t.style.left = (L.vertical ? innerWidth / pageZoom / 2 : L.pool.x + L.pool.w / 2) + 'px';
-  t.style.top = L.pool.y + (L.vertical ? 6 : 10) + 'px';      // sobre el mosaico: no tapa el rótulo ni las cifras del mempool
-  t.classList.toggle('mini', L.vertical && L.pool.h < 160);   // mosaico muy bajo (móvil pequeño): solo la altura
+  // En vivo lo coloca la hoja de estilos, a un lado; en el Explorador va sobre el mosaico, sin tapar el rótulo ni las cifras.
+  t.style.left = live ? '' : (L.vertical ? innerWidth / pageZoom / 2 : L.pool.x + L.pool.w / 2) + 'px';
+  t.style.top = live ? '' : L.pool.y + (L.vertical ? 6 : 10) + 'px';
+  t.classList.toggle('mini', !live && L.vertical && L.pool.h < 160);   // mosaico muy bajo (móvil pequeño): solo la altura
   const fd = $('feed'), FL = L.labels.feed;
   fd.hidden = !FL;                                            // vertical bajo (tableta): la fila de llegadas cede su sitio al mosaico
   fd.classList.toggle('v', L.vertical || L.rail);              // (móvil apaisado: una fila, bajo el cubo)
@@ -1721,7 +1722,7 @@ scene.onSettle = kind => {
   const seal = $('seal');
   seal.hidden = false; seal.classList.remove('stamp'); void seal.offsetWidth; seal.classList.add('stamp');
   const m = viewing;
-  if (m?.fromPool != null && m.txs > 1 && !$('toast').dataset.fanfare) {
+  if (!live && m?.fromPool != null && m.txs > 1 && !$('toast').dataset.fanfare) {
     $('toast-sub').textContent = T`La app registró ${nf.format(m.fromPool)} de ${nf.format(m.txs - 1)} txs antes del bloque`;
   }
 };
@@ -1736,11 +1737,13 @@ function celebrate(b, special) {
   pendingCelebrate = null;
   const t = $('toast');
   if (special) t.dataset.fanfare = special.kind; else delete t.dataset.fanfare;
-  $('toast-kicker').textContent = special ? (demo ? T`Bloque simulado` : T`Minado`) : b.reorg ? '⚠ REORG' : demo ? T`⛏ BLOQUE · SIMULADO` : T`⛏ BLOQUE MINADO`;
+  $('toast-kicker').textContent = live ? (demo ? T`Bloque simulado` : T`Bloque nuevo`) : special ? (demo ? T`Bloque simulado` : T`Minado`) : b.reorg ? '⚠ REORG' : demo ? T`⛏ BLOQUE · SIMULADO` : T`⛏ BLOQUE MINADO`;
   $('toast-main').textContent = '#' + nf.format(b.height);
   const pool = b.extras?.pool?.name;
   const med = kiosk && b.extras?.medianFee > 0 ? T`mediana ${fmtRate(b.extras.medianFee)} sat/vB` : '';     // en modo pantalla, el rótulo grande lo cuenta todo
-  $('toast-sub').textContent = special?.text || [pool, b.tx_count ? txsN(b.tx_count) : '', med, b.reorg ? T`sustituye al anterior` : ''].filter(Boolean).join(' · ');
+  const paid = b.tx_count - 1;                     // sin contar la recompensa de quien minó
+  const what = !live || !b.tx_count ? [pool, b.tx_count ? txsN(b.tx_count) : '', med] : [paid > 1 ? T`${nf.format(paid)} pagos ya confirmados` : paid ? T`Un pago ya confirmado` : T`Sin pagos dentro`];
+  $('toast-sub').textContent = special?.text || [...what, b.reorg ? T`sustituye al anterior` : ''].filter(Boolean).join(' · ');
   ticker(`${b.reorg ? '⚠ reorg' : '⛏'} ${nf.format(b.height)}${pool ? ' · ' + pool : ''}`, true);
   // para lectores de pantalla: una frase por bloque, una sola vez (el rótulo grande es solo visual)
   if (spoken !== b.id) {
@@ -3494,20 +3497,20 @@ function applyKiosk() {
   if (!kiosk && history.state?.screen) history.back();      // se salió con el botón: su entrada sobra
 }
 // Un fundido corto tapa el cambio de tamaño (≈ 70 ms de ida y 100 de vuelta); el fondo no cambia.
+let kBack = false;
 function setKiosk(on, lock = false) {
   if (on) { scene.setZoom(null); scene.assembly?.release(); }
   if (overlay) return;                              // del fondo transparente no se sale: es la URL la que manda
-let kBack = false;
   on = !!on; lock = on && !!lock;
   if (on === kiosk && lock === kLock) return;
   if (lock && shot?.isOpen) return;
   const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
-  if (!on) kAlias = false;
-  if (on && guideOpen()) showGuide(false,!lock);
-  kiosk = on; kLock = lock; modeState(); if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
   // Hay un solo Inmersivo, el de En vivo. Al salir se vuelve al Explorador si se venía de él.
   const back = !on && kBack;
   if (on && !kiosk && !live) { kBack = true; setLive(true); }
+  if (!on) kAlias = false;
+  if (on && guideOpen()) showGuide(false,!lock);
+  kiosk = on; kLock = lock; modeState(); if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
   if (!on) leaveFull();
   if (tv && !kLock) {
     const prior = tv;
@@ -3517,10 +3520,10 @@ let kBack = false;
     if (!prior.live) setLive(false);
     reading(); linkStrip();
   }
+  if (back) { kBack = false; setLive(false); }
   setPublicView(privateScreen());
   clearTimeout(kSwapT);
   if (same || reduce.matches) { B.classList.remove('kswap'); applyKiosk(); return; }
-  if (back) { kBack = false; setLive(false); }
   B.classList.add('kswap');
   kSwapT = setTimeout(() => { applyKiosk(); requestAnimationFrame(() => requestAnimationFrame(() => B.classList.remove('kswap'))); }, 70);
 }

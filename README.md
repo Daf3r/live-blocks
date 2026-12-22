@@ -185,8 +185,9 @@ bloque es imprevisible.
 - Cuando se mina el bloque, se incorporan las diferencias con la plantilla observada. El bloque
   adquiere relieve y se desplaza a **Último minado** mientras empieza a armarse el siguiente.
   Con la plantilla previa reciente del mismo servidor y el bloque completo, se iluminan las
-  incorporaciones y se resumen las coincidencias, las añadidas (+) y las que quedaron fuera (−).
-  La comparación excluye la coinbase.
+  incorporaciones. Un aviso corto, a un lado para no tapar el sellado, dice «Bloque nuevo» y cuántos
+  pagos se han confirmado, sin contar la coinbase. Si el bloque es especial (un récord entre los
+  últimos, un halving, un bloque raro), dice por qué. La tarjeta grande sobre el mosaico es solo del Explorador.
 - **Pausa** congela el fotograma hasta que vuelvas o pasen diez minutos. También funciona la tecla `P`.
   Al volver continúa el movimiento desde donde quedó. Si se minó un bloque, la escena pasa al nuevo.
   El ahorro de energía y la preferencia de movimiento reducido desactivan las animaciones automáticas

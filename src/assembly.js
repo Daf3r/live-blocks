@@ -192,7 +192,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
   // al mismo instante debe recuperar los mismos trazos y ondas.
   const pace=[.84,1,1.24,1.55];
   let replayLag, driftExtra=0, driftSpeed=1, surgeAt=-Infinity, level=null, easingOff=false;
-  let colorDirty=true, timeAt=0, wipe, verdict, pulse=0;
+  let colorDirty=true, timeAt=0, wipe, pulse=0;
   // En el cambio de color se funde una sola copia del mosaico anterior.
   // Se descarta en cuanto termina la transición, incluso si se cambia de nuevo.
   function dissolve() {
@@ -367,14 +367,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
           scene.block.meta?.height === last.meta.height + 1 && board?.tiles.size) sealed = now;
       else { sealed = 0; moments.reset(); }
       last = scene.block; block = mosaic(last.ents, sealed ? board : null);
-      verdict=null; wipe?.cancel();
+      wipe?.cancel();
       const meta=last.meta;
       if (!scene.replay && meta?.candidate && !meta.reorg && last.ents.length===meta.tx_count && last.ents[0]?.coinbase) {
         const d=difference(meta.candidate,last.ents.map(e=>e.id),data.source);
-        if (d) {
-          block.predicted=meta.candidate.ids;
-          verdict={until:now+7500,source:data.source,matched:d.matched.length,extra:d.extra.length,left:d.waiting.length};
-        }
+        if (d) block.predicted=meta.candidate.ids;
       }
       if (sealed && milestone?.(last.meta)) block.milestone = true;
     }
@@ -523,13 +520,6 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     text('out', data.delta ? '−' + nf.format(out) : '—');
     text('arrivals', data.delta?.in === 1 ? T`entró` : T`entraron`);
     text('departures', out === 1 ? T`salió` : T`salieron`);
-    const recap=!frame && !scene.replay && verdict && verdict.source===data.source && clock<verdict.until;
-    $('verdict').hidden=!recap;
-    if (recap) {
-      const match=nf.format(verdict.matched), extra=nf.format(verdict.extra), left=nf.format(verdict.left);
-      text('verdict',T`Minado · ${match} en común · +${extra} · −${left}`);
-      $('verdict').title=T`${extra} añadidas y ${left} fuera del bloque respecto a lo que estaba previsto.`;
-    }
     if (frame) return;
     const btn = $('pause'), title = data.paused ? T`Volver a lo vivo` : T`Pausar la escena`;
     btn.setAttribute('aria-pressed', String(data.paused)); btn.title = title; btn.setAttribute('aria-label',title);
@@ -1212,11 +1202,11 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     interrupt() { moments.interrupt(); layers.log.reset(); colorDirty=true; },
     activity:id=>layers.log.get(id),
     layerInfo:e=>layers.info(e),
-    forget() { verdict=null; $('verdict').hidden=true; moments.reset(); layers.reset(); colorDirty=true; release(); },
+    forget() { moments.reset(); layers.reset(); colorDirty=true; release(); },
     recolor() { colorDirty=true; if (cached?.block === block) cached = null; facts = null; moved = true; },
     reset() {
       driftExtra=0; driftSpeed=1; level=null; surgeAt=-Infinity;
-      wipe?.cancel(); verdict=null; layers.reset(); colorDirty=true; moments.reset(); cv.inert = observing = false; status = '';
+      wipe?.cancel(); layers.reset(); colorDirty=true; moments.reset(); cv.inert = observing = false; status = '';
       faces.length = 0; recent.clear(); glow?.cancel(); lastGlow = -Infinity;
       release(); clear();
       dirty = true; board = last = before = facts = prevQueue = block = null;
