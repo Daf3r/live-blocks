@@ -79,9 +79,32 @@ async function notice(size,query=''){
   await p.close();
   console.log('Aviso',name);
 }
+// La lista del Explorador deja a la vista los dos bloques, y en la pantalla no hay letra de menos de 11 px.
+async function explorer(size){
+  const p=await open('&every=900&pressure=3&view=explorer',size), name=size.join('x');
+  await p.waitForFunction(()=>window.__scene?.pool.size>400&&window.__scene.frontier);
+  await p.waitForTimeout(1200);
+  const tiny=await p.evaluate(()=>{
+    const bad=[], walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    while(walk.nextNode()){
+      const n=walk.currentNode,e=n.parentElement,f=parseFloat(getComputedStyle(e).fontSize);
+      if(n.data.trim()&&e.checkVisibility({visibilityProperty:true})&&e.getClientRects().length&&f<11)bad.push(f+' '+n.data.trim().slice(0,30));
+    }
+    return bad;
+  });
+  assert.deepEqual(tiny,[],name+' letra');
+  if(size[0]>=1280){
+    await p.click('#explore');await p.waitForSelector('#tools .explore');await p.waitForTimeout(500);
+    const box=await p.evaluate(()=>{const r=document.getElementById('tools').getBoundingClientRect();return {l:r.left,r:r.right,w:r.width,edge:window.__scene.frontier.edge,over:document.getElementById('tools').scrollWidth-r.width};});
+    assert.ok(box.l<20&&box.r<=box.edge&&box.w>=296&&box.over<=1,name+' lista '+JSON.stringify(box));
+  }
+  if(out)await p.screenshot({path:out+'/explorador-'+name+'.png'});
+  await p.close();console.log('Explorador',name);
+}
 try{
   const sizes=[[[1440,900]],[[390,844]],[[844,390]],[[320,568]],[[1024,768],'&screen=1'],[[390,844],'&screen=1'],[[1920,1080],'&tv=1'],[[820,1180]]];
   await Promise.all([color(),immersive()]);
   for(let i=0;i<sizes.length;i+=4)await Promise.all(sizes.slice(i,i+4).map(a=>notice(...a)));
+  await Promise.all([[1440,900],[1280,800],[1920,1080],[1024,768],[390,844]].map(explorer));
   assert.deepEqual(errors,[]);
 }finally{if(errors.length)console.error(errors);await browser.close();}

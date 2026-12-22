@@ -27,11 +27,14 @@ La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afec
 - El botón Atrás deshace el último cambio de modo (`viewStep` en `main.js`) y, en las clases, va de la clase a la portada y de ahí a
   la app (`trail` en `play.js`). Un cambio de modo que no salga de la barra sigue con `replaceState`. Pruébalo con `tests/visual/atras.mjs`.
 - `?learn=` se ignora sin avisar si va con `?view=explorer`, `?screen=1` o `?api=`.
+- En el Explorador cada cifra sale una sola vez y ninguna letra baja de 11 px (lo vigila `tests/visual/tres-modos.mjs`).
 - La barra de modos enseña los cuatro en todas las vistas. En el Explorador, si falta sitio, solo lleva nombre el modo abierto.
 - Al tocar un cuadrado se lee antes una frase sin unidades (`plain.js`: «Paga más que 97 de cada 100 que esperan») y debajo las cifras.
   En el mosaico solo están los que caben en el próximo bloque: una comparación tiene que contar también a los de detrás (`scene.waiting`).
   Quien usa la app no avisa si no entiende: la explicación va en lo primero que toca, no en un manual.
 - Al caer un bloque, En vivo, Inmersivo y Exhibición muestran un aviso corto a un lado (`#toast`): nada puede tapar el mosaico mientras se sella.
+- Bajo el bloque de En vivo van tres cifras que se entienden sin saber de fees: pagos dentro, cuánto cuesta entrar (en centavos,
+  `payCost` en `format.js`; sin cotización, en sat/vB) y cada cuánto sale un bloque. Volver a armar el bloque está en Herramientas.
 - La tarjeta «Cada cuadrado es un pago de bitcoin» sale una vez (`lb.guide`), también en En vivo. En pantalla se dice
   **«Próximo bloque»**, no «candidato»; **«Entrar es barato»**, no «corte bajo»; y **«En espera»** en En vivo; «mempool» queda para el Explorador y los talleres.
 

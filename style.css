@@ -21,7 +21,7 @@ button{cursor:pointer}
 button:not(:disabled):active,summary:active{filter:brightness(.8)}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 *,::before,::after{font-variant-numeric:tabular-nums!important}      /* las cifras no bailan al cambiar, tampoco en la fuente de texto; !important porque cada «font:» abreviado lo devuelve a normal */
-kbd{font:600 10px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim);background:var(--panel)}
+kbd{font:600 11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim);background:var(--panel)}
 :focus-visible{outline:2px solid var(--or);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* solo para lectores de pantalla */
 /* sonda del diagnóstico: sus rellenos son los márgenes seguros (main.js, diagView); vive un instante y no se ve */
@@ -30,10 +30,10 @@ kbd{font:600 10px var(--mono);border:1px solid var(--line2);border-bottom-width:
 #scene:focus-visible{outline-offset:-3px}
 
 /* ---------- llegadas en vivo (feed) ---------- */
-.feed{position:absolute;z-index:2;pointer-events:none;font:10.5px var(--mono);color:var(--dim);transform:translateY(-100%);
+.feed{position:absolute;z-index:2;pointer-events:none;font:12px var(--mono);color:var(--dim);transform:translateY(-100%);
   padding:22px 8px 4px 0;background:linear-gradient(180deg,rgba(var(--r5),0),rgba(var(--r5),.86) 26%)}
 .feed .fh{display:flex;align-items:center;gap:7px;margin:0 0 4px 4px;white-space:nowrap}
-.feed .fh b{font:800 9.5px var(--mono);letter-spacing:.18em;color:var(--or)}
+.feed .fh b{font:800 11px var(--mono);letter-spacing:.12em;color:var(--or)}
 .feed .fh .num{color:var(--dim)}.feed .fh .num em{font-style:normal;color:var(--fg);font-weight:700}
 .fdot{width:7px;height:7px;border-radius:50%;background:var(--c,var(--or));flex:0 0 auto}
 .fdot.hit{animation:fhit .7s ease-out}
@@ -87,7 +87,7 @@ body>header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;heigh
 .signature{display:block;width:auto;height:var(--mark);flex:none}
 html.light .signature{content:url(brand/firma-claro.svg)}
 #intro .signature{clip-path:inset(0 0 0 13%)}
-.tagline{font:500 10.5px var(--sans);color:var(--mute);white-space:nowrap;width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tagline{font:500 11px var(--sans);color:var(--mute);white-space:nowrap;width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis}
 /* ticker: el último evento ocupa el sitio del lema unos segundos (nunca ensancha la marca) */
 .tagline.ev{color:var(--or2)}.tagline.in{animation:tkIn .45s cubic-bezier(.2,1,.4,1)}
 @keyframes tkIn{from{opacity:0;transform:translateY(70%)}}
@@ -102,13 +102,13 @@ html.light .signature{content:url(brand/firma-claro.svg)}
 a.badge{position:relative;text-decoration:none}
 a.badge::after{content:"";position:absolute;inset:-14px -6px}
 .klock a.badge{pointer-events:none}
-.badge{font:800 10px var(--sans);letter-spacing:.08em;color:var(--onor);background:var(--or);padding:3px 7px;border-radius:4px;white-space:nowrap}
+.badge{font:800 11px var(--sans);letter-spacing:.08em;color:var(--onor);background:var(--or);padding:3px 7px;border-radius:4px;white-space:nowrap}
 
 .stats{display:flex;gap:22px;flex:1;min-width:0;overflow:hidden}
 .st{display:flex;flex-direction:column;flex:0 0 auto;white-space:nowrap}
 /* cuatro grupos: cadena · mempool · fees · ciclo. Una raya fina entre ellos (en la rejilla de móvil no) */
 @media (min-width:761px){.stats{gap:14px}.st.g{padding-left:14px;border-left:1px solid var(--line2)}}      /* en total, lo mismo que ocupaban antes los huecos */
-.st dt{font:700 9.5px var(--sans);text-transform:uppercase;letter-spacing:.16em;color:var(--mute)}
+.st dt{font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 .st dd{font:700 15px var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em;display:flex;align-items:center;gap:5px;margin:1px 0}
 .st dd u{text-decoration:none;color:var(--mute);font-size:11px;font-weight:500;letter-spacing:0}
 .st dd small{font:500 11px var(--mono);color:var(--dim);margin-left:3px;letter-spacing:0;text-shadow:none}
@@ -331,7 +331,7 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 #blk-sub{pointer-events:auto;width:max-content;max-width:100%}#blk-sub[title]:not([title=""]){cursor:help}
 .blockl .loading{color:var(--or);animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
-.seal{font:800 9.5px var(--mono);letter-spacing:.12em;color:var(--or);border:1.5px solid var(--or);border-radius:4px;padding:2px 6px;
+.seal{font:800 11px var(--mono);letter-spacing:.06em;color:var(--or);border:1.5px solid var(--or);border-radius:4px;padding:2px 6px;
   transform:rotate(-4deg);box-shadow:0 0 12px rgba(247,147,26,.35),inset 0 0 8px rgba(247,147,26,.2)}
 .seal.old{color:var(--dim);border-color:var(--line2);box-shadow:none}
 /* el sello cae de lejos, golpea (se aplasta un pelo), rebota y suelta un aro de tinta */
@@ -344,7 +344,7 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 #back{pointer-events:auto;font:700 10px var(--mono);letter-spacing:.04em;color:var(--onor);background:var(--or);border:0;border-radius:4px;padding:3px 8px}
 #back:hover{background:var(--or2)}
 .blockl:not(.side) #back span{display:none}      /* en línea solo «⟲»: con ‹ ›, «Informe» e «Imagen» no cabe el texto */
-#blk-img{pointer-events:auto;margin-left:auto;font:700 10px var(--mono);letter-spacing:.04em;color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:2px 8px;transition:color .15s,border-color .15s}
+#blk-img{pointer-events:auto;margin-left:auto;font:700 11px var(--mono);letter-spacing:.04em;color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:2px 8px;transition:color .15s,border-color .15s}
 #blk-img:hover,#blk-img:focus-visible{color:var(--or);border-color:var(--or)}
 #blk-img[hidden]{display:none}
 /* Lo que cabe depende del ancho del propio rótulo (lo marca la escena: nA < 470 px, nB < 450, nC < 340), no del de
@@ -361,7 +361,7 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .blockl .nav button{width:20px;height:20px;display:grid;place-items:center;font:700 15px/1 var(--mono);color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:0 0 2px;transition:color .15s,border-color .15s}
 .blockl .nav button:hover:not(:disabled),.blockl .nav button:focus-visible{color:var(--or);border-color:var(--or)}
 .blockl .nav button:disabled{opacity:.3;cursor:default}
-#blk-rep{pointer-events:auto;margin-left:auto;font:700 10px var(--mono);letter-spacing:.04em;color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:2px 8px;transition:color .15s,border-color .15s}
+#blk-rep{pointer-events:auto;margin-left:auto;font:700 11px var(--mono);letter-spacing:.04em;color:var(--dim);background:none;border:1px solid var(--line2);border-radius:4px;padding:2px 8px;transition:color .15s,border-color .15s}
 #blk-rep:hover,#blk-rep:focus-visible,#blk-rep[aria-expanded="true"]{color:var(--or);border-color:var(--or)}
 #blk-rep+#blk-img{margin-left:0}
 .blockl.side #blk-rep{margin-left:0}
@@ -514,16 +514,16 @@ body.stale :is(.stats dd,#projected,#history){opacity:.5}
 
 #deep{position:absolute;z-index:1;pointer-events:none;display:grid;place-items:center;align-content:center}
 #deep>div{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font:11.5px var(--sans);color:var(--dim);padding:10px}
-#deep>.qh{flex-direction:column;align-items:stretch;gap:5px;padding:0 10px 10px;margin-top:-4px;font:600 9.5px/1 var(--mono);color:var(--mute);width:min(100%,var(--w,300px))}
+#deep>.qh{flex-direction:column;align-items:stretch;gap:5px;padding:0 10px 10px;margin-top:-4px;font:600 11px/1 var(--mono);color:var(--mute);width:min(100%,var(--w,300px))}
 #deep>.qh[hidden]{display:none}
 /* la cola en las últimas 2 h: una línea, su rótulo y cuánto ha cambiado */
-#deep>.trm{flex-direction:column;align-items:stretch;gap:6px;padding:14px 0 0;margin-top:10px;border-top:1px solid var(--line);font:600 9.5px/1 var(--mono);color:var(--mute);width:var(--tw,300px)}
+#deep>.trm{flex-direction:column;align-items:stretch;gap:6px;padding:14px 0 0;margin-top:10px;border-top:1px solid var(--line);font:600 11px/1 var(--mono);color:var(--mute);width:var(--tw,300px)}
 #deep>.trm[hidden]{display:none}
-.trm small{font:600 10.5px/1 var(--mono);letter-spacing:.06em;color:var(--mute)}
+.trm small{font:600 12px/1 var(--mono);letter-spacing:.06em;color:var(--mute)}
 .trm canvas{display:block;width:100%;height:56px}
 #deep>.trm p{font:500 12px var(--sans);color:var(--dim)}#deep>.trm.trm p b{font:700 12.5px var(--mono);letter-spacing:0;color:var(--fg)}#deep>.trm.trm p b.up{color:var(--or2)}#deep>.trm.trm p b.down{color:var(--cool)}
 .qh-b{display:flex;gap:2px}
-.qh-b>div{flex:var(--g) 1 0;min-width:46px;display:flex;flex-direction:column;gap:4px;white-space:nowrap}
+.qh-b>div{flex:var(--g) 1 0;min-width:62px;display:flex;flex-direction:column;gap:4px;white-space:nowrap}
 .qh-b i{height:6px;border-radius:1.5px;background:var(--c);opacity:.5}
 .qh-b b{font:inherit;color:var(--dim)}
 #deep.one>div:not(.qh){flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 10px;padding:2px 8px}
@@ -1024,8 +1024,8 @@ body:not(.live) main:has(#toast:not([hidden])) #guide{opacity:.1}     /* cae un 
 
 /* ---------- pie: leyenda + cadena ---------- */
 body>footer{display:flex;gap:22px;align-items:stretch;padding:8px 18px 10px;border-top:1px solid var(--line);background:linear-gradient(0deg,var(--bg2),var(--s4));position:relative;z-index:3}
-.legend{width:230px;flex:0 0 auto;align-self:center;font:10px var(--mono);color:var(--mute)}
-.lt{display:flex;justify-content:space-between;letter-spacing:.08em;margin-bottom:5px}
+.legend{width:230px;flex:0 0 auto;align-self:center;font:11px var(--mono);color:var(--mute)}
+.lt{display:flex;justify-content:space-between;letter-spacing:.02em;margin-bottom:5px}
 .cut-l{display:flex;align-items:center;gap:4px;color:var(--or4)}
 .cut-l i{width:2px;height:9px;background:var(--or);box-shadow:0 0 6px var(--or)}
 .lbar{position:relative;height:10px;cursor:crosshair;touch-action:none;outline:none}
@@ -1059,7 +1059,7 @@ body>footer{display:flex;gap:22px;align-items:stretch;padding:8px 18px 10px;bord
 .chain{flex:1;min-width:0;display:flex;align-items:stretch;gap:0}
 .seg{display:flex;flex-direction:column;min-width:0;gap:5px}
 .seg.past{flex:1 1 320px}      /* con base: si falta ancho, «Próximos» cede sitio en vez de echar «Confirmados» fuera de la página */
-.seg h3{font:800 9.5px var(--sans);text-transform:uppercase;letter-spacing:.16em;color:var(--mute)}
+.seg h3{font:800 11px/12px var(--sans);text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
 .future h3{text-align:right}
 .row{display:flex;gap:22px;overflow-x:auto;min-width:0;min-height:68px;padding:4px 6px 4px 4px;scrollbar-width:thin;scrollbar-color:var(--sb) transparent}
 .future .row{justify-content:flex-end}
@@ -1079,7 +1079,7 @@ body>footer{display:flex;gap:22px;align-items:stretch;padding:8px 18px 10px;bord
 .now{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 14px;margin:0 6px;
   border-left:1px dashed rgba(247,147,26,.35);border-right:1px dashed rgba(247,147,26,.35);color:var(--or)}
 .now span{font-size:15px;filter:drop-shadow(0 0 6px var(--or))}
-.now b{font:800 9px var(--mono);letter-spacing:.16em}
+.now b{font:800 11px/1 var(--mono);letter-spacing:.06em}
 
 .blk{position:relative;flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:6px 10px 6px 6px;border-radius:7px;text-align:left;
   background:var(--panel);border:1px solid var(--line2);color:var(--dim);font-size:11px;transition:transform .15s,border-color .15s,box-shadow .15s}
@@ -1087,7 +1087,7 @@ body>footer{display:flex;gap:22px;align-items:stretch;padding:8px 18px 10px;bord
   box-shadow:1px -1px 0 #2a1a08,2px -2px 0 #24170a,3px -3px 0 #1f1308,4px -4px 0 #1a1007}
 .blk .txt{display:flex;flex-direction:column;line-height:1.35;white-space:nowrap}
 .blk .txt b{font:800 13px var(--mono);color:var(--fg);letter-spacing:-.02em}
-.blk .txt span{font:10.5px var(--mono)}.blk .txt span:empty{display:none}
+.blk .txt span{font:11px var(--mono)}.blk .txt span:empty{display:none}
 /* tercera línea de un bloque confirmado: punto del pool (color estable por nombre, de una paleta que
    se distingue con daltonismo; el nombre está en el tooltip y en el rótulo) y cuánto se llenó */
 .blk .txt .fl{display:flex;align-items:center;gap:5px;color:var(--mute)}.blk .txt .fl[hidden]{display:none}
@@ -1297,6 +1297,8 @@ dialog .about a{color:var(--dim);text-decoration:underline;text-underline-offset
 .txv{position:absolute;top:10px;bottom:10px;right:10px;width:min(420px,calc(100% - 20px));z-index:6;display:flex;flex-direction:column;outline:none;overflow:hidden;
   font-family:var(--sans);background:linear-gradient(180deg,rgba(var(--w1),.97),rgba(var(--r2),.975) 30%);border:1px solid var(--line2);border-radius:14px;
   box-shadow:0 0 0 1px rgba(247,147,26,.14),0 30px 80px rgba(0,0,0,.8),0 0 70px rgba(247,147,26,.1);backdrop-filter:blur(12px)}
+/* La lista del Explorador, en el hueco de la cola: el bloque se queda a la vista. */
+@media (min-width:761px){.wide-left .tlp:has(.explore){right:auto;left:10px;top:62px;width:var(--left);max-height:calc(100% - 70px)}.wide-left:has(#tools:not([hidden]) .explore) :is(#deep,#feed){visibility:hidden}}
 @media (min-width:761px){main.vw .txv{bottom:var(--vb)}main.vw .tlp{max-height:calc(100% - 8px - var(--vb))}main.vw .rep{top:10px;bottom:auto;max-height:calc(100% - 10px - var(--vb))}}      /* tableta de pie: el cubo, que va abajo, queda a la vista */
 .txv::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--or) 25%,var(--or3) 50%,var(--or) 75%,transparent)}
 .txv.left{right:auto;left:10px}
@@ -2456,15 +2458,16 @@ body>header::after {background:var(--line)}
 @media (min-width:1061px) and (min-height:620px) {
   body:not(.kiosk)>header {padding:15px 20px;gap:22px}
   .stats {gap:20px}
-  .st dt {font-size:10.5px}
+  .st dt {font-size:12px;line-height:13px}
+  .st dd :is(u,small) {font-size:12px}
   .st dd {font-size:16px}
   .plabel h2 {font-size:13px}
   .plabel p {font-size:12px}
-  #deep:not(.vert,.slim)>.qh,#deep:not(.vert,.slim)>.trm {font-size:11px}
+  #deep:not(.vert,.slim)>.qh,#deep:not(.vert,.slim)>.trm {font-size:12px}
   #deep:not(.vert,.slim)>div:first-child b .num {font-size:21px}
   .blk .txt b {font-size:14px}
-  .blk .txt span {font-size:11px}
-  .chain .seg h3 {font-size:10px;letter-spacing:.12em}
+  .blk .txt span {font-size:12px;line-height:13px}
+  .chain .seg h3 {font-size:12px;letter-spacing:.08em}
   .tools :is(#tools-btn,#settings,#donate),#search input {min-height:36px;border-radius:9px}
 }
 /* Bienvenida integrada, sin ocultar el bloque. En apaisado bajo se conserva la tarjeta. */
@@ -2491,15 +2494,9 @@ body>header::after {background:var(--line)}
   body:not(.kiosk) #first {grid-row:8}
 }
 
-#deep>.queue-data {width:min(300px,90%);padding:0 10px 10px;align-items:stretch;gap:0}
-.queue-data>div {display:flex;justify-content:space-between;align-items:center;padding:9px 0;gap:8px;
-  font-size:12px;border-bottom:1px solid var(--line)}
-#deep>.queue-data>div>b {font:600 13px var(--mono);letter-spacing:0;color:var(--fg)}
-#deep>.queue-data>div:last-child>b {color:var(--or2)}
-#deep:has(.queue-data:not([hidden]))>div:first-child {padding:8px 0 12px}
 #block-data {position:absolute;display:flex;gap:8px;justify-content:space-around;
   margin:0;padding:12px 0;border-block:1px solid var(--line);pointer-events:none}
-#block-data dt {font:600 10px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+#block-data dt {font:600 12px var(--sans);text-transform:uppercase;letter-spacing:.03em;color:var(--mute)}
 #block-data dd {font:600 13px var(--mono);margin-top:5px}
 #block-data div+div {padding-left:6%;border-left:1px solid var(--line)}
 body.kiosk #block-data,main:has(#rp:not([hidden])) #block-data {display:none}
@@ -2800,8 +2797,8 @@ body:not(.kiosk) .seal:not(.old)::before {content:"";display:inline-block;width:
 .xp-cell strong {font-size:13px;color:var(--fg)}
 .xp-list {list-style:none;margin:0;padding:0}
 .xp-list li {border-top:1px solid var(--line);display:flex;gap:5px;align-items:center}
-.xp-open {display:grid;flex:1;align-items:center;gap:6px;grid-template-columns:12px 1fr auto auto;background:none;padding:6px 0;min-height:42px;text-align:left;border:0;font-size:11px}
-.xp-open strong{font-size:11px}
+.xp-open {display:grid;flex:1;align-items:center;gap:6px;grid-template-columns:12px 1fr auto auto;background:none;padding:6px 0;min-height:42px;text-align:left;border:0;font-size:12px}
+.xp-open strong{font-size:12px}
 .xp-open code {text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:var(--dim)}
 .xp-open i,.fg-line i {display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--tile);box-shadow:inset 0 1px #ffffff38,inset -2px -2px #0002}
 .xp-pin {width:34px;flex:none}
@@ -2872,11 +2869,10 @@ body.kiosk :is(#new-tip,#explore),html.ovl :is(#new-tip,#explore) {display:none!
 #deep .qh-b i {opacity:.78}
 #deep:not(.vert,.slim) .qh-b>div {padding-top:6px}
 #deep:not(.vert,.slim) .qh-b i {height:7px}
-body:not(.kiosk) #deep:not(.vert,.slim):has(.queue-data:not([hidden])):has(.trm[hidden])::before {
+body:not(.kiosk) #deep:not(.vert,.slim):has(.qh:not([hidden])):has(.trm[hidden])::before {
   content:"";position:absolute;z-index:-1;width:min(96%,332px);inset:50% auto auto 50%;transform:translate(-50%,-50%);
   background:var(--bg2);
-  border:1px solid var(--line);border-radius:18px;height:min(100%,288px)}
-#deep:not(.vert,.slim):has(.queue-data:not([hidden]))>.qh{margin:0;padding-bottom:5px}
+  border:1px solid var(--line);border-radius:18px;height:min(100%,136px)}
 @media(min-width:761px) {
   body:not(.kiosk) .rep {padding-top:0;scroll-padding-block:50px 12px}
   body:not(.kiosk) .rep>h2 {position:sticky;top:0;z-index:2;background:var(--panel);padding-block:12px;margin-bottom:4px}

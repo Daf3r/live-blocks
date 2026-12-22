@@ -125,7 +125,8 @@ abrirla y deslizar sobre el cubo para cambiar de bloque.
 - **En el teléfono.** Toca un cuadrado para ver el resumen y pulsa «Detalles» para abrir la
   ficha completa. Una pulsación larga muestra la lupa sobre el dedo. Junto al número de bloque
   puedes ampliarlo. El botón de la tira inferior da acceso a las acciones frecuentes.
-- **Explorar.** La lista toma una muestra al abrirse. Puedes ordenarla, combinar un tipo de
+- **Explorar.** En una pantalla ancha, la lista se abre en el hueco de la izquierda y deja a la vista el
+  próximo bloque y el último minado. Toma una muestra al abrirse. Puedes ordenarla, combinar un tipo de
   transacción con un intervalo de tarifas y elegir A y B para compararlas. Las filas conservan
   su posición mientras avanza la red. Cierra y vuelve a abrir para renovar la muestra.
   `Ctrl+K` o `⌘K` muestra acciones para la transacción o el bloque que tienes delante.

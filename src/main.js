@@ -2098,6 +2098,10 @@ function poolLabel() {
   const note = show || !mem || !st.total || !scene.vertical ? '' : !scene.projMode ? nf.format(mem.count) + T` txs`
     : rest < 50 || restVs < 50_000 ? '' : '+' + nf.format(rest) + T` txs`;
   if (note !== scene.waitNote) { scene.waitNote = note; scene.dirty = true; }
+  // La lista del Explorador va a la izquierda si cabe sin pisar el próximo bloque; si no, a la derecha.
+  const left = !live && !kiosk && !scene.vertical && scene.frontier ? Math.min(350, Math.floor(scene.frontier.edge) - 14) : 0;
+  deep.parentElement.classList.toggle('wide-left', left >= 296);
+  deep.parentElement.style.setProperty('--left', left + 'px');
   deep.hidden = !show;
   if (show) {
     Object.assign(deep.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h - fh + 'px' });
@@ -2108,15 +2112,6 @@ function poolLabel() {
     // con sitio de sobra (escritorio ancho): debajo, la cola en las últimas 2 h
     $('trm').hidden = !(!scene.vertical && !slim && !clean && F.w >= 250 && H >= 320 && !live && trend?.mini($('trm'), Math.min(300, Math.floor(F.w - 48))));
     deep.classList.toggle('one', scene.vertical && H < (qh ? 126 : 96));       // poco alto: una sola línea
-    const info = $('queue-data');
-    info.hidden = kiosk || scene.vertical || clean || F.w < 268 || H < ($('trm').hidden ? 288 : 430);
-    if (!info.hidden) {
-      const metric = (label, value) => el('div', '', null, el('span', '', label), el('b', '', value));
-      const rows = [metric(T`Mempool`, fmtVsize(mem.vsize)), metric(T`Transacciones`, nf.format(mem.count))];
-      if (proj[0]?.nTx) rows.push(metric(T`Próximo bloque`, nf.format(proj[0].nTx) + T` txs`));
-      if (P?.competition != null) rows.push(metric(T`Corte`, fmtRate(P.cut) + ' sat/vB'));
-      setKids(info, rows);
-    }
     const arrow = scene.vertical ? '↑' : '←';
     setKids(deep.querySelector('div'), !scene.projMode
       ? [el('b', '', arrow + ' ', num(mem.count), T` txs`), el('span', '', T`el mempool entero · ${fmtVsize(mem.vsize)}`)]
@@ -2148,7 +2143,7 @@ function renderQh(w, skip) {
   }
   const fresh = hist && now - histAt < 90000;
   // Casi toda la cola en un mismo tramo: no hay reparto que enseñar; cuál es lo dice el rótulo del mempool (poolLabel)
-  const segs = fresh && !queueDom(skip) ? queueSegs(skip, Math.min(4, Math.floor((w - 20) / 48))) : null;
+  const segs = fresh && !queueDom(skip) ? queueSegs(skip, Math.min(4, Math.floor((w - 20) / 68))) : null;
   box.hidden = !segs;
   if (!segs) return false;
   const sig = segs.map(s => `${s.lo}|${fmtVsize(s.vs)}|${feeCss(s.mid)}`).join();
