@@ -432,30 +432,18 @@ function scaleTo(lo, hi, focus = null, instant = false) {
   scaleRaf = requestAnimationFrame(step);
 }
 // La escala adaptativa sigue al mercado: como mucho cada 5 s y nunca en plena animación de bloque.
-// Con «Absoluto» y fees bajas todo el mempool cae en un mismo tono y deja de decir nada. Si nadie ha
-// elegido modo y el 70 % de la superficie cabe en una décima del degradé (un tono), el mosaico nace
-// ya en «Adaptativo»: se decide con el primer mempool que llega, antes de pintarlo, sin transición y
-// sin aviso (la leyenda lo dice, y esa palabra lo cambia). Una vez por visita y sin guardarlo: lo que
-// se ve no cambia de color solo a media sesión.
+// Si nadie ha elegido modo, el mosaico nace «Adaptativo» en todas las vistas: el mismo bloque tiene los
+// mismos colores se entre por donde se entre. Se decide con el primer mempool que llega, antes de pintarlo
+// y sin transición. Una vez por visita y sin guardarlo: no cambia de color solo a media sesión.
 let autoTries = 0;
 function autoColor() {
   if (colorChosen || colorMode !== 'abs' || holding) return;      // también mientras el bloque se monta al cargar: es un repintado, no una animación
-  const rs = [];
-  let total = 0;
-  for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) { rs.push(e); total += e.vsize || 0; }
-  if (rs.length < 400 || !total) { if (rs.length && ++autoTries > 10) { colorChosen = true; renderBand(); } return; }   // un mempool casi vacío: unos segundos de margen y se queda en absoluto
+  let n = 0;
+  for (const e of scene.pool.values()) if (!e.dead && e.vis && e.where === 'pool' && e.rate > 0 && !e.ghost) n++;
+  const few = n < 400;                                // un mempool casi vacío: unos segundos de margen y se queda en absoluto
+  if (few && (!n || ++autoTries <= 10)) return;
   colorChosen = true;                                 // decidido, sea lo que sea
-  // En vivo conviene distinguir también tarifas próximas dentro de un solo bloque.
-  if (live) { setColorMode('auto', false); return; }
-  rs.sort((a, b) => a.rate - b.rate);                 // por superficie (vsize), que es lo que se ve: no por número de txs
-  // la ventana de una décima del degradé (un tono) que más superficie reúne
-  let best = 0;
-  for (let i = 0, j = 0, acc = 0; i < rs.length; i++) {
-    acc += rs[i].vsize || 0;
-    while (feePosAbs(rs[i].rate) - feePosAbs(rs[j].rate) > 0.1) acc -= rs[j++].vsize || 0;
-    if (acc > best) best = acc;
-  }
-  if (best < total * 0.7) renderBand(); else setColorMode('auto', false);     // la leyenda ya dice el modo
+  if (few) renderBand(); else setColorMode('auto', false);        // la leyenda ya dice el modo
 }
 function colorTick(force = false) {
   if (paused || scene.replay || dragT != null) return;
@@ -2045,7 +2033,6 @@ function syncPressure(p=pressure()) {
   const visible=live && kiosk && !overlay && !scene.replay;
   liveLevel=visible && p?p.lvl:null;
   if (!renderPressure && visible && !meterPending) {
-  scene.waiting = mem?.count;                       // la frase al tocar un cuadrado cuenta a todos los que esperan
     meterPending=true;
     import('./pressure-view.js').then(({meter})=>{
       renderPressure=meter({el,button:$('a-pressure'),demo,simulate:n=>{src.setPressure(n);syncPressure();}});
@@ -2058,6 +2045,7 @@ let pressLvl = 0, pressSeen = false;
 function poolLabel() {
   if (!first.hidden) $('first-replay').disabled = !viewing?.thumb || !!scene.flight || !!rp || scene.block.ents.some(e => e.unknown) || !scene.block.ents.some((e, i) => i > 0 && e.vsize > 0);
   const st = scene.stats, P = pressure(), nq = queueBlocks();
+  scene.waiting = mem?.count;                       // la frase al tocar un cuadrado cuenta a todos los que esperan
   // Una sola línea de estado. Con cola: cuántos bloques y, si casi toda paga lo mismo, cuánto
   // («32 bloques en cola · casi todo paga 0,1–0,15»); sin cola, lo que hay a la vista.
   const bits = [];

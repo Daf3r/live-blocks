@@ -735,14 +735,14 @@ conviene silenciar las notificaciones del sistema.
   leyenda marca el corte del próximo bloque y la fee de la tx bajo el cursor, y es **interactiva**:
   pasa, arrastra o toca la barra (o usa las flechas con el foco en ella) y se resaltan las txs de
   ese tramo de fee, con su recuento; «Restablecer» o `Esc` lo quita. Pasar por una tarjeta de
-  «Próximos» resalta las txs de ese bloque. La escala es **absoluta** por defecto (un color
-  significa siempre lo mismo); con **Adaptativo** (Herramientas → Ver → Color, o `?color=auto`) el degradé
-  se reparte entre las fees que hay ahora en el mempool, para ver matices cuando el mercado está plano.
+  «Próximos» resalta las txs de ese bloque. La escala nace **adaptativa** en todos los modos: el degradé
+  se reparte entre las fees que hay ahora en el mempool, para ver matices cuando el mercado está plano,
+  y el mismo bloque sale igual se entre por donde se entre. Con **Absoluto** (Herramientas → Ver → Color,
+  o `?color=abs`) un color significa siempre lo mismo.
   Cuando el bloque candidato concentra muchas tarifas muy cercanas, esa parte de la escala se amplía.
   Las tarifas iguales mantienen el mismo color base. La leyenda, los filtros y la ficha usan la misma
   escala y muestran más decimales al ampliar. Pulsa «absoluto» o «adaptativo» en la leyenda para
-  cambiar de modo. Sin una preferencia guardada, En vivo empieza en adaptativo al recibir suficientes
-  datos. En Explorador depende de cuánto espacio ocupe el tono dominante.
+  cambiar de modo. Con menos de 400 transacciones a la vista no hay con qué repartirla y se queda en absoluta.
 
 ### Congestión
 
@@ -1153,7 +1153,7 @@ y alturas, máx. 8, `lb.recent`): se quedan en este navegador, no van en la copi
 | `?block=<altura o hash>` | ese bloque |
 | `?vs=<altura>` | el comparador, con ese otro bloque (no lo pide: si no está en memoria, lo ofrece) |
 | `?api=https://tu-mempool` | otro servidor (ver abajo; si no es el tuyo de ⚙, pide confirmación) |
-| `?color=auto` | escala de color adaptativa |
+| `?color=auto` · `abs` | escala de color adaptativa o absoluta |
 | `?palette=cb` | paleta para daltonismo (azul → verde → amarillo) |
 | `?screen=1` | modo pantalla (inmersivo e interactivo); `?kiosk=1` es un alias |
 | `&lock=1` | con el modo pantalla: solo mirar (para una tele) |
@@ -1434,7 +1434,7 @@ reorgs, timeouts y errores en español.
   hayas configurado tú, avisa de que verá esas direcciones y lo primero que ofrece es cancelar. No
   se pide nada al abrir la tx y la respuesta no se guarda.
 - **Sin cookies.** En `localStorage` solo se guardan tus ajustes: `lb.api` (tu servidor), `lb.backup`
-  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges y todo el mempool sale de un tono, se adapta sola), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.haptic` (vibración al minar activada), `lb.sound` (sonido encendido), `lb.landings` (toque al encajar activado), `lb.snd` (estilo del sonido, solo si no es el clásico), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
+  (interruptor de respaldo), `lb.color` (la escala de color que elijas: adaptativa o absoluta; si no eliges, adaptativa), `lb.palette` (paleta para daltonismo), `lb.theme` (tema claro), `lb.lang` (el idioma, solo si eliges uno distinto del de tu navegador), `lb.hitos` y `lb.comets` (hitos y cometas apagados), `lb.haptic` (vibración al minar activada), `lb.sound` (sonido encendido), `lb.landings` (toque al encajar activado), `lb.snd` (estilo del sonido, solo si no es el clásico), `lb.vol` (volumen del sonido, solo si no es Normal), `lb.ring` (en iPhone, que suene aunque esté en silencio), `lb.wake` (pantalla encendida mientras esperas una tx), `lb.watch` (los txid que sigues, máx.
   20, con tu nota, el grupo y su meta, desde cuándo los sigues, la última observación, los datos
   de confirmación disponibles y si ya se avisó de una salida del mempool), `lb.log` (el registro de «Tu actividad»: ver abajo), `lb.addr` (las direcciones de «Direcciones», máx. 20, con su
   nombre, cuándo la añadiste, si confirmaste consultarla en el mempool.space público, cuántos movimientos tenía
