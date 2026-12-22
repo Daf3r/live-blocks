@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://live-blocks.polarzero.dev"><strong>Ver Bitcoin en vivo</strong></a> ·
   <a href="https://live-blocks.polarzero.dev/?demo=1">Demo sin servidor</a> ·
-  <a href="https://live-blocks.polarzero.dev/?demo=1&amp;learn=center&amp;lang=es">Probar una clase</a> ·
+  <a href="https://live-blocks.polarzero.dev/?learn=play&amp;lang=es">Probar una clase</a> ·
   <a href="https://live-blocks.polarzero.dev/?lang=en">English UI</a> ·
   <a href="docs/tour.mp4">Vídeo (34 s)</a>
 </p>
@@ -85,6 +85,7 @@ La raíz abre la visualización en vivo. La firma de la cabecera abre una presen
 | `https://live-blocks.polarzero.dev` | en vivo, con la instancia del autor (y `mempool.space` de respaldo) |
 | `…/es/` y `…/en/` | portadas para compartir, con tarjeta social en el idioma elegido |
 | `…/?demo=1` | mempool y bloques simulados, sin servidor |
+| `…/?learn=play&lang=es` | abrir las clases (también desde «Probar una clase», en las portadas) |
 | `…/?learn=center&lang=es` | abrir la pizarra de los doce talleres |
 | `…/?learn=guide&lang=es` | buscar taller, idioma y duración |
 | `…/?demo=1&learn=work-mempool&lang=es#practice-30-build` | armar un bloque y volver a intentarlo con un espacio menos |
@@ -1790,6 +1791,7 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
 - `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, el control «Avisos», la 🔔 de
   cada tx y CSV
+- `src/plain.js` – la frase que se lee al tocar un cuadrado (cuánto paga frente a los que se ven y qué le espera), con tests
 - `src/follow-calc.js` – cálculos puros de ese panel (urgencia, ETA, atasco, nota, CSV, copia), con tests
 - `src/addrs.js` – panel «Direcciones»: lista local (`lb.addr`), consultas mientras la app está abierta,
   tarjeta del servidor público y avisos; y el interruptor de *Carteras (xpub)* (`lb.xpubon`), que es lo

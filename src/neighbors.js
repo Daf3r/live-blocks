@@ -25,7 +25,7 @@ export function neighbors(snapshot) {
   return cells;
 }
 
-export function tilePicker(h, snapshot, demo, discrete, choose) {
+export function tilePicker(h, snapshot, demo, discrete, choose, say = () => []) {
   const cells = neighbors(snapshot);
   const place = [
     T`Arriba a la izquierda`,T`Arriba`,T`Arriba a la derecha`,
@@ -35,24 +35,22 @@ export function tilePicker(h, snapshot, demo, discrete, choose) {
   const grid = h('div',{class:'near-grid',role:'group','aria-label':T`Piezas cercanas`});
   const info = h('div',{class:'near-info','aria-live':'polite','aria-atomic':'true'});
   const buttons = [], max = Math.max(...cells.map(p=>p?.s || 0));
+  const facts = p => p.unknown ? T`Dato no disponible` :
+    (p.coinbase ? T`Coinbase` : legendRate(p.rate)+' sat/vB')+' · '+nf.format(p.vsize)+' vB';
   const chooseAt = i => {
     const p = cells[i];
     for (const [index,button] of buttons.entries()) button?.setAttribute('aria-pressed',String(index===i));
-    const label = h('span',{text:place[i]});
-    const rate = p.unknown ? T`Dato no disponible` : p.coinbase ? T`Coinbase` : legendRate(p.rate);
-    info.replaceChildren(label,h('strong',{text:rate}),
-      h('span',{text:p.unknown || p.coinbase ? '' : 'sat/vB'}),
-      h('b',{text:p.unknown ? '' : nf.format(p.vsize)+' vB'}));
+    // Primero, qué es, dicho en palabras; debajo, las cifras.
+    const said = say(p.id).filter(Boolean).join(' ');
+    info.replaceChildren(said ? h('strong',{text:said}) : '',h('span',{text:facts(p)}));
     choose(p.id);
   };
   cells.forEach((p,i)=>{
     if (!p) { grid.append(h('i',{'aria-hidden':'true'})); return; }
-    const facts = p.unknown ? T`Dato no disponible` :
-      (p.coinbase ? T`Coinbase` : legendRate(p.rate)+' sat/vB')+' · '+nf.format(p.vsize)+' vB';
     const face = h('i',{'aria-hidden':'true'});
     face.style.backgroundColor = p.unknown ? '#737684' : p.col;
     face.style.width = (46+40*p.s/max)+'%';
-    const b = buttons[i] = h('button',{type:'button','aria-label':place[i]+' · '+facts,
+    const b = buttons[i] = h('button',{type:'button','aria-label':place[i]+' · '+facts(p),
       onclick:()=>chooseAt(i)},face);
     b.onkeydown = ev => {
       const step = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[ev.key];

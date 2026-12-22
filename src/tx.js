@@ -9,6 +9,7 @@
 // textContent o atributos de texto; aquí no hay ni un innerHTML.
 import { TXID } from './api.js';
 import { tilePicker } from './neighbors.js';
+import { plainTile } from './plain.js';
 import { legendRate, feeCss, feePos, posFee, legendGradient } from './color.js';
 import { swallow } from './tools.js';
 import { cellsFor } from './pack.js';
@@ -102,7 +103,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
         mark(true); head();
         $('txv-lens').hidden = !scene.assembly?.canFollow(id);
         requestAnimationFrame(reframe);
-      }));
+      },id => plainTile(scene,id)));
       side(true);
       show(was);
       return true;
@@ -343,7 +344,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     if (!scene.discrete) idEl.setAttribute('aria-label', T`txid ${c.txid}. Pulsa para verlo entero`);
     if (c.near) {
       badge.className = 'txv-badge';
-      badge.textContent = T`Elige una pieza`;
+      badge.textContent = T`Elige un cuadrado`;
       ext.hidden = shareBtn.hidden = imgBtn.hidden = live.hidden = watchBtn.hidden = bellBtn.hidden = true;
       return;
     }
@@ -527,6 +528,7 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     const u = usd(), sq = square(v.cb ? '#ffffff' : feeCss(v.eff), v.vsize, v.status.confirmed ? 'ok' : 'pend');
     const kv = (k, val, sub) => h('div', {}, h('dt', { text: k }), h('dd', {}, h('b', { class: 'num', text: val }), sub ? h('small', { text: sub }) : null));
     const sub = v.cb && v.status.height != null ? subsidy(v.status.height) : 0;
+    const [said, goes] = plainTile(scene, cur.txid);
     const tags = v.sim ? [[T`Simulada`, 'sim']] : v.pre ? [] : [
       [v.cb ? T`Coinbase` : v.taproot ? 'Taproot' : v.segwit ? 'SegWit' : 'Legacy', 'hi', T`Tipo de transacción`],
       !v.cb && !v.status.confirmed && v.rbf ? ['RBF', '', T`Señaliza RBF: puede reemplazarse por otra con más comisión`] : null,
@@ -534,6 +536,8 @@ export function createTxView({ src, scene, demo, server, locked, onRate, usd, pr
     return h('section', { class: 'tx-hero' },
       h('div', { class: 'tx-sqw' }, sq),
       h('div', { class: 'tx-fig' },
+        // En la ficha completa el destino ya lo cuenta la línea de vida
+        said && h('div', { class: 'tx-say' }, h('b', { text: said }), goes && h('span', { text: ' ' + goes })),
         h('p', { class: 'tx-rate' },
           v.cb ? h('b', { text: T`Coinbase` }) : [h('b', { class: 'num', text: legendRate(v.eff) }), h('u', { text: 'sat/vB' })],
           !v.cb && Math.abs(v.eff - v.rate) > 0.05 && h('small', { title: T`Sola paga ${legendRate(v.rate)} sat/vB; con su familia (CPFP), ${legendRate(v.eff)}`, text: 'CPFP' }),
