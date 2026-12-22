@@ -419,6 +419,13 @@ function block(step,{el,L,lang,button,art,ready}){
 }
 
 const unit=v=>short(v)+' sat/vB';
+// Lo que ofrece un pago frente a los del próximo bloque. Con la red tranquila muchos ofrecen casi lo mismo.
+export function compared(rate,rates){
+  const n=rank(rate,rates),v=unit(rate);
+  return n==null?[`Ofrece ${v}.`,`It offers ${v}.`]:n==='top'?[`Ofrece ${v}: es de los que más.`,`It offers ${v}: among the highest.`]:
+    n==='same'?[`Ofrece ${v}, lo mismo que muchos.`,`It offers ${v}, the same as many.`]:n==='low'?[`Ofrece ${v}: es de los que menos.`,`It offers ${v}: among the lowest.`]:
+    [`Ofrece ${v}: más que ${n} de cada 10 del próximo bloque.`,`It offers ${v}: more than ${n} in 10 of the next block.`];
+}
 // Un pago real de la fila, elegido al empezar. play.js lo sigue en memoria mientras la clase está abierta.
 function adopt(step,{el,L,button,art,read,demo,ready,pet}){
   const canvas=art('pl-square'),line=el('p','pl-line'),extra=el('p','pl-small'),tools=el('div','pl-options pl-three');
@@ -434,10 +441,10 @@ function adopt(step,{el,L,button,art,read,demo,ready,pet}){
   function paint(){
     canvas.hidden=!three;tools.hidden=false;
     if(!three){line.textContent=L(['Ahora no llegan datos de la red. Puedes intentarlo otra vez o seguir.','No network data right now. You can try again or move on.']);extra.textContent='';tools.replaceChildren(button(L(['Intentar otra vez','Try again']),load));return;}
-    const mine=pet.get(),n=mine&&rank(mine.rate,pieces.map(e=>e.rate));
+    const mine=pet.get();
     drawReal(canvas,pieces,null,mine?.id);
     line.textContent=mine?L(['Este es el tuyo. Al final de la clase miramos si entró en un bloque.','This one is yours. At the end of class we will check whether it got into a block.']):L(['Estos pagos esperan ahora mismo. Elige uno: ¿entrará antes de que acabe la clase?','These payments are waiting right now. Pick one: will it get in before class ends?']);
-    extra.textContent=(mine?(typeof n==='number'?L([`Ofrece ${unit(mine.rate)}: más que ${n} de cada 10 del próximo bloque.`,`It offers ${unit(mine.rate)}: more than ${n} in 10 of the next block.`]):n==='top'?L([`Ofrece ${unit(mine.rate)}: es de los que más.`,`It offers ${unit(mine.rate)}: among the highest.`]):L([`Ofrece ${unit(mine.rate)}: es de los que menos.`,`It offers ${unit(mine.rate)}: among the lowest.`])):L(['También puedes tocar un cuadrado. Cuanto más amarillo, más ofrece.','You can also tap a square. The yellower it is, the more it offers.']))+(demo?L([' Datos simulados.',' Simulated data.']):'');
+    extra.textContent=(mine?L(compared(mine.rate,pieces.map(e=>e.rate))):L(['También puedes tocar un cuadrado. Cuanto más amarillo, más ofrece.','You can also tap a square. The yellower it is, the more it offers.']))+(demo?L([' Datos simulados.',' Simulated data.']):'');
     canvas.setAttribute('aria-label',line.textContent);
     tools.replaceChildren(...three.map((e,k)=>{
       const b=el('button','pl-option',null,tileOf(e.col),el('b','',L([['Ofrece mucho','Offers a lot'],['Ofrece lo normal','Offers the usual'],['Ofrece poco','Offers little']][k])));

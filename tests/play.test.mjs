@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {lessons,starts} from '../src/play-lessons.js';
 import {sceneNames,smallNames} from '../src/play-art.js';
-import {games} from '../src/play-games.js';
+import {games,compared} from '../src/play-games.js';
 import * as m from '../src/play-model.js';
 
 test('cada clase dura entre 30 y 60 minutos, con un tiempo propio que suman sus pasos',()=>{
@@ -170,4 +170,13 @@ test('de mano en mano, en panes y en diez años',()=>{
   assert.ok(m.grown('home')>m.grown('prices')&&m.grown('gold')>m.grown('home')&&m.grown('phone')<10);
   const falls=m.prices.slice(1).filter(([y,v],i)=>y>2017&&v<m.prices[i][1]/2);
   assert.equal(falls.length,2,'las dos caídas que cuenta el cofre');
+});
+
+test('el pago adoptado: con la red tranquila, ofrecer lo normal no es ofrecer poco',()=>{
+  const calm=[...Array(10).fill(9),...Array(10).fill(3),...Array(80).fill(.21)];
+  assert.match(compared(.21,calm)[0],/lo mismo que muchos/);
+  assert.match(compared(.1,calm)[0],/de los que menos/);
+  assert.match(compared(3,calm)[0],/más que 8 de cada 10/);
+  assert.match(compared(9,calm)[0],/de los que más/);
+  assert.doesNotMatch(compared(1,[1,2])[0],/que/,'con pocos pagos no se compara');
 });
