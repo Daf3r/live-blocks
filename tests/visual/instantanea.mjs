@@ -43,7 +43,7 @@ try {
     Object.assign(s.pending.get(id),{rate:999,fee:149850});
     s.emitTemplate();
   },id);
-  await status('En el candidato');
+  await status('En el próximo bloque');
   await shot('seguimiento');
   await status('Confirmada en #900.001');
   await page.waitForSelector('#assembly:not(.sealing) #a-replay:enabled');
@@ -58,7 +58,7 @@ try {
   await page.tap('#a-steps');
   await page.waitForSelector('#a-journey li');
   const observed = await page.innerText('#a-journey ol');
-  assert.match(observed,/Confirmada en #900.001[\s\S]*En el candidato[\s\S]*En el mempool/);
+  assert.match(observed,/Confirmada en #900.001[\s\S]*En el próximo bloque[\s\S]*En el mempool/);
   assert.ok(!observed.includes(id),'el recorrido no imprime el identificador');
   await page.waitForTimeout(280);
   await shot('recorrido');

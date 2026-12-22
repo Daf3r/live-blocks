@@ -6,7 +6,7 @@ export function pickLayer({el,mode,modes,counts,choose,swatch}) {
   const modal=el('dialog','layer-picker');
   modal.id='a-picker';
   modal.setAttribute('aria-labelledby','a-picker-title');
-  const title=el('h2','',T`Color del candidato`);
+  const title=el('h2','',T`Color de los cuadrados`);
   title.id='a-picker-title';
   const close=el('button','layer-close','×');
   close.setAttribute('aria-label',T`Cerrar`);
@@ -15,7 +15,7 @@ export function pickLayer({el,mode,modes,counts,choose,swatch}) {
     fee:T`Tarifa efectiva en sat/vB según la escala de la aplicación.`,
     age:T`Tiempo desde que el servidor vio la transacción por primera vez.`,
     recent:T`Entradas observadas en el último minuto. El primer lote queda en el fondo.`,
-    stability:T`Veces que una pieza salió y volvió al candidato desde que lo observas.`,
+    stability:T`Veces que una pieza salió y volvió al próximo bloque desde que lo observas.`,
     type:T`Si hay varias marcas, se usa la primera de la leyenda.`,
   };
   modal.append(el('div','layer-head',null,title,close),el('p','',T`La cola y el bloque minado conservan los colores de tarifa.`));
@@ -36,7 +36,7 @@ export function pickLayer({el,mode,modes,counts,choose,swatch}) {
       modal.append(list);
     }
   }
-  modal.append(el('p','',T`El porcentaje renovado mide el espacio de las piezas que entraron en el intervalo indicado y siguen en el candidato.`));
+  modal.append(el('p','',T`El porcentaje renovado mide el espacio de las piezas que entraron en el intervalo indicado y siguen en el bloque.`));
   modal.onclose=()=>modal.remove();
   modal.onclick=ev=>{
     const r=modal.getBoundingClientRect();

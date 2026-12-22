@@ -13,6 +13,7 @@ async function run(width,height,lang='es') {
   const mobile = width <= 760;
   const p = await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
     reducedMotion:width===320 ? 'reduce' : 'no-preference'});
+  await p.addInitScript(()=>{ try { localStorage.setItem('lb.guide','1'); } catch { /* sin almacenamiento */ } });
   p.setDefaultTimeout(16000);
   p.on('pageerror',e=>errors.push(e.message));
   await p.goto('http://localhost:3000/?demo=1&lang='+lang+'&every='+(width===1440?12:60));

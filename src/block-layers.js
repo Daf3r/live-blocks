@@ -141,8 +141,8 @@ export function createLayers({el,loadFail,repaint}) {
     signature=sig;
     const ink=colors(next), name=layerName(next);
     btn.replaceChildren(el('span','a-chip',null,...ink.map(swatch)),el('b','',name),el('i','a-chevron'));
-    btn.setAttribute('aria-label',T`Color del candidato`+' · '+name);
-    btn.title=T`Color del candidato`;
+    btn.setAttribute('aria-label',T`Color de los cuadrados`+' · '+name);
+    btn.title=T`Color de los cuadrados`;
     legend.replaceChildren(...keys(next).map((v,i)=>el('span','',null,swatch(ink[i]),v)));
     legend.hidden=!ink.length;
   }

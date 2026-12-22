@@ -11,6 +11,7 @@ try {
   for (const [width,height,lang] of [[1440,900,'es'],[390,844,'es'],[320,568,'fr'],[568,320,'pt'],[1024,768,'en'],[820,1180,'pt'],[1920,1080,'es']]) {
     const p=await browser.newPage({viewport:{width,height},locale:lang,isMobile:width<900,hasTouch:width<900,
       reducedMotion:width===1440||width===390?'no-preference':'reduce'});
+    await p.addInitScript(()=>{ try { localStorage.setItem('lb.guide','1'); } catch { /* sin almacenamiento */ } });
     p.on('pageerror',e=>issues.push(e.message));
     p.on('request',r=>{if(new URL(r.url()).origin!==new URL(base).origin && r.url().startsWith('http')) issues.push(r.url());});
     p.setDefaultTimeout(23000);

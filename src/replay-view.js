@@ -151,11 +151,11 @@ export function openReplay({scene,live,clip,host,reduce,note,el,ready,landed,sce
     }
     if (!browsing && live && (instant || !clip) && !scene.eco && !reduce.matches) {
       browse = button(T`Cronología`,()=>{
-        if (!timeline) note(T`Aún no hay datos del candidato. Deja la vista En vivo abierta y vuelve a intentarlo.`);
+        if (!timeline) note(T`No vimos cómo se armó este bloque. Deja la vista En vivo abierta y vuelve a intentarlo con el siguiente.`);
         else if (!scene.eco && !reduce.matches) mode('timeline');
       });
       browse.className = 'rp-browse';
-      browse.title = timeline ? T`Recorrer los cambios del candidato` : T`Sin datos`;
+      browse.title = timeline ? T`Ver cómo se armó, paso a paso` : T`Sin datos`;
     }
     seek(changes ? 1 : 0,!browsing && !changes && !reduce.matches && !scene.eco,changes);
     if (focus) (changes ? compare : rpPlay).focus({preventScroll:true});

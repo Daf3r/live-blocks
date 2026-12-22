@@ -328,8 +328,8 @@ export const explorerPaint = {
     const fr = this.fRects = [F.v ? { x: P.x, y: e - 4, w: P.w, h: 8 } : { x: e - 4, y: P.y - 4, w: 8, h: P.h + 8 }];
     if (!F.v) {           // etiquetas en el margen inferior, a ambos lados de la frontera
       const y = P.y + P.h + 9;
-      c.textAlign = 'left'; c.fillStyle = '#f5a84a'; c.fillText(T`CANDIDATO ▸`, edge + 6, y);
-      fr.push({ x: edge + 6, y: y - 7, w: c.measureText(T`CANDIDATO ▸`).width, h: 14 });
+      c.textAlign = 'left'; c.fillStyle = '#f5a84a'; c.fillText(T`PRÓXIMO BLOQUE ▸`, edge + 6, y);
+      fr.push({ x: edge + 6, y: y - 7, w: c.measureText(T`PRÓXIMO BLOQUE ▸`).width, h: 14 });
       if (edge - P.x > 90 && this.stats.out) { c.textAlign = 'right'; c.fillStyle = '#6b7491'; c.fillText(T`◂ EN ESPERA`, edge - 6, y); }
     } else {
       // las dos por encima de la línea, sobre la cola atenuada: ninguna pisa el mosaico del próximo bloque
@@ -345,7 +345,7 @@ export const explorerPaint = {
         fr.push({ x, y: y - 7, w, h: 14 });
       };
       const up = edge - 11 > P.y, note = up ? this.waitNote : '';
-      if (up || edge + 10 < P.y + P.h) pill(T`CANDIDATO ▾`, up ? edge - 11 : edge + 10, '#f5a84a', false);
+      if (up || edge + 10 < P.y + P.h) pill(T`PRÓXIMO BLOQUE ▾`, up ? edge - 11 : edge + 10, '#f5a84a', false);
       if (up && (this.stats.out || note)) pill(T`▴ EN ESPERA`, edge - 11, '#8a93ad', true, note, P.w - (fr.length > 1 ? fr[1].w : 0) - 10);
     }
     c.textAlign = 'start';

@@ -233,7 +233,7 @@ export function createAvisos({ sound, watch, awake, demo, push, blockId, masked 
       ['signature', T`Firma musical`, demo
         ? T`Cada bloque simulado tiene cinco notas. Puedes repetirlas en su informe.`
         : T`Al minar, cinco notas del hash sustituyen al sonido de bloque. Puedes repetirlas en su informe.`],
-      ['ambience', T`Ambiente dinámico`, T`Un acorde suave cambia con la actividad del candidato y se apaga si no hay cambios.`],
+      ['ambience', T`Ambiente dinámico`, T`Un acorde suave cambia con la actividad del próximo bloque y se apaga si no hay cambios.`],
       ['movements', T`Movimientos`, T`Distingue entradas, desplazamientos a la cola y salidas de la muestra. Los avisos tienen prioridad.`],
     ].map(([key, label, help]) => {
       const field = seg(label, [T`No`, T`Sí`].map((name, i) => ({

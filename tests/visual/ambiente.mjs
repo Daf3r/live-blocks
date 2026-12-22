@@ -9,6 +9,7 @@ const url = new URL('/?demo=1&every=180&lang=es',process.env.BASE_URL || 'http:/
 const errors = [];
 async function start(search) {
   const p = await browser.newPage({viewport:{width:1440,height:900}});
+  await p.addInitScript(()=>{ try { localStorage.setItem('lb.guide','1'); } catch { /* sin almacenamiento */ } });
   p.on('pageerror',e=>errors.push(String(e)));
   p.on('request',r=>{ if (new URL(r.url()).origin!==url.origin) errors.push(r.url()); });
   await p.addInitScript(()=>{

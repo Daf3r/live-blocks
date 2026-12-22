@@ -26,15 +26,19 @@ La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afec
 - Son variables sueltas, no una máquina de estados. Al añadir una condición, comprueba las combinaciones.
 - El cambio de modo usa `history.replaceState`: el botón Atrás sale de la app, no vuelve al modo anterior.
 - `?learn=` se ignora sin avisar si va con `?view=explorer`, `?screen=1` o `?api=`.
-- El Explorador solo muestra «En vivo» en la barra de modos.
+- La barra de modos enseña los cuatro en todas las vistas. En el Explorador, si falta sitio, solo lleva nombre el modo abierto.
+- La tarjeta «Cada cuadrado es un pago de bitcoin» sale una vez (`lb.guide`), también en En vivo. En pantalla se dice
+  **«Próximo bloque»**, no «candidato», y **«En espera»** en En vivo; «mempool» queda para el Explorador y los talleres.
 
 ## Aula
 
 - El botón **Aprender** abre las **clases** (`play.js`): 4 clases de 30 a 60 min, cada una con su duración. Reglas:
   cada paso lleva dibujo (`play-art.js`), tiempo y notas del docente (`play-lessons.js`); los minutos de los pasos suman
   los de la clase; las cuentas de los juegos van en `play-model.js`, sin pantalla (`tests/play.test.mjs`). Pocos botones.
+  Un juego llama a `ready()` cuando se entiende; hasta entonces el botón dice «Saltar». Ninguna palabra técnica sin explicar
+  donde sale: «sat» son pedacitos de bitcoin, un bloque es un autobús con asientos.
   La URL guarda clase y paso (`?learn=play-precios#step-3`). Al hablar de precios: sin consejos de inversión y con fuente.
-- Desde ahí, «Abrir los talleres» lleva a lo anterior, que tiene dos recorridos con cabeceras distintas: **12 talleres** (`?learn=work-…`, `class-studio.js`, `class-plan.js`) y
+- Desde ahí, «Ver los talleres» lleva a lo anterior, que tiene dos recorridos con cabeceras distintas: **12 talleres** (`?learn=work-…`, `class-studio.js`, `class-plan.js`) y
   **8 temas** más laboratorios (`?learn=class`, `intro`, `live`, `network`…, `classroom.js`, `class-activities.js`).
 - El contenido de los talleres está **solo en español e inglés**. En portugués y francés los controles se traducen y el
   contenido sale en español.

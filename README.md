@@ -149,13 +149,13 @@ apilan desde abajo. Los cuadrados que siguen en espera circulan en la cola. Es u
 una muestra del mempool. Cada vuelta representa la misma transacción y el total viene del servidor.
 Los signos **+** y **−** resumen los cambios de la última actualización de la plantilla.
 
-El **bloque candidato** estima qué podría minarse a continuación. La barra muestra los vbytes en
+El **próximo bloque** es una estimación de lo que podría minarse a continuación (el «bloque candidato»). La barra muestra los vbytes en
 pantalla respecto a 1 millón. Puede bajar cuando salen transacciones. La tarifa es la mínima entre
 las piezas representadas. Si falta la plantilla completa, la vista identifica la **muestra** o muestra
 las cifras agregadas disponibles mientras espera las transacciones. El tiempo hasta el próximo
 bloque es imprevisible.
 
-- Pulsa **Tarifa** para colorear el candidato por tarifa efectiva, antigüedad según el servidor,
+- Pulsa **Tarifa** para colorear los cuadrados por tarifa efectiva, antigüedad según el servidor,
   entradas del último minuto, estabilidad o tipo. También puedes abrir `?layer=fee`, `age`, `recent`,
   `stability` o `type`. El gris indica que falta información. Si hay varias marcas, la prioridad es
   OP_RETURN, Taproot, SegWit v0 y otros. El menú da recuentos y la ficha de la pieza explica su color.
@@ -169,7 +169,7 @@ bloque es imprevisible.
   Puedes elegir por tamaño, tarifa, tiempo observado, última entrada o movimientos. **Actualizar** toma
   otra muestra. En el móvil, al tocar una pieza puedes elegir entre ella y hasta ocho vecinas de ese
   instante. La lupa y el recorrido trabajan en el dispositivo. Abrir **Detalles** consulta el ID elegido.
-- **Volver a armar el candidato** es la flecha circular junto a Pausa. El borde del botón marca el
+- **Volver a armar el bloque** es la flecha circular junto a Pausa. El borde del botón marca el
   avance. Las piezas se separan y encajan de nuevo con la misma plantilla. Las actualizaciones
   pendientes se aplican al terminar. Pulsa el mismo botón para saltar al presente en cualquier momento.
 - Si llegan muchas transacciones a la vez, unas pocas trazan el recorrido desde la cola y las demás
@@ -254,15 +254,16 @@ bloque es imprevisible.
 ### Clases de 30 a 60 minutos
 
 [Aprender](https://live-blocks.polarzero.dev/?learn=play&lang=es) abre cuatro clases listas para dar o para hacer a solas.
-Cada paso tiene un dibujo, una pregunta o un juego y su tiempo. **Notas** muestra la ayuda para quien da la clase.
+Cada paso tiene un dibujo, una pregunta o un juego. **Guía** muestra los minutos y la ayuda para quien da la clase.
+Mientras un juego no termina, el botón de avanzar dice **Saltar**.
 Están en español e inglés.
 
 | Clase | Duración | Qué se hace |
 |---|---|---|
 | ¿Por qué todo sube de precio? | 60 min | Subasta de tres panes, canasta que se encoge, decisión en parejas |
 | ¿Y si mañana vale la mitad? | 45 min | Cinco años de un precio real sin decir cuál, entrar y salir en otros años |
-| El bloque de la clase | 40 min | Tres pagos con prisas distintas y la fila real de ese momento |
-| Estafas que te van a intentar | 30 min | Cinco mensajes para revisar y un reto por parejas |
+| ¿Por qué mi pago tarda? | 40 min | El bloque como un autobús con doce asientos, tres pagos con prisas distintas y la fila real de ese momento |
+| Estafas que te van a intentar | 30 min | Qué son las 12 palabras, cinco mensajes para revisar y un reto por parejas |
 
 La dirección guarda la clase y el paso: al recargar sigues donde estabas. Las clases no piden nada nuevo a la red ni guardan
 nada. Los precios de bitcoin van dentro de la app: uno por año, cerca del 1 de enero, tomados del historial público de
@@ -270,7 +271,7 @@ mempool.space. No son un consejo para invertir.
 
 ### Centro educativo
 
-[Abrir los talleres](https://live-blocks.polarzero.dev/?learn=center&lang=es) abre **Bitcoin y dinero** con la pregunta
+[Ver los talleres](https://live-blocks.polarzero.dev/?learn=center&lang=es) abre **Bitcoin y dinero** con la pregunta
 «¿Qué es Bitcoin?». Al regresar en la misma sesión retoma el último paso. En PC elige
 otro taller en el lateral. En móvil desliza la fila de talleres
 o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opciones**.
@@ -404,7 +405,7 @@ siguiente. Si no se dispone de servidor, las actividades funcionan en una sola p
 
 ### Aprender con una pizarra
 
-Abre **Aprender** y pulsa **Abrir los talleres**, o busca **Pizarra interactiva** en Herramientas.
+Abre **Aprender** y pulsa **Ver los talleres**, o busca **Pizarra interactiva** en Herramientas.
 [Explicar desde cero](https://live-blocks.polarzero.dev/?learn=class&lang=es) empieza con
 una pregunta, «¿Qué es la mempool?». Sigue el pago de Ana a Leo y resuelve otros casos en 18 escenas. También
 puedes [ensayar con una red simulada](https://live-blocks.polarzero.dev/?demo=1&learn=class&lang=es)
@@ -1031,8 +1032,8 @@ Editar la entrada o salir de la revisión descarta el análisis de esa vista.
   privada (xprv, yprv, zprv, también dentro de un descriptor) se borra de la caja al instante, como un
   WIF. Ver [Privacidad](#privacidad) y [Qué se pide](#qué-se-pide).
 - **Compartir → Imagen…**: ver *Imagen para compartir*.
-- **Copiar enlace de esta vista** y **Cómo leerlo**. La primera visita incluye una ayuda breve
-  con «Ver cómo se llenó» cuando hay datos del bloque. En un teléfono apaisado, la repetición
+- **Copiar enlace de esta vista** y **Cómo leerlo**. La primera visita dice en una tarjeta qué es cada
+  cuadrado. En En vivo ofrece **Aprender**; en el Explorador, «Ver cómo se llenó» cuando hay datos del bloque. En un teléfono apaisado, la repetición
   sigue en Informe. «Entendido» guarda en `lb.guide` que ya viste la ayuda.
 - **Muestra local**. Al recibir un bloque en vivo, el informe indica cuántas de sus transacciones
   ya tenía colocadas la aplicación. La cifra excluye la coinbase y puede ser menor que lo observado

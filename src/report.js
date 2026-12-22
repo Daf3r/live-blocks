@@ -199,7 +199,7 @@ export function createReport({ box, onBand, onTx, onPool, pools, onClose, compar
       waiting: T`Estaban en la plantilla y quedaron fuera. La ausencia de datos no implica rechazo.`,
       extra: T`Se minaron sin figurar en esa plantilla.`,
     };
-    box.append(el('summary','',T`Candidato y bloque minado`),
+    box.append(el('summary','',T`Lo previsto y lo minado`),
       el('p', 'vf-h', `${sourceLabel()} · ${fmtHM(new Date(snap.at), true)} · ${nf.format(snap.ids.size)} txs`),
       tabs,list);
     function select(k, offset = 0) {

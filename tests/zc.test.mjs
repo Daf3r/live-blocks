@@ -104,8 +104,10 @@ test('«Copiar diagnóstico» lleva la línea Viewport: márgenes seguros (sonda
   assert.deepEqual(tops, ['.sa-probe{po', '.ptr{positio']);
 });
 
-test('cabecera de una fila en todos los teléfonos de pie (no solo en los bajos); la cadena compacta también', () => {
-  assert.match(CSS, /@media \(max-width:520px\) and \(orientation:portrait\)\{\n\s*body:not\(\.kiosk\)>header\{flex-wrap:nowrap;/);
+test('teléfonos de pie: logo, cifras y botones en una fila y los modos debajo; la cadena compacta también', () => {
+  assert.match(CSS, /@media \(max-width:520px\) and \(orientation:portrait\)\{\n\s*body:not\(\.kiosk\)>header\{gap:6px 9px;/);
+  assert.match(CSS, /body:not\(\.kiosk\) \.stats\{order:0;flex:1 1 0;/, 'las cifras no bajan a otra fila');
+  assert.match(CSS, /body:not\(\.live\) #modes\{width:auto;order:9;flex:1 0 100%\}/, 'los cuatro modos, en su propia fila');
   assert.match(CSS, /body:not\(\.kiosk\) :is\(\.name,#settings\)\{display:none\}/);
   assert.match(CSS, /body:not\(\.kiosk\)>footer \.chain\{padding-top:2px;padding-bottom:max\(5px,calc\(env\(safe-area-inset-bottom,0px\) - 12px\)\)\}/);
   assert.doesNotMatch(CSS, /\(max-width:(374|340)px\) and \(max-height:700px\)/, 'los ajustes de 360 y 320 px, con cualquier alto');

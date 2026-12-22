@@ -149,7 +149,7 @@ export const appearance = ({ discrete, shield, comfy, setComfy, textSize, setTex
     { label: T`Claro`, on: theme === 'light', run: () => setTheme('light'), title: T`Interfaz clara; la escena sigue oscura, que es donde se leen los colores de fee` }] },
   { label: T`Color`, options: [
     { label: T`Absoluto`, on: colorMode === 'abs', run: () => setColorMode('abs'), title: T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo` },
-    { label: T`Adaptativo`, on: colorMode === 'auto', run: () => setColorMode('auto'), title: T`La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque candidato` }] },
+    { label: T`Adaptativo`, on: colorMode === 'auto', run: () => setColorMode('auto'), title: T`La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque que viene` }] },
   { label: T`Paleta`, options: [
     { label: T`Normal`, on: pal === 'std', run: () => setPal('std'), title: T`Índigo → magenta → naranja → amarillo` },
     { label: T`Daltonismo`, on: pal === 'cb', run: () => setPal('cb'), title: T`Azul → verde → amarillo: se distingue por claridad, sin depender del rojo y el verde` }] },

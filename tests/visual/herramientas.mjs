@@ -12,6 +12,7 @@ try {
     [320,568,'fr','animations'],[844,390,'pt','animacoes'],[820,1180,'en','animations'],[1024,768,'es','movimiento']]) {
     const page=await browser.newPage({viewport:{width,height},locale:lang,isMobile:width<900,hasTouch:width<900,
       reducedMotion:width===320?'reduce':'no-preference'});
+    await page.addInitScript(()=>{ try { localStorage.setItem('lb.guide','1'); } catch { /* sin almacenamiento */ } });
     page.setDefaultTimeout(18000);
     page.on('pageerror',e=>errors.push(e.message));
     const shot=async id=>{if(out){await page.waitForTimeout(260);await page.screenshot({path:out+'/'+id+'-'+width+'.png'})}};

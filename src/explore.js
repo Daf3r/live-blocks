@@ -66,7 +66,7 @@ export function explore({ scene, tools, pick, apply, openTx, say, star, second, 
   bounds.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); filter(); } };
   head.append(el('div','xp-select',null,panel,order,kinds), bounds, count);
   if (pvNote) head.append(pvNote);
-  const status = e => e.where === 'block' ? T`Minada` : e.band ? T`Candidata` : T`En cola`;
+  const status = e => e.where === 'block' ? T`Minada` : e.band ? T`Próxima` : T`En cola`;
   function badges(items) {
     scene.labelsOn = items.map((e,i)=>[e.id, i ? 'B' : 'A']);
     scene.dirty = true;
@@ -189,7 +189,7 @@ export function feesView({ fees, block, proj, mem, scene, source, feesAt, feesSo
     return el('div','fg-line',null,tile,el('b','',label),el('strong','num',rate == null ? '—':fmtRate(rate)+' sat/vB'),el('p','',desc));
   };
   box.append(line(T`Recomendada`,fees?.fastestFee,T`Orientación del servidor para el próximo bloque.`),
-    line(T`Corte estimado`,proj[0]?.feeRange?.[0],T`Tarifa mínima de la plantilla candidata. Puede cambiar.`),
+    line(T`Corte estimado`,proj[0]?.feeRange?.[0],T`Lo mínimo para entrar en el próximo bloque. Puede cambiar.`),
     line(T`Mediana minada`,block?.extras?.medianFee,T`Mitad por encima y mitad por debajo en el bloque ${block ? '#'+nf.format(block.height):'—'}.`),
     el('p','fg-note',T`Diez minutos es el promedio entre bloques. La espera real varía.`),
     action(T`¿Cuánto pago?`,openAdvisor,'xp-primary'));

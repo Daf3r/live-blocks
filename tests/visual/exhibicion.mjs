@@ -74,6 +74,7 @@ async function switches() {
   const p=await page(1280,720,'es');
   try {
     await p.addInitScript(()=>localStorage.setItem('lb.detail','1'));
+    await p.addInitScript(()=>localStorage.setItem('lb.guide','1'));
     await p.goto(base+'/?demo=1&every=120');
     await p.waitForSelector('#a-replay:enabled');
     await p.click('#view-immersive');

@@ -15,6 +15,7 @@ if (out) await mkdir(out, { recursive: true });
 async function open(width, height, lang) {
   const mobile = width < 760 || height < 500;
   const p = await browser.newPage({ viewport: { width, height }, locale: lang, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' });
+  await p.addInitScript(()=>{ try { localStorage.setItem('lb.guide','1'); } catch { /* sin almacenamiento */ } });
   p.setDefaultTimeout(20000);
   p.on('pageerror', e => errors.push(e.message));
   p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

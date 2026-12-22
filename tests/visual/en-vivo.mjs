@@ -10,10 +10,11 @@ const base = 'http://localhost:3000', out = process.argv[2];
 if (out) await mkdir(out,{recursive:true});
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 const errors = [];
-async function open(width,height,locale='es',motion=false,every=motion?9:100) {
+async function open(width,height,locale='es',motion=false,every=motion?9:100,first=false) {
   const mobile = width <= 760;
   const p = await browser.newPage({viewport:{width,height},locale,isMobile:mobile,hasTouch:mobile,reducedMotion:motion?'no-preference':'reduce'});
   p.setDefaultTimeout(14000);
+  if (!first) await p.addInitScript(()=>localStorage.setItem('lb.guide','1'));      // ya cerró la tarjeta de bienvenida
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{ if (m.type()==='error') errors.push(m.text()); });
   p.on('request',r=>{ if (!r.url().startsWith(base+'/') && !/^(blob|data):/.test(r.url())) errors.push(r.url()); });
@@ -37,6 +38,25 @@ async function check(p) {
       getComputedStyle(document.body).backgroundImage==='none' && document.querySelector('#first').hidden;
   });
   assert.ok(ok,'escena completa a '+JSON.stringify(p.viewportSize()));
+}
+// Primera visita: una tarjeta dice qué es cada cuadrado, no tapa el bloque y no vuelve a salir.
+async function welcome() {
+  for (const [w,h,l] of [[390,844,'es'],[320,568,'fr'],[1440,900,'en']]) {
+    const p = await open(w,h,l,false,100,true);
+    await p.waitForSelector('#first-learn:visible');
+    assert.ok(await p.evaluate(()=>{
+      const r=id=>document.querySelector(id).getBoundingClientRect(), card=r('#first'), block=r('#a-square');
+      return card.x>=0 && card.right<=innerWidth && card.bottom<=innerHeight+1 && (card.top>=block.bottom || card.bottom<=block.top) && !document.querySelector('#first-replay').getClientRects().length;
+    }),'la tarjeta cabe y no tapa el bloque a '+w);
+    await shot(p,'primera-'+w);
+    if (w===390) { await p.click('#first-learn'); await p.waitForSelector('#play[open]'); }
+    else if (w===320) { await p.click('#view-immersive'); await p.waitForSelector('body.kiosk'); }
+    else await p.click('#first-ok');
+    await p.waitForSelector('#first',{state:'hidden'});
+    assert.equal(await p.evaluate(()=>localStorage.getItem('lb.guide')),'1');
+    await p.close();
+  }
+  console.log('Primera visita');
 }
 async function layoutAndControls() {
   for (const [w,h,l] of [[568,320,'es'],[320,568,'fr'],[390,844,'es'],[844,390,'pt'],[820,1180,'en'],[1440,900,'es']]) {
@@ -82,12 +102,13 @@ async function layoutAndControls() {
       await p.click('#view-live');
       await p.waitForSelector('#assembly-canvas');
       assert.equal(new URL(p.url()).searchParams.has('view'),false);
-      // Cuando cambia de modo, el selector completo o el botón activo se ocultan.
-      // El foco debe terminar en un control que permita volver con el teclado.
+      // Los cuatro modos siguen a la vista en el Explorador y el foco no se mueve del elegido.
       await p.press('#view-live','End');
       await p.waitForSelector('#view-explorer:focus');
       await p.keyboard.press('Enter');
-      await p.waitForSelector('#view-live:focus[aria-pressed=false]');
+      await p.waitForSelector('#view-explorer:focus[aria-pressed=true]');
+      assert.equal(await p.locator('#modes button:visible').count(),4);
+      await p.keyboard.press('Home');
       await p.keyboard.press('Enter');
       await p.waitForSelector('#view-live:focus[aria-pressed=true]');
       await p.keyboard.press('ArrowRight');
@@ -231,5 +252,6 @@ try {
   await movement(1440,900);
   await mine();
   await layoutAndControls();
+  await welcome();
   assert.deepEqual(errors,[]);
 } finally { if (errors.length) console.error(errors); await browser.close(); }

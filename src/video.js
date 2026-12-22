@@ -35,7 +35,7 @@ function blockCard(scene, portrait, height, mode) {
   text([T`Bloque`, mode].filter(Boolean).join(' · '), portrait ? 202 : 221, '700 27px ' + SANS, '#ffb347');
   text('#' + nf.format(height), portrait ? 282 : 313, '800 77px ' + MONO, '#f5f1e8');
   text(T`${nf.format(block.ents.length)} txs`, portrait ? 990 : 385, '700 38px ' + MONO, '#ffb347');
-  text(T`Cada cuadrado es una transacción.`, portrait ? 1045 : 446, '500 25px ' + SANS, '#ddd9d1');
+  text(T`Cada cuadrado es un pago de bitcoin.`, portrait ? 1045 : 446, '500 25px ' + SANS, '#ddd9d1');
   text(block.estimated ? T`Tamaños estimados en bytes virtuales.` : T`Más área, más bytes virtuales.`, portrait ? 1083 : 484, '500 25px ' + SANS, '#ddd9d1');
   text(utc(new Date()), portrait ? 1173 : 589, '500 22px ' + MONO, '#aea89d');
   text(SITE, portrait ? 1210 : 625, '600 23px ' + SANS, '#f5f1e8');

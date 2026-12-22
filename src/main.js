@@ -311,7 +311,7 @@ function renderBand() {
     else if (t.dataset.m !== sig) {
       const b = el('button', 'lg-m' + (auto ? ' auto' : ''), word);
       b.type = 'button'; b.setAttribute('aria-label', T`Color` + ': ' + word);
-      b.title = auto ? T`La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque candidato` : T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo`;
+      b.title = auto ? T`La escala se ajusta al mempool y amplía las tarifas muy próximas del bloque que viene` : T`Escala fija, 0,1–100 sat/vB: un color significa siempre lo mismo`;
       b.onclick = () => { setColorMode(auto ? 'abs' : 'auto'); tools?.refresh(); $('lg-t').querySelector('button')?.focus(); };
       t.dataset.m = sig; t.replaceChildren(T`FEE · sat/vB · `, b);
     }
@@ -559,9 +559,10 @@ function showGuide(open, remember = !open, welcome = false) {
   guide.hidden = !open || card; first.hidden = !card;
   if (remember) store.set('lb.guide', '1');        // ya la has visto: no vuelve a abrirse sola
 }
-showGuide(!live && !kiosk && !store.get('lb.guide') && !params.has('tx'), false, true);   // nunca a la vez que una tx
+showGuide(!kiosk && !store.get('lb.guide') && !params.has('tx') && !params.has('learn'), false, true);   // nunca a la vez que una tx
 $('guide-x').onclick = () => { showGuide(false); $('tools-btn').focus(); };
 $('first-ok').onclick = () => showGuide(false);
+$('first-learn').onclick = () => openClassroom('play');
 $('first-replay').onclick = () => {
   showGuide(false);
   // Al cerrar la franja cambia la altura del lienzo. Dejar que se recoloque antes de repetir.
@@ -3510,6 +3511,7 @@ function setKiosk(on, lock = false) {
   if (lock && shot?.isOpen) return;
   const B = document.body, same = on === kiosk;            // solo cambia el bloqueo: no hay nada que redimensionar
   if (!on) kAlias = false;
+  if (on && guideOpen()) showGuide(false,!lock);
   kiosk = on; kLock = lock; modeState(); if (kLock) setPause(false); if (kiosk && scene.expanded) { scene.expanded = false; document.body.classList.remove('block-focus'); $('blk-expand').setAttribute('aria-pressed','false'); } syncComets(); if (kLock) { video?.stop(); video?.discard(); }
   if (!on) leaveFull();
   if (tv && !kLock) {
@@ -3737,7 +3739,7 @@ async function openClassroom(lesson = 'class') {
       if (!previous && live) setLive(false);
       const url = new URLSearchParams(location.search);
       if (url.has('learn')) { url.delete('learn'); history.replaceState(history.state,'',pageUrl(url)); }
-      (from?.isConnected && from.getClientRects().length && from !== document.body ? from : live ? $('view-learn') : $('view-live')).focus({ preventScroll:true });
+      (from?.isConnected && from.getClientRects().length && from !== document.body ? from : $('view-learn')).focus({ preventScroll:true });
     }
   } catch (error) { loadFail(); }
   if (then) openClassroom(then);
@@ -3746,7 +3748,6 @@ $('view-learn').onclick = () => openClassroom('play');
 $('view-live').onclick = () => { scene.stopReplay(); setLive(true); };
 $('view-explorer').onclick = () => {
   setLive(false);
-  if (kbd) $('view-live').focus({preventScroll:true});
 };
 $('view-immersive').onclick = () => { scene.stopReplay(); setKiosk(true); };
 $('a-pause').onclick = () => setPause(!paused);

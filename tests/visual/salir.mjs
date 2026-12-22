@@ -8,6 +8,7 @@ try {
     const page=await browser.newPage({viewport:{width:w,height:h},hasTouch:exit==='touch',isMobile:exit==='touch',
       reducedMotion:exit==='touch'?'reduce':'no-preference'});
     const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(()=>{ try { localStorage.setItem('lb.guide','1'); } catch { /* sin almacenamiento */ } });
     page.setDefaultTimeout(24000);
     if (exit==='browser') await page.addInitScript(()=>{
       const media=matchMedia.bind(window);

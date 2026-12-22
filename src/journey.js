@@ -6,7 +6,7 @@ function label(e) {
   if (e.conf > 1) return nf.format(e.conf)+' '+T`confirmaciones`;
   if (e.phase === 'mined') return T`Confirmada en #${nf.format(e.height)}`;
   if (e.move) return T`Cambió de posición en el mosaico`;
-  if (e.phase === 'candidate') return T`En el candidato`;
+  if (e.phase === 'candidate') return T`En el próximo bloque`;
   if (e.phase === 'pool') return T`En el mempool`;
   return T`Fuera de la muestra`;
 }

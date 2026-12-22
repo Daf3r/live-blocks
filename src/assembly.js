@@ -241,7 +241,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     rebuild.hidden = !motion;
     rebuild.disabled = !!(frozen || !board.tiles.size || sealed || (!manual && buildAt != null));
     rebuild.classList.toggle('running',manual);
-    const title = manual ? T`Mostrar el candidato completo` : T`Volver a armar el candidato`;
+    const title = manual ? T`Mostrar el bloque completo` : T`Volver a armar el bloque`;
     rebuild.title = title; rebuild.setAttribute('aria-label',title);
   }
   const tracker = $('tracking'), lens = $('lens'), glass = lens.querySelector('canvas');
@@ -294,7 +294,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       diary?.update();
     }
     const state = confirmed ? T`Confirmada en #${nf.format(confirmed)}`
-      : board.tiles.has(tracking) ? T`En el candidato` : queue.has(tracking) ? T`En espera` : T`Fuera de la muestra`;
+      : board.tiles.has(tracking) ? T`En el próximo bloque` : queue.has(tracking) ? T`En espera` : T`Fuera de la muestra`;
     const label = (scene.discrete ? '' : tracking.slice(0,6)+' · ')+state;
     if (tracker.firstChild.textContent !== label) {
       tracker.firstChild.textContent = label;
@@ -499,7 +499,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
       if (!e.coinbase && !e.unknown) min = Math.min(min,e.rate);
     }
     const ready = !sample || !!count || !!est;
-    text('label', R ? T`Repetición` : data.paused ? T`En pausa` : closing ? T`Minado` : sample && count ? T`Muestra` : T`Bloque candidato`);
+    text('label', R ? T`Repetición` : data.paused ? T`En pausa` : closing ? T`Minado` : sample && count ? T`Muestra` : T`Próximo bloque`);
     text('txs', ready && n != null ? nf.format(n) + (n === 1 ? T` tx` : T` txs`) : '— txs');
     text('size', ready && v != null ? (v < 1000 ? nf.format(v)+' vB' : nf.format(Math.round(v/1000))+' kvB') : '— kvB');
     text('rate', legendRate(est ? est.feeRange?.[0] : min) + ' sat/vB');
@@ -528,7 +528,7 @@ export function createAssembly(scene, { state, box, reduce, open, tip, hide, lan
     if (recap) {
       const match=nf.format(verdict.matched), extra=nf.format(verdict.extra), left=nf.format(verdict.left);
       text('verdict',T`Minado · ${match} en común · +${extra} · −${left}`);
-      $('verdict').title=T`${extra} añadidas y ${left} fuera del bloque respecto al último candidato observado.`;
+      $('verdict').title=T`${extra} añadidas y ${left} fuera del bloque respecto a lo que estaba previsto.`;
     }
     if (frame) return;
     const btn = $('pause'), title = data.paused ? T`Volver a lo vivo` : T`Pausar la escena`;

@@ -29,7 +29,7 @@ export function tilePicker(h, snapshot, demo, discrete, choose) {
   const cells = neighbors(snapshot);
   const place = [
     T`Arriba a la izquierda`,T`Arriba`,T`Arriba a la derecha`,
-    T`Izquierda`,T`Pieza inicial`,T`Derecha`,
+    T`Izquierda`,T`Tu elección`,T`Derecha`,
     T`Abajo a la izquierda`,T`Abajo`,T`Abajo a la derecha`,
   ];
   const grid = h('div',{class:'near-grid',role:'group','aria-label':T`Piezas cercanas`});

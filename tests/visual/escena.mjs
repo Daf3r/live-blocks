@@ -15,6 +15,7 @@ async function run(width,height,lang='es') {
   const p = await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
     reducedMotion:width===390 ? 'reduce' : 'no-preference'});
   const shot = async name => out && p.screenshot({path:path.join(out,name+'-'+width+'.png')});
+  await p.addInitScript(()=>{ try { localStorage.setItem('lb.guide','1'); } catch { /* sin almacenamiento */ } });
   p.setDefaultTimeout(12000);
   p.on('pageerror',e=>{ console.error(e.message); errors.push(e.message); });
   p.on('request',r=>{if (!r.url().startsWith('http://localhost:3000/') && !/^(blob|data):/.test(r.url())) errors.push(r.url());});
@@ -58,7 +59,7 @@ async function run(width,height,lang='es') {
     await p.waitForSelector('#a-lens:visible');
     await p.click('#a-steps');
     await p.waitForSelector('#a-journey li');
-    assert.ok((await p.innerText('#a-journey')).includes('candidato'));
+    assert.ok((await p.innerText('#a-journey')).includes('próximo bloque'));
     await press('#a-journey','Solo resaltar');
     await p.keyboard.press('Escape');
     await p.waitForSelector('#a-journey',{state:'detached'});
