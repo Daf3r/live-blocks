@@ -290,15 +290,15 @@ main:not(.ready) :is(.plabel,.feed,.flow){visibility:hidden}
 .plabel{position:absolute;z-index:2;pointer-events:none;min-width:0}
 .plabel h2{font:900 12px var(--sans);letter-spacing:.2em;display:flex;align-items:center;gap:10px;white-space:nowrap;height:24px}
 .plabel h2,.plabel p{pointer-events:none}
-/* Presión del mempool. Las barras miden el ritmo, el texto describe el corte. */
-.press{pointer-events:auto;cursor:help;display:inline-flex;align-items:flex-end;gap:2px;height:16px;padding:0 7px 0 6px;border-radius:999px;border:1px solid rgba(247,147,26,.5);
-  background:rgba(247,147,26,.09);color:var(--or2);font:800 9px/14px var(--sans);letter-spacing:.1em}
-.press i{width:3px;border-radius:1px;background:currentColor;opacity:.25;margin-bottom:3px;transform-origin:50% 100%}
+/* Cuánto cuesta entrar. Barras, texto y color dicen lo mismo: el precio. */
+.press{pointer-events:auto;cursor:help;display:inline-flex;align-items:flex-end;gap:2px;height:18px;padding:0 8px 0 7px;border-radius:999px;border:1px solid color-mix(in srgb,var(--heat) 45%,transparent);
+  background:color-mix(in srgb,var(--heat) 8%,transparent);color:var(--heat);font:650 11px/16px var(--sans);letter-spacing:0}
+.press i{width:3px;border-radius:1px;background:currentColor;opacity:.25;margin-bottom:4px;transform-origin:50% 100%}
 .press i:nth-child(1){height:4px}.press i:nth-child(2){height:7px}.press i:nth-child(3){height:10px}
-.press b{margin-left:4px;font-weight:800;text-transform:uppercase;color:var(--heat)}
-.press.l1 i:nth-child(1),.press.l2 i:nth-child(-n+2),.press.l3 i{opacity:1;animation:pbar 1.6s ease-in-out infinite}
+.press b{margin-left:4px;font-weight:inherit}
+.press i:first-child,.press[data-level="2"] i:nth-child(2),.press[data-level="3"] i{opacity:1}
+.press:is([data-level="1"],[data-level="2"],[data-level="3"]) i{animation:pbar 1.6s ease-in-out infinite}
 .press i:nth-child(2){animation-delay:.15s!important}.press i:nth-child(3){animation-delay:.3s!important}
-.press.l3{color:#ff8a5c;border-color:rgba(255,106,60,.65);background:rgba(255,90,40,.12);box-shadow:0 0 14px rgba(255,90,40,.25)}
 .press.up{animation:tbump .5s cubic-bezier(.2,1.6,.4,1)}
 /* termómetro de congestión: una regla fina en el borde izquierdo, a la altura del mempool. Sube con
    la cola (escala logarítmica); las tres muescas son los umbrales «con cola», «saturada» y «en llamas» */
@@ -2375,7 +2375,7 @@ body.shield :is(#lnk,.nc,.fw-delta){display:none!important}
   .legend{font-size:11px}.lt{letter-spacing:.04em;margin-bottom:4px}
   .seg h3{font-size:11px;letter-spacing:.12em;line-height:1.04}
   .seal{font-size:11px;letter-spacing:.06em;padding:1px 5px}
-  .press{font-size:11px}.feed{font-size:11px}.feed .fh b{font-size:11px;letter-spacing:.12em}
+  .feed{font-size:11px}.feed .fh b{font-size:11px;letter-spacing:.12em}
   #blk-rep,#blk-img{font-size:11px;letter-spacing:0}
   .blk .txt span{font-size:11px;line-height:1.28}
   .badge{font-size:11px}
@@ -3805,13 +3805,13 @@ body.large-type #rep>h2 b {display:block;white-space:nowrap;font-size:min(10.4cq
    main.js (LAND, railFn) usa esta misma consulta: si cambia aquí, cambia allí. Modo pantalla: como estaba. */
 /* El ritmo, la cola y el corte se leen por separado en la misma escala de color. */
 html.light #pressure-panel{--low:#04685d;--mid:#795000;--high:#a93c00;--top:#b11740}
-:where(#a-pressure,#a-pressure b,.press b,.pressure-panel,.pressure-panel [data-level]){
+:where(#a-pressure,.press,.pressure-panel,.pressure-panel [data-level]){
   --heat:var(--dim)}
 
-:where(#a-pressure,#a-pressure b,.press b,.pressure-panel,.pressure-panel [data-level])[data-level="0"]{--heat:var(--low,#66decc)}
-:where(#a-pressure,#a-pressure b,.press b,.pressure-panel,.pressure-panel [data-level])[data-level="1"]{--heat:var(--mid,#ffdf79)}
-:where(#a-pressure,#a-pressure b,.press b,.pressure-panel,.pressure-panel [data-level])[data-level="2"]{--heat:var(--high,#ff9953)}
-:where(#a-pressure,#a-pressure b,.press b,.pressure-panel,.pressure-panel [data-level])[data-level="3"]{--heat:var(--top,#ff7184)}
+:where(#a-pressure,.press,.pressure-panel,.pressure-panel [data-level])[data-level="0"]{--heat:var(--low,#66decc)}
+:where(#a-pressure,.press,.pressure-panel,.pressure-panel [data-level])[data-level="1"]{--heat:var(--mid,#ffdf79)}
+:where(#a-pressure,.press,.pressure-panel,.pressure-panel [data-level])[data-level="2"]{--heat:var(--high,#ff9953)}
+:where(#a-pressure,.press,.pressure-panel,.pressure-panel [data-level])[data-level="3"]{--heat:var(--top,#ff7184)}
 #assembly #a-pressure{display:none}
 body.live.kiosk #assembly #a-pressure:not([hidden]){
   display:flex;align-items:center;justify-content:space-between;gap:.65em;position:relative;
@@ -3820,7 +3820,7 @@ body.live.kiosk #assembly #a-pressure:not([hidden]){
   white-space:nowrap;min-height:40px;padding:.68em .86em;border-radius:9px;margin-top:1em;max-width:100%}
 #assembly #a-pressure:not([inert]):hover{border-color:var(--heat)}
 #a-pressure b{font-weight:650;letter-spacing:-.02em;color:var(--heat)}
-#a-pressure .num{color:var(--fg);font-size:.95em;letter-spacing:-.04em}
+#a-pressure .a-queue{color:var(--fg)}
 #a-pressure[inert] .a-chevron{display:none}
 .pressure-meter{height:1.22em;display:flex;align-items:end;gap:.13em}
 .pressure-meter i{height:35%;width:.27em;border-radius:.06em;background:currentColor;transform-origin:bottom;opacity:.28}
@@ -3830,7 +3830,7 @@ body.live.kiosk #assembly #a-pressure:not([hidden]){
 .pressure-meter i:first-child,[data-level="1"] .pressure-meter i:nth-child(2),[data-level="2"] .pressure-meter i:not(:last-child),[data-level="3"] .pressure-meter i{opacity:1}
 @media(prefers-reduced-motion:no-preference) {
   #a-pressure{transition:color .7s,background-color .7s,border-color .7s}
-  #a-pressure.running:not([data-level="0"]) .pressure-meter i{animation:pulse-meter 3.6s ease-in-out infinite}
+  #a-pressure.running:not([data-level="0"],[data-level=""]) .pressure-meter i{animation:pulse-meter 3.6s ease-in-out infinite}
   #a-pressure.running[data-level="2"] .pressure-meter i{animation-duration:2.5s}
   #a-pressure.running[data-level="3"] .pressure-meter i{animation-duration:1.55s}
   #a-pressure.running .pressure-meter i:nth-child(2){animation-delay:-.2s}
@@ -3870,13 +3870,16 @@ html.light .pressure-show{color:white}
 .pressure-rocks i+i{opacity:.86}
 #pressure-panel .pressure-detail{margin:.8em 0 .25em;color:var(--fg)}
 @media(orientation:landscape) and (max-width:1050px),(orientation:landscape) and (max-height:575px){
+  body.live.kiosk #assembly #a-pressure:not([hidden]):has(.a-queue){display:grid;grid-template-columns:auto auto auto;justify-content:start;row-gap:.1em}
+  #a-pressure :is(.pressure-meter,.a-chevron){grid-row:1/3}
+  #a-pressure b{grid-area:1/2}#a-pressure .a-queue{grid-area:2/2}
   body.live.kiosk #assembly #a-pressure:not([hidden]){gap:.42em;padding:.54em;margin-top:.6em;font-size:clamp(11px,1.46vw,13px);min-height:32px}
   .live.kiosk #a-flow{height:15cqh}
   body.live.kiosk #assembly #a-color{margin-top:.5em}
   .live.kiosk .a-pool{font-size:min(2.4cqw,4.9cqh)}
 }
 @media(orientation:landscape) and (max-width:860px){
-  #a-pressure .num{display:none}
+  #a-pressure .a-queue{display:none}
   #a-pressure::after{content:'';position:absolute;inset:-5px 0}
 }
 @media(orientation:portrait),(max-width:700px) and (min-height:521px) {
@@ -3947,9 +3950,6 @@ html.light .pressure-show{color:white}
 /* Color y actividad de la plantilla. La leyenda sigue la selección, también en reposo. */
 #a-square{position:relative}
 .a-wipe{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#a-verdict{color:var(--or2);font:600 clamp(11px,1.14cqw,20px)/1.35 var(--sans);text-wrap:balance;pointer-events:auto}
-.a-pool:has(#a-verdict:not([hidden])) #a-activity:not([hidden]){display:none}
-#a-verdict{max-width:95%;margin-top:.45em}
 #assembly .a-metrics>div{min-width:0}
 .a-metrics>div+div{border-left:1px solid var(--line2);padding-left:2.2cqw}
 .a-metrics small{display:block;color:var(--dim);font:550 min(2.6cqw,1.95cqh)/1.18 var(--sans);letter-spacing:0;margin-bottom:.2em}
@@ -3979,10 +3979,6 @@ html.light .pressure-show{color:white}
 #a-rotation{color:var(--fg);font-weight:600}
 @media (orientation:landscape) and (min-width:701px),(orientation:landscape) and (max-height:520px) {
   #a-flow{height:min(23cqh,14cqw)}
-  @media (min-height:521px) {
-    .a-pool:has(#a-verdict:not([hidden])) #a-activity:not([hidden]){display:flex;visibility:hidden}
-    .a-pool:has(#a-activity:not([hidden])) #a-verdict{position:absolute;bottom:0;max-width:84%;min-height:5cqh}
-  }
   .live .a-pool{padding-right:1vw}
   .a-changes{font-size:min(1.23cqw,2.65cqh)}
   .a-changes>span+span{padding-left:.8em}
@@ -3996,8 +3992,6 @@ html.light .pressure-show{color:white}
   .a-changes{grid-area:2/1/3/4;justify-self:start;flex-wrap:nowrap;gap:.52em;font-size:clamp(11px,1.8cqh,15px)}
   .a-changes strong{flex:none;color:var(--dim)}
   .a-changes b{font-size:1.04em}
-  #a-verdict{grid-area:2/1/3/4;justify-self:end;margin:0;font-size:clamp(10px,1.76cqh,15px);background:var(--bg);max-width:70%;text-align:right}
-  .a-pool:has(#a-verdict:not([hidden])) .a-changes strong{display:none}
   #a-activity:not([hidden]){grid-area:2/3;background:var(--bg);justify-self:end;width:auto;margin:0;font-size:clamp(10px,1.78cqh,15px);flex-wrap:nowrap;gap:4px}
   #a-spark{width:min(14vw,92px);height:1.38em}
   #a-activity span{display:none}
@@ -4027,7 +4021,6 @@ html.light .pressure-show{color:white}
   body.live #assembly:has(#a-key:not([hidden])),.live.kiosk #assembly:has(#a-key:not([hidden])){--edge:min(44cqw,67cqh)}
   #assembly .a-metrics{min-width:0;margin-inline:-8px;font-size:max(8px,3.6cqw)}
   #a-key{margin-inline:-10px}
-  #a-verdict{font-size:10px}
   #assembly #a-color{margin-top:.6em}
   #assembly .a-metrics small{font-size:max(8px,2.75cqw)}
   #assembly .a-metrics>div+div{padding-left:1.5cqw}
@@ -4235,7 +4228,6 @@ html.hc #toast[data-fanfare]{border:2px solid var(--fg)}
   body:not(.kiosk) #lbl-pool{display:flex;align-items:center;gap:10px}
   body:not(.kiosk) #lbl-pool h2{flex:none;height:24px}
   body:not(.kiosk) #lbl-pool p{flex:1 1 auto;min-width:0;margin:0}
-  body:not(.kiosk) .press{font-size:11px}
   body:not(.kiosk) .tpl,body:not(.kiosk) .thermo{display:none}
   /* avisos pasajeros, al pie del mosaico (no sobre la columna) */
   body:not(.kiosk) #note:not(.low){left:calc(50% - (var(--lp-rw) + var(--lp-r)) / 2 + var(--lp-l) / 2);bottom:max(14px,calc(var(--lp-b) + 20px));max-width:calc(100% - var(--lp-rw) - var(--lp-r) - var(--lp-l) - 24px)}

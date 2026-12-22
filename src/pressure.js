@@ -17,7 +17,7 @@ export function congestion(vsize,minimum,fastest) {
   return {q,cut,depth,price,competition,lvl:Math.max(depth,price),fallback:competition==null && cut!=null};
 }
 export function cutoffLabel({competition}) {
-  return competition==null?T`Sin corte`:[T`Corte bajo`,T`Corte medio`,T`Corte alto`,T`Corte muy alto`][competition];
+  return competition==null?T`Precio sin datos`:[T`Entrar es barato`,T`Entrar cuesta algo`,T`Entrar es caro`,T`Entrar es muy caro`][competition];
 }
 
 // Dos segundos de tolerancia al tic de la interfaz y al redondeo del reloj.

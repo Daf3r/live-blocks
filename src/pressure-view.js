@@ -3,7 +3,7 @@ import { nf, fix, fmtRate, fmtVsize } from './format.js';
 import { depths, cuts, changes, cutoffLabel } from './pressure.js';
 
 const rhythms=()=>[T`En calma`,T`Medio`,T`Alto`,T`Máximo`];
-const queues=()=>[T`Cola corta`,T`Cola media`,T`Cola larga`,T`Cola muy larga`];
+const queues=()=>[T`Fila corta`,T`Fila media`,T`Fila larga`,T`Fila muy larga`];
 const demand=()=>[T`Poca competencia`,T`Competencia moderada`,T`Competencia alta`,T`Competencia muy alta`];
 const rate=n=>n==null?'—':fmtRate(n)+' sat/vB';
 const volume=q=>q<1?fmtVsize(q*1e6):fix(q,q<10?2:1)+' MvB';
@@ -24,7 +24,7 @@ export function lowShare(hist,q,age) {
 }
 
 export function meter({el,button,demo,simulate}) {
-  const trend=changes(), icon=el('span','pressure-meter'), title=el('b'), size=el('span','num');
+  const trend=changes(), icon=el('span','pressure-meter'), title=el('b'), size=el('span','a-queue');
   icon.setAttribute('aria-hidden','true');
   icon.append(...depths.map(()=>el('i')));
   button.append(icon,title,size,el('i','a-chevron'));
@@ -132,12 +132,12 @@ export function meter({el,button,demo,simulate}) {
     button.classList.toggle('running',animate);
     if (!now || locked) panel?.close();
     if (!now) return;
-    const name=cutoffLabel(now), value=volume(now.q);
-    if (button.dataset.level!==String(now.lvl)) button.dataset.level=now.lvl;
-    title.dataset.level=now.competition??'';
+    // Un solo color, el del precio: una fila larga y barata salía en rojo con letras verdes.
+    const name=cutoffLabel(now), value=queues()[now.depth], level=String(now.competition??'');
+    if (button.dataset.level!==level) button.dataset.level=level;
     if (title.textContent!==name) title.textContent=name;
     if (size.textContent!==value) size.textContent=value;
-    button.setAttribute('aria-label',T`Presión del mempool`+' · '+queues()[now.depth]+' · '+value+' · '+name+
+    button.setAttribute('aria-label',name+' · '+value+' · '+volume(now.q)+
       (now.competition==null?'':' · '+rate(now.cut)));
     render?.();
   };

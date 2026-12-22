@@ -2057,14 +2057,14 @@ function poolLabel() {
   else if (st.total) bits.push(num(st.total), T` txs vistas`);
   setKids($('pool-sub'), bits);
   const press = $('press'), lvl = P?.lvl || 0, label = P && cutoffLabel(P);
-  press.hidden = !lvl;
-  if (lvl) {
-    press.className = 'press l' + lvl + (lvl > pressLvl && !reduce.matches ? ' up' : '');
+  press.hidden = !P;
+  if (P) {
+    press.className = 'press' + (lvl > pressLvl && !reduce.matches ? ' up' : '');
     press.lastElementChild.textContent = label;
-    press.lastElementChild.dataset.level=P.competition??'';
+    press.dataset.level = P.competition ?? '';
     press.title = fmtVsize(mem.vsize)+' · '+nf.format(mem.count)+' txs';
     if (P.cut!=null) press.title += ' · '+(P.fallback?T`Tarifa rápida`:T`Corte estimado`)+' '+fmtRate(P.cut)+' sat/vB';
-    press.setAttribute('aria-label', T`Mempool ${label.toLowerCase()}: ${press.title}`);
+    press.setAttribute('aria-label', label + ': ' + press.title);
   }
   // favicon vivo: el icono de la pestaña se calienta con el mempool (cuatro SVG estáticos del propio sitio)
   if (lvl !== pressLvl) $('icon').href = lvl ? `favicon-${lvl}.svg` : 'favicon.svg';

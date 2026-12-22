@@ -746,10 +746,12 @@ conviene silenciar las notificaciones del sistema.
 
 ### Congestión
 
-En **Inmersivo** pulsa el indicador de la cola para separar dos preguntas. El volumen en
+En **Inmersivo**, bajo el total en espera, un aviso dice en palabras cuánto cuesta entrar y cómo es la fila:
+«Entrar es barato · Fila muy larga». Su color es el del precio, y en el Explorador sale solo el precio.
+Púlsalo para separar las dos preguntas. El volumen en
 MvB dice cuánto espacio está en espera. La tarifa mínima estimada del próximo bloque
 indica cuánta competencia hay por entrar. Una cola de 31,9 MvB con un corte de
-0,14 sat/vB se describe como **cola larga** y **poca competencia**.
+0,14 sat/vB se describe como **fila larga** y **poca competencia**.
 
 | Ritmo visual | Cola desde | Competencia desde |
 |---|---:|---:|
@@ -758,7 +760,7 @@ indica cuánta competencia hay por entrar. Una cola de 31,9 MvB con un corte de
 | Alto | 12 MvB | 20 sat/vB |
 | Máximo | 40 MvB | 50 sat/vB |
 
-Las barras y la velocidad de las piezas siguen el mayor de los dos niveles. Si falta
+Las barras del aviso siguen el precio; la velocidad de las piezas, el mayor de los dos niveles. Si falta
 un corte reciente, la tarifa rápida solo orienta el ritmo. El texto avisa de que falta el
 corte. Se descartan datos de hace dos minutos o más. Los umbrales son orientativos y
 el tiempo hasta una confirmación sigue siendo incierto.

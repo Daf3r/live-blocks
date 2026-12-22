@@ -32,7 +32,7 @@ La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afec
   En el mosaico solo están los que caben en el próximo bloque: una comparación tiene que contar también a los de detrás (`scene.waiting`).
   Quien usa la app no avisa si no entiende: la explicación va en lo primero que toca, no en un manual.
 - La tarjeta «Cada cuadrado es un pago de bitcoin» sale una vez (`lb.guide`), también en En vivo. En pantalla se dice
-  **«Próximo bloque»**, no «candidato», y **«En espera»** en En vivo; «mempool» queda para el Explorador y los talleres.
+  **«Próximo bloque»**, no «candidato»; **«Entrar es barato»**, no «corte bajo»; y **«En espera»** en En vivo; «mempool» queda para el Explorador y los talleres.
 
 ## Aula
 

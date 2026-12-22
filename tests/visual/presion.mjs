@@ -39,7 +39,7 @@ async function compareSignals(){
   const shot=async name=>{if(out) await page.screenshot({path:out+'/'+name+'.png'});};
   await page.goto(base+'/?lang=es&view=live&screen=1');
   const badge=page.locator('#a-pressure');
-  await page.waitForSelector('#a-pressure[data-level="2"]:has-text("Corte bajo")');
+  await page.waitForSelector('#a-pressure[data-level="0"]:has-text("Entrar es barato")');
   await badge.click();
   await page.waitForSelector('.pressure-summary:has-text("Poca competencia")');
   assert.match(await page.innerText('.pressure-values'),/31,9 MvB/);
@@ -47,13 +47,13 @@ async function compareSignals(){
   assert.match(await page.innerText('.pressure-share'),/97 %/);
   await shot('cola-larga');
   await page.click('.pressure-steps [data-level="3"]');
-  assert.equal(await badge.getAttribute('data-level'),'2');
+  assert.equal(await badge.getAttribute('data-level'),'0');
   assert.match(await page.innerText('.pressure-detail'),/50 sat\/vB/);
   await page.keyboard.press('Escape');
   await page.waitForSelector('#pressure-panel',{state:'detached'});
   await page.click('#kexit');
   await page.click('#view-explorer');
-  await page.waitForSelector('#press:has-text("Corte bajo")');
+  await page.waitForSelector('#press:has-text("Entrar es barato")');
   assert.match(await page.getAttribute('#press','title'),/0,14 sat\/vB/);
   await shot('explorador');
   await page.click('#view-live');
@@ -62,16 +62,17 @@ async function compareSignals(){
   ws.send(JSON.stringify({'mempool-blocks':projected(34),mempoolInfo:{size:2000,bytes:1.2e6}}));
   await page.waitForSelector('.pressure-summary:has-text("Competencia alta")');
   assert.equal(await page.isVisible('.pressure-share'),false);
-  assert.match(await page.innerText('.pressure-values'),/Cola corta/);
+  assert.match(await page.innerText('.pressure-values'),/Fila corta/);
   await shot('competencia');
   ws.send(JSON.stringify({'mempool-blocks':[],fees:{fastestFee:74}}));
   await page.waitForSelector('.pressure-summary:has-text("Sin corte reciente")');
   assert.match(await page.innerText('.pressure-values'),/Tarifa rápida/);
-  assert.equal(await badge.getAttribute('data-level'),'3');
+  assert.equal(await badge.getAttribute('data-level'),'','sin corte no hay color de precio');
+  assert.match(await badge.innerText(),/Precio sin datos/);
   await shot('sin-corte');
   ws.send(JSON.stringify({fees:{}}));
   await page.waitForSelector('.pressure-summary:has-text("Solo conocemos la cola")');
-  assert.equal(await badge.getAttribute('data-level'),'0');
+  assert.equal(await badge.getAttribute('data-level'),'');
   await page.close();
 }
 
@@ -88,7 +89,7 @@ try{
     assert.match(await page.title(),/Live·Blocks/);
     assert.equal(new URL(page.url()).origin,new URL(base).origin);
     const btn=page.locator('#a-pressure');
-    await page.waitForSelector('#a-pressure[data-level="3"]');
+    await page.waitForSelector('#a-pressure:has(.a-queue:not(:empty))');   // el color es el del precio; la fila la dice el texto
     await page.waitForFunction(()=>document.getElementById('a-fill').value>0);
     const shot=async name=>{
       if(out) await page.screenshot({path:out+'/'+name+'-'+width+'.png'});
@@ -98,7 +99,7 @@ try{
     const bad=await page.evaluate(()=>{
       const area=document.querySelector('main').getBoundingClientRect();
       const errors=[];
-      for(const s of ['#a-pressure','#a-color','#a-count','#a-verdict','#a-activity','#a-flow','#a-key','.a-title','.a-metrics','#a-square','.a-mined']) {
+      for(const s of ['#a-pressure','#a-color','#a-count','#a-activity','#a-flow','#a-key','.a-title','.a-metrics','#a-square','.a-mined']) {
         const e=document.querySelector(s), b=e.getBoundingClientRect();
         if(b.width>0 && (b.x<-.5 || b.right>innerWidth+1 || b.top<area.top-1 || b.bottom>area.bottom+1 ||
           e.scrollWidth>b.width+4 || s==='#a-flow' && b.height<18)) errors.push([s,Math.round(b.top-area.top),Math.round(b.height),e.scrollWidth-Math.round(b.width)]);
@@ -120,15 +121,15 @@ try{
       await page.keyboard.press('ArrowRight');
       assert.equal(await page.locator('.pressure-steps button:focus').getAttribute('data-level'),'0');
       await page.keyboard.press('Enter');
-      await page.waitForSelector('#a-pressure[data-level="0"]');
+      await page.waitForSelector('.pressure-steps [aria-current=true][data-level="0"]');
       await page.waitForSelector('.pressure-share:visible');
     }
     if(await page.locator('#pressure-panel').evaluate(e=>e.scrollWidth>e.clientWidth+1)) issues.push([width,'panel']);
     if(width===1440 || width===390){
       for(const i of [0,1,2,3]){
         await page.click('.pressure-steps button[data-level="'+i+'"]');
-        await page.waitForSelector('#a-pressure[data-level="'+i+'"]');
-        assert.equal(await page.locator('.pressure-steps [aria-current=true]').getAttribute('data-level'),String(i));
+        await page.waitForSelector('.pressure-steps [aria-current=true][data-level="'+i+'"]');
+        assert.match(await btn.textContent(),[/Fila corta/,/Fila media/,/Fila larga/,/Fila muy larga/][i]);
       }
     }
     await page.keyboard.press('Escape');
