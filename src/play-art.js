@@ -115,7 +115,7 @@ const scenes={
       for(const k of [-60,-22,18,56]){p.line([[x+k,232],[x+k+8,172]],'#8a5a28',5);p.line([[x+k+6,190],[x+k+22,178]],'#8a5a28',5);}
       p.line([[x-70,250],[x-40,240],[x-20,256],[x+14,244],[x+40,258]],'#6b431c',3);
     });
-    col(2,t('Traerlo cuesta','Shipping costs'),x=>{
+    col(2,t('Más gastos','Higher costs'),x=>{
       p.box(x-82,128,102,84,8,'#e9edf5');p.bread(x-31,172,62);p.box(x+24,152,56,60,[6,16,6,6],or);p.box(x+44,162,28,22,4,'#cfe9ff');
       p.disc(x-50,216,18,'#0d0a10','#aeb6c6',6);p.disc(x+50,216,18,'#0d0a10','#aeb6c6',6);
       p.box(x-84,58,40,52,6,red);p.box(x-77,66,26,16,3,'#ffe1dc');p.line([[x-44,74],[x-32,82],[x-32,104]],red,5);p.arrow(x+18,110,x+18,62,red,7);
@@ -175,18 +175,43 @@ const scenes={
     p.fade(b?.25:1,()=>{for(const [x,name,run] of f){run(x);p.text(name,x,296,26);}});
     p.fade(b?1:.25,()=>{p.box(536,186,92,158,16,'#2a1d3a',violet,4);p.thing('stack',582,236,66);p.text(t('50.000','50,000'),582,292,22);p.text('sats',582,320,24,dim);});
   },
-  // Doce lugares y más de doce pagos.
-  seats(p,b,t){
-    const q=[4,17,8,2,12,6,15,3,10,7,19,5,13,9,2,11,3,14],s=62,win=[...q].sort((x,y)=>y-x).slice(0,12);
-    p.box(352,60,4*s+34,3*s+28,12,'#0d0912',or,4);
-    p.text(t('Próximo bloque','Next block'),486,32,28);p.text(b===2?t('Se quedan fuera','Left waiting'):t('Pagos en espera','Waiting payments'),160,32,28,dim);
-    if(b===0)q.forEach((f,i)=>p.piece(22+i%5*62,56+Math.floor(i/5)*61+i%2*6,48,f));
-    else{
-      win.forEach((f,i)=>p.piece(362+i%4*(s+4),70+Math.floor(i/4)*(s+4),s,f,String(f)));
-      const out=[...q].sort((x,y)=>y-x).slice(12);
-      out.forEach((f,i)=>p.piece(40+i%3*86,110+Math.floor(i/3)*92,66,f,String(f)));
+  // Un bloque es como un autobús: sale cada cierto tiempo y caben los que caben.
+  bus(p,b,t){
+    const q=[4,17,8,2,12,6,15,3,10,7,19,5,13,9,2,11,3,14],best=[...q].sort((x,y)=>y-x);
+    p.box(0,304,W,56,0,'#221a2b');for(let i=0;i<8;i++)p.box(14+i*84,328,44,6,3,'#6d5f7b');
+    if(!b){
+      p.person(92,304,190,{...folk[1]});p.thing('phone',176,196,86);p.piece(158,176,36,12);
+      p.arrow(232,196,296,196,dim);
+      p.text(t('La fila de pagos','The payment line'),466,150,28,dim);
+      q.slice(0,8).forEach((f,i)=>p.piece(318+i*39,236-(i%2)*4,34,f));
+      p.piece(318,190,34,12);p.text(t('El tuyo','Yours'),410,208,26);
+      return;
     }
-    p.text(b?t('El número es lo que ofrece cada pago','The number is what each payment offers'):t('Solo caben doce. ¿Quién decide?','Only twelve fit. Who decides?'),320,326,26,dim);
+    const wait=b===1?q.slice(0,8):best.slice(12);
+    p.text(b===1?t('Esperan','Waiting'):t('Se quedan','Left behind'),74,60,b===1?26:23,dim);
+    wait.forEach((f,i)=>p.piece(22+i%2*56,84+Math.floor(i/2)*54,48,f,String(f)));
+    p.box(150,82,474,198,[24,40,20,20],or);p.box(150,236,474,16,0,'#c96a10');p.disc(606,258,9,'#ffe9a8');
+    for(let i=0;i<12;i++){
+      const x=170+i%6*70,y=98+Math.floor(i/6)*68;
+      p.box(x-3,y-3,66,66,8,'#2a1705');if(b===2)p.piece(x,y,60,best[i],String(best[i]));
+    }
+    for(const x of [246,536]){p.disc(x,284,30,'#0d0a10');p.disc(x,284,13,'#aeb6c6');}
+    p.text(b===1?t('El bloque: 12 asientos','The block: 12 seats'):t('El bloque sale lleno','The block leaves full'),387,46,30);
+  },
+  // Qué son las doce palabras, para qué sirven y qué pasa si alguien las tiene.
+  words(p,b,t){
+    const list=(x,y)=>{p.box(x-62,y-84,124,168,12,'#fff3d6');for(let i=0;i<12;i++){p.text(String(i+1),x-46+i%2*58,y-64+Math.floor(i/2)*25.5,13,'#b88a5a');p.box(x-34+i%2*58,y-68+Math.floor(i/2)*25.5,30,8,3,'#8a5a2a');}};
+    p.box(12,16,616,328,20,b===2?'#3a1a22':'#1c1826');
+    if(b===0){
+      p.thing('wallet',170,156,210);p.arrow(282,156,352,156,dim);list(456,156);
+      p.text(t('Tu cartera','Your wallet'),170,302,28);p.text(t('Tus 12 palabras','Your 12 words'),456,302,28);
+    }else if(b===1){
+      p.thing('phone',108,156,160);p.line([[56,84],[160,228]],red,12);p.arrow(186,156,232,156,dim);list(316,156);p.arrow(402,156,448,156,dim);p.thing('wallet',528,156,170);
+      p.text(t('Se rompe','It breaks'),108,302,26);p.text(t('Las palabras','The words'),316,302,26);p.text(t('Otro teléfono','New phone'),528,302,26);
+    }else{
+      thief(p,120,256,190);list(316,156);p.arrow(402,156,448,156,red);p.thing('stacks',532,156,150);
+      p.text(t('Quien las tenga…','Whoever has them…'),180,310,26);p.text(t('se lo lleva','takes it all'),532,310,26);
+    }
   },
   // Pagan lo mismo, pero uno ocupa cuatro lugares.
   weight(p,b,t){
@@ -194,8 +219,8 @@ const scenes={
     p.piece(84,66,160,b?3:9);p.piece(436,106,80,b?12:9);
     if(b){for(const k of [1]){p.line([[84+80*k,66],[84+80*k,226]],'#ffffff66',3);p.line([[84,66+80*k],[244,66+80*k]],'#ffffff66',3);}}
     p.text(t('Paga 12','Pays 12'),164,258,30);p.text(t('Paga 12','Pays 12'),476,258,30);
-    if(b)p.text(t('Ocupa 4 lugares','Takes 4 seats'),164,b>1?294:300,26,dim),p.text(t('Ocupa 1 lugar','Takes 1 seat'),476,b>1?294:300,26,dim);
-    if(b>1)p.text(t('3 por lugar','3 per seat'),164,326,28,'#d79bff'),p.text(t('12 por lugar','12 per seat'),476,326,28,gold);
+    if(b)p.text(t('Ocupa 4 asientos','Takes 4 seats'),164,b>1?294:300,26,dim),p.text(t('Ocupa 1 asiento','Takes 1 seat'),476,b>1?294:300,26,dim);
+    if(b>1)p.text(t('3 por asiento','3 per seat'),164,326,28,'#d79bff'),p.text(t('12 por asiento','12 per seat'),476,326,28,gold);
   },
   // Tres anzuelos: prisa, premio y miedo.
   hooks(p,b,t){
@@ -211,11 +236,12 @@ const scenes={
   // Quien inventa la trampa aprende a verla.
   mask(p,b,t){
     p.box(20,30,290,300,20,'#3a1a22');p.box(330,30,290,300,20,'#16302a');
-    p.person(165,268,190,{...folk[2],mood:'ok'});p.box(107,132,116,36,16,'#120b10');p.disc(143,150,9,'#fff');p.disc(187,150,9,'#fff');
+    thief(p,165,268,190);
     p.person(475,268,190,{...folk[3],mood:'ok'});p.thing('search',548,206,92);
     p.text(t('Inventa la trampa','Makes up the trick'),165,302,26);p.text(t('Busca la señal','Finds the clue'),475,302,26);
   }
 };
+function thief(p,x,y,s){p.person(x,y,s,{...folk[2],mood:'ok'});const k=s/190;p.box(x-58*k,y-136*k,116*k,36*k,16*k,'#120b10');p.disc(x-22*k,y-118*k,9*k,'#fff');p.disc(x+22*k,y-118*k,9*k,'#fff');}
 function gift(p,x,y,s){p.box(x-s*.42,y-s*.12,s*.84,s*.56,s*.06,'#e0457b');p.box(x-s*.48,y-s*.26,s*.96,s*.2,s*.05,'#ff6fa0');p.box(x-s*.08,y-s*.26,s*.16,s*.7,0,gold);p.disc(x-s*.15,y-s*.36,s*.13,null,gold,s*.07);p.disc(x+s*.15,y-s*.36,s*.13,null,gold,s*.07);}
 function siren(p,x,y,s){p.box(x-s*.4,y+s*.22,s*.8,s*.18,s*.05,'#d7cfe2');p.box(x-s*.28,y-s*.3,s*.56,s*.54,[s*.28,s*.28,0,0],red);p.box(x-s*.16,y-s*.16,s*.1,s*.3,s*.05,'#ffd0ca');for(const [a,b,c,d] of [[-.5,-.3,-.38,-.2],[.5,-.3,.38,-.2],[0,-.58,0,-.42]])p.line([[x+a*s,y+b*s],[x+c*s,y+d*s]],red,s*.07);}
 
@@ -309,14 +335,15 @@ export function drawBasket(canvas,part,lang=0){
 }
 // Un precio sin nombre ni fecha. Solo se ve hasta hoy.
 export function drawRide(canvas,values,i,lang=0){
-  const p=fresh(canvas),t=words(lang),X=k=>64+k*104,Y=v=>302-v*.76;
+  const p=fresh(canvas),t=words(lang),X=k=>64+k*104,Y=v=>302-v*.68;
   p.line([[30,304],[614,304]],'#5b4f66',3);
-  if(i<5){p.box(X(i)+30,28,604-X(i),268,14,'#1c1624');p.text('?',(X(i)+30+634)/2,166,70,'#6d5f7b');}
+  if(i<5){p.box(X(i)+44,48,590-X(i),248,14,'#1c1624');p.text('?',(X(i)+44+634)/2,174,70,'#6d5f7b');}
   p.line([[30,Y(100)],[X(i)+20,Y(100)]],'#ffffff30',2);
+  p.text(t('Lo que valen los 1.000 del principio','What the first 1,000 is worth'),30,26,24,dim,'left');
   p.line(values.slice(0,i+1).map((v,k)=>[X(k),Y(v)]),or,5);
   values.slice(0,i+1).forEach((v,k)=>{
     p.disc(X(k),Y(v),k===i?12:8,k===i?gold:or,'#141018',3);
-    p.text(String(Math.round(v)),X(k),Y(v)+(k&&v<values[k-1]&&v>60?36:-28),k===i?34:26,k===i?ink:dim);
+    p.text(Math.round(v*10).toLocaleString(lang?'en':'es',{useGrouping:'always'}),X(k)+(k===5?-6:k?0:6),Y(v)+(k&&v<values[k-1]&&v>60?36:-28),k===i?34:26,k===i?ink:dim);
     p.text(k?t('Año ','Yr ')+k:t('Hoy','Now'),X(k),332,26,dim);
   });
   return canvas;
@@ -351,7 +378,7 @@ export function drawQueue(canvas,{waiting,closed,height},lang=0){
   p.box(350,44,278,284,12,'#0d0912',or,4);
   p.text(height?t('Bloque ','Block ')+height:t('Próximo bloque','Next block'),489,24,26);
   if(closed)closed.forEach((e,i)=>tile(e,362+i%4*65,66+Math.floor(i/4)*84,60));
-  else p.text(t('12 lugares','12 seats'),489,186,30,dim);
+  else p.text(t('12 asientos','12 seats'),489,186,30,dim);
   return canvas;
 }
 // El bloque que la red prepara ahora. Lo que paga menos que tu oferta se apaga.

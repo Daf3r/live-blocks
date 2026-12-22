@@ -22,7 +22,7 @@ async function check(page,name){
 }
 async function play(page,kind,snap){
   const main=page.locator('#play .pl-main').first();
-  if(kind==='auction')while(!/Repetir|Start over/.test(await page.locator('#play .pl-tools').innerText())){await page.locator('#play .pl-tools button').first().click();if(/vendid|cuesta|llevan|sold|costs|take/.test(await page.locator('#play .pl-side>.pl-line').innerText()))await snap('ronda');}
+  if(kind==='auction')while(!/Repetir|Start over/.test(await page.locator('#play .pl-tools').innerText())){await page.locator('#play .pl-tools button').first().click();if(/vendidos|cuesta|se llevan|loaves sold|costs|take all/.test(await page.locator('#play .pl-side>.pl-line').innerText()))await snap('ronda');}
   if(kind==='melt'){await page.locator('#play input').fill('8');await snap('8');}
   if(kind==='supply'){await page.locator('#play input').fill('4');await snap('4');}
   if(kind==='ride'){await page.locator('#play .pl-tools button').nth(2).click();await snap('techo');for(let i=0;i<4;i++)await main.click();await snap('final');}
@@ -31,7 +31,7 @@ async function play(page,kind,snap){
   if(kind==='live'){await main.click();await snap('comparado');}
   if(kind==='choice'){await page.locator('#play .pl-option').nth(1).click();await snap('elegida');}
   if(kind==='cases'){for(let i=0;i<9;i++){await main.click();if(!i)await snap('respuesta');const before=await page.locator('#play .pl-label').innerText();if(before.match(/\d+/g)[0]===before.match(/\d+/g)[1])break;await page.keyboard.press('ArrowRight');}}
-  if(kind==='spot'){for(let i=0;i<5;i++){await page.locator('#play .pl-bubble').nth(1).click();await main.click();await snap('mensaje'+(i+1));if(i<4)await main.click();}}
+  if(kind==='spot'){for(let i=0;i<5;i++){await page.locator('#play .pl-bubble').nth(1).click();await main.click();await snap('mensaje'+(i+1));if(i<4)await page.locator('#play .pl-next').click();}}
 }
 try{
   await Promise.all(Object.entries(views).filter(([n])=>!where||where===n).map(async([view,viewport])=>{

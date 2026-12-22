@@ -16,6 +16,7 @@
 #play :is(.pl-main,.pl-next){background:var(--or);border-color:var(--or);color:var(--onor)}
 #play .pl-main[aria-pressed]{background:var(--panel2);border-color:var(--line2);color:var(--fg)}
 #play .pl-main[aria-pressed=true]{border-color:var(--or);background:color-mix(in srgb,var(--or) 20%,var(--panel2))}
+#play .pl-next.pl-skip{background:none;border-color:var(--line2);color:var(--dim)}
 #play .pl-quiet,#play .pl-exit{background:none;border-color:transparent;color:var(--dim)}
 #play .pl-head{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:.5em 0;flex:none}
 #play .pl-name{color:var(--dim);font-weight:620;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -80,6 +81,9 @@
 #play .pl-you i{background:var(--or)}
 #play .pl-more{width:100%}#play .pl-more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--dim)}
 #play .pl-pays{display:grid;gap:.5em;width:100%}
+#play .pl-pay-head{display:flex;justify-content:space-between;color:var(--dim);font-size:.85em;padding:0 2.6em 0 .2em}
+#play :is(.pl-from,.pl-to) span::before{content:"";display:inline-block;width:.75em;height:.75em;border-radius:50%;background:#6cb8ff;margin-right:.45em}
+#play .pl-to span::before{background:#ffc43d}
 #play .pl-pay{display:grid;grid-template-columns:2.7em minmax(0,1fr) auto;gap:.7em;align-items:center;background:var(--panel2);border:1px solid var(--line2);border-left-width:5px;border-radius:12px;padding:.45em .7em}
 #play .pl-pay canvas{width:100%;height:auto}
 #play .pl-pay>div:nth-child(2){display:grid}
