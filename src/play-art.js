@@ -1,0 +1,367 @@
+// Ilustraciones de las clases jugables. Cada escena se dibuja en 640 × 360 y cambia con el
+// paso (b). Los textos del dibujo miden 26 o más: en un teléfono de 390 px siguen leyéndose.
+// Se apoyan en los objetos del aula (class-objects.js) para que todo parezca de la misma mano.
+import {illustrate} from './class-objects.js';
+
+export const W=640,H=360;
+const ink='#f7f1e8',dim='#b9aea3',or='#f7931a',gold='#ffc43d',green='#5fce93',red='#ff6b5e',blue='#6cb8ff',violet='#8b63f0',dark='#17111c';
+const stops=[[67,56,202],[139,63,208],[219,58,140],[250,92,84],[255,152,41],[255,226,120]];
+// Del violeta (paga poco) al amarillo (paga mucho), como el mosaico. De 1 a 20 sat/vB.
+export function tint(fee){
+  const v=Math.min(.999,Math.max(0,(fee-1)/19))*5,i=Math.floor(v),k=v-i;
+  return 'rgb('+stops[i].map((n,j)=>Math.round(n+(stops[i+1][j]-n)*k)).join()+')';
+}
+export const pale=fee=>fee>=8;                     // sobre estos tonos la letra va oscura
+
+function pen(c){
+  const box=(x,y,w,h,r,fill,stroke,n=3)=>{c.beginPath();c.roundRect(x,y,w,h,r);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=n;c.stroke();}};
+  const disc=(x,y,r,fill,stroke,n=3)=>{c.beginPath();c.arc(x,y,r,0,2*Math.PI);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=n;c.stroke();}};
+  const oval=(x,y,a,b,fill)=>{c.beginPath();c.ellipse(x,y,a,b,0,0,2*Math.PI);c.fillStyle=fill;c.fill();};
+  const line=(pts,color,n=4)=>{c.beginPath();for(const [x,y] of pts)c.lineTo(x,y);c.strokeStyle=color;c.lineWidth=n;c.stroke();};
+  const shape=(pts,fill)=>{c.beginPath();for(const [x,y] of pts)c.lineTo(x,y);c.closePath();c.fillStyle=fill;c.fill();};
+  const text=(s,x,y,n=28,color=ink,align='center')=>{c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.font='750 '+n+'px system-ui,sans-serif';c.fillText(s,x,y);};
+  const fade=(a,run)=>{c.save();c.globalAlpha=a;run();c.restore();};
+  const thing=(kind,x,y,s)=>illustrate(c,kind,x,y,s);
+  const arrow=(x1,y1,x2,y2,color=ink,n=6)=>{
+    const a=Math.atan2(y2-y1,x2-x1),h=16;
+    line([[x1,y1],[x2,y2]],color,n);
+    line([[x2-h*Math.cos(a-.6),y2-h*Math.sin(a-.6)],[x2,y2],[x2-h*Math.cos(a+.6),y2-h*Math.sin(a+.6)]],color,n);
+  };
+  const piece=(x,y,s,fee,name)=>{
+    box(x,y,s,s,s*.09,tint(fee));
+    box(x,y,s,s*.06,s*.04,'#ffffff66');box(x,y+s*.93,s,s*.07,s*.04,'#00000030');
+    if(name)text(name,x+s/2,y+s/2,s*.42,pale(fee)?'#150609':'#fff');
+  };
+  const tag=(s,x,y,n=30,fill='#ffe7b3')=>{
+    c.font='750 '+n+'px system-ui,sans-serif';
+    const w=c.measureText(s).width+n*1.3;
+    box(x-w/2,y-n*.78,w,n*1.56,n*.3,fill);disc(x-w/2+n*.38,y,n*.12,dark);text(s,x+n*.18,y+1,n,'#2a1705');
+  };
+  const sign=(s,x,y,n=26)=>{c.font='750 '+n+'px system-ui,sans-serif';box(x,y,c.measureText(s).width+28,n*1.75,12,'#0c0812cc');text(s,x+14,y+n*.9,n,ink,'left');};
+  function person(x,y,s,{skin='#f2b98a',hair='#3b2430',shirt=violet,cut='short',mood='ok'}={}){
+    const hy=y-s*.6,r=s*.21;
+    if(cut==='long'){box(x-r*1.28,hy-r*1.2,r*2.56,s*.55,r*1.1,hair);}
+    if(cut==='bun')disc(x,hy-r*1.28,r*.5,hair);
+    if(cut==='curly')for(const [a,b] of [[-1,-.35],[-.72,-.9],[0,-1.12],[.72,-.9],[1,-.35]])disc(x+a*r,hy+b*r,r*.48,hair);
+    box(x-s*.34,y-s*.32,s*.68,s*.33,[s*.18,s*.18,s*.04,s*.04],shirt);
+    box(x-s*.08,y-s*.45,s*.16,s*.18,s*.06,skin);
+    disc(x,hy,r,skin);
+    if(cut!=='bald'){c.beginPath();c.arc(x,hy-r*.08,r*1.06,Math.PI*1.02,Math.PI*1.98);c.quadraticCurveTo(x+r*.3,hy-r*.5,x-r*1.05,hy-r*.12);c.fillStyle=hair;c.fill();}
+    disc(x-r*.38,hy+r*.08,r*.1,'#2a1a22');disc(x+r*.38,hy+r*.08,r*.1,'#2a1a22');
+    c.beginPath();
+    if(mood==='sad')c.arc(x,hy+r*.72,r*.28,Math.PI*1.15,Math.PI*1.85);
+    else if(mood==='oh')c.arc(x,hy+r*.5,r*.15,0,2*Math.PI);
+    else c.arc(x,hy+r*.32,r*.32,Math.PI*.15,Math.PI*.85);
+    c.strokeStyle='#5b2a2a';c.lineWidth=Math.max(2,s*.018);c.stroke();
+  }
+  const bill=(x,y,w,s)=>{const h=w*.52;box(x+3,y+5,w,h,w*.06,'#257a52');box(x,y,w,h,w*.06,green);box(x+w*.06,y+w*.06,w*.88,h-w*.12,w*.04,null,'#2f9465',2.5);disc(x+w/2,y+h/2,h*.31,'#dff7e8');if(s)text(s,x+w/2,y+h/2+1,h*.36,'#14583a');};
+  const bread=(x,y,s)=>{
+    box(x-s*.45,y-s*.1,s*.9,s*.42,s*.1,'#b5702f');
+    c.beginPath();c.ellipse(x,y-s*.06,s*.48,s*.28,0,Math.PI,0);c.lineTo(x+s*.44,y+s*.24);c.lineTo(x-s*.44,y+s*.24);c.closePath();c.fillStyle='#e6a654';c.fill();
+    for(const k of [-.22,0,.22])line([[x+(k-.05)*s,y-s*.2],[x+(k+.05)*s,y-s*.04]],'#fbd9a0',s*.055);
+  };
+  const plate=(x,y,s)=>{
+    oval(x,y+s*.07,s*.52,s*.2,'#00000055');oval(x,y,s*.5,s*.2,'#e9edf5');oval(x,y-s*.015,s*.4,s*.145,'#cfd6e4');
+    oval(x-s*.15,y-s*.06,s*.17,s*.1,'#fff6df');oval(x+s*.13,y-s*.04,s*.17,s*.085,'#7a3f2a');
+    for(const [a,b] of [[.05,-.06],[.14,-.02],[.2,-.07]])oval(x+a*s,y+b*s,s*.03,s*.018,'#a3603f');
+    oval(x-s*.02,y-s*.11,s*.12,s*.06,'#fff');disc(x-s*.02,y-s*.118,s*.035,gold);
+    for(const [a,b] of [[-.27,-.0],[-.22,.03],[-.3,-.04]])oval(x+a*s,y+b*s,s*.05,s*.028,'#62c06a');
+  };
+  const bottle=(x,y,s)=>{
+    box(x-s*.07,y-s*.98,s*.14,s*.1,s*.02,blue);box(x-s*.055,y-s*.9,s*.11,s*.12,s*.02,'#d7efff');
+    box(x-s*.17,y-s*.8,s*.34,s*.8,[s*.12,s*.12,s*.05,s*.05],'#bfe4ff');box(x-s*.17,y-s*.52,s*.34,s*.26,0,'#2f7fd1');
+    c.beginPath();c.moveTo(x,y-s*.49);c.quadraticCurveTo(x+s*.1,y-s*.35,x,y-s*.3);c.quadraticCurveTo(x-s*.1,y-s*.35,x,y-s*.49);c.fillStyle='#e8f6ff';c.fill();
+    box(x-s*.12,y-s*.74,s*.04,s*.68,s*.02,'#ffffffb0');
+  };
+  return {c,box,disc,oval,line,shape,text,fade,thing,arrow,piece,tag,sign,person,bill,bread,plate,bottle};
+}
+
+const folk=[
+  {skin:'#8d5a3c',hair:'#1e1418',shirt:or,cut:'curly'},{skin:'#f2b98a',hair:'#6b3a22',shirt:violet,cut:'long'},
+  {skin:'#c98a5e',hair:'#241a20',shirt:'#2fa3a0',cut:'short'},{skin:'#f5cba7',hair:'#c9853a',shirt:'#e05a87',cut:'bun'},
+  {skin:'#6f432c',hair:'#120c10',shirt:'#4c7df0',cut:'short'},{skin:'#dba274',hair:'#8a8a92',shirt:'#c04f3f',cut:'bald'}];
+
+const scenes={
+  // El mismo plato, antes y hoy: lo que cambia es cuántos billetes hacen falta.
+  lunch(p,b,t){
+    p.box(20,18,290,324,20,'#221a2b');p.box(330,18,290,324,20,'#2b1d18');
+    p.text(t('Antes','Back then'),165,50,30,dim);p.text(t('Hoy','Today'),475,50,30,dim);
+    p.plate(165,176,200);p.plate(475,176,200);
+    p.bill(115,248,100);
+    if(!b)p.text('?',475,275,84,gold);
+    else for(let i=0;i<5;i++)p.bill(368+i*30,236+i%2*22,96);
+  },
+  // Un billete no cambia de número. Cambia lo que cabe en la canasta.
+  shrink(p,b,t){
+    p.bill(34,112,190,'10');
+    p.text(t('El mismo billete','The same note'),129,248,26,dim);
+    p.arrow(246,162,300,162,dim);
+    p.box(322,52,290,236,18,'#2b1d18');
+    const n=[6,3,1][b];
+    for(let i=0;i<6;i++){
+      const x=374+i%3*93,y=122+Math.floor(i/3)*106;
+      if(i<n)p.bread(x,y,86);else p.fade(.16,()=>p.bread(x,y,86));
+    }
+    p.text([t('Hace años: 6 panes','Years ago: 6 loaves'),t('Después: 3 panes','Later: 3 loaves'),t('Ahora: 1 pan','Now: 1 loaf')][b],467,322,28,b===2?red:ink);
+  },
+  // Tres causas distintas de que suba un precio.
+  causes(p,b,t){
+    const on=i=>b===0||b===i+1?1:.22;
+    const col=(i,name,run)=>p.fade(on(i),()=>{p.box(16+i*207,20,194,320,18,['#1c2a24','#2f2419','#1c2434'][i]);run(113+i*207);p.text(name,113+i*207,308,26);});
+    col(0,t('Más dinero','More money'),x=>{for(let i=0;i<6;i++)p.bill(x-70+i%2*52-(i>3?6:0),62+Math.floor(i/2)*58+i%2*14,84);});
+    col(1,t('Menos pan','Less bread'),x=>{
+      p.disc(x+50,72,24,gold);
+      p.shape([[x-90,232],[x-40,204],[x+30,214],[x+90,198],[x+90,270],[x-90,270]],'#a8743c');
+      for(const k of [-60,-22,18,56]){p.line([[x+k,232],[x+k+8,172]],'#8a5a28',5);p.line([[x+k+6,190],[x+k+22,178]],'#8a5a28',5);}
+      p.line([[x-70,250],[x-40,240],[x-20,256],[x+14,244],[x+40,258]],'#6b431c',3);
+    });
+    col(2,t('Traerlo cuesta','Shipping costs'),x=>{
+      p.box(x-82,128,102,84,8,'#e9edf5');p.bread(x-31,172,62);p.box(x+24,152,56,60,[6,16,6,6],or);p.box(x+44,162,28,22,4,'#cfe9ff');
+      p.disc(x-50,216,18,'#0d0a10','#aeb6c6',6);p.disc(x+50,216,18,'#0d0a10','#aeb6c6',6);
+      p.box(x-84,58,40,52,6,red);p.box(x-77,66,26,16,3,'#ffe1dc');p.line([[x-44,74],[x-32,82],[x-32,104]],red,5);p.arrow(x+18,110,x+18,62,red,7);
+    });
+  },
+  // La misma botella vale distinto según dónde y cuánta gente la quiere.
+  water(p,b,t){
+    if(b===0){
+      p.box(0,0,W,H,0,'#1d2433');for(const y of [120,300])p.box(40,y,560,12,4,'#53617c');
+      for(let i=0;i<9;i++)p.fade(i===4?0:.5,()=>p.bottle(76+i*61,120,84));
+      for(let i=0;i<9;i++)if(i<3||i>5)p.fade(.5,()=>p.bottle(76+i*61,300,120));
+      p.bottle(320,300,160);p.tag('1',400,262,34);
+    }else if(b===1){
+      p.box(0,0,W,H,0,'#24123a');
+      for(const [x,k,cc] of [[110,90,'#ff5f9a44'],[320,0,'#ffc43d44'],[530,-90,'#6cb8ff44']])p.shape([[x-14,0],[x+14,0],[x+k+90,250],[x+k-90,250]],cc);
+      for(let i=0;i<13;i++){const x=20+i*50,y=352-i%2*24;p.disc(x,y-34,20,'#0c0713');p.box(x-28,y-18,56,60,18,'#0c0713');if(i%3===0)p.line([[x+20,y-10],[x+32,y-76]],'#0c0713',12);}
+      p.bottle(320,268,190);p.tag('5',412,170,40);
+    }else{
+      p.box(0,0,W,H,0,'#e58a3c');p.disc(520,78,46,'#ffe08a');
+      p.shape([[0,250],[180,190],[380,250],[640,196],[640,360],[0,360]],'#c96a2b');p.shape([[0,306],[260,250],[640,318],[640,360],[0,360]],'#a9521f');
+      p.box(84,170,26,120,13,'#3f8a4e');p.box(58,204,40,20,10,'#3f8a4e');p.box(54,176,20,44,10,'#3f8a4e');p.box(98,220,42,20,10,'#3f8a4e');p.box(124,190,20,46,10,'#3f8a4e');
+      p.person(214,336,170,{...folk[4],mood:'oh'});p.bottle(340,330,170);p.tag('100',446,232,44);
+    }
+    p.sign([t('En la tienda','At the shop'),t('En un concierto','At a concert'),t('En el desierto','In the desert')][b],18,16);
+  },
+  // El precio sube si hay más gente comprando que vendiendo, y al revés.
+  scale(p,b,t){
+    const tilt=[0,-34,34][b];
+    p.box(311,96,18,190,8,'#8f7f9c');p.box(250,280,140,18,9,'#8f7f9c');
+    p.line([[130,120-tilt],[510,120+tilt]],'#c7b8d4',12);p.disc(320,120,15,gold);
+    for(const [x,k] of [[130,-tilt],[510,tilt]]){p.line([[x,120+k],[x-66,216+k]],'#8f7f9c',3);p.line([[x,120+k],[x+66,216+k]],'#8f7f9c',3);p.box(x-84,214+k,168,14,7,'#c7b8d4');}
+    const L=[2,4,1][b],R=[2,1,4][b];
+    // El lado con más gente pesa más. El platillo que sube es el del precio de quien falta.
+    for(let i=0;i<L;i++)p.person(130+(i-(L-1)/2)*38,214-tilt,82,{...folk[i],mood:b===1?'oh':'ok'});
+    for(let i=0;i<R;i++)p.person(510+(i-(R-1)/2)*38,214+tilt,82,{...folk[(i+3)%6],mood:b===2?'sad':'ok'});
+    p.text(t('Quieren comprar','Want to buy'),130,334,26,'#ffd9a0');p.text(t('Quieren vender','Want to sell'),510,334,26,'#bfe0ff');
+    p.tag([t('Precio','Price'),t('Precio','Price'),t('Precio','Price')][b],320,42,30);
+    if(b===1)p.arrow(420,64,420,22,green,9);if(b===2)p.arrow(420,22,420,64,red,9);
+  },
+  // Doblar y luego caer a la mitad deja donde se empezó.
+  swing(p,b){
+    const bar=(x,v,c)=>{const h=v*1.1;p.box(x,296-h,110,h,10,c);p.text(String(v),x+55,296-h-24,38);};
+    p.line([[40,298],[600,298]],'#5b4f66',4);
+    bar(66,100,or);
+    if(b>0){p.arrow(188,190,252,116,green,8);p.text('+100 %',200,64,32,green);bar(266,200,or);}else p.fade(.3,()=>p.text('?',321,220,70));
+    if(b>1){p.arrow(388,116,452,190,red,8);p.text('−50 %',462,92,32,red);bar(466,100,or);}else p.fade(.3,()=>p.text('?',521,220,70));
+    p.text('1',121,330,26,dim);p.text('2',321,330,26,dim);p.text('3',521,330,26,dim);
+  },
+  // Qué mueve el precio, y qué no cambia en tu cartera.
+  forces(p,b,t){
+    const pts=[[30,150],[92,112],[142,170],[196,86],[262,140],[318,60],[378,176],[442,120],[500,150],[610,54]];
+    p.line(pts,or,8);
+    const f=[[72,t('Noticias','News'),x=>{p.box(x-26,222,52,40,5,'#e9edf5');p.box(x-20,229,24,12,2,'#7c8aa8');for(const y of [247,254])p.box(x-20,y,40,3,1,'#9aa6bd');}],
+      [204,t('Moda','Hype'),x=>{p.person(x-24,264,56,folk[1]);p.person(x+24,264,56,folk[2]);p.person(x,268,64,{...folk[0],mood:'oh'});}],
+      [336,t('Leyes','Laws'),x=>p.thing('bank',x,240,58)],
+      [468,t('Miedo','Fear'),x=>p.person(x,266,68,{...folk[3],mood:'sad'})]];
+    p.fade(b?.25:1,()=>{for(const [x,name,run] of f){run(x);p.text(name,x,296,26);}});
+    p.fade(b?1:.25,()=>{p.box(536,186,92,158,16,'#2a1d3a',violet,4);p.thing('stack',582,236,66);p.text(t('50.000','50,000'),582,292,22);p.text('sats',582,320,24,dim);});
+  },
+  // Doce lugares y más de doce pagos.
+  seats(p,b,t){
+    const q=[4,17,8,2,12,6,15,3,10,7,19,5,13,9,2,11,3,14],s=62,win=[...q].sort((x,y)=>y-x).slice(0,12);
+    p.box(352,60,4*s+34,3*s+28,12,'#0d0912',or,4);
+    p.text(t('Próximo bloque','Next block'),486,32,28);p.text(b===2?t('Se quedan fuera','Left waiting'):t('Pagos en espera','Waiting payments'),160,32,28,dim);
+    if(b===0)q.forEach((f,i)=>p.piece(22+i%5*62,56+Math.floor(i/5)*61+i%2*6,48,f));
+    else{
+      win.forEach((f,i)=>p.piece(362+i%4*(s+4),70+Math.floor(i/4)*(s+4),s,f,String(f)));
+      const out=[...q].sort((x,y)=>y-x).slice(12);
+      out.forEach((f,i)=>p.piece(40+i%3*86,110+Math.floor(i/3)*92,66,f,String(f)));
+    }
+    p.text(b?t('El número es lo que ofrece cada pago','The number is what each payment offers'):t('Solo caben doce. ¿Quién decide?','Only twelve fit. Who decides?'),320,326,26,dim);
+  },
+  // Pagan lo mismo, pero uno ocupa cuatro lugares.
+  weight(p,b,t){
+    p.box(16,20,296,322,18,'#1e1826');p.box(328,20,296,322,18,'#1e1826');
+    p.piece(84,66,160,b?3:9);p.piece(436,106,80,b?12:9);
+    if(b){for(const k of [1]){p.line([[84+80*k,66],[84+80*k,226]],'#ffffff66',3);p.line([[84,66+80*k],[244,66+80*k]],'#ffffff66',3);}}
+    p.text(t('Paga 12','Pays 12'),164,258,30);p.text(t('Paga 12','Pays 12'),476,258,30);
+    if(b)p.text(t('Ocupa 4 lugares','Takes 4 seats'),164,b>1?294:300,26,dim),p.text(t('Ocupa 1 lugar','Takes 1 seat'),476,b>1?294:300,26,dim);
+    if(b>1)p.text(t('3 por lugar','3 per seat'),164,326,28,'#d79bff'),p.text(t('12 por lugar','12 per seat'),476,326,28,gold);
+  },
+  // Tres anzuelos: prisa, premio y miedo.
+  hooks(p,b,t){
+    p.thing('phone',320,196,300);p.person(320,300,150,{...folk[1],mood:b>1?'sad':'oh'});
+    const hook=(x,y,on,name,run)=>p.fade(on?1:.16,()=>{
+      p.line([[x,0],[x,y-46]],'#cfc6da',4);p.box(x-66,y-46,132,132,20,'#2d2038','#cfc6da',4);run(x,y);p.text(name,x,y+114,28);
+      p.c.beginPath();p.c.arc(x,y-50,9,0,2*Math.PI);p.c.strokeStyle='#cfc6da';p.c.lineWidth=4;p.c.stroke();});
+    hook(96,96,b>=0,t('Prisa','Rush'),(x,y)=>p.thing('clock',x,y+18,100));
+    hook(544,96,b>=1,t('Premio','Prize'),(x,y)=>gift(p,x,y+20,86));
+    if(b>1)p.fade(1,()=>{p.box(16,236,190,106,18,'#4a1a22',red,4);siren(p,62,288,60);p.text(t('Miedo','Fear'),140,290,28);});
+    else p.fade(.16,()=>{p.box(16,236,190,106,18,'#4a1a22',red,4);siren(p,62,288,60);});
+  },
+  // Quien inventa la trampa aprende a verla.
+  mask(p,b,t){
+    p.box(20,30,290,300,20,'#3a1a22');p.box(330,30,290,300,20,'#16302a');
+    p.person(165,268,190,{...folk[2],mood:'ok'});p.box(107,132,116,36,16,'#120b10');p.disc(143,150,9,'#fff');p.disc(187,150,9,'#fff');
+    p.person(475,268,190,{...folk[3],mood:'ok'});p.thing('search',548,206,92);
+    p.text(t('Inventa la trampa','Makes up the trick'),165,302,26);p.text(t('Busca la señal','Finds the clue'),475,302,26);
+  }
+};
+function gift(p,x,y,s){p.box(x-s*.42,y-s*.12,s*.84,s*.56,s*.06,'#e0457b');p.box(x-s*.48,y-s*.26,s*.96,s*.2,s*.05,'#ff6fa0');p.box(x-s*.08,y-s*.26,s*.16,s*.7,0,gold);p.disc(x-s*.15,y-s*.36,s*.13,null,gold,s*.07);p.disc(x+s*.15,y-s*.36,s*.13,null,gold,s*.07);}
+function siren(p,x,y,s){p.box(x-s*.4,y+s*.22,s*.8,s*.18,s*.05,'#d7cfe2');p.box(x-s*.28,y-s*.3,s*.56,s*.54,[s*.28,s*.28,0,0],red);p.box(x-s*.16,y-s*.16,s*.1,s*.3,s*.05,'#ffd0ca');for(const [a,b,c,d] of [[-.5,-.3,-.38,-.2],[.5,-.3,.38,-.2],[0,-.58,0,-.42]])p.line([[x+a*s,y+b*s],[x+c*s,y+d*s]],red,s*.07);}
+
+// Dibujos pequeños de las opciones. Lo que no está aquí es un objeto del aula.
+const small={
+  jar(p){p.box(25,30,50,60,12,'#cfe9ff55','#cfe9ff',4);p.box(22,18,56,14,5,'#b9824a');for(const [x,y] of [[40,76],[58,76],[49,64],[38,56],[60,56]])p.disc(x,y,9,gold,'#c4761b',2);},
+  up(p){p.line([[14,80],[38,54],[54,66],[84,24]],green,9);p.line([[62,22],[86,22],[86,46]],green,9);},
+  down(p){p.line([[14,22],[38,48],[54,36],[84,78]],red,9);p.line([[62,80],[86,80],[86,56]],red,9);},
+  zigzag(p){p.line([[10,66],[28,26],[46,76],[64,20],[90,58]],or,9);},
+  pizza(p){p.disc(50,52,40,'#d08a3a');p.disc(50,52,33,'#ffd166');for(const [x,y] of [[38,42],[62,40],[50,64],[32,60],[68,60]])p.disc(x,y,6.5,'#d9443a');for(const a of [0,60,120]){const r=a*Math.PI/180;p.line([[50-33*Math.cos(r),52-33*Math.sin(r)],[50+33*Math.cos(r),52+33*Math.sin(r)]],'#c98a2f',2);}},
+  ticket(p){p.c.save();p.c.translate(50,50);p.c.rotate(-.2);p.box(-42,-25,84,50,7,'#e05a87');p.disc(-42,0,8,'#201a27');p.disc(42,0,8,'#201a27');for(let i=0;i<5;i++)p.box(14,-20+i*9,3,5,1,'#fff');p.shape([[-12,-14],[-8,-4],[3,-4],[-6,3],[-3,14],[-12,7],[-21,14],[-18,3],[-27,-4],[-16,-4]],gold);p.c.restore();},
+  bike(p){for(const x of [26,76])p.disc(x,66,18,null,'#dfe6f5',5);p.line([[26,66],[42,38],[68,38],[76,66]],or,6);p.line([[42,38],[52,66],[68,38]],or,6);p.line([[26,66],[52,66]],or,6);p.line([[68,38],[66,26],[78,24]],'#dfe6f5',5);p.line([[34,34],[50,34]],'#dfe6f5',7);},
+  sun(p){p.disc(50,48,19,gold);for(let i=0;i<8;i++){const a=i*Math.PI/4;p.line([[50+27*Math.cos(a),48+27*Math.sin(a)],[50+38*Math.cos(a),48+38*Math.sin(a)]],gold,6);}},
+  gift(p){gift(p,50,54,84);},siren(p){siren(p,50,52,80);},
+  roof(p){p.shape([[8,50],[50,14],[92,50]],'#a77bff');p.box(20,48,60,42,4,'#c9d6ee');p.box(42,62,18,28,2,dark);p.shape([[52,16],[70,32],[58,38],[64,50],[48,34],[56,28]],dark);for(const [x,y] of [[60,58],[70,66],[30,64]])p.oval(x,y,3.5,6,blue);},
+  loan(p){p.thing('receipt',42,50,76);p.disc(72,70,21,red);p.text('%',72,71,26,'#fff');},
+  ask(p){p.box(10,14,80,58,16,'#cfe9ff');p.shape([[28,68],[30,90],[52,70]],'#cfe9ff');p.text('?',50,44,46,'#1a2a48');},
+  raise(p){p.piece(18,30,52,17);p.arrow(84,76,84,28,green,8);},
+  wait(p){p.piece(10,38,44,3);p.thing('clock',70,44,54);},
+  undo(p){p.piece(24,34,52,8);p.line([[16,18],[84,90]],red,9);},
+  eye(p){p.oval(50,50,40,24,'#fff');p.disc(50,50,15,'#2f7fd1');p.disc(50,50,7,dark);},
+  stopHand(p){p.shape([[32,10],[68,10],[90,32],[90,68],[68,90],[32,90],[10,68],[10,32]],red);p.box(44,26,12,34,5,'#fff');p.disc(50,72,7,'#fff');},
+  words(p){p.box(16,8,68,84,8,'#fff3d6');for(let i=0;i<6;i++){p.box(24,18+i*12,22,5,2,'#b88a5a');p.box(54,18+i*12,22,5,2,'#b88a5a');}p.thing('lock',72,74,42);},
+  spread(p){p.bill(6,20,44);p.bill(16,36,44);p.thing('bitcoin',72,62,46);},
+  twelve(p){for(let i=0;i<12;i++)p.piece(12+i%4*20,22+Math.floor(i/4)*20,17,19-i*1.4);},
+  tell(p){p.person(30,88,62,folk[0]);p.person(74,88,62,folk[3]);p.box(34,6,36,22,8,gold);p.shape([[44,26],[40,36],[54,27]],gold);}
+};
+function sheet(canvas,w,h){
+  const k=Math.min(3,Math.max(1.5,(globalThis.devicePixelRatio||1)*1.5));
+  canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);
+  const c=canvas.getContext('2d');c.scale(k,k);c.lineCap='round';c.lineJoin='round';
+  return pen(c);
+}
+export const sceneNames=Object.keys(scenes);
+export const smallNames=Object.keys(small);
+export function drawScene(canvas,name,b=0,lang=0){
+  scenes[name](sheet(canvas,W,H),b,(es,en)=>lang?en:es);
+  return canvas;
+}
+export function picture(kind){
+  const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
+  const p=sheet(canvas,100,100);
+  if(small[kind])small[kind](p);else p.thing(kind,50,50,96);
+  return canvas;
+}
+// Los 21 millones como 21 cuadros. Se llenan según lo emitido.
+export function drawSupply(canvas,millions,lang=0){
+  const p=sheet(canvas,W,268),s=78;
+  for(let i=0;i<21;i++){
+    const x=20+i%7*(s+9),y=8+Math.floor(i/7)*(s+9),k=Math.max(0,Math.min(1,millions-i));
+    p.box(x,y,s,s,8,'#231b2c','#4a3d58',2.5);
+    if(k>0){p.c.save();p.c.beginPath();p.c.rect(x,y+s*(1-k),s,s*k);p.c.clip();p.piece(x,y,s,16);p.c.restore();}
+    p.text(lang?'1M':'1 M',x+s/2,y+s/2,26,k>.55?'#2a1300':'#8d7f9b');
+  }
+  return canvas;
+}
+
+// ---------- Los juegos ----------
+const fresh=(canvas,h=H)=>sheet(canvas,W,h);
+const words=lang=>(es,en)=>lang?en:es;
+// Seis personas, tres panes. La mano levantada es quien todavía paga ese precio.
+export function drawAuction(canvas,{chips,up,price,sold,first},lang=0){
+  const p=fresh(canvas),t=words(lang);
+  p.box(150,16,340,104,16,'#2b1d18');
+  if(!sold)for(let i=0;i<3;i++)p.bread(212+i*74,66,64);
+  else p.text(t('Vendidos','Sold'),286,68,30,green);
+  p.tag(String(price),438,68,34);
+  chips.forEach((n,i)=>{
+    const x=62+i*103,y=296,s=112,look=folk[i],on=up[i];
+    p.fade(on||!sold?1:.42,()=>{
+      if(on&&!sold){p.line([[x+30,y-26],[x+42,y-92]],look.shirt,15);p.disc(x+43,y-100,10,look.skin);}
+      p.person(x,y,s,{...look,mood:sold?(on?'ok':'sad'):on?'ok':'oh'});
+      if(on&&sold)p.bread(x+4,y-122,50);
+    });
+    if(first?.[i])p.box(x-48,302,96,48,12,null,gold,4);
+    p.thing('coin',x-22,326,30);p.text(String(n),x+16,327,28);
+  });
+  return canvas;
+}
+// Veinte panes. Los que ya no alcanzan se apagan.
+export function drawBasket(canvas,part,lang=0){
+  const p=fresh(canvas),t=words(lang),n=part*20;
+  p.bill(20,116,172,'100');p.text(t('Tus 100','Your 100'),106,240,26,dim);p.arrow(208,162,246,162,dim);
+  p.box(258,20,366,320,18,'#2b1d18');
+  for(let i=0;i<20;i++){
+    const x=306+i%5*68,y=66+Math.floor(i/5)*78,k=Math.max(0,Math.min(1,n-i));
+    p.fade(.16,()=>p.bread(x,y,58));
+    if(k>0){p.c.save();p.c.beginPath();p.c.rect(x-32,y-30,64*k,60);p.c.clip();p.bread(x,y,58);p.c.restore();}
+  }
+  return canvas;
+}
+// Un precio sin nombre ni fecha. Solo se ve hasta hoy.
+export function drawRide(canvas,values,i,lang=0){
+  const p=fresh(canvas),t=words(lang),X=k=>64+k*104,Y=v=>302-v*.76;
+  p.line([[30,304],[614,304]],'#5b4f66',3);
+  if(i<5){p.box(X(i)+30,28,604-X(i),268,14,'#1c1624');p.text('?',(X(i)+30+634)/2,166,70,'#6d5f7b');}
+  p.line([[30,Y(100)],[X(i)+20,Y(100)]],'#ffffff30',2);
+  p.line(values.slice(0,i+1).map((v,k)=>[X(k),Y(v)]),or,5);
+  values.slice(0,i+1).forEach((v,k)=>{
+    p.disc(X(k),Y(v),k===i?12:8,k===i?gold:or,'#141018',3);
+    p.text(String(Math.round(v)),X(k),Y(v)+(k&&v<values[k-1]&&v>60?36:-28),k===i?34:26,k===i?ink:dim);
+    p.text(k?t('Año ','Yr ')+k:t('Hoy','Now'),X(k),332,26,dim);
+  });
+  return canvas;
+}
+// Precio al empezar cada año, en escala de diez en diez. El tramo elegido va en naranja.
+export const yearX=i=>136+i*38.5;
+export function drawYears(canvas,rows,{from,to,hover=null},money,lang=0){
+  const p=fresh(canvas),Y=v=>300-(Math.log10(v)-2)/3*262,pts=rows.map(([,v],i)=>[yearX(i),Y(v)]);
+  for(const v of [100,1000,10000,100000]){p.line([[122,Y(v)],[626,Y(v)]],'#ffffff1c',2);p.text(lang?'$'+(v<1000?v:v/1000+'k'):(v<1000?v:v/1000+' mil')+' $',114,Y(v),24,dim,'right');}
+  rows.forEach(([y],i)=>{if(i%3===0)p.text(String(y),yearX(i),334,26,dim);});
+  p.line(pts,'#7b6d88',4);
+  p.line(pts.slice(from,to+1),or,6);
+  for(const [i,color] of [[from,blue],[to,gold]]){p.line([[pts[i][0],pts[i][1]],[pts[i][0],300]],color+'88',2);p.disc(...pts[i],11,color,'#141018',3);}
+  if(hover!=null){
+    p.line([[pts[hover][0],34],[pts[hover][0],300]],'#ffffff66',2);p.disc(...pts[hover],9,ink,'#141018',3);
+    const s=rows[hover][0]+' · '+money(rows[hover][1]);
+    p.c.font='750 26px system-ui,sans-serif';
+    const w=p.c.measureText(s).width+28,x=Math.max(98,Math.min(626-w,pts[hover][0]-w/2));
+    p.box(x,2,w,42,10,'#33283f');p.text(s,x+14,24,26,ink,'left');
+  }
+  return canvas;
+}
+// La fila a la izquierda y el último bloque a la derecha. El número es lo que ofrece cada pago.
+export function drawQueue(canvas,{waiting,closed,height},lang=0){
+  const p=fresh(canvas),t=words(lang);
+  const tile=(e,x,y,s)=>{
+    if(e.mine){p.box(x-4,y-4,s+8,s+8,8,'#fff');p.piece(x,y,s,e.fee);p.text(e.id,x+s/2,y+s*.29,s*.4,pale(e.fee)?'#150609':'#fff');p.text(String(e.fee),x+s/2,y+s*.7,s*.4,pale(e.fee)?'#150609':'#fff');}
+    else p.piece(x,y,s,e.fee,String(e.fee));
+  };
+  p.text(t('En la fila: ','In line: ')+waiting.length,166,24,26,dim);
+  waiting.slice(0,30).forEach((e,i)=>tile(e,12+i%6*53,48+Math.floor(i/6)*60,45));
+  p.box(350,44,278,284,12,'#0d0912',or,4);
+  p.text(height?t('Bloque ','Block ')+height:t('Próximo bloque','Next block'),489,24,26);
+  if(closed)closed.forEach((e,i)=>tile(e,362+i%4*65,66+Math.floor(i/4)*84,60));
+  else p.text(t('12 lugares','12 seats'),489,186,30,dim);
+  return canvas;
+}
+// El bloque que la red prepara ahora. Lo que paga menos que tu oferta se apaga.
+export function drawReal(canvas,pieces,offer){
+  const p=sheet(canvas,360,360);
+  for(const e of pieces){
+    p.c.globalAlpha=offer!=null&&!(e.rate<offer)?.2:1;
+    p.c.fillStyle=e.col;
+    p.c.fillRect(e.x*3.6,e.y*3.6,Math.max(.8,e.s*3.6-.7),Math.max(.8,e.s*3.6-.7));
+  }
+  p.c.globalAlpha=1;
+  return canvas;
+}

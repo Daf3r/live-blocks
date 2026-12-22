@@ -45,7 +45,8 @@ Las salas compartidas y los avisos push son opcionales y tienen sus propios serv
 
 - **El bloque se arma a la vista.** Cada cuadrado del candidato representa una transacción.
   El tamaño refleja sus vbytes y el color indica su tarifa. La plantilla cambia con la red.
-- **Aprender.** Sigue un pago desde la cartera hasta el bloque en ocho temas con retos. Hay una
+- **Aprender.** Cuatro clases ilustradas de 30 a 60 minutos: por qué suben los precios, qué pasa si algo
+  vale la mitad mañana, cómo se llena un bloque y cómo reconocer una estafa. Hay además una
   pizarra para explicar en grupo, talleres de práctica y un glosario para consultar al explorar.
 - **Es tuyo.** Pensada para funcionar con tu propio nodo (Umbrel, Start9, RaspiBlitz…): la guía está
   más abajo. Lo que sigues, buscas y ajustas se queda en tu navegador.
@@ -250,9 +251,26 @@ bloque es imprevisible.
   máximo detalle. El navegador puede solicitar ahorro de datos. La preferencia de movimiento reducido
   se respeta también al enfocar, desplazar y sellar el bloque.
 
+### Clases de 30 a 60 minutos
+
+[Aprender](https://live-blocks.polarzero.dev/?learn=play&lang=es) abre cuatro clases listas para dar o para hacer a solas.
+Cada paso tiene un dibujo, una pregunta o un juego y su tiempo. **Notas** muestra la ayuda para quien da la clase.
+Están en español e inglés.
+
+| Clase | Duración | Qué se hace |
+|---|---|---|
+| ¿Por qué todo sube de precio? | 60 min | Subasta de tres panes, canasta que se encoge, decisión en parejas |
+| ¿Y si mañana vale la mitad? | 45 min | Cinco años de un precio real sin decir cuál, entrar y salir en otros años |
+| El bloque de la clase | 40 min | Tres pagos con prisas distintas y la fila real de ese momento |
+| Estafas que te van a intentar | 30 min | Cinco mensajes para revisar y un reto por parejas |
+
+La dirección guarda la clase y el paso: al recargar sigues donde estabas. Las clases no piden nada nuevo a la red ni guardan
+nada. Los precios de bitcoin van dentro de la app: uno por año, cerca del 1 de enero, tomados del historial público de
+mempool.space. No son un consejo para invertir.
+
 ### Centro educativo
 
-[Aprender](https://live-blocks.polarzero.dev/?learn=center&lang=es) abre **Bitcoin y dinero** con la pregunta
+[Abrir los talleres](https://live-blocks.polarzero.dev/?learn=center&lang=es) abre **Bitcoin y dinero** con la pregunta
 «¿Qué es Bitcoin?». Al regresar en la misma sesión retoma el último paso. En PC elige
 otro taller en el lateral. En móvil desliza la fila de talleres
 o toca la cuadrícula. Para volver al centro con los tres recorridos, usa **Opciones**.
@@ -386,7 +404,7 @@ siguiente. Si no se dispone de servidor, las actividades funcionan en una sola p
 
 ### Aprender con una pizarra
 
-Abre **Aprender** en la barra de vistas o busca **Pizarra interactiva** en Herramientas.
+Abre **Aprender** y pulsa **Abrir los talleres**, o busca **Pizarra interactiva** en Herramientas.
 [Explicar desde cero](https://live-blocks.polarzero.dev/?learn=class&lang=es) empieza con
 una pregunta, «¿Qué es la mempool?». Sigue el pago de Ana a Leo y resuelve otros casos en 18 escenas. También
 puedes [ensayar con una red simulada](https://live-blocks.polarzero.dev/?demo=1&learn=class&lang=es)
@@ -1791,7 +1809,11 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/wallets.js` – su parte en el panel «Direcciones»: la tarjeta de antes de empezar, la de cada
   cartera, el ritmo medido, las pausas y los avisos
 - `src/icons.js` – iconos propios de las fichas (SVG creado con el DOM)
-- `src/classroom.js` y `classroom.css` – vista Aprender, sesiones de clase y controles
+- `src/play.js` y `play.css` – portada de Aprender y clase en pantalla: pasos, notas, reloj y teclado
+- `src/play-lessons.js` – las clases de 30 a 60 minutos: textos en español e inglés, tiempos y notas
+- `src/play-games.js` y `src/play-model.js` – los juegos y sus reglas; las reglas son puras, con tests
+- `src/play-art.js` – ilustraciones de las clases en canvas
+- `src/classroom.js` y `classroom.css` – talleres y pizarras, sesiones de clase y controles
 - `src/class-plan.js` y `src/class-studio.js` – guion, duración, navegación y avance por modo
 - `src/class-foundations.js` y `src/class-foundation-art.js` – los ejemplos iniciales y las escenas guiadas de los talleres
 - `src/class-objects.js` y `src/class-legend.js` – ilustraciones comunes y sus definiciones. `node tests/visual/laminas.mjs` regenera las dos láminas A4 con Playwright y Chromium.

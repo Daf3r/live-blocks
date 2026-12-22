@@ -3695,11 +3695,17 @@ const needClassroom = once(async () => {
   await module.loadStyles();
   return module;
 });
+const needPlay = once(async () => {
+  const module = await import('./play.js');
+  await module.loadStyles();
+  return module;
+});
 async function openClassroom(lesson = 'class') {
   if (teaching || kLock || overlay) return;
   const from = document.activeElement;
+  let then;
   try {
-    const room = await needClassroom();
+    const room = await (/^play/.test(lesson) ? needPlay : needClassroom)();
     if (teaching || kLock || overlay || document.querySelector('dialog[open]')) return;
     const previous = live;
     tools?.close(false);
@@ -3713,7 +3719,7 @@ async function openClassroom(lesson = 'class') {
     sound?.hushScene();
     hideTip(); setPublicView(true); updateTitle();
     try {
-      await room.open({
+      then = await room.open({
         el, lesson, demo, reduce,
         read() {
           const meta = scene.block.meta;
@@ -3734,8 +3740,9 @@ async function openClassroom(lesson = 'class') {
       (from?.isConnected && from.getClientRects().length && from !== document.body ? from : live ? $('view-learn') : $('view-live')).focus({ preventScroll:true });
     }
   } catch (error) { loadFail(); }
+  if (then) openClassroom(then);
 }
-$('view-learn').onclick = () => openClassroom('center');
+$('view-learn').onclick = () => openClassroom('play');
 $('view-live').onclick = () => { scene.stopReplay(); setLive(true); };
 $('view-explorer').onclick = () => {
   setLive(false);

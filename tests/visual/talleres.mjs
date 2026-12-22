@@ -71,7 +71,7 @@ async function run(width,height,lang){
     await click('close');
     await p.waitForSelector('#classroom',{state:'detached'});
     if(width===390){
-      await p.locator('#view-learn').click();await key('step-13').waitFor();
+      await p.locator('#view-learn').click();await p.locator('#play .pl-also button').click();await key('step-13').waitFor();
       assert.equal(await key('step-13').getAttribute('aria-current'),'step');
       await click('topic');await p.keyboard.press('Escape');
       await p.keyboard.press('Escape');await p.waitForSelector('#classroom',{state:'detached'});

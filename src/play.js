@@ -1,0 +1,192 @@
+// Aprender: portada de las clases y la clase en pantalla. Se carga al abrirla.
+// Poco a la vista: el paso, su dibujo y tres botones. Las notas de quien da la clase salen solo al pedirlas.
+import {getLang} from './i18n.js';
+import {icon} from './icons.js';
+import {lessons,find,starts} from './play-lessons.js';
+import {drawScene,picture} from './play-art.js';
+import {games} from './play-games.js';
+
+export function loadStyles(){
+  if(document.getElementById('play-style'))return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const link=document.createElement('link');
+    link.id='play-style';link.rel='stylesheet';link.href=new URL('../play.css',import.meta.url).href;
+    link.onload=resolve;link.onerror=e=>{link.remove();reject(e);};
+    document.head.append(link);
+  });
+}
+// Al cerrar devuelve qué abrir después: 'center' son los talleres.
+export async function open({el,lesson,read,demo}){
+  // En portugués y francés las clases salen en español, y la portada lo dice.
+  const lang=getLang()==='en'?1:0,L=pair=>pair[lang];
+  const only={pt:'Por enquanto, as aulas estão em espanhol e inglês.',fr:'Pour l’instant, les cours sont en espagnol et en anglais.'}[getLang()];
+  const dialog=el('dialog');dialog.id='play';dialog.lang=lang?'en':'es';
+  dialog.setAttribute('aria-label',L(['Clases','Classes']));
+  dialog.onkeydown=key;
+  const root=el('div','pl-root');dialog.append(root);
+  let current=null,at=0,part=null,then=null,projected=false,clock=null;
+
+  function button(text,run,cls='',symbol){
+    const b=el('button',cls,null,symbol&&icon(symbol,20),el('span','',text));
+    b.type='button';b.onclick=run;return b;
+  }
+  const art=(cls='')=>{const c=el('canvas','pl-art '+cls);c.setAttribute('role','img');return c;};
+  // La dirección siempre dice dónde estás: al recargar o compartirla se vuelve al mismo paso.
+  function place(){
+    const q=new URLSearchParams(location.search);
+    q.set('learn',current?'play-'+current.id:'play');
+    history.replaceState(history.state,'',location.pathname+'?'+q+(current&&at?'#step-'+(at+1):''));
+  }
+  const stop=()=>{clearInterval(clock);clock=null;};
+  const exit=()=>button(L(['Salir','Exit']),()=>dialog.close(),'pl-exit','cross');
+
+  // ---------- Portada ----------
+  function home(){
+    stop();current=null;part=null;place();
+    const title=el('h2','pl-title',L(['¿Qué clase damos hoy?','Which class today?']));title.tabIndex=-1;
+    const cards=lessons.map(l=>{
+      const cover=drawScene(el('canvas'),l.cover[0],l.cover[1],lang);cover.setAttribute('aria-hidden','true');
+      const b=el('button','pl-card',null,cover,el('span','pl-card-text',null,el('b','',L(l.t)),el('span','',L(l.d)),el('i','num',l.min+' min')));
+      b.type='button';b.onclick=()=>start(l);return b;
+    });
+    root.className='pl-root pl-home';
+    root.replaceChildren(el('header','pl-head',null,el('span','pl-name',L(['Aprender','Learn'])),exit()),
+      el('div','pl-main-area',null,title,el('p','pl-line',L(['En un salón, en grupo pequeño o por tu cuenta. No hace falta saber de Bitcoin.','In a classroom, a small group or on your own. No Bitcoin knowledge needed.'])),
+        only&&Object.assign(el('p','pl-small',only),{lang:getLang()}),el('div','pl-cards',null,...cards),
+        el('div','pl-also',null,el('span','',L(['¿Buscas las pizarras y los 12 talleres?','Looking for the boards and the 12 workshops?'])),button(L(['Abrir los talleres','Open the workshops']),()=>{then='center';dialog.close();},'','board'))));
+    dialog.scrollTop=0;title.focus({preventScroll:true});
+  }
+
+  // ---------- La clase ----------
+  function start(l,step=0){current=l;at=Math.max(0,Math.min(l.steps.length-1,step));show();}
+  const minutes=n=>n+' min';
+  let notes,note,back,forward;
+  function show(focus=true){
+    stop();place();
+    const step=current.steps[at],begin=starts(current)[at];
+    root.className='pl-root pl-class';
+    const bar=el('nav','pl-bar',null,...current.steps.map((s,i)=>{
+      const b=el('button','',null,el('i'));b.type='button';b.style.flexGrow=s.min;
+      b.title=(i+1)+'. '+L(s.t)+' · '+minutes(s.min);b.setAttribute('aria-label',b.title);
+      if(i===at)b.setAttribute('aria-current','step');
+      b.classList.toggle('pl-past',i<at);b.onclick=()=>{at=i;show();};return b;
+    }));
+    bar.setAttribute('aria-label',L(['Pasos de la clase','Class steps']));
+    const title=el('h2','pl-title',L(step.t));title.tabIndex=-1;
+    note=el('aside','pl-notes',null,el('b','',L(['Para quien da la clase','For whoever teaches'])),el('ul','',null,...step.notes.map(n=>el('li','',L(n)))));
+    note.hidden=true;
+    notes=button(L(['Notas','Notes']),()=>{note.hidden=!note.hidden;notes.setAttribute('aria-expanded',String(!note.hidden));},'pl-quiet','book');
+    notes.setAttribute('aria-expanded','false');
+    const full=button(L(['Pantalla completa','Full screen']),async()=>{
+      try{if(document.fullscreenElement){await document.exitFullscreen();projected=false;}else{await document.documentElement.requestFullscreen();projected=true;}}catch{full.hidden=true;}
+    },'pl-quiet pl-full','expand');
+    full.hidden=!document.fullscreenEnabled;
+    back=button(L(['Atrás','Back']),previous,'pl-quiet','prev');
+    forward=button(L(at===current.steps.length-1?['Terminar','Finish']:['Siguiente','Next']),next,'pl-next','go');
+    part=(games[step.kind]||kinds[step.kind])(step,tools);
+    const side=[...part.side,step.timer&&timer(step.timer)].filter(Boolean);
+    const body=el('div','pl-step'+(part.wide?' pl-wide':''),null,el('div','pl-stage',null,part.main),el('div','pl-side',null,...side));
+    root.replaceChildren(
+      el('header','pl-head',null,button(L(['Clases','Classes']),home,'pl-quiet','grid'),el('span','pl-name',L(current.t)),exit()),bar,
+      el('div','pl-main-area',null,el('p','pl-when num',L([`Paso ${at+1} de ${current.steps.length} · ${minutes(step.min)} · empieza en el minuto ${begin}`,`Step ${at+1} of ${current.steps.length} · ${minutes(step.min)} · starts at minute ${begin}`])),title,body),
+      note,el('footer','pl-foot',null,back,notes,full,forward));
+    dialog.scrollTop=0;root.querySelector('.pl-main-area').scrollTop=0;
+    if(focus)title.focus({preventScroll:true});
+  }
+  function next(){
+    if(!current||part?.next?.())return;
+    if(at<current.steps.length-1){at++;show();}else home();
+  }
+  function previous(){
+    if(!current||part?.back?.())return;
+    if(at){at--;show();}else home();
+  }
+  function key(e){
+    e.stopPropagation();
+    if(!current||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,select,summary'))return;
+    if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();next();}
+    if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();previous();}
+  }
+  function timer(total){
+    let left=total,due=0;
+    const text=()=>Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+    const time=el('b','num',text()),state=el('span','pl-small');state.setAttribute('role','status');
+    const run=button(L(['Empezar','Start']),()=>{
+      if(clock){stop();label(['Seguir','Resume']);return;}
+      if(!left)left=total;
+      state.textContent='';due=Date.now()+left*1000;label(['Pausar','Pause']);
+      clock=setInterval(()=>{
+        left=Math.max(0,Math.ceil((due-Date.now())/1000));time.textContent=text();
+        if(!left){stop();label(['Otra vez','Again']);state.textContent=L(['Tiempo. Cuenten qué decidieron.','Time. Share what you decided.']);}
+      },250);time.textContent=text();
+    },'','clock');
+    const label=t=>{run.querySelector('span').textContent=L(t);};
+    return el('div','pl-timer',null,time,run,state);
+  }
+
+  // ---------- Pasos sencillos ----------
+  const kinds={
+    scene(step){
+      let beat=0;
+      const canvas=art(),line=el('p','pl-line'),dots=el('div','pl-dots',null,...step.beats.map(()=>el('i')));
+      line.setAttribute('role','status');dots.setAttribute('aria-hidden','true');dots.hidden=step.beats.length<2;
+      const paint=()=>{drawScene(canvas,step.art,beat,lang);line.textContent=L(step.beats[beat]);canvas.setAttribute('aria-label',L(step.t)+' '+line.textContent);[...dots.children].forEach((d,i)=>d.classList.toggle('pl-on',i<=beat));};
+      paint();
+      return {main:canvas,side:[line,dots],wide:true,
+        next(){if(beat===step.beats.length-1)return false;beat++;paint();return true;},
+        back(){if(!beat)return false;beat--;paint();return true;}};
+    },
+    choice(step){
+      const line=el('p','pl-line',step.line?L(step.line):L(['Elige una y mira qué pasa.','Pick one and see what happens.'])),reply=el('p','pl-reply');
+      reply.setAttribute('role','status');reply.hidden=true;
+      const list=step.options.map(o=>{
+        const b=el('button','pl-option',null,picture(o.pic),el('b','',L(o.t)));b.type='button';b.setAttribute('aria-pressed','false');
+        b.onclick=()=>{
+          for(const n of list)n.setAttribute('aria-pressed',String(n===b));
+          reply.hidden=false;reply.className='pl-reply'+(o.ok==null?'':o.ok?' pl-good':' pl-wrong');
+          reply.replaceChildren(...[o.ok!=null&&el('b','',L(o.ok?['Buena idea. ','Good idea. ']:['Cuidado. ','Careful. '])),el('span','',L(o.r))].filter(Boolean));
+          reply.scrollIntoView({block:'nearest'});
+        };
+        return b;
+      });
+      return {main:el('div','pl-options',null,...list),side:[line,reply],wide:true};
+    },
+    cases(step){
+      let i=0,done=false;
+      const card=el('div','pl-case'),reply=el('p','pl-reply'),count=el('p','pl-label'),buttons=el('div','pl-tools');
+      reply.setAttribute('role','status');
+      const paint=()=>{
+        const c=step.cases[i];done=false;
+        count.textContent=L([`Caso ${i+1} de ${step.cases.length}`,`Case ${i+1} of ${step.cases.length}`]);
+        card.replaceChildren(picture(c.pic),el('p','',L(c.t)));reply.hidden=true;
+        buttons.replaceChildren(...step.options.map((o,k)=>{
+          const b=button(L(o),()=>{
+            done=true;reply.hidden=false;reply.className='pl-reply '+(k===c.a?'pl-good':'pl-wrong');
+            for(const n of buttons.children)n.setAttribute('aria-pressed',String(n===b));
+            reply.replaceChildren(el('b','',k===c.a?L(['Eso es. ','That’s it. ']):L(['Más bien: ','Rather: '])+L(step.options[c.a]).toLowerCase()+'. '),el('span','',L(c.why)));
+          },'pl-main');b.setAttribute('aria-pressed','false');return b;
+        }));
+      };
+      paint();
+      return {main:card,side:[count,buttons,reply],
+        next(){if(!done||i===step.cases.length-1)return false;i++;paint();return true;},
+        back(){if(!i)return false;i--;paint();return true;}};
+    },
+    close(step){
+      return {main:el('div','pl-ideas',null,...step.ideas.map(v=>el('div','',null,picture(v.pic),el('p','',L(v.t))))),wide:true,
+        side:[el('p','pl-tell',null,el('b','',L(['Hoy mismo: ','Today: '])),el('span','',L(step.tell))),step.help&&el('p','pl-reply',L(step.help)),step.sources&&el('ul','pl-sources',null,...step.sources.map(s=>el('li','',L(s))))]};
+    }
+  };
+  const tools={el,L,lang,button,art,read,demo,icon};
+
+  dialog.oncancel=e=>{e.preventDefault();if(note&&!note.hidden&&current){note.hidden=true;notes.setAttribute('aria-expanded','false');notes.focus();}else if(current)home();else dialog.close();};
+  document.body.append(dialog);
+  dialog.showModal();
+  const wanted=find(lesson.replace(/^play-?/,'')),step=+(/^#step-(\d{1,2})$/.exec(location.hash)?.[1]||1)-1;
+  if(wanted)start(wanted,step);else home();
+  await new Promise(done=>dialog.addEventListener('close',done,{once:true}));
+  stop();dialog.remove();
+  if(/^#step-\d+$/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
+  if(projected&&document.fullscreenElement)try{await document.exitFullscreen();}catch{ /* ya había salido */ }
+  return then;
+}

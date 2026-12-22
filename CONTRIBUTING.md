@@ -43,6 +43,7 @@ NODE_PATH=$(npm root -g) node tests/visual/instantanea.mjs
 NODE_PATH=$(npm root -g) node tests/visual/recorridos.mjs
 NODE_PATH=$(npm root -g) node tests/visual/servidor.mjs
 NODE_PATH=$(npm root -g) node tests/visual/informe.mjs capturas/informe/
+NODE_PATH=$(npm root -g) node tests/visual/clases.mjs capturas/clases/ precios movil es
 NODE_PATH=$(npm root -g) node tests/visual/talleres.mjs capturas/talleres/
 NODE_PATH=$(npm root -g) node tests/visual/pizarras.mjs capturas/pizarras/
 ```

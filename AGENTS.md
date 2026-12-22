@@ -19,7 +19,8 @@ La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afec
 | Exhibición (TV) | `?tv=1` | `tv`, `kiosk`, `kLock` | `tv.js`; solo datos públicos |
 | Fondo transparente | `?overlay=1` | `overlay`, `kiosk`, `kLock` | sin controles ni salida: manda la URL |
 | Ambiental | `?ambient=1` | clase y `lb.ambient` | `theme.js` y `main.js`; se suma a otro modo |
-| Aprender (aula) | `?learn=…` | `teaching` | `classroom.js`, `class-*.js`, `classroom.css` |
+| Aprender: clases | `?learn=play`, `play-…` | `teaching` | `play.js`, `play-*.js`, `play.css` |
+| Aprender: talleres y pizarras | `?learn=…` (el resto) | `teaching` | `classroom.js`, `class-*.js`, `classroom.css` |
 | Demo | `?demo=1` | `demo` | `demo.js`; se suma a otro modo |
 
 - Son variables sueltas, no una máquina de estados. Al añadir una condición, comprueba las combinaciones.
@@ -29,7 +30,11 @@ La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afec
 
 ## Aula
 
-- Hay dos recorridos con cabeceras distintas: **12 talleres** (`?learn=work-…`, `class-studio.js`, `class-plan.js`) y
+- El botón **Aprender** abre las **clases** (`play.js`): 4 clases de 30 a 60 min, cada una con su duración. Reglas:
+  cada paso lleva dibujo (`play-art.js`), tiempo y notas del docente (`play-lessons.js`); los minutos de los pasos suman
+  los de la clase; las cuentas de los juegos van en `play-model.js`, sin pantalla (`tests/play.test.mjs`). Pocos botones.
+  La URL guarda clase y paso (`?learn=play-precios#step-3`). Al hablar de precios: sin consejos de inversión y con fuente.
+- Desde ahí, «Abrir los talleres» lleva a lo anterior, que tiene dos recorridos con cabeceras distintas: **12 talleres** (`?learn=work-…`, `class-studio.js`, `class-plan.js`) y
   **8 temas** más laboratorios (`?learn=class`, `intro`, `live`, `network`…, `classroom.js`, `class-activities.js`).
 - El contenido de los talleres está **solo en español e inglés**. En portugués y francés los controles se traducen y el
   contenido sale en español.
