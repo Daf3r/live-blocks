@@ -28,7 +28,8 @@ La app ya no es una sola pantalla. Antes de tocar algo, decide a qué modos afec
   la app (`trail` en `play.js`). Un cambio de modo que no salga de la barra sigue con `replaceState`. Pruébalo con `tests/visual/atras.mjs`.
 - `?learn=` se ignora sin avisar si va con `?view=explorer`, `?screen=1` o `?api=`.
 - La barra de modos enseña los cuatro en todas las vistas. En el Explorador, si falta sitio, solo lleva nombre el modo abierto.
-- Al tocar un cuadrado se lee antes una frase sin unidades (`plain.js`: «Paga más por entrar que 7 de cada 10») y debajo las cifras.
+- Al tocar un cuadrado se lee antes una frase sin unidades (`plain.js`: «Paga más que 97 de cada 100 que esperan») y debajo las cifras.
+  En el mosaico solo están los que caben en el próximo bloque: una comparación tiene que contar también a los de detrás (`scene.waiting`).
   Quien usa la app no avisa si no entiende: la explicación va en lo primero que toca, no en un manual.
 - La tarjeta «Cada cuadrado es un pago de bitcoin» sale una vez (`lb.guide`), también en En vivo. En pantalla se dice
   **«Próximo bloque»**, no «candidato», y **«En espera»** en En vivo; «mempool» queda para el Explorador y los talleres.

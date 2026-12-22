@@ -1795,7 +1795,7 @@ los gestos nativos se necesita además una prueba en dispositivos físicos.
 - `src/watch.js` – txs seguidas: lista local, banda de espera y aviso al confirmarse
 - `src/follow.js` – panel «Siguiendo»: una tarjeta por tx seguida, nota, el control «Avisos», la 🔔 de
   cada tx y CSV
-- `src/plain.js` – la frase que se lee al tocar un cuadrado (cuánto paga frente a los que se ven y qué le espera), con tests
+- `src/plain.js` – la frase que se lee al tocar un cuadrado (cuánto paga frente a todos los que esperan, no solo los que se ven, y qué le espera), con tests
 - `src/follow-calc.js` – cálculos puros de ese panel (urgencia, ETA, atasco, nota, CSV, copia), con tests
 - `src/addrs.js` – panel «Direcciones»: lista local (`lb.addr`), consultas mientras la app está abierta,
   tarjeta del servidor público y avisos; y el interruptor de *Carteras (xpub)* (`lb.xpubon`), que es lo

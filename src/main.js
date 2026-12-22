@@ -2045,6 +2045,7 @@ function syncPressure(p=pressure()) {
   const visible=live && kiosk && !overlay && !scene.replay;
   liveLevel=visible && p?p.lvl:null;
   if (!renderPressure && visible && !meterPending) {
+  scene.waiting = mem?.count;                       // la frase al tocar un cuadrado cuenta a todos los que esperan
     meterPending=true;
     import('./pressure-view.js').then(({meter})=>{
       renderPressure=meter({el,button:$('a-pressure'),demo,simulate:n=>{src.setPressure(n);syncPressure();}});
