@@ -8,7 +8,7 @@ import {terms} from '../../src/class-legend.js';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
-const assets=['src/class-objects.js','brand/firma-claro.svg'];
+const assets=['src/class-objects.js','src/class-exercise-art.js','brand/firma-claro.svg'];
 const layout=`<!doctype html><meta charset="utf-8">
 <style>
 @page{size:A4;margin:0}
