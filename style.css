@@ -4016,6 +4016,7 @@ html.light .pressure-show{color:white}
 /* Teléfono de pie. Si el mosaico se estrecha, el título y las cifras conservan el ancho de la pantalla. */
 @media (max-width:560px) and (orientation:portrait){
   body.live #assembly :is(.a-title,.a-metrics,#a-key){width:92vw;min-width:0;margin-inline:calc(50% - 46vw)}
+  body.live #assembly .a-mined{width:92vw;justify-self:center}
   #assembly .a-metrics{font-size:clamp(14px,4.1vw,18px)}
   #assembly .a-metrics small{font-size:clamp(11px,2.9vw,13px)}
 }
